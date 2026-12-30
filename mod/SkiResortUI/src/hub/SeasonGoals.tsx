@@ -11,7 +11,7 @@ import type { SeasonGoalRow, SeasonGoalsArea, SeasonWatchMonth } from "../bindin
 import type { LocEntry, Translate } from "../l10n";
 import { Fold } from "./fit";
 import { GOAL_PCT, buildsNow, cardGoals, goalShare, goalsOf, goalsWithNet, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
-import { monthOfKey } from "./historyRules";
+import { monthOfKey, seasonFirstKey, yearOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { LengthTip } from "./ResortStars";
 import { seasonReportOf } from "./SeasonLink";
@@ -48,10 +48,11 @@ function goalValue(g: SeasonGoalRow): ReactNode {
 }
 
 /** `from`: SeasonGoalsArea.from. Before that month a goal of the season only says from when it counts, the one to build counts already. */
-function GoalLine({ g, from, t }: { g: SeasonGoalRow; from: number; t: Translate }): JSX.Element {
+function GoalLine({ g, from, season, t }: { g: SeasonGoalRow; from: number; season: number; t: Translate }): JSX.Element {
   const share = Math.round(100 * goalShare(g)), later = from >= 0 && !buildsNow(g);
   const long = g.kind === SEASON_GOAL.Trails || g.kind === SEASON_GOAL.Lifts;
-  const end = g.atEnd && t(HUB_LOC.goalTipEnd);
+  const next = seasonFirstKey(season + 1);   // C# settles the goals when the next season year's first month begins
+  const end = g.atEnd && <LocText key="e" entry={HUB_FMT.goalTipEnd} args={{ MONTH: monthName(monthOfKey(next), t), YEAR: String(yearOfKey(next)) }} />;
   const open = g.kind === SEASON_GOAL.NoLoss ? <TipLines lines={[t(HUB_LOC.goalTipFullMonth), end]} /> : long ? <LengthTip lift={g.kind === SEASON_GOAL.Lifts} /> : end;
   return (
     <Tip tip={g.reached ? t(HUB_LOC.goalReached) : open}>
@@ -84,9 +85,9 @@ export function SeasonGoals({ sign, t }: { sign: Entity; t: Translate }): JSX.El
     <Fold view="overview" id="goals" label={t(area.from >= 0 ? HUB_LOC.goalTitleNext : HUB_LOC.goalTitle)}
       value={<LocText entry={HUB_FMT.starNow} args={{ N: numArg(reachedCount(goals), Unit.Integer), GOAL: numArg(goals.length, Unit.Integer) }} />}
       tip={<TipLines lines={[
-        <LocText key="p" entry={HUB_FMT.goalTip} args={{ PCT: numArg(GOAL_PCT, Unit.Percentage) }} />, t(HUB_LOC.goalTipAll), t(HUB_LOC.goalTipMissed), area.from >= 0 && t(HUB_LOC.goalTipNext),
+        <LocText key="p" entry={HUB_FMT.goalTip} args={{ PCT: numArg(GOAL_PCT, Unit.Percentage) }} />, t(HUB_LOC.goalTipAll), t(HUB_LOC.goalTipMissed), area.from >= 0 && <LocText key="b" entry={HUB_FMT.goalTipNext} args={{ MONTH: monthName(area.from, t) }} />,
         now > 0 && <LocText key="n" entry={HUB_FMT.goalNow} args={{ PCT: numArg(now, Unit.Percentage) }} />, area.crowdDue && t(HUB_LOC.goalCrowd)]} />}>
-      {goals.map((g) => <GoalLine key={g.kind} g={g} from={area.from} t={t} />)}
+      {goals.map((g) => <GoalLine key={g.kind} g={g} from={area.from} season={area.season} t={t} />)}
     </Fold>
   );
 }

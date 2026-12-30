@@ -11,7 +11,7 @@ import { BUILD_ITEMS, BUILD_ITEM_ICON, findBuildItem } from "./buildItems";
 import { SLOPESIDE_M, familyOfItem } from "./hubRules";
 import type { BuildFamily } from "./hubRules";
 import { buildOpen$, buildShown$, openServices } from "./hubState";
-import { BUILD_FAMILY_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING } from "./hubText";
+import { BUILD_FAMILY_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING, monthName } from "./hubText";
 import { FIRST_LIFT_KM, FIRST_TRAIL_HA, firstLift, firstLodge, firstSteps, nextStep, skierWait, trailElsewhere } from "./overviewRules";
 import type { StepKey } from "./overviewRules";
 import { Act, AssetIcon, Glyph, LocText, Num, areaArg, cx, numArg, useUnits } from "./parts";
@@ -78,7 +78,7 @@ export function FirstSteps({ row, lifts, build, skier, problem, wait, guns, t }:
           act: pump && home ? family(home) : wait?.kind === "guns" ? { label: HUB_LOC.tileBuildings, go: openServices } : null,
           what: next !== "skier" || !wait ? null
             : wait.kind === "pump" ? t(HUB_LOC.todayWinterPump) : wait.kind === "guns" ? t(HUB_LOC.opsNoGuns)
-              : wait.n === 1 ? t(HUB_LOC.ovStepNextMonth) : <LocText entry={HUB_FMT.ovStepMonths} args={{ N: numArg(wait.n, Unit.Integer) }} />,
+              : <LocText entry={HUB_FMT.ovStepMonths} args={{ MONTH: monthName(wait.n, t) }} />,
         };
       }
     }

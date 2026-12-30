@@ -15,7 +15,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import type { LiftReason } from "./hubRules";
 import { snowmakingMisses } from "./buildingRules";
-import { DANGER_WORDS, DAY_SAMPLE_MIN_RIDES, SKI_DAY_EVENTS_FIRST_PAGE, bandRowsOf, bandRowsShown, liftReasons, liftsIdleNow, noEventsWord, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerCause, dangerShown, entityNameText, liveOf, lunchesShown, rodeToday, runningLiftIds, schoolBuiltOf, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
+import { DANGER_WORDS, NIGHT_CLOSE_MIN, DAY_SAMPLE_MIN_RIDES, SKI_DAY_EVENTS_FIRST_PAGE, bandRowsOf, bandRowsShown, liftReasons, liftsIdleNow, noEventsWord, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerCause, dangerShown, entityNameText, liveOf, lunchesShown, rodeToday, runningLiftIds, schoolBuiltOf, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -336,7 +336,7 @@ export function TodayCard(): JSX.Element {
           <InfoLine label={t(HUB_LOC.todayLifts)} value={liftsValue} tip={t(HUB_LOC.todayTipLifts)} />
           <InfoLine label={t(clockLabel)} value={lastRide ?? DASH} tip={lastRide ? clockTip : undefined} />
           <InfoLine label={t(HUB_LOC.todayUnlitClose)} value={!l ? DASH : l.unlitCloseMin < 0 ? t(HUB_LOC.todayNoDaylight) : clockText(l.unlitCloseMin, twelve) ?? DASH}
-            tip={t(HUB_LOC.todayTipUnlitClose)} />
+            tip={<LocText entry={HUB_FMT.todayTipUnlitClose} args={{ TIME: clockText(NIGHT_CLOSE_MIN, twelve) ?? DASH }} />} />
         </>
       )}
       {/* the 24-hour snow is the snow report's (its own part below): this row only while the report is not shown */}

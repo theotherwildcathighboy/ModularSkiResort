@@ -3398,6 +3398,8 @@ export function closedWaitsForCheck(live: Pick<RunLive, "openState" | "snowPct" 
 
 /** The lift hours' first chair, minutes after midnight (C# SkiDayRules.LiftsOpenHour = 9.0; test-hub-rules ties the pair). */
 export const LIFTS_OPEN_MIN = 540;
+/** When a lit trail closes, minutes after midnight (C# SkiDayRules.NightCloseHour = 22.0; test-hub-rules ties the pair). */
+export const NIGHT_CLOSE_MIN = 1320;
 
 /** The area's last ride of the day: the latest LiftRow.lastRideMin of its lifts (minutes after midnight), -1 when no lift has one.
  *  `ids` (entityId of the base station) limits it to those lifts. */

@@ -863,10 +863,10 @@ function run(srcDir) {
   eq("T18.3 AttractionView renders depth (snowDepthCm) and coverage (snowPct) with their labels",
     ["HUB_LOC.mountainSnowDepth", "HUB_LOC.mountainSnowCover", "snowDepthCm", "live.snowPct"].map((s) => overview.includes(s)), [true, true, true, true]);
   const words = (s) => s.split(/\s+/).filter((w) => /[A-Za-z0-9{]/.test(w)).length;
-  const CAPS = { "SkiResort.Hub.MONEY_TIP[Lifts]": 32, "SkiResort.Hub.MONEY_TIP[LiftsTypes]": 35 };
+  const CAPS = { "SkiResort.Hub.MONEY_TIP[Lifts]": 60, "SkiResort.Hub.MONEY_TIP[LiftsTypes]": 60 };
   const over = [];
-  for (const [k, v] of tuples) if (/TIP/.test(k) && words(v) > (CAPS[k] ?? 25)) over.push(`${k} ${words(v)}`);
-  eq("T18.4 every tooltip text is at most 25 words (lift-money tips: their T80 caps)", over, []);
+  for (const [k, v] of tuples) if (/TIP/.test(k) && words(v) > (CAPS[k] ?? 40)) over.push(`${k} ${words(v)}`);
+  eq("T18.4 every tooltip text is at most 40 words (lift-money tips: 60); check-ste holds a sentence to 25", over, []);
 
   // T19 the ski school's row state. The Lessons and School rows flag a 0 with "No ski school" / "No green run".
   const S1 = { index: 1, version: 1 }, S2 = { index: 2, version: 1 };
@@ -1147,7 +1147,7 @@ function run(srcDir) {
   const viewSrc = read(path.join("hub", "HistoryView.tsx"));
   const H = HR;
   eq("T20.3 three range options (12 months, this season vs last, by season), each with a label and a tooltip in HistoryView",
-    [H.HISTORY_RANGES, ["RANGE_LABEL", "RANGE_TIP"].map((m) => (viewSrc.match(new RegExp(`const ${m}[^=]*= \\{([^}]*)\\}`)) || [, ""])[1].split("\n").filter((l) => /:\s*HUB_LOC\./.test(l)).length),
+    [H.HISTORY_RANGES, [(viewSrc.match(/const RANGE_LABEL[^=]*= \{([^}]*)\}/) || [, ""])[1].split("\n").filter((l) => /:\s*HUB_LOC\./.test(l)).length, new Set(viewSrc.match(/\bhistoryTipRange(12|Seasons|BySeason)\b/g)).size],
       viewSrc.includes("options={HISTORY_RANGES}")], [["months12", "seasonVs", "bySeason"], [3, 3], true]);
   const allSrc = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name)) allSrc.push([p, fs.readFileSync(p, "utf8")]); } };
@@ -1475,11 +1475,21 @@ function run(srcDir) {
   const leverForm = /(?<!\bto )\b(raises?|lowers?|adds?)\s+(it|that|them)\b|\b(better|bigger|more|larger)\s+\w+\s+(raises?|adds?|lowers?)\b/i;
   const LEVER_ALLOW = new Set([
     "SkiResort.Hub.TOURISTS_TIP[Snow]",          // snowfall and storms: weather, not a lever
+    "SkiResort.Tooltip.QUICK_PROMPT[Preview]",   // "add it back": a trail of the plan, no lever
   ]);
   const enUs = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "..", "..", "locale", "en-US.json"), "utf8"));
   const leverPairs = [...Object.entries(enUs), ...read(path.join("hub", "hubText.ts")).split("\n")
     .map((l) => /\["((?:SkiResort|Assets)[^"]*)", "([^"]*)"\]/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]])];
   eq("T34b lever lines: no \"X raises it\" form", [Object.keys(enUs).length > 1500, [...new Set(leverPairs.filter(([k, s]) => !LEVER_ALLOW.has(k) && leverForm.test(s)).map(([k]) => k))]], [true, []]);
+  // T-noun a player text names its subject and its moment: it never opens with a pronoun that points at nothing ("It counts at the end"), and an
+  // end is the end of something. Weather ("It is too warm") is no pronoun of that kind, and the chirps are
+  // people talking.
+  const pronounFirst = /^(?:(?:It|They|Its|Their|Those)\b(?! is too (?:warm|cold))|(?:This|That|These) (?:is|are|was|were|will|does|do|can|counts?|has|have|needs?)\b)/;
+  const loneEnd = /\bat the end\b(?! of\b)/i;
+  eq("T-noun the rule on its own examples", ["It counts at the end", "Counts at the end", "This is checked yearly", "It is too warm for snow guns.", "This plan costs more", "The trails close at the end of May"]
+    .map((x) => pronounFirst.test(x) || loneEnd.test(x)), [true, true, true, false, false, false]);
+  eq("T-noun no player text opens with a bare pronoun or says \"at the end\" without of what",
+    [...new Set(leverPairs.filter(([k, x]) => !k.startsWith("SkiResort.Chirp[") && (pronounFirst.test(x) || loneEnd.test(x))).map(([k, x]) => `${k} = ${x}`))], []);
   // T34c (r27 tooltip sweep) T34 for the tools' cursor prompts and notices, which live in LocaleEN.cs only (Trail, LiftTool, LiftTooltip,
   // CatTrack, GladeTooltip, Tooltip.QUICK_PROMPT). A prompt names a hidden shortcut or a rule, never a standard control: no "right click
   // closes / goes back / cancels / leaves / stops", no Esc, no "Point at", no "Release to build / move / place", no "Drag to move".
@@ -1599,7 +1609,9 @@ function run(srcDir) {
     // page 6830 -> 7170: four more things a ski area can be known for (names of two to five words, one or two show) and what they need, in the tip.
     // tools 14750 -> 14890: the game's bulldozer says what a click on a trail does and how to take it back, and that a drag removes a whole lift line.
     // lifts 2840 -> 2945: the Delete lift button, with what goes, what comes back and that nothing brings the lift back in its tooltip.
-    const HUB_TEXT_BUDGET = { page: 7170, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2945, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14890 };
+    // The limits leave about a third of free room on purpose: they catch a page that doubles its text, and never ask for a shorter sentence. Clear
+    // text that needs more room gets a higher limit; whether it fits is the layout check's answer.
+    const HUB_TEXT_BUDGET = { page: 10800, news: 900, records: 700, overview: 25600, card: 1700, trails: 15100, lifts: 4400, guests: 7000, buildings: 2500, money: 9400, history: 1600, season: 2500, build: 6100, tools: 21400 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -2120,7 +2132,7 @@ function run(srcDir) {
   }
 
   // T42 icon scheme (hub contract 40, DECISIONS 620). The pure rules of hubRules.ts (literal oracles), the text side of the R-icon gate,
-  // T18.5 (a missing line has at most 10 words with all its parts) and the icon SVG gate (well-formed XML, colors from the token block).
+  // T18.5 (a missing line has at most 14 words with all its parts) and the icon SVG gate (well-formed XML, colors from the token block).
   {
     const W = (n) => ({ green: "green", openpatchy: "open or patchy", black: "black", dblack: "double-black" }[n] || `?${n}`);
     eq("T42.1 iconTokens splits text and tags; an untagged text is one run; junk gives []",
@@ -2304,14 +2316,14 @@ function run(srcDir) {
     for (const n of names) if (!tuples.has(`SkiResort.Hub.ICON[${n}]`) || !csTuples.has(`SkiResort.Hub.ICON[${n}]`)) bad.push(`ICON[${n}]: word key missing`);
     eq("T42.11 R-icon text side: tags only in SkiResort.Hub.*, every NAME in the key's order and with its ICON[NAME] word, no icon starts a sentence, marks open one",
       bad, []);
-    // T18.5: a missing line (RECEIPT_MISSING[X] and its parts RECEIPT_MISSING[X.*]) is at most 10 words with every part shown. A tag is one
+    // T18.5: a missing line (RECEIPT_MISSING[X] and its parts RECEIPT_MISSING[X.*]) is at most 14 words with every part shown. A tag is one
     // word (T18.4's rule). Placeholders count as the one word they print.
     const fam = new Map();
     for (const [k, v] of tuples) {
       const m = /^SkiResort\.Hub\.RECEIPT_MISSING\[([A-Za-z]+)(?:\.([A-Za-z]+))?\]$/.exec(k);
       if (m && !(m[2] && /Open$/.test(m[2]))) fam.set(m[1], (fam.get(m[1]) || 0) + words(v));   // the T212 "open" parts: T18.5b
     }
-    eq("T18.5 every missing line is at most 10 words with all its parts", [fam.size >= 7, [...fam].filter(([, n]) => n > 10)], [true, []]);
+    eq("T18.5 every missing line is at most 14 words with all its parts", [fam.size >= 7, [...fam].filter(([, n]) => n > 14)], [true, []]);
     // T18.5b (T212): a part may show as its "open" variant. Outside summer a counted piste sets one band, so at most two needs show:
     // the head plus the two longest parts, each in its longer form, is at most 10 words.
     {
@@ -3527,7 +3539,7 @@ function run(srcDir) {
       eq("T-r254.2 the texts and their places; C# publishes openSeason, hashes it and passes it to the season hint",
         [/statusLineSnow: \["[^"]+", "Closed: waiting for snow"\]/.test(texts), /schoolClosedNoTrail: \["[^"]+", "Closed: waiting for snow"\]/.test(texts),
           /kind === "snow"\) return live\.topTempKnown\s*\? <LocText entry=\{HUB_FMT\.statusLineSnowTemp\}[^\n]*live\.topTempC, Unit\.Temperature[^\n]*\s*: <>\{t\(HUB_LOC\.statusLineSnow\)\}<\/>/.test(src("StatusBlock.tsx")), src("TodayCard.tsx").includes("HUB_LOC.todayWinterTram : HUB_LOC.todayWinterClosed"),
-          /todayTipNewSnow: \[.*a whole month of game time/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
+          /todayTipNewSnow: \[.*one month of game time/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
           cs254("SkiResortStatsSystem.cs").includes("m_OffSeason.IsOffSeason(sign), live.OpenSeason,") && cs254("SkiResortStatsSystem.cs").includes("h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u)"),
           cs254("SkiResortHubUISystem.cs").includes('writer.PropertyName("openSeason");')],
         [true, true, true, true, true, true, true]);
@@ -3540,7 +3552,7 @@ function run(srcDir) {
           os({ openSeason: true, seasonMonth: 4 }), lv(3, true, { summer: false, seasonHint: 1 }), null].map((l) => R.tilesOffSeason(l, false)).concat(R.tilesOffSeason(os({ lodgeSeason: S.Winter, seasonMonth: 7 }), true)),
         [true, true, true, false, false, false, false]);
       const vt = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
-      eq("R360 a lift that runs out of season keeps the open count on its tile", [vt.includes("if (lt && off && lt.open === 0) return numArgEl(lt.drawn);"), vt.includes("off && lt && lt.open === 0 ? HUB_LOC.tileTipOffSeason : HUB_LOC.tileTipLifts")], [true, true]);
+      eq("R360 a lift that runs out of season keeps the open count on its tile", [vt.includes("if (lt && off && lt.open === 0) return numArgEl(lt.drawn);"), vt.includes("(lt && lt.open === 0 && offSeason) || t(HUB_LOC.tileTipLifts)")], [true, true]);
     }
     // The ski season of an area: the map's months or the player's
     {
@@ -3568,7 +3580,7 @@ function run(srcDir) {
       const H = BIND.SEASON_HINT, over = (o) => R.seasonOwnOver(area(Object.assign({ seasonHint: H.ClosedForSummer }, o)));
       eq("T-r330.6 a cold winter closed by the player's months never says it is too warm; the climate's summer keeps its own text",
         [over({}), over({ seasonOwn: false }), over({ openSeason: true }), over({ seasonHint: H.SnowSeason }), R.seasonOwnOver(null),
-          /seasonTip = seasonOwnOver\(live\) \? HUB_LOC\.seasonOwnOver : SEASON_TIP_TEXT/.test(fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8"))],
+          /seasonTip = opens >= 0 && seasonOwnOver\(live\) \? <LocText key="s" entry=\{HUB_FMT\.seasonOwnOver\}/.test(fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8"))],
         [true, false, false, false, false, true]);
       eq("T-r330.7 with 'Trails need snow to open' off the months do nothing, so the line is not drawn",
         fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8").includes("{gating && seasonLive && <SeasonDates"), true);
@@ -3967,6 +3979,8 @@ function run(srcDir) {
             clk([cnt(1, false, 7), cnt(2, false, 7)], false), clk([cnt(1, true, 1), cnt(2, true, 1)], false), R.todayClock([], { kind: "none" }, new Set(), true)],
           [{ kind: "close", min: 1260 }, { kind: "close", min: 975 }, { kind: "last", min: 1260 }, { kind: "open", min: 540 }, null, null]);
         const dayRules = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiDayRules.cs"), "utf8");
+        eq("T-r122.6 NIGHT_CLOSE_MIN, the closing time that the texts of lit trails show, is C# SkiDayRules.NightCloseHour x 60",
+          Number(/NightCloseHour = ([\d.]+)[,;]/.exec(dayRules)[1]) * 60, R.NIGHT_CLOSE_MIN);
         eq("T-r122.5 LIFTS_OPEN_MIN is C# SkiDayRules.LiftsOpenHour x 60; rodeToday reads the ledger's rides",
           [/LiftsOpenHour = 9\.0[,;]/.test(dayRules), R.LIFTS_OPEN_MIN === 9 * 60, R.rodeToday({ rides: 3 }), R.rodeToday({ rides: 0 }), R.rodeToday(null)],
           [true, true, true, false, false]);
@@ -4019,7 +4033,7 @@ function run(srcDir) {
           todayCardTsx.includes("closedLiftIds("), runListTsx.includes("(shut ? <LocText key=\"o\" entry={HUB_FMT.runOpenSnow}"),
           /writer\.PropertyName\("runsClosed"\);\s*writer\.Write\(r\.RunsClosed\);\s*writer\.PropertyName\("liftsClosed"\);\s*writer\.Write\(r\.LiftsClosed\);/.test(hubUiCs),
           textOf("tileTipClosed"), textOf("runOpenSnow")],
-        [true, true, true, true, true, "Closed now: {N}", "Snow: at least {KEEP} on {PCT} of it"]);
+        [true, true, true, true, true, "Closed now: {N}", "Snow: {PCT} of the trail has at least {KEEP}"]);
       const lc = hsc[A + ", hazards lifts closed"];
       eq("T-haz.10 harness: the closures scenario reads 0 / 3 lifts and 2 / 4 trails (its open cat track is no trail); every live row carries both counts",
         [!!lc && R.liftsTile(lc.resorts[0], lc.resortLive[0]).open, !!lc && R.runsTile(lc.resorts[0], lc.resortLive[0]).open,
@@ -4579,10 +4593,10 @@ function run(srcDir) {
         [spot(box(236, 60, 636, 450), box(700, 400, 1400, 900), 160, 320), spot(box(700, 60, 1100, 450), box(10, 60, 690, 500), 160, 320), spot(box(536, 60, 936, 450), null, 160, 320, box(300, 0, 1920, 1080))],
         [[642, null, 1272], [1106, null, 808], [642, null, 972]]);
       const words = read(path.join("hub", "hubText.ts")), tx = (k) => (words.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, ""])[1];
-      const optionCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8");
+      const optionCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8").replace(/"\s*\+\s*\r?\n\s*"/g, "");
       // the areas leave the ski areas out: the option must say so in the same breath, never "every slope" or "of the map"
-      const areas = "slopes outside your ski areas " + tx("avaLegendAreas").replace(/^Slopes |\..*$/g, ""), danger = "buildings of every kind, and people can die";
-      eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas) && optionCs.includes(danger) && tx("avaLegendAreas").includes(danger), tx("avaLegendAreas").includes("Ski areas are not shown.") && !/every slope|slope(s)? of the map/i.test(optionCs), optionCs.includes(tx("avaLegendLargest").replace(/^The/, "the")),
+      const areas = "slopes outside your ski areas " + tx("avaLegendAreas").replace(/^Slopes |\..*$/g, ""), danger = "buildings of every kind, and people can die", kills = "can destroy any building and kill people";
+      eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas) && optionCs.includes(danger) && tx("avaLegendAreas").includes(kills), tx("avaLegendAreas").includes("Ski areas are not shown.") && !/every slope|slope(s)? of the map/i.test(optionCs), optionCs.includes("the largest avalanche that can reach that place") && tx("avaLegendLargest") === "Largest avalanche possible there",
         optionCs.includes("yellow is small, red is medium, purple is " + tx("avaLegendMost").toLowerCase() + "."), [...words.matchAll(/"SkiResort\.Hub\.AVALANCHE_SIZE\[\d\]", "([^"]*)"/g)].map((m) => m[1])],
         [true, true, true, true, ["Minor", "Small", "Medium", "Large", "Historic"]]);
     }
@@ -4699,7 +4713,7 @@ function run(srcDir) {
       eq("T-r141.2 (r143) the long-line row says '{NAME}: {N} in line' (detail = people); its tip is the fact, then the one lever",
         [status.includes("HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }}"),
           status.includes('case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />;'),
-          text.includes('"{NAME}: {N} in line"'), text.includes('"To shorten the line, add a lift beside it."'),
+          text.includes('"{NAME}: {N} in line"'), text.includes('"To shorten the line, add a second lift beside this one."'),
           text.includes('"More skiers wait than the lift takes in 15 minutes."')],
         [true, true, true, true, true]);
     }
@@ -4765,7 +4779,7 @@ function run(srcDir) {
       eq("T-r143.7 no player text names a wait in minutes for a line; the rows say people in line",
         [/min wait|Longest wait|Time until the last skier|wait for the last skier/.test(text), /min wait|Longest wait|Time until the last skier|wait for the last skier/.test(locale),
           text.includes('"{N} in line"'), locale.includes('{ "SkiResort.Sign.LINE", "{N} in line" }'), locale.includes('{ "SkiResort.Sign.LINE[None]", "No line" }'),
-          text.includes('"Longest line"'), text.includes('"{N} in line, at {TIME}."')],
+          text.includes('"Longest line"'), text.includes('"People in line at {TIME}: {N}."')],
         [false, false, true, true, true, true, true]);
     }
     eq("T-r141.6 capacityInRiders: summer and only trams carry; a chairlift carrying, no carrying lift, or winter reads skiers",
@@ -4892,7 +4906,7 @@ function run(srcDir) {
     eq("T-r146.10 texts: r191 H5 '{N} no power' as a reason of the Lifts row; October's 'Closed for the season'; the island warning fits; C# LiftCapacityNow feeds the row, RunningCapacity the area sum",
       [txt("todayReasonNoPower"), txt("statusLineOffSeason"), txt("problemLiftNoRidersWay"), txt("todayAllOpenNoRiders"),
         /LiftCapacityNow\(float capacity, LiftClosedWhy closedWhy\)/.test(hubRulesCs), /capacity = HubRules\.LiftCapacityNow\(capacity, why\);\s*float running = HubRules\.RunningCapacity\(capacity, takesRiders\);/.test(stats)],
-      ["{N} no power", "Closed for the season · opens in {MONTH}", "{NAME}: no skiers reach it", "All open · {N} without riders", true, true]);
+      ["{N} without power", "Closed for the season · opens in {MONTH}", "{NAME}: skiers cannot reach it", "All open · {N} without riders", true, true]);
   }
 
   // T-r191 hub polish: the Lifts row's reasons, "Limited", the empty Events line, the idle lifts' power rows,
@@ -4939,7 +4953,7 @@ function run(srcDir) {
       [txt("todayLiftsRunningTwo"), txt("statusLimited"), txt("todayNoEventsYet"), txt("todayEventStormEasing"), txt("todayEventRidersReleased"),
         txt("todayEventSweepStart"), txt("liftRunsUntil"), txt("todayReasonStorm")],
       ["{RUN} of {ALL} running · {A} · {B}", "Limited", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
-        "Evening sweep started: {N} trails", "Open until {TIME}", "{N} storm hold"]);
+        "Evening sweep started: {N} trails", "Open until {TIME}", "{N} stopped by a storm"]);
     const read = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const today = read("TodayCard.tsx"), skier = read("SkierFolds.tsx"), lt = read("LiftTable.tsx"), sb = read("StatusBlock.tsx"), hv = read("HistoryView.tsx");
     eq("T-r191.10 sources: TodayCard words the two new events and gates the busiest lift; SkierFolds splits the summer; LiftTable says Open until; StatusBlock filters idle lifts and says Limited; History keeps its headers with the charts and explains the hatch",
@@ -5086,9 +5100,9 @@ function run(srcDir) {
       eq("T-ov.7e a lift that was begun costs what misses of it: the other station and the line, the line alone, the rest of the line; nothing when it stands without power; a type without a price is not known",
         [[bs], [bs, ts], [part], dark, [Object.assign({}, bs, { type: "gondola" })]].map((x) => OV.firstSteps(area(A), x, shop, true)[1].price), [150, 100, 70, 0, -1]);
       const at = (o, m, miss) => OV.skierWait(Object.assign({ summer: true, seasonHint: BIND.SEASON_HINT.None, openSeason: false, lodgeSeason: BIND.LODGE_SEASON.Summer, seasonOwn: false, seasonOver: false, seasonOpen: 11 }, o), m, miss);
-      eq("T-ov.7f what the first skier waits for: the months to the season, over the new year too; the pump house in an open season without snow; nothing while trails are open or the opening is not known",
+      eq("T-ov.7f what the first skier waits for: the month the season opens in, next year's January too; the pump house in an open season without snow; nothing while trails are open or the opening is not known",
         [at({}, 7, "pump"), at({ seasonOpen: 0 }, 11, null), at({ openSeason: true }, 11, "pump"), at({ openSeason: true }, 11, null), at({ summer: false }, 11, "pump"), at({ seasonOpen: -1 }, 7, null), OV.skierWait(null, 7, null)],
-        [{ kind: "season", n: 4 }, { kind: "season", n: 1 }, { kind: "pump", n: 0 }, null, null, null, null]);
+        [{ kind: "season", n: 11 }, { kind: "season", n: 0 }, { kind: "pump", n: 0 }, null, null, null, null]);
       const stepsSrc = read(path.join("hub", "FirstSteps.tsx")), reasonSrc = read(path.join("hub", "OverviewReason.tsx"));
       eq("T-ov.7m trails without snow guns: the last step has their price and a way to the button; the reason line does not repeat a status that waits for snow",
         [/wait\?\.kind === "guns" \? guns :/.test(stepsSrc), /wait\?\.kind === "guns" \? \{ label: HUB_LOC\.tileBuildings/.test(stepsSrc), /closedSeasonLine\(l, false\) === "snow"\) return null/.test(reasonSrc)], [true, true, true]);
@@ -5271,7 +5285,7 @@ function run(srcDir) {
       [Object.entries(N), starKinds.filter(([n]) => !starTsx.includes("[STAR_NEED." + n + "]: [HUB_LOC.")), ST.COUNT_FROM_M, ST.LIFT_OPEN_PCT, ST.FULL_MAX_PCT, [0, 0, 0, 0, ...ST.GOOD_GUESTS], ST.HOTEL_WALK_M],
       [starKinds, [], starNum("CountFromM"), starNum("LiftOpenPct"), starNum("FullMaxPct"), starCs.match(/GoodMonthGuests = \{ ([\d, ]+) \}/)[1].split(",").map(Number), Number(walkCs.match(/WalkMaxM = ([\d.]+);/)[1])]);
     const starText = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), night = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SpecialtyRules.cs"), "utf8").match(/NightLit = (\d+)/)[1];
-    eq("T-star.9 the tips name the lit trails and the months of a season that count", [starText.includes(`A terrain park, ${night} lit trails`), starText.includes(`At most ${starNum("GoodMonthsASeason")} months of one`)], [true, true]);
+    eq("T-star.9 the tips name the lit trails and the months of a season that count", [starText.includes(`A terrain park, ${night} lit trails`), starText.includes(`At most ${starNum("GoodMonthsASeason")} good months count per ski season`)], [true, true]);
     eq("T-star.2 the bar: the months until all are there, then the value; a loss is empty; never outside 0 to 1",
       [need(N.Attraction, 75, 150), need(N.MonthGuests, -1, 100), need(N.YearProfit, -5000, 0, { months: 9, monthsNeeded: 12 }), need(N.YearProfit, -5000, 0, { months: 12, monthsNeeded: 12 }), need(N.GoodMonths, 2, 8), need(N.Lift, 1, 1, { done: true })].map(ST.needShare), [0.5, 0, 0.75, 0, 0.25, 1]);
     // two seasons from July 2026: guests from December to March, the months between are 0

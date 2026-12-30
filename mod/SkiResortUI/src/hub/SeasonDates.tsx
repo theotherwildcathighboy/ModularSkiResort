@@ -54,13 +54,15 @@ export function SeasonDates({ sign, live, t }: { sign: Entity; live: ResortLive;
   // the way back to the map's months: named while the area has others
   const mapLine = tips.map === "months" ? <LocText entry={HUB_FMT.seasonMap} args={{ FROM: monthName(map.open, t), TO: monthName(map.close, t) }} />
     : tips.map === "none" && t(HUB_LOC.seasonMapNone);
-  const last = tips.last === "year" ? HUB_LOC.seasonYearTip : tips.last === "own" ? HUB_LOC.seasonLastTip : HUB_LOC.seasonLastMapTip;
+  const MONTH = monthName(now.close, t);
+  const last = tips.last === "year" ? t(HUB_LOC.seasonYearTip) : tips.last === "own" ? <LocText key="l" entry={HUB_FMT.seasonLastTip} args={{ MONTH }} />
+    : <LocText key="l" entry={HUB_FMT.seasonLastMapTip} args={{ MONTH }} />;
   return (
     <div className={cx(styles.infoLine, styles.seasonRow)}>
       <div className={styles.infoLabel}>{t(HUB_LOC.seasonTitle)}</div>
       <MonthPicker lines={[t(HUB_LOC.seasonOpens), t(HUB_LOC.seasonOpensTip), mapLine]} month={now.open} onStep={step("open")} t={t} />
       <div className={styles.seasonDash}>–</div>
-      <MonthPicker lines={[t(HUB_LOC.seasonLast), t(last), mapLine]} month={now.close} onStep={step("close")} t={t} />
+      <MonthPicker lines={[t(HUB_LOC.seasonLast), last, mapLine]} month={now.close} onStep={step("close")} t={t} />
     </div>
   );
 }

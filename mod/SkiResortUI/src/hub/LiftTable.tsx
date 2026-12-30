@@ -114,7 +114,7 @@ export function liftTypeWord(row: LiftRow, t: Translate): string | null {
   return e ? t(e) : null;
 }
 
-function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean, facts: readonly ProblemRow[] | undefined, summer: boolean, fullClosed: boolean): JSX.Element {
+function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean, facts: readonly ProblemRow[] | undefined, summer: boolean, fullClosed: boolean, twelve: boolean): JSX.Element {
   const straight = row.alignKnown &&
     Math.abs(row.alignOffsetM) <= ALIGN_TOLERANCE_M && Math.abs(row.alignYawDeg) <= ALIGN_TOLERANCE_DEG;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
@@ -164,7 +164,7 @@ function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imp
         row.alignKnown && !straight && { label: t(HUB_LOC.alignOffset), value: <Num value={row.alignOffsetM} unit={Unit.Length} signed /> },
         row.alignKnown && !straight && { label: t(HUB_LOC.alignAngle), value: <Num value={row.alignYawDeg} unit={Unit.Angle} signed /> },
         row.towersRemoved > 0 && t(HUB_LOC.liftTowerRemoved),
-        row.lastRideMin >= 0 && t(HUB_LOC.liftLastRideTip),
+        row.lastRideMin >= 0 && <LocText key="lr" entry={HUB_FMT.liftLastRideTip} args={{ TIME: clockText(row.lastRideMin, twelve) ?? "–" }} />,
         t(HUB_LOC.liftSignTip),
       ]}
     />
@@ -254,7 +254,7 @@ function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, t
     <div className={cx(styles.liftRow2, focused && styles.runRowFocused)}>
       <div className={styles.liftLine1}>
         <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial, facts, summer,
-          liftCostFullClosed(row, why, service, areaNight))} onPick={() => onPick(row)}
+          liftCostFullClosed(row, why, service, areaNight), twelve)} onPick={() => onPick(row)}
           penLines={[t(HUB_LOC.rename), t(HUB_LOC.liftNameTip), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
           {inner}
         </RowShell>

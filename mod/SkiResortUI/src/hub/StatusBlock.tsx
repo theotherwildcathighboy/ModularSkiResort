@@ -99,7 +99,11 @@ export function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; liv
 
 function statusTip(row: ResortRow | null, live: ResortLive | null, city: CityStats, t: Translate, inches: boolean): JSX.Element | undefined {
   if (!row || row.kind === 1 || !live || live.runsOpen < 0 || trailsOf(row) <= 0) return undefined;
-  const seasonTip = seasonOwnOver(live) ? HUB_LOC.seasonOwnOver : SEASON_TIP_TEXT[live.seasonHint] ?? null;
+  // The summer's tip names the month the season opens in; without that month it reads as any warm spell does.
+  const opens = seasonOpenMonth(live), MONTH = monthName(opens, t), summerTip = live.seasonHint === SEASON_HINT.ClosedForSummer;
+  const plainTip = SEASON_TIP_TEXT[summerTip ? SEASON_HINT.TooWarm : live.seasonHint];
+  const seasonTip = opens >= 0 && seasonOwnOver(live) ? <LocText key="s" entry={HUB_FMT.seasonOwnOver} args={{ MONTH }} />
+    : opens >= 0 && summerTip ? <LocText key="s" entry={HUB_FMT.seasonSummerTip} args={{ MONTH }} /> : plainTip ? t(plainTip) : null;
   // The hint word one layer down when the slot shows the snow. The snow pair here when the slot shows a word instead
   const hint = statusHint(row, live);
   const seasonWord = statusCondition(row, live) !== "warn" && hint !== "season" && !todaySummer(live) && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;
@@ -116,7 +120,7 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
         // Measured snow is the default and gets no line. Only the exceptions say how the snow is read.
         !city.snowGating ? t(HUB_LOC.statusTipGating) : live.snowEstimated && t(HUB_LOC.statusTipEstimated),
         seasonWord && t(seasonWord),
-        seasonTip && t(seasonTip),
+        seasonTip,
         // The reading the season tip is about, right under it.
         live.topTempKnown && <LocText key="t" entry={HUB_FMT.statusTipTemp} args={{ TEMP: numArg(live.topTempC, Unit.Temperature, false, false) }} />,
         snowHere && live.snowDepthCm >= 0 && { label: t(HUB_LOC.mountainSnowDepth), value: inches

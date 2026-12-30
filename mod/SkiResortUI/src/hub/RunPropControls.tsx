@@ -23,7 +23,7 @@ import { Slider } from "./Slider";
 import { CLICK_SOUND } from "./sounds";
 import { GLYPH_FOLD_OPEN } from "./fit";
 import { NO_FOCUS, focused$, reshapeRun$ } from "./hubState";
-import { TrailStats, runTitle } from "./RunList";
+import { LitTrailTip, TrailStats, runTitle } from "./RunList";
 import styles from "./hub.module.scss";
 
 /** A spacing row: caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more
@@ -51,7 +51,7 @@ function spacingTip(t: Translate, what: "guns" | "lights", catTrack: boolean, pa
     ? catTrack ? [t(HUB_LOC.runPropsSpacingTipCatTrack), t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)]
       : [t(HUB_LOC.runPropsSpacingTip), t(HUB_LOC.runPropsGunsOff)]
     : catTrack ? [t(HUB_LOC.runPropsSpacingTipCatTrack), t(HUB_LOC.runPropsLightsCatTrack), t(HUB_LOC.runPropsLightsOff)]
-      : [t(HUB_LOC.runPropsSpacingTip), t(HUB_LOC.runPropsLightsEvening), t(HUB_LOC.runPropsLightsOff)];
+      : [t(HUB_LOC.runPropsSpacingTip), <LitTrailTip key="lit" />, t(HUB_LOC.runPropsLightsOff)];
   const fee = catTrack ? null : paid ? t(HUB_LOC.runPropsFeePaid) : t(HUB_LOC.runPropsFeeFirst);
   return <TipLines lines={[...lines, fee]} />;
 }

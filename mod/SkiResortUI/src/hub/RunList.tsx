@@ -16,7 +16,7 @@ import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, PATROL_RADIUS_M, TRAIL_SEASON_DONE, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm, trailHazardShown, trailStateShown } from "./hubRules";
+import { DANGER_WORDS, NIGHT_CLOSE_MIN, PATROL_RADIUS_M, TRAIL_SEASON_DONE, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm, trailHazardShown, trailStateShown } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
@@ -245,17 +245,23 @@ export function TrailStats({ row, live, liftName, gating, night, closedSeason = 
   );
 }
 
+/** When a lit trail closes, in the game's time format. */
+export function LitTrailTip(): JSX.Element {
+  return <LocText entry={HUB_FMT.runPropsLightsEvening} args={{ TIME: clockText(NIGHT_CLOSE_MIN, useTwelveHour()) ?? "–" }} />;
+}
+
 /* A trail feature's tooltip: what it does and what Off saves (the build dock shows it too, catTrack false). A cat track's own lines. */
-export function featureTip(t: Translate, what: "guns" | "lights", catTrack: boolean): string {
+export function featureTip(t: Translate, what: "guns" | "lights", catTrack: boolean): Array<string | JSX.Element> {
   const lines = what === "guns"
     ? catTrack ? [t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)] : [t(HUB_LOC.runPropsGunsOff)]
-    : catTrack ? [t(HUB_LOC.runPropsLightsCatTrack), t(HUB_LOC.runPropsLightsOff)] : [t(HUB_LOC.runPropsLightsEvening), t(HUB_LOC.runPropsLightsOff)];
-  return [...lines, t(HUB_LOC.trailPropsSpacing)].join(" ");
+    : catTrack ? [t(HUB_LOC.runPropsLightsCatTrack), t(HUB_LOC.runPropsLightsOff)] : [t(HUB_LOC.runPropsLightsOff)];
+  const text = [...lines, t(HUB_LOC.trailPropsSpacing)].join(" ");
+  return what === "lights" && !catTrack ? [<LitTrailTip key="lit" />, text] : [text];
 }
 
 /** One toggle of a trail row: `on` null = it does not apply here (the disabled look; the tooltip says why). `idle`: on, but it does
  *  nothing in this season (the on-but-idle look; the tooltip's last line says why). */
-interface RowToggle { key: "groomed" | "guns" | "lights"; on: boolean | null; idle: boolean; lines: string[]; onSet: (on: boolean) => void }
+interface RowToggle { key: "groomed" | "guns" | "lights"; on: boolean | null; idle: boolean; lines: Array<string | JSX.Element>; onSet: (on: boolean) => void }
 
 /** The three toggles of a row (pure on the row: hubRules-free so it reads RunRow directly). A trail: Groomed on a groomed or
  *  natural trail, Snowmaking and Night lights on a groomed trail or a cat track. A 1.0.x run area: Groomed (not a cat track); its snow gun and
@@ -289,9 +295,9 @@ export function rowToggles(row: RunRow, t: Translate, offSeason = false, gunWhy:
       lines: [name.groomed, groomable ? t(HUB_LOC.runPropsGroomedTip) : bowl ? t(HUB_LOC.trailBowlNote) : t(HUB_LOC.trailRowGroomedCatTrack),
         ...(groomedIdle ? [t(HUB_LOC.runGroomedSeason)] : [])],
       onSet: (on) => hubTriggers.setRunGroomed(row.entity, on) },
-    { key: "guns", on: gunsOn, idle: gunsIdle, lines: [name.guns, carries ? featureTip(t, "guns", catTrack) : needs, ...(gunsIdle ? [t(HUB_LOC.runGunsSeason)] : [])],
+    { key: "guns", on: gunsOn, idle: gunsIdle, lines: [name.guns, ...(carries ? featureTip(t, "guns", catTrack) : [needs]), ...(gunsIdle ? [t(HUB_LOC.runGunsSeason)] : [])],
       onSet: (on) => hubTriggers.setTrailGuns(row.entity, on) },
-    { key: "lights", on: lightsOn, idle: lightsIdle, lines: [name.lights, carries ? featureTip(t, "lights", catTrack) : needs, ...(lightsIdle ? [t(HUB_LOC.runLightsSeason)] : [])],
+    { key: "lights", on: lightsOn, idle: lightsIdle, lines: [name.lights, ...(carries ? featureTip(t, "lights", catTrack) : [needs]), ...(lightsIdle ? [t(HUB_LOC.runLightsSeason)] : [])],
       onSet: (on) => hubTriggers.setTrailLights(row.entity, on) },
   ];
 }

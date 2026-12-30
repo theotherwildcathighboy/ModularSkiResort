@@ -322,7 +322,7 @@ function gunsLines(draw: DrawRun, t: Translate): TipLine[] {
  *  two pages would not hold them all. */
 function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null, eu: boolean): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
-  const tip = (what: "guns" | "lights"): JSX.Element => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
+  const tip = (what: "guns" | "lights"): JSX.Element => <TipLines lines={[...featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
   const toggle = (key: "lights" | "signs", text: LocEntry, on: boolean, tipOf: ReactNode, disabled?: boolean) =>
     ({ key, label: t(text), on, tip: tipOf, disabled, onSelect: () => hubTriggers.setDrawRun(key, on ? 0 : 1) });
   // the signs of the trail list's toggles: two words would not fit beside Keep to
@@ -424,7 +424,7 @@ function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...headCells(draw, t, buildKey),
     { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
-      control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
+      control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)[0]} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
     signsCell(draw, t),
     // One cell for the two: a graded road has as many cells as the dock's two pages hold. A lit chip turns off again, and C# never has both on
     { key: "slope", label: "", room: true,
@@ -437,7 +437,7 @@ function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
         ]} />
       ) },
     snapCell(draw, t),
-    lightsCell(draw, t, featureTip(t, "lights", true)),
+    lightsCell(draw, t, featureTip(t, "lights", true)[0]),
     directCell(draw, t),
   ];
 }

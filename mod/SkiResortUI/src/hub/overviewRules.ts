@@ -385,13 +385,13 @@ export function stepProblem(problems: readonly ProblemRow[], sign: Entity, lifts
   return rows.find((p) => p.code === PROBLEM.LiftNoPower) ?? rows[0] ?? null;
 }
 
-/** What the first skier waits for when all is built, as far as the status line does not say it: the months to the season (n), or the snowmaking that
+/** What the first skier waits for when all is built, as far as the status line does not say it: the season (n = the month it opens in, 0..11), or the snowmaking that
  *  misses in an open season without snow. `month` 0..11. */
 export function skierWait(l: ResortLive | null, month: number, misses: "pump" | "guns" | null): { kind: "season" | "pump" | "guns"; n: number } | null {
   if (!l || !todaySummer(l)) return null;
   if (closedSeasonLine(l, false) === "snow") return misses ? { kind: misses, n: 0 } : null;
-  const open = seasonOpenMonth(l), n = open < 0 ? 0 : (open - month + 12) % 12;
-  return n > 0 ? { kind: "season", n } : null;
+  const open = seasonOpenMonth(l);
+  return open >= 0 && open !== month ? { kind: "season", n: open } : null;
 }
 
 // ---- the month and the season -------------------------------------------------------------------

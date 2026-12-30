@@ -19,7 +19,7 @@ import type { ResortLive, ResortRow } from "../bindings";
 import { buildingsOf, buildingsTileShown } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, tilesOffSeason, trailsBySnow, trailsOf, trailsOpenNow, unfinishedLifts } from "./hubRules";
+import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, seasonOpenMonth, tilesOffSeason, trailsBySnow, trailsOf, trailsOpenNow, unfinishedLifts } from "./hubRules";
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -106,6 +106,8 @@ function tileMark(v: HubView, l: ResortLive | null, unlinked: boolean): "≈" | 
 
 function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, month: number, t: Translate, noRiders: number,
   bt: BuildingsTile | null, off: boolean): JSX.Element {
+  const opens = off && !unlinked ? seasonOpenMonth(l) : -1;
+  const offSeason = opens >= 0 && <LocText key="os" entry={HUB_FMT.tileTipOffSeason} args={{ MONTH: monthName(opens, t) }} />;
   switch (v) {
     case "overview":
       return <TipLines lines={[l && l.attraction >= 0 && !l.attractionHeld && { label: t(HUB_LOC.tileAttraction), value: numArg(l.attraction, Unit.Integer) },
@@ -116,7 +118,7 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
     // The Not linked tiles show totals (the trails, row.liftRows). So their second line is UNLINKED_NOTE, not the
     // "fully open" / "counted of complete" meaning of a sign's tile.
     case "runs":
-      return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(off ? HUB_LOC.tileTipOffSeason : HUB_LOC.tileTipRuns),
+      return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : offSeason || t(HUB_LOC.tileTipRuns),
         !unlinked && l && trailsBySnow(l).partly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(trailsBySnow(l).partly, Unit.Integer) }} />,
         !unlinked && l && trailsBySnow(l).closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(trailsBySnow(l).closed, Unit.Integer) }} />,
         !unlinked && areaShut(row, l) && (runsTile(row, l)?.open ?? 0) > 0 &&
@@ -127,7 +129,7 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
       const lt = unlinked ? null : liftsTile(row, l);
       // the power line yields to "Closed now" (liftsPoweredTip is null while a lift is closed).
       const powered = unlinked ? null : liftsPoweredTip(row, l);
-      return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(off && lt && lt.open === 0 ? HUB_LOC.tileTipOffSeason : HUB_LOC.tileTipLifts),
+      return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : (lt && lt.open === 0 && offSeason) || t(HUB_LOC.tileTipLifts),
         n > 0 && <LocText key="u" entry={HUB_FMT.tileTipUnfinished} args={{ N: numArg(n, Unit.Integer) }} />,
         // C# counts every complete lift that carries nobody now (closed, no power, chairs stopped): "6 / 6" never stands beside
         // "Lift 6: no power"
@@ -138,8 +140,8 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
     }
     case "buildings":
       // the value already reads open / all; the rest is not one word (closed, deactivated, not counted), so the row words say it
-      return off && bt && !unlinked
-        ? <TipLines lines={[t(HUB_LOC.tileTipOffSeason), <LocText key="o" entry={HUB_FMT.tileTipOpen} args={{ N: numArg(bt.open, Unit.Integer) }} />]} />
+      return offSeason && bt
+        ? <TipLines lines={[offSeason, <LocText key="o" entry={HUB_FMT.tileTipOpen} args={{ N: numArg(bt.open, Unit.Integer) }} />]} />
         : <>{unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipBuildings)}</>;
     case "guests":
       // This month and the one before by name (city.month).

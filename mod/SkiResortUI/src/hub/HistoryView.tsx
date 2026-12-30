@@ -20,7 +20,7 @@ import { BarChart, HISTORY_COLOR, Legend, LineStrip, plotFor2Labels } from "./Hi
 import type { ChartBehind, ChartSeries, ChartSlot } from "./HistoryChart";
 import {
   HISTORY_RANGES, compareOf, effectiveRange, labelStep, lastKeyOf, linePoints, monthOfKey, netChange, niceMax, pctChange,
-  rangeEnabled, seasonIsOneYear, setSeasonFirstMonth0, sumAreas, windowOf, yearOfKey, yearOnYear,
+  rangeEnabled, seasonFirstKey, seasonIsOneYear, setSeasonFirstMonth0, sumAreas, windowOf, yearOfKey, yearOnYear,
 } from "./historyRules";
 import type { HistoryBucket, HistoryRange } from "./historyRules";
 import { historyRange$, historyScope$, historyToday$ } from "./hubState";
@@ -39,11 +39,10 @@ const RANGE_LABEL: Readonly<Record<HistoryRange, LocEntry>> = {
   bySeason: HUB_LOC.historyRangeBySeason,
 };
 
-const RANGE_TIP: Readonly<Record<HistoryRange, LocEntry>> = {
-  months12: HUB_LOC.historyTipRange12,
-  seasonVs: HUB_LOC.historyTipRangeSeasons,
-  bySeason: HUB_LOC.historyTipRangeBySeason,
-};
+function rangeTip(k: HistoryRange, t: Translate): JSX.Element | string {
+  return k === "seasonVs" ? <LocText key="s" entry={HUB_FMT.historyTipRangeSeasons} args={{ MONTH: monthName(monthOfKey(seasonFirstKey(0)), t) }} />
+    : t(k === "months12" ? HUB_LOC.historyTipRange12 : HUB_LOC.historyTipRangeBySeason);
+}
 
 /** Plot heights in rem: each chart, the attraction strip. Both charts are always drawn (there is no Guests /
 *  Finances / Both segment and no check box on the strip). The pager (fit.tsx) puts the money chart on a second page if needed.
@@ -179,7 +178,7 @@ export function HistoryView(): JSX.Element {
         options={HISTORY_RANGES}
         value={range}
         label={(k) => t(RANGE_LABEL[k])}
-        tip={(k) => rangeEnabled(area, k) ? t(RANGE_TIP[k]) : <TipLines lines={[t(RANGE_TIP[k]), t(HUB_LOC.historyTipRangeOff)]} />}
+        tip={(k) => rangeEnabled(area, k) ? rangeTip(k, t) : <TipLines lines={[rangeTip(k, t), t(HUB_LOC.historyTipRangeOff)]} />}
         enabled={(k) => rangeEnabled(area, k)}
         onSelect={(k) => historyRange$.update(k)}
       />
