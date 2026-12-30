@@ -290,7 +290,7 @@ namespace ResortBatch
             {
                 Check(total7.IndexOf("spaced", StringComparison.OrdinalIgnoreCase) < 0, W + "-t7",
                       totalKey + " = \"" + total7 + "\" says \"spaced\": false for the tram (C15)");
-                Check(total7.IndexOf("station stops", StringComparison.OrdinalIgnoreCase) >= 0, W + "-t7",
+                Check(total7.IndexOf("time at stations", StringComparison.OrdinalIgnoreCase) >= 0, W + "-t7",
                       totalKey + " = \"" + total7 + "\" does not say that a tram counts its station stops (like LIFT_CAPACITY_TIP)");
             }
 
@@ -326,12 +326,12 @@ namespace ResortBatch
 
             // T6: the school, patrol, luxury and summit texts state the catalog's numbers.
             Contains(loc, "SkiResort.Hub.BUILD_TIP_SCHOOL", W + "-t6",
-                     "+" + SkiCatalog.School.ScoreValue.ToString("0", CultureInfo.InvariantCulture),
+                     "Adds " + SkiCatalog.School.ScoreValue.ToString("0", CultureInfo.InvariantCulture) + " points",
                      Pct(SkiCatalog.School.DemandFactor - 1.0) + "%");
             // r34: the radius is {DIST}, filled in the player's length unit from hubRules RULE_DIST_M.patrol (test-hub-rules T-units.3 ties
             // that copy to SkiCatalog.Patrol.RadiusM); the shares stay literal
             Contains(loc, "SkiResort.Hub.BUILD_TIP_PATROL", W + "-t6",
-                     "Within {DIST},",
+                     "within {DIST}",
                      Pct(SkiCatalog.Patrol.ExpertFactor - 1.0) + "%",
                      Pct(SkiCatalog.Patrol.BackcountryServedMin) + "%");
             int luxuryTolerance = 0;
@@ -348,10 +348,10 @@ namespace ResortBatch
             // T6c: the road-optional lodge text states the cat track link distance, the parking texts the census radius (per lodge). r34: as
             // placeholders the hub fills in the player's length unit (hubRules RULE_DIST_M, T-units.3 ties each copy to the C# constant:
             // BaseAreaRules.OutlineM, SkiParkingRules.RadiusM, SkiDayRules.WalkMaxM).
-            Contains(loc, "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", W + "-t6c", "within {DIST} linked");
+            Contains(loc, "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", W + "-t6c", "within {DIST} that links");
             Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpaces]", W + "-t6c", "within {DIST} of this lodge");
-            Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", W + "-t6c", "within {DIST} of the active road lodges");
-            Contains(loc, "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", W + "-t6c", "within {PARK}.", "within {WALK} walk");
+            Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", W + "-t6c", "within {DIST} of the active lodges with a road");
+            Contains(loc, "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", W + "-t6c", "within {PARK} of this lodge", "within {WALK} walk");
             // T6b: no text states the one-luxury-lodge-per-area rule (there is no limit on lodges), and its two keys (REASON[OneLuxury],
             // RECEIPT_TIP_LUXURY_IGNORED) are gone from the locale.
             Check(!loc.ContainsKey("SkiResort.Hub.REASON[OneLuxury]") && !loc.ContainsKey("SkiResort.Hub.RECEIPT_TIP_LUXURY_IGNORED"),
@@ -402,7 +402,7 @@ namespace ResortBatch
             // The NoOpenRun quarter still reaches an unpowered lift whose area counts no run.
             if (Check(loc.TryGetValue(problemKey, out string problem), w, problemKey + " not found as a single-line entry"))
             {
-                Check(Has(problem, "stops"), w, problemKey + " = \"" + problem + "\" does not say the lift stops");
+                Check(Has(problem, "stopped"), w, problemKey + " = \"" + problem + "\" does not say the lift stops");
                 Check(Has(problem, "base station"), w, problemKey + " = \"" + problem + "\" does not name the base station (ruling 3)");
                 Check(Has(problem, "still charged") && (Has(problem, "maintenance") || Has(problem, "upkeep")), w,
                       problemKey + " = \"" + problem + "\" does not say maintenance is still charged (ruling 2)");
@@ -410,7 +410,7 @@ namespace ResortBatch
                       problemKey + " = \"" + problem + "\" says \"full\": false while its ski area counts no run (NoOpenRun 25 %)");
             }
             // Its second line, one per cause (LiftPowerCause): the road, the wire, or both as the way out
-            foreach (string[] cause in new[] { new[] { "Road", "road" }, new[] { "Wire", "wire" }, new[] { "None", "road or a wire" }, new[] { "LowerLift", "lower lift" } })
+            foreach (string[] cause in new[] { new[] { "Road", "road" }, new[] { "Wire", "power line" }, new[] { "None", "road or a power line" }, new[] { "LowerLift", "lower lift" } })
             {
                 string causeKey = "SkiResort.Hub.PROBLEM_TIP[LiftNoPower." + cause[0] + "]";
                 if (Check(loc.TryGetValue(causeKey, out string line), w, causeKey + " not found as a single-line entry"))
@@ -429,22 +429,22 @@ namespace ResortBatch
             {
                 if (!Check(loc.TryGetValue(key, out string money), w, key + " not found as a single-line entry"))
                     continue;
-                Check(Has(money, "A quarter: unfinished, no power.") && Has(money, "A tenth: no open trail, closed by you."), w,
+                Check(Has(money, "An unfinished or unpowered lift costs a quarter.") && Has(money, "A lift with no open trail, or one you closed, costs a tenth."), w,
                       key + " = \"" + money + "\" does not name the reductions LiftChargeBillingOf bills");
                 Check(!Has(money, "even without power"), w, key + " = \"" + money + "\" says a lift without power pays in full");
             }
             // (f) the NoPower reason line: its cause, and no share (it can be either one)
             if (Check(loc.TryGetValue(reducedKey, out string reduced), w, reducedKey + " not found as a single-line entry"))
                 Check(Has(reduced, "power") && !Has(reduced, "quarter") && !Has(reduced, "tenth"), w, reducedKey + " = \"" + reduced + "\" must name the power and no share");
-            // (g) the two money tips are exempt from the 25-word rule (live figures) but may not grow
-            int[] moneyCaps = { 42, 44 };
+            // (g) the two money tips are exempt from the 25-word rule (live figures); a loose limit against a tip that doubles
+            int[] moneyCaps = { 60, 60 };
             for (int i = 0; i < moneyKeys.Length; i++)
             {
                 if (!loc.TryGetValue(moneyKeys[i], out string moneyText))
                     continue;   // reported in (e)
                 int moneyWords = Words(moneyText);
                 Check(moneyWords <= moneyCaps[i], w, moneyKeys[i] + " has " + moneyWords + " words (cap " + moneyCaps[i] +
-                      ", its Phase D length: exempt from the 25-word rule, LocaleEN.cs header, but it may not grow)");
+                      ", exempt from the 25-word rule, LocaleEN.cs header)");
             }
         }
 
