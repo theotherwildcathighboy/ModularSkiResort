@@ -23,6 +23,9 @@ namespace SkiResortMod.Systems
         /// <summary>SkiSetting.BusCount as it counts: the first bus belongs to the stop.</summary>
         public static int Owned(int saved) => Math.Max(1, Math.Min(MaxBuses, saved));
 
+        /// <summary>The most buses a stop can own: as many as find a place at its curb, and those it has.</summary>
+        public static int MostOwned(int places, int owned) => Math.Max(Owned(places), Owned(owned));
+
         /// <summary>One bus on the road.</summary>
         public struct Bus
         {

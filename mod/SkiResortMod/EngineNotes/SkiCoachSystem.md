@@ -12,7 +12,9 @@ Four files: `SkiCoachSystem.cs` (the stops, the job, accidents, jams, roads, spa
 ## More than one coach
 
 - **The number** is a `SkiSetting` row of the stop (`SkiSetting.BusCount`, 1 to 4). No row = 1: each save from before. The first one belongs to the stop
-  and is never sold. `ChangeBuses` books 45,000 for one more, and half of it back.
+  and is never sold. `ChangeBuses` books 45,000 for one more, and half of it back. That is
+  the city's money only, with no line in the ledger, like the purchase of a groomer (`SkiOperationsSystem.ChangeUnits`).
+- The stop never owns more than its curb has places (`MostOwned`). The hub shows that number as the maximum, and says why when it is below 4.
 - A bought coach comes when one is needed (`SkiBusFleetRules.Due`), at the hill. A sold one goes when it stands empty at an end (`Leaves`).
 - **The morning** (`IsMorningTurn`). Before the first run each coach with a free place at the stop starts for it, also with nobody waiting. The coaches start 0.25 h apart. The
   last one starts 1 h before a single coach would, because an accident costs half an hour and more. None starts before 00:15. Later in the day a further

@@ -2294,6 +2294,7 @@ export const HUB_FMT = {
   busToday: ["SkiResort.Hub.BUS_STOP_FMT[Today]", "Leaves at {TIME}"],
   busTomorrow: ["SkiResort.Hub.BUS_STOP_FMT[Tomorrow]", "Leaves tomorrow at {TIME}"],
   busSeatsTip: ["SkiResort.Hub.BUS_STOP_FMT[SeatsTip]", "A ski bus seats {SEATS}."],
+  busRoomTip: ["SkiResort.Hub.BUS_STOP_FMT[RoomTip]", "The stop can have {N} at most, because its curb has no room for another bus."],
   busCostTip: ["SkiResort.Hub.BUS_STOP_FMT[CostTip]", "A ski bus costs {COST}. The cost depends on the distance to the hill lodge."],
   busUpkeepTip: ["SkiResort.Hub.BUS_STOP_FMT[UpkeepTip]", "{STOP} for the stop and {BUSES} for its buses."],
   busWhyClosedUntil: ["SkiResort.Hub.BUS_WHY[ClosedUntil]", "No bus: the ski area is closed until {MONTH}."],

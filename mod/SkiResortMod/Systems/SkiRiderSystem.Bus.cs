@@ -63,6 +63,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, double> m_BusWaited = new Dictionary<Entity, double>();   // coach -> the longest wait of its people, hours
         private readonly Dictionary<Entity, uint> m_BusOver = new Dictionary<Entity, uint>();         // stop -> no run up since
         private readonly List<Rider> m_BusScratch = new List<Rider>();
+        private readonly List<Entity> m_BusHostsUp = new List<Entity>();   // this frame's (IsUp)
         private int m_BusGuestsRevision = -1;
         private SkiCoachSystem m_Coaches;
 
@@ -72,7 +73,7 @@ namespace SkiResortMod.Systems
         /// <summary>Custody is off after an error: nobody is taken in at a stop.</summary>
         internal bool CustodyOff => m_Disabled;
 
-        /// <summary>The SkiDaySystem.BusGuestsRevision that CountBus knows.</summary>
+        /// <summary>The SkiDaySystem.BusGuestsRevision that CountBuses knows.</summary>
         internal int BusGuestsRead => m_BusGuestsRevision;
 
         /// <summary>The table a rider is in.</summary>
@@ -93,20 +94,21 @@ namespace SkiResortMod.Systems
             m_BusGuestsRevision = -1;
         }
 
-        internal BusCount CountBus(Entity stop)
+        /// <summary>The people of every stop, by stop. A stop without any is not in it.</summary>
+        internal void CountBuses(Dictionary<Entity, BusCount> into)
         {
-            var count = new BusCount();
+            into.Clear();
             uint now = m_Simulation.frameIndex;
             foreach (Rider r in m_BusRiders.Values)
             {
-                if (r.Host != stop)
-                    continue;
+                into.TryGetValue(r.Host, out BusCount count);
                 if (!r.Home)
                 {
                     if (r.Riding)
                         count.Aboard++;
                     else
                         count.Waiting++;
+                    into[r.Host] = count;
                     continue;
                 }
                 bool atHill = !r.Riding;
@@ -120,12 +122,20 @@ namespace SkiResortMod.Systems
                     count.HomeRiding++;
                 if (atHill)
                     count.Longest = math.max(count.Longest, (now - r.ReadyAt) / SkiDayRules.FramesPerHour);
+                into[r.Host] = count;
             }
-            for (int i = 0; i < m_BusWalkers.Count; i++)
-                count.Coming += m_BusWalkers[i].Stop == stop ? 1 : 0;
+            foreach (BusWalker w in m_BusWalkers)
+            {
+                into.TryGetValue(w.Stop, out BusCount count);
+                count.Coming++;
+                into[w.Stop] = count;
+            }
             foreach (BusWalker w in m_BusUp.Values)
-                count.Skiing += w.Stop == stop ? 1 : 0;
-            return count;
+            {
+                into.TryGetValue(w.Stop, out BusCount count);
+                count.Skiing++;
+                into[w.Stop] = count;
+            }
         }
 
         /// <summary>The people in each coach, by their direction: x up to the hill, y home.</summary>
@@ -167,8 +177,9 @@ namespace SkiResortMod.Systems
             if (m_BusRiders.Count == 0)
                 return;
             m_BusScratch.Clear();
+            m_BusHostsUp.Clear();
             foreach (Rider r in m_BusRiders.Values)
-                if (!Live(r.Host) && !SeeksStop(r) || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a) || !Live(a.Host))
+                if (!IsUp(r.Host) && !SeeksStop(r) || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a) || !IsUp(a.Host))
                     m_BusScratch.Add(r);
             int back = 0, home = 0;
             foreach (Rider r in m_BusScratch)
@@ -195,6 +206,18 @@ namespace SkiResortMod.Systems
             }
             if (back + home > 0)
                 Mod.Log.Info($"SkiBus [people] a coach, a stop or a lodge is gone: {back} wait at their stop or lodge again, {home} walk home, at frame {m_Simulation.frameIndex}");
+        }
+
+        /// <summary>Live, asked once per building or coach and frame: a hundred people share two or three.</summary>
+        private bool IsUp(Entity host)
+        {
+            for (int i = 0; i < m_BusHostsUp.Count; i++)
+                if (m_BusHostsUp[i] == host)
+                    return true;
+            if (!Live(host))
+                return false;
+            m_BusHostsUp.Add(host);
+            return true;
         }
 
         /// <summary>From the coach (or from an anchor that is gone) to a place at this building. False: no anchor to put him on.</summary>

@@ -45,7 +45,7 @@ namespace SkiResortMod.Systems
             m_Stops.TryGetValue(stop, out Stop its);
             card.Known = true;
             card.Buses = OwnedBy(EntityManager, stop);
-            card.MaxBuses = SkiBusFleetRules.MaxBuses;
+            card.MaxBuses = MostBuses(stop, card.Buses);
             card.Seats = m_Seats > 0 ? m_Seats : -1;
             card.BuyPrice = OperationsPrices.BusBuy;
             card.SellPrice = OperationsPrices.BusSell;
@@ -87,13 +87,15 @@ namespace SkiResortMod.Systems
             return its != null && its.TooFar ? BusWhyNot.TooLong : BusWhyNot.None;
         }
 
+        private int MostBuses(Entity stop, int owned) => SkiBusFleetRules.MostOwned(PlacesOf(stop, m_SimulationSystem.frameIndex)?.Count ?? 1, owned);
+
         /// <inheritdoc/>
         public bool ChangeBuses(Entity stop, bool buy, string source)
         {
             if (!IsStop(stop))
                 return false;
             int owned = OwnedBy(EntityManager, stop), count = owned + (buy ? 1 : -1);
-            bool fits = count == SkiBusFleetRules.Owned(count);
+            bool fits = count >= 1 && count <= MostBuses(stop, owned);
             Entity city = m_City.City;
             if (!fits || city == Entity.Null || !EntityManager.TryGetComponent(city, out PlayerMoney money) || buy && money.money < OperationsPrices.BusBuy)
             {

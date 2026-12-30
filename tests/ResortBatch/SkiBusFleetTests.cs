@@ -149,6 +149,7 @@ namespace ResortBatch
         {
             const string w = "bus fleet";
             s_Check(Fleet.Owned(0) == 1 && Fleet.Owned(-7) == 1 && Fleet.Owned(1) == 1 && Fleet.Owned(4) == 4 && Fleet.Owned(99) == 4, w, "1 to 4 buses, whatever the save says");
+            s_Check(Fleet.MostOwned(2, 1) == 2 && Fleet.MostOwned(0, 1) == 1 && Fleet.MostOwned(1, 3) == 3 && Fleet.MostOwned(4, 1) == 4, w, "no more buses than places at the curb, and never fewer than it has");
             var full = new List<Fleet.Bus> { At(Plan.At.Hill, 0, 12, true), At(Plan.At.Down, 0, 40), At(Plan.At.Up) };
             s_Check(Fleet.Leaves(full, 1, 0, 0) == -1, w, "a sold bus with people in it, or on the road, stays");
             var ends = new List<Fleet.Bus> { At(Plan.At.Stop, 0, 0, true), At(Plan.At.Stop), At(Plan.At.Hill, 0, 0, true), At(Plan.At.Hill) };

@@ -367,10 +367,12 @@ namespace SkiResortMod.Systems
             m_BusLastHour = hour;
             if (!due)
                 return;
+            var counts = new Dictionary<Entity, BusCount>();
+            CountBuses(counts);
             foreach (KeyValuePair<Entity, BusDay> said in m_BusDays)
             {
                 BusDay d = said.Value;
-                BusCount now = CountBus(said.Key);
+                counts.TryGetValue(said.Key, out BusCount now);
                 Mod.Log.Info(Invariant($"SkiBus [day] stop {SkiLog.Ent(said.Key)}{(m_BusDaysSinceLoad ? " since the load" : "")}: {d.Up} guests got off at the hill, {d.TooLate} came too late to ski and rode back, ") +
                              Invariant($"{d.Skied} were there for {SkiDayRules.MinStayHours:F0} hours or more, {d.Waited} waited for the coach home{Reasons(d.Errands)}, {d.ByCoach} got off at their stop. ") +
                              Invariant($"Without the coach: {d.OwnWay} left the lodge another way{Reasons(d.Ways)}, {d.Missed} got no coach, {d.Lost} lost their coach, stop or lodge. ") +

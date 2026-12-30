@@ -81,7 +81,7 @@ SkiCoachSystem.cs SearchRoad 2 | a stop that needs a coach, or a coach without a
 SkiCoachSystem.cs ReadSearch 1 | the probe's answer: one read per tick while a search runs
 SkiCoachSystem.cs TendRoad 1 | a coach without a road: the path that its search found
 SkiCoachSystem.cs DropProbe 1 | after a probe's answer or before a load: one destroy
-SkiCoachSystem.cs Place 2 | a coach spawn or a new hill end: the place of one lodge or road edge
+SkiCoachSystem.cs Place 1 | a coach spawn or a new hill end: the place of one lodge or road edge
 SkiCoachSystem.cs Spawn 1 | a coach spawn: one vehicle (vanilla's own spawn path)
 SkiCoachSystem.cs NearestRoadEdge 3 | a coach spawn or route change: the road edges near one lodge
 SkiCoachSystem.cs CollectRoads 1 | a coach spawn, a route change or a coach on a lane that leads nowhere: the net search tree

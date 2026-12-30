@@ -52,6 +52,9 @@ export function BusWhyLine({ s }: { s: BusStopRow | undefined }): JSX.Element | 
   return <div className={styles.opsNote}><BusWhy why={s.why} month={s.openMonth} /></div>;
 }
 
+/** SkiBusFleetRules.MaxBuses. A stop with a lower maximum has a short curb. */
+const MOST_BUSES = 4;
+
 /** The facts of a Ski Bus Stop, while its row's fold is open. */
 export function BusStopFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Element {
   const [armed, setArmed] = useState(false);
@@ -67,6 +70,7 @@ export function BusStopFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Elem
           tip={<TipLines lines={[
             s.seats >= 0 && <LocText key="seats" entry={HUB_FMT.busSeatsTip} args={{ SEATS: n(s.seats) }} />,
             s.oneBusMonthly >= 0 && <LocText key="cost" entry={HUB_FMT.busCostTip} args={{ COST: monthly(s.oneBusMonthly) }} />,
+            s.maxBuses < MOST_BUSES && <LocText key="room" entry={HUB_FMT.busRoomTip} args={{ N: n(s.maxBuses) }} />,
             t(HUB_LOC.busNightTip),
           ]} />} />
       )}

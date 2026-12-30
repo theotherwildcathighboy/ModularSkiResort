@@ -17,6 +17,8 @@ namespace SkiResortMod.Systems
         private const int NoPlaceYet = -2;
 
         private readonly Dictionary<Entity, int2> m_Loads = new Dictionary<Entity, int2>(4);   // the people aboard: x up, y home. As of this tick's start
+        private readonly Dictionary<Entity, SkiRiderSystem.BusCount> m_People = new Dictionary<Entity, SkiRiderSystem.BusCount>(4);   // by stop, this tick's
+        private bool m_PeopleRead;
         // the stop that ReadFleet looked at last
         private readonly List<Coach> m_FleetOf = new List<Coach>(SkiBusFleetRules.MaxBuses);
         private readonly List<SkiBusFleetRules.Bus> m_Fleet = new List<SkiBusFleetRules.Bus>(SkiBusFleetRules.MaxBuses);
@@ -85,9 +87,13 @@ namespace SkiResortMod.Systems
             return i;
         }
 
+        /// <summary>The people of this stop. One count of all riders per tick, and one more after a bus has left an end (Drive).</summary>
         private void PeopleOf(Stop stop, out SkiBusRideRules.People up, out SkiBusRideRules.Home home)
         {
-            SkiRiderSystem.BusCount count = m_Riders.CountBus(stop.Entity);
+            if (!m_PeopleRead)
+                m_Riders.CountBuses(m_People);
+            m_PeopleRead = true;
+            m_People.TryGetValue(stop.Entity, out SkiRiderSystem.BusCount count);
             up = new SkiBusRideRules.People
             {
                 Waiting = count.Waiting, Coming = count.Coming, Aboard = count.Aboard, Seats = m_Seats, Asking = m_SkiDays.BusAsking(stop.Entity), Fetch = count.HomeWaiting,
@@ -189,6 +195,7 @@ namespace SkiResortMod.Systems
             coach.Target = to;
             coach.Place = FreePlace(to, coach, frame);
             coach.AtEnd = coach.New = false;
+            m_PeopleRead = false;
             coach.Since = frame;
             coach.LoadsSince = 0;
             coach.LeftHour = hour;

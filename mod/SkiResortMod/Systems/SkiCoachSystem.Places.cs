@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
             public Entity Building, Edge;
             public Entity Lane, SearchLane;   // the lane at the curb, and the one a road search knows it by. Null: the game's own place only
             public float3 Front;
-            public uint Frame;
+            public uint Frame, Seen;   // measured, looked at
             public int Count;
             public readonly float3[] At = new float3[SkiBusFleetRules.MaxBuses];
             public readonly quaternion[] Along = new quaternion[SkiBusFleetRules.MaxBuses];
@@ -113,14 +113,17 @@ namespace SkiResortMod.Systems
         /// <summary>The places at this building as they are now. Null: a road end, where a bus only turns around.</summary>
         private EndPlaces PlacesOf(Entity building, uint frame)
         {
+            if (m_Places.TryGetValue(building, out EndPlaces places) && places.Seen == frame)
+                return places;
             // a building's own parts: no simulation job writes them, so the read-only lookups wait for none
             m_BuildingRO.Update(this);
             m_TransformRO.Update(this);
             if (!Alive(building) || !m_TransformRO.TryGetComponent(building, out Transform at))
                 return null;
             Entity edge = m_BuildingRO.TryGetComponent(building, out Building its) && Alive(its.m_RoadEdge) ? its.m_RoadEdge : Entity.Null;
-            if (!m_Places.TryGetValue(building, out EndPlaces places))
+            if (places == null)
                 m_Places[building] = places = new EndPlaces { Building = building };
+            places.Seen = frame;
             float3 front = EntityManager.TryGetComponent(building, out PrefabRef prefab) && EntityManager.TryGetComponent(prefab.m_Prefab, out BuildingData data)
                 ? BuildingUtils.CalculateFrontPosition(at, data.m_LotSize.y) : at.m_Position;
             if (places.Count > 0 && places.Edge == edge && places.Front.Equals(front) && frame - places.Frame < PlacesRefreshFrames &&

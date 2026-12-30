@@ -422,6 +422,7 @@ namespace SkiResortMod.Systems
             uint frame = m_SimulationSystem.frameIndex;
             if (m_FirstFrame == 0)
                 m_FirstFrame = math.max(1u, frame);
+            m_PeopleRead = false;
             // Last tick's job: its wait on that tick's navigation ended long ago, so this does not wait.
             bool haveRows = m_JobInFlight;
             if (m_JobInFlight)
@@ -702,9 +703,10 @@ namespace SkiResortMod.Systems
                 CarCurrentLane lane = Lanes[vehicle];
                 PathOwner path = Paths[vehicle];
                 Places.TryGetValue(vehicle, out PlaceOrder place);
-                if (target.m_Target == Entity.Null && !ordered)
+                if (!ordered && !PrefabRefs.HasComponent(target.m_Target))
                 {
-                    // Saved in the moment of a road search, with the marker as its target. The main thread sends it on from the stop
+                    // Saved in the moment of a road search, with the marker as its target, or the marker went with its building. The AI removes a dummy
+                    // without a target. The main thread sends it on from the stop
                     VehicleUtils.SetTarget(ref path, ref target, stop);
                     Paths[vehicle] = path;
                     Targets[vehicle] = target;
@@ -1455,7 +1457,8 @@ namespace SkiResortMod.Systems
         /// <summary>Where a coach starts at its hill end: the lodge, or the middle of the road edge.</summary>
         private Transform Place(Entity end)
         {
-            if (EntityManager.TryGetComponent(end, out Transform at))
+            m_TransformRO.Update(this);   // of a building: no simulation job writes it. The EntityManager would wait for those that move the vehicles
+            if (m_TransformRO.TryGetComponent(end, out Transform at))
                 return at;
             return EntityManager.TryGetComponent(end, out Curve curve) ? VehicleUtils.CalculateTransform(curve, 0.5f) : new Transform(default, quaternion.identity);
         }

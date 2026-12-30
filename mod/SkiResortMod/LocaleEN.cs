@@ -3007,6 +3007,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUS_STOP_FMT[Today]", "Leaves at {TIME}" },
                 { "SkiResort.Hub.BUS_STOP_FMT[Tomorrow]", "Leaves tomorrow at {TIME}" },
                 { "SkiResort.Hub.BUS_STOP_FMT[SeatsTip]", "A ski bus seats {SEATS}." },
+                { "SkiResort.Hub.BUS_STOP_FMT[RoomTip]", "The stop can have {N} at most, because its curb has no room for another bus." },
                 { "SkiResort.Hub.BUS_STOP_FMT[CostTip]", "A ski bus costs {COST}. The cost depends on the distance to the hill lodge." },
                 { "SkiResort.Hub.BUS_STOP_FMT[UpkeepTip]", "{STOP} for the stop and {BUSES} for its buses." },
                 { "SkiResort.Hub.BUS_WHY[ClosedUntil]", "No bus: the ski area is closed until {MONTH}." },
