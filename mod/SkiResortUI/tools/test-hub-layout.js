@@ -1295,6 +1295,15 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 1440]]) {
     [`r359-6-one-area-${tag}`, h, { scenario: "Ash Flat, one ski area in April, season report", view: 7, chevron: 1, fs }]);
 }
 
+// The Ski Bus Stop: the bill of its bus in the running costs with the tooltip, its problem row, its tile. `--list=r421`.
+const R421 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  R421.push([`r421-1-costs-${tag}`, h, { scenario: ASH, view: 5, foldText: "^Running costs", fs }], [`r421-1b-costs-tip-${tag}`, h, { scenario: ASH, view: 5, foldText: "^Running costs", fs, hover: "Ski bus" }],
+    [`r421-2-no-road-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), a bus stop without a road", view: 0, problems: 1, fs, hover: "Ski Bus Stop: no road" }],
+    [`r421-3-tile-${tag}`, h, { scenario: ASH, view: 3, tab: "services", fs, hover: "Bus stop" }]);
+}
+
 // The season goals: the line of the Overview, its bars, and the result on the season card. The stars in the title bar and the area list. `--list=r391`.
 const R391 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
@@ -2260,6 +2269,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
     if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }
+    if (shotsArg && process.argv.includes("--list=r421")) { await shots(b, base, path.resolve(shotsArg), R421); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }
     if (shotsArg && process.argv.includes("--list=r330")) { await shots(b, base, path.resolve(shotsArg), R330); return 0; }
     if (shotsArg && process.argv.includes("--list=r277")) { await shots(b, base, path.resolve(shotsArg), R277); return 0; }
