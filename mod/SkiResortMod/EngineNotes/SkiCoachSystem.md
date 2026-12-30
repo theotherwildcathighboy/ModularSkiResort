@@ -248,12 +248,15 @@ In the second game test, three coaches went this way, each about 1.3 h after its
 on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 
 - **What the home's buses see.** `People.OnWay` is the number of people at the other stops for whom no bus on the way up has a seat. With them the bus is
-  full earlier, another bus is due earlier, and the next run has fewer seats. Without other stops it is 0, and each answer is the one from before
-  (`bus answers`: a hash over 200,000 states, made on the build before the routes).
+  full earlier, another bus is due earlier, and the next run has fewer seats. Without other stops it is 0.
+  Then each answer is the one from before (`bus answers`: a hash over 200,000 states, made on the build before the routes).
 - **Seats.** One pool, so nobody is told to come without a seat. The bus comes later to a stop near the hill, so people there are asked last. In the first
   simulation four stops shared one bus, and 35, 22, 17 and 4 people got a seat. So each stop keeps an equal part of the seats while people
   ask there (`SeatsAt`). Now they are 21, 19, 20 and 18.
 - **The wait at the home** is 0.5 h on a route with more stops (`Day.Hold`), not 1.5 h. With 1.5 h up to 6 percent of the people waited over 2 hours further on.
+- **A bus that is on its way** still has seats for the stops ahead of it (`Passing`). People there who can walk to their stop in time take it, others get the
+  next run from the home. This brought up to 21 percent more people than the next run alone (four stops, three buses: 207 a day, not 171).
+  Longer waits at the home for later buses did not help. A bus drives past a stop where nobody waits or comes (`NextUp`, `NextDown`).
 - **What people are told** (`OfferAt`): the bus is at a stop on the way when the home's part of the ride is over. The share of the way (`Share`) splits all learned
   times, so one ride teaches the times of all its stops.
 - **The numbers that are guesses:** `CallHours` 0.2 h for a call. Measure it in the game.

@@ -161,6 +161,7 @@ namespace SkiResortMod.Systems
         public struct OnRoad
         {
             public int Next, Free;
+            public double ToNext;   // hours, 0 when it stands there
         }
 
         /// <summary>The people at the other stops, by call (0 = the home, not read), for whom no bus on the way up has a seat.</summary>
@@ -223,6 +224,24 @@ namespace SkiResortMod.Systems
             return kept == 0 ? free : Math.Max(0, free - kept);
         }
 
+        /// <summary>The bus on the way up that a stop's people can still catch: the last one that has not been there and has a seat left, when everybody who
+        /// waits or comes at the other stops has one. <paramref name="seats"/>: those seats. -1: none.</summary>
+        public static int Passing(IReadOnlyList<People> byCall, IReadOnlyList<OnRoad> up, int call, out int seats)
+        {
+            int best = -1;
+            seats = 0;
+            for (int k = 0; k < up.Count && call > 0; k++)
+                if (up[k].Next <= call && up[k].Free > 0)
+                {
+                    seats += up[k].Free;
+                    if (best < 0 || up[k].Next < up[best].Next || up[k].Next == up[best].Next && up[k].ToNext > up[best].ToNext)
+                        best = k;
+                }
+            for (int i = 1; i < byCall.Count; i++)
+                seats -= byCall[i].Waiting + byCall[i].Coming;
+            return seats > 0 ? best : -1;
+        }
+
         // ---------------------------------------------------------------- the calls
 
         /// <summary>The next call on the way up after <paramref name="call"/>: a stop where somebody waits or comes, while a seat is free. The number of calls
@@ -261,6 +280,17 @@ namespace SkiResortMod.Systems
         /// <summary>The hours until a bus on the way home is at the home. <paramref name="toCall"/>: to its next call, which has <paramref name="share"/> of the
         /// way to the hill. <paramref name="down"/>: the whole ride.</summary>
         public static double RestHome(double toCall, double share, double down) => toCall + (1.0 - share) * down;
+
+        /// <summary>A bus on the way up as a stop ahead of it has it (Passing). <paramref name="toCall"/>: the hours until it is there.</summary>
+        public static Offer OfferOf(in Offer home, double hour, double share, double toCall, int seats)
+        {
+            Offer offer = OfferAt(home, hour, share);
+            offer.Ready = offer.Latest = hour + toCall;
+            offer.Seats = seats;
+            offer.MoreSeats = 0;
+            offer.Runs = offer.Sure = true;
+            return offer;
+        }
 
         /// <summary>The run <paramref name="home"/> of the home as a stop on the way has it. The bus waits at the home for people there, so it can come later
         /// than Ready, and never before it. At the stop it waits for CallStand only: who would come later is told the next run.</summary>

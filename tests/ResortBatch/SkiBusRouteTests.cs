@@ -245,6 +245,11 @@ namespace ResortBatch
             s_Check(way.Runs && way.Sure && way.Seats == 30 && Math.Abs(way.Ready - home.Ready - 0.4 * home.Up) < 1e-9 && Math.Abs(way.Ready + way.Up - home.Ready - home.Up) < 1e-9 && way.Home < home.Home, w,
                     "a stop on the way: the bus comes later, it is at the hill at the same time, and the way home is shorter");
             s_Check(Math.Abs(late.Ready - home.Ready - 0.5 - 0.4 * home.Up) < 1e-9, w, "the bus still waits at the home: it comes that much later");
+            var road = new[] { new Routes.OnRoad { Next = 1, Free = 40, ToNext = 0.3 }, new Routes.OnRoad { Next = 3, Free = 30, ToNext = 0.1 }, B(2, 0) };
+            s_Check(Routes.Passing(stops, road, 1, out int one) == 0 && one == 5 && Routes.Passing(stops, road, 3, out int three) == 0 && three == 35 && Routes.Passing(stops, road, 0, out _) == -1 &&
+                    Routes.Passing(stops, new[] { road[1] }, 2, out _) == -1 && Routes.Passing(stops, new[] { road[1] }, 3, out _) == -1, w, "the seats of a bus that is still to come, less all who wait for one");
+            Plan.Offer pass = Routes.OfferOf(home, 12.0, 0.6, 0.4, 5);
+            s_Check(pass.Runs && pass.Sure && pass.Ready == 12.4 && pass.Latest == 12.4 && pass.Seats == 5 && pass.MoreSeats == 0 && Math.Abs(pass.Up - 0.6 * home.Up) < 1e-9, w, "a passing bus is there at its hour and does not wait");
         }
 
         private sealed class Man
@@ -339,7 +344,7 @@ namespace ResortBatch
                 up.Clear();
                 foreach (Car c in cars)
                     if (!c.AtEnd && !c.Down)
-                        up.Add(new Routes.OnRoad { Next = c.Stands ? c.Call : c.To, Free = seats - c.Up });
+                        up.Add(new Routes.OnRoad { Next = c.Stands ? c.Call : c.To, Free = seats - c.Up, ToNext = c.Stands ? 0.0 : Math.Max(0.0, c.Arrives - now) });
             }
 
             int Fill(double now, Plan.At end, ref int was)
@@ -554,7 +559,13 @@ namespace ResortBatch
                     if (m.State == 0 && now >= m.Wakes && minute % 15 == 0)
                     {
                         its.Seats = Math.Max(0, Routes.SeatsAt(offer.Seats, people, m.Stop));
-                        BusAnswer a = Plan.Judge(its, hour, m.Walk, m.Bed, close);
+                        BusAnswer a = BusAnswer.NoSeat;
+                        int passing = Routes.Passing(people, up, m.Stop, out int left1);
+                        if (passing >= 0)
+                            a = Plan.Judge(Routes.OfferOf(offer, hour, Share(m.Stop), up[passing].ToNext + (Share(up[passing].Next) - Share(m.Stop)) * times.Up(hour), left1), hour, m.Walk, m.Bed, close);
+                        bool catches = a == BusAnswer.Planned;
+                        if (!catches)
+                            a = Plan.Judge(its, hour, m.Walk, m.Bed, close);
                         if (a == BusAnswer.Early)
                             asks.Add(m);
                         else
@@ -563,7 +574,7 @@ namespace ResortBatch
                             continue;
                         m.State = 1;
                         m.At = now + m.Walk;
-                        offer.Seats--;
+                        offer.Seats -= catches ? 0 : 1;
                         people[m.Stop].Coming++;
                     }
                     else if (m.State == 2 && !its.Runs && now - m.At > 0.2 && !cars.Exists(c => c.Down || c.Call < m.Stop || c.Call == 0))
