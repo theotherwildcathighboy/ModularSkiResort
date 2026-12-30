@@ -69,6 +69,9 @@ namespace BindingBatch
             // the next bus
             SkiBusCard b = Bus();
             check(Of(b, 9.25).NextDay == BusDay.Now && Of(b, 9.5).NextDay == BusDay.Now && Of(b, 9.2).NextDay == BusDay.Today, W, "its time has come: it loads, or it is late");
+            b.PowderRun = true;
+            check(Of(b, 9.2).NextDay == BusDay.Powder && Of(b, 9.25).NextDay == BusDay.Now, W, "the early bus of a powder day");
+            b = Bus();
             b.NextUpHour = 32.5;
             check(Of(b, 20.0).NextDay == BusDay.Tomorrow && Of(b, 20.0).NextMin == 510, W, "tomorrow at 08:30");
             b.LastHomeHour = 24.25;

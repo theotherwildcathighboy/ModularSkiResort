@@ -69,6 +69,7 @@ learned rides of the stop:
 | --- | --- |
 | A stop without a coach: made at the hill, drives empty to the stop | `Day.Start` = the first leave less half an hour less the ride down |
 | Leaves the stop with the first ride up | From `Day.FirstLeave` on = half an hour before the lifts open, less the ride up, never before 05:15 |
+| Leaves early on a powder day | The first of two or more buses, from `Day.EarlyLeave` on: 1.5 hours before the lifts open, less the ride up, never before 05:15 (`SkiBusFleetRules.IsEarly`). It waits for people until `Day.FirstLeave` at most. An empty bus waits for the usual hour |
 | Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |

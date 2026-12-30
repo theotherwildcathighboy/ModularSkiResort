@@ -129,6 +129,7 @@ namespace SkiResortMod.Systems
             public int Idle;         // ticks without working
             public bool AreaOpen;
             public bool RanUp;       // today's first run has left the stop
+            public bool Powder;      // this morning is a powder day's: kept until midnight, so the first bus does not change its hour again
             public Entity Sign;
             public double Closes;    // the lifts of its area
             public bool TooFar;      // its area is open, but a first ride would come too late
@@ -502,7 +503,7 @@ namespace SkiResortMod.Systems
                 return 0;
             int working = 0;
             Daylight today = m_Daylight.Today;
-            double dayClose = m_Daylight.DayClose, opens = dayClose > 0.0 ? DaylightRules.DayOpenHour(today) : SkiDayRules.LiftsOpenHour;
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose, opens = dayClose > 0.0 ? DaylightRules.DayOpenHour(today) : SkiDayRules.LiftsOpenHour;
             for (int i = 0; i < m_Views.Count; i++)
             {
                 SkiDaySystem.DepotView view = m_Views[i];
@@ -525,7 +526,8 @@ namespace SkiResortMod.Systems
                 stop.AreaOpen = view.AreaOpen;
                 stop.Sign = view.Sign;
                 stop.Closes = SkiDayRules.CloseHourOf(view.NightRunOpen, dayClose);
-                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach);
+                stop.Powder |= view.Powder && !stop.RanUp && hour >= SkiBusPlanRules.FromHour && hour < SkiBusRideRules.MorningEnds;
+                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach, powder: stop.Powder);
                 stop.TooFar = view.AreaOpen && !stop.Day.Runs && stop.Times.Known && dayClose > 0.0;
                 if (!stop.Working)
                     continue;
@@ -550,7 +552,7 @@ namespace SkiResortMod.Systems
             {
                 if (hour < stop.LastHour)
                 {
-                    stop.RanUp = false;
+                    stop.RanUp = stop.Powder = false;
                     if (stop.TooFar)
                         stop.Times = SkiBusRideRules.Relax(stop.Times, stop.FirstTimes);
                 }
@@ -563,7 +565,7 @@ namespace SkiResortMod.Systems
         {
             if (!stop.Known || !stop.Times.Known)
                 return;
-            string state = stop.Day.Runs ? "runs" : !areaOpen ? "no coach: no trail of its ski area is open"
+            string state = stop.Day.Runs ? stop.Powder ? "runs, a powder day" : "runs" : !areaOpen ? "no coach: no trail of its ski area is open"
                 : "no coach today: a first ride would not reach the hill 2 hours before the lifts close";
             if (state == stop.State)
                 return;
@@ -574,7 +576,7 @@ namespace SkiResortMod.Systems
         private static string PlanText(Stop stop)
         {
             SkiBusRideRules.RideTimes t = stop.Times;
-            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
+            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}{(stop.Powder ? $" (powder day: the first of two at {SkiBusRideRules.Clock(stop.Day.EarlyLeave)})" : "")}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
                    $"{SkiBusRideRules.Clock(stop.Day.LastBus)}; ride up {t.UpMorning:F1} h (later {t.UpLater:F1} h), down {t.DownMorning:F1} h (later {t.DownLater:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.HomeFrom)} home {t.Home:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.NightFrom)} {t.Night:F1} h)";
         }
 

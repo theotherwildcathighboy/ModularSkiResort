@@ -336,7 +336,11 @@ namespace SkiResortMod.Systems
                 pace = !its.CanDrive ? double.PositiveInfinity
                     : SkiBusPlanRules.PaceHours(its.RestM, its.Row.DrivenM - its.PaceM, (frame - its.PaceAt) / SkiDayRules.FramesPerHour);
             }
-            SkiBusPlanRules.Offer offer = SkiBusPlanRules.OfferOf(stop.Day, stop.Times, hour, at, since, rest, pace, seats);
+            SkiBusPlanRules.Offer offer = default;
+            if (at == At.Stop && SkiBusFleetRules.IsEarly(stop.Day, stop.RanUp, m_Fleet, bus))
+                offer = SkiBusPlanRules.OfferOf(SkiBusRideRules.Early(stop.Day), stop.Times, hour, at, since, rest, pace, seats);
+            if (!offer.Runs)
+                offer = SkiBusPlanRules.OfferOf(stop.Day, stop.Times, hour, at, since, rest, pace, seats);
             offer.Walk = SkiBusPlanRules.WalkHours(LodgeWalkM(stop));
             return offer;
         }

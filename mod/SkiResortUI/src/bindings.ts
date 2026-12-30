@@ -776,7 +776,7 @@ export const CARD_FACT = {
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7 } as const;
 /** How the time of a stop's next bus reads. C# BusDay. */
-export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2 } as const;
+export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2, Powder: 3 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;
 
