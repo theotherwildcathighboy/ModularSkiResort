@@ -392,7 +392,7 @@ namespace SkiResortMod.Systems
             0x0ul,   // Game.Policies.Policy: StaffBurst
             0x4000ul,   // Game.Prefabs.AmusementRideData: SkiDayLunchShareSystem
             0x20000000ul,   // Game.Prefabs.AreaGeometryData: SkiRunOutlineSystem
-            0x400040000ul,   // Game.Prefabs.BuildingData: SkiHotelSystem, TrailRibbonSystem
+            0x400040400ul,   // Game.Prefabs.BuildingData: SkiBusWalkOverlaySystem, SkiHotelSystem, TrailRibbonSystem
             0x2000000ul,   // Game.Prefabs.CharacterElement: SkiRiderComposeSystem
             0x400000100ul,   // Game.Prefabs.CompositionFlags: SkiAvalancheMapSystem, TrailRibbonSystem
             0x8000ul,   // Game.Prefabs.EconomyParameterData: SkiDaySystem
@@ -407,7 +407,7 @@ namespace SkiResortMod.Systems
             0x100000ul,   // Game.Prefabs.ParkingLaneData: SkiLodgeParkingSystem
             0x800000000ul,   // Game.Prefabs.PowerLineData: TrailSignSystem
             0x2000ul,   // Game.Prefabs.PrefabData: SkiCustodyHeal
-            0xc2a35f968ul,   // Game.Prefabs.PrefabRef: LeisureDistrictCheckSystem, PanoramaSystem, ResortParkRulesSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGroomerSystem, SkiHotelSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiRiderComposeSystem, SkiRoofSnowSystem, SkiRunOutlineSystem, TrailRibbonSystem, TrailSignSystem
+            0xc2a35fd68ul,   // Game.Prefabs.PrefabRef: LeisureDistrictCheckSystem, PanoramaSystem, ResortParkRulesSystem, SkiAvalancheMapSystem, SkiBusWalkOverlaySystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGroomerSystem, SkiHotelSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiRiderComposeSystem, SkiRoofSnowSystem, SkiRunOutlineSystem, TrailRibbonSystem, TrailSignSystem
             0x8000ul,   // Game.Prefabs.PublicTransportVehicleData: SkiDaySystem
             0x0ul,   // Game.Prefabs.RoadComposition: TrackSweepBurst
             0x20ul,   // Game.Prefabs.RoadData: PanoramaSystem

@@ -41,8 +41,9 @@ namespace ResortBatch
             check(Rules.LineOf(Spot.NearLodge, 40) == Line.None && Rules.LineOf(Spot.None, 40) == Line.None, w, "near a lodge only the line about the lodge");
 
             // The dots.
-            check(Rules.DotM(1f) == 9f && Rules.DotM(2f) == 16f && Rules.DotM(10f) == 24f, w, "a dot is 9 to 24 m");
-            check(Rules.DotM(0f) == 9f && Rules.DotM(float.NaN) == 9f, w, "no camera yet: the smallest dot");
+            check(Rules.DotM(200f) == 7f && Rules.DotM(450f) == 7f && Rules.DotM(900f) == 14f && Rules.DotM(9000f) == 28f, w, "a dot is 7 m, and up to 28 m from far away");
+            check(Rules.DotM(0f) == 7f && Rules.DotM(float.NaN) == 7f, w, "no camera yet: the plain dot");
+            check(math.distance(Rules.DotAt(new float2(100f, 50f), new float2(0f, 1f), 10f), new float2(100f, 54f)) < 0.001f, w, "a dot of 10 m: its middle 4 m out of the lot");
         }
 
         private static int Nearest(float2 home, params float2[] stops)

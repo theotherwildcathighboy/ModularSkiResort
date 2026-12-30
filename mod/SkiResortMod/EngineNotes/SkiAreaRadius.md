@@ -50,7 +50,7 @@ Lodges closed for the off-season count too. Near = a road lodge of any area with
 the ghost's nearest sign. It does not test slope-side (800 m of a trail or lift). In Move, `GetPrefab` is null, but the `prefab` property still
 holds the prefab of the building that moves. `SkiParkingRingTooltipSystem` shows it.
 
-**Who lives near the stop** (`SkiBusWalkOverlaySystem`). A turquoise circle of `SkiBusPlanRules.WalkM` (500 m, a straight line), a dot on each home
+**Who lives near the stop** (`SkiBusWalkOverlaySystem`). A turquoise circle of `SkiBusPlanRules.WalkM` (500 m, a straight line), a dot at each home
 that counts, and the line with the number of people. The ghost comes from `SkiAreaRingOverlaySystem.Depot`: any prefab of
 `SkiPrefabCatalogSystem.DepotPrefabSet`, so a new kind of stop needs only its catalog row. The option hides the circle and the dots, not the line.
 
@@ -58,7 +58,9 @@ that counts, and the line with the number of people. The ghost comes from `SkiAr
   the ski days uses the same one. The count is the residents. Hotel guests may ride too, but they do not live there. The homeless do not count.
 - `CountJob` (Burst) starts when the ghost moved 8 m, at most 5 times a second, and never while one runs. A ghost that rests is counted every 3 s.
   The job reads game data, so it runs under the system's `Dependency`, and a system that writes renters may wait for it.
-- The old number and the old dots stay until the new ones are ready, so nothing flickers. Dots outside the circle are not drawn meanwhile.
+- The old number and the old dots stay until the new ones are ready, so nothing flickers.
+- A dot lies at the front of the lot, where the game connects a building to its road (`RoadConnectionSystem.cs:78`). A projected circle lies on
+  the ground, so a dot in the middle of the lot would be under the house. Far away it grows with the camera zoom, up to four times.
 - The time of the ride (R431) becomes the last line in `SkiParkingRingTooltipSystem.ShowDepot`.
 
 **The survey:** see EngineNotes/SkiSnowLineOverlaySystem.md, "The cursor lines and the site survey". Tests: ResortBatch AR-1..AR-3.

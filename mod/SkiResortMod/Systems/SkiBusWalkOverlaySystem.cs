@@ -1,5 +1,5 @@
-// Who lives near a Ski Bus Stop while it is on the cursor, new or being moved: a turquoise circle of the walk (SkiBusPlanRules.WalkM), a dot on
-// each home that counts, and the number of people for the line at the cursor (SkiParkingRingTooltipSystem reads People).
+// Who lives near a Ski Bus Stop while it is on the cursor, new or being moved: a turquoise circle of the walk (SkiBusPlanRules.WalkM), a dot at
+// the sidewalk of each home that counts, and the number of people for the line at the cursor (SkiParkingRingTooltipSystem reads People).
 // A home counts when this stop is its nearest one and no lodge with a road is within a walk, as for the bus itself (SkiBusHomes).
 // The stop comes from SkiAreaRingOverlaySystem.Depot, which knows every prefab of the catalog's depot list.
 // Jobs: CountJob finds the homes and counts the people, one at a time (SkiBusWalkRules.CountDue). DrawJob writes the circle and the dots each
@@ -44,19 +44,27 @@ namespace SkiResortMod.Systems
         private EntityQuery m_OutlineQuery;
         private ComponentLookup<Building> m_BuildingRO;
         private ComponentLookup<Game.Objects.Transform> m_TransformRO;
+        private ComponentLookup<PrefabRef> m_PrefabRefRO;
+        private ComponentLookup<BuildingData> m_BuildingDataRO;
         private ComponentLookup<HomelessHousehold> m_HomelessRO;
         private BufferLookup<Renter> m_RenterRO;
         private BufferLookup<HouseholdCitizen> m_CitizenRO;
 
         private readonly List<Entity> m_Top = new List<Entity>(16), m_TopSigns = new List<Entity>(16);
         private NativeList<float2> m_Stops, m_Lodges;    // the count's input. Stops[0]: the one on the cursor
-        private NativeList<float2> m_Found, m_Homes;     // the count writes the one, the map shows the other
+        private NativeList<HomeDot> m_Found, m_Homes;    // the count writes the one, the map shows the other
         private NativeArray<int> m_FoundPeople;
         private JobHandle m_CountJob, m_DrawJob;
         private bool m_Counting, m_Drop, m_Game, m_Disabled;   // m_Drop: the stop is gone, nobody wants this count
         private float2 m_CountedAt;
         private float m_CountStarted, m_LastSeen;
         private ErrorLatch m_Error;
+
+        /// <summary>Where a home's people step onto the sidewalk (SkiBusWalkRules.DotAt).</summary>
+        private struct HomeDot
+        {
+            public float2 Front, Street;
+        }
 
         /// <summary>The people who live within the walk of the stop on the cursor and count for it. Below 0: no stop, or not counted yet.</summary>
         internal int People { get; private set; } = -1;
@@ -75,13 +83,15 @@ namespace SkiResortMod.Systems
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());
             m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
             m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+            m_PrefabRefRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_BuildingDataRO = GetComponentLookup<BuildingData>(isReadOnly: true);
             m_HomelessRO = GetComponentLookup<HomelessHousehold>(isReadOnly: true);
             m_RenterRO = GetBufferLookup<Renter>(isReadOnly: true);
             m_CitizenRO = GetBufferLookup<HouseholdCitizen>(isReadOnly: true);
             m_Stops = new NativeList<float2>(8, Allocator.Persistent);
             m_Lodges = new NativeList<float2>(8, Allocator.Persistent);
-            m_Found = new NativeList<float2>(256, Allocator.Persistent);
-            m_Homes = new NativeList<float2>(256, Allocator.Persistent);
+            m_Found = new NativeList<HomeDot>(256, Allocator.Persistent);
+            m_Homes = new NativeList<HomeDot>(256, Allocator.Persistent);
             m_FoundPeople = new NativeArray<int>(1, Allocator.Persistent);
             IJobExtensions.EarlyJobInit<CountJob>();
             IJobExtensions.EarlyJobInit<DrawJob>();
@@ -183,6 +193,8 @@ namespace SkiResortMod.Systems
                 m_Lodges.Add(lodge);
             m_BuildingRO.Update(this);
             m_TransformRO.Update(this);
+            m_PrefabRefRO.Update(this);
+            m_BuildingDataRO.Update(this);
             m_HomelessRO.Update(this);
             m_RenterRO.Update(this);
             m_CitizenRO.Update(this);
@@ -190,6 +202,7 @@ namespace SkiResortMod.Systems
             {
                 Objects = m_Objects.GetStaticSearchTree(readOnly: true, out JobHandle objects),
                 Buildings = m_BuildingRO, Transforms = m_TransformRO, Homeless = m_HomelessRO, Renters = m_RenterRO, Citizens = m_CitizenRO,
+                Prefabs = m_PrefabRefRO, BuildingDatas = m_BuildingDataRO,
                 Stops = m_Stops, Lodges = m_Lodges, Homes = m_Found, People = m_FoundPeople,
             };
             m_CountJob = job.Schedule(JobHandle.CombineDependencies(Dependency, objects));
@@ -218,7 +231,7 @@ namespace SkiResortMod.Systems
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
             m_DrawJob = new DrawJob
             {
-                Homes = m_Homes.AsArray(), Count = People >= 0 ? m_Homes.Length : 0, At = at, EdgeM = EdgeWidthM * scale, DotM = SkiBusWalkRules.DotM(scale),
+                Homes = m_Homes.AsArray(), Count = People >= 0 ? m_Homes.Length : 0, At = at, EdgeM = EdgeWidthM * scale, DotM = SkiBusWalkRules.DotM(zoom),
                 Edge = s_Edge, Area = s_Area, Dot = s_Dot, DotEdge = s_DotEdge, Overlay = buffer,
             }.Schedule(deps);
             m_Overlay.AddBufferWriter(m_DrawJob);
@@ -232,11 +245,13 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> Objects;
             [ReadOnly] public ComponentLookup<Building> Buildings;
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
+            [ReadOnly] public ComponentLookup<BuildingData> BuildingDatas;
             [ReadOnly] public ComponentLookup<HomelessHousehold> Homeless;
             [ReadOnly] public BufferLookup<Renter> Renters;
             [ReadOnly] public BufferLookup<HouseholdCitizen> Citizens;
             [ReadOnly] public NativeList<float2> Stops, Lodges;
-            public NativeList<float2> Homes;
+            public NativeList<HomeDot> Homes;
             public NativeArray<int> People;
 
             public void Execute()
@@ -255,11 +270,20 @@ namespace SkiResortMod.Systems
                             people += family.Length;
                     if (people == 0)
                         continue;
-                    Homes.Add(home);
+                    Homes.Add(DotOf(found[i]));
                     all += people;
                 }
                 found.Dispose();
                 People[0] = all;
+            }
+
+            /// <summary>The front of the lot, which is where the game connects a building to its road (BuildingUtils.CalculateFrontPosition).</summary>
+            private HomeDot DotOf(Entity building)
+            {
+                Game.Objects.Transform t = Transforms[building];
+                float2 street = math.normalizesafe(math.mul(t.m_Rotation, new float3(0f, 0f, 1f)).xz);
+                float depthM = Prefabs.TryGetComponent(building, out PrefabRef prefab) && BuildingDatas.TryGetComponent(prefab.m_Prefab, out BuildingData data) ? 4f * data.m_LotSize.y : 0f;
+                return new HomeDot { Front = t.m_Position.xz + depthM * street, Street = street };
             }
 
             private bool Counts(float2 home)
@@ -277,11 +301,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The circle, then the dots inside it: until the next count the stop may be a little farther on than its homes.</summary>
+        /// <summary>The circle, then the dots.</summary>
         [BurstCompile]
         private struct DrawJob : IJob
         {
-            [ReadOnly] public NativeArray<float2> Homes;
+            [ReadOnly] public NativeArray<HomeDot> Homes;
             public int Count;
             public float2 At;
             public float EdgeM, DotM;
@@ -293,8 +317,10 @@ namespace SkiResortMod.Systems
                 var up = new float2(0f, 1f);
                 Overlay.DrawCircle(Edge, Area, EdgeM, OverlayRenderSystem.StyleFlags.Projected, up, new float3(At.x, 0f, At.y), 2f * SkiBusPlanRules.WalkM);
                 for (int i = 0; i < Count; i++)
-                    if (math.distancesq(Homes[i], At) <= SkiBusPlanRules.WalkM * SkiBusPlanRules.WalkM)
-                        Overlay.DrawCircle(DotEdge, Dot, 0.12f * DotM, OverlayRenderSystem.StyleFlags.Projected, up, new float3(Homes[i].x, 0f, Homes[i].y), DotM);
+                {
+                    float2 dot = SkiBusWalkRules.DotAt(Homes[i].Front, Homes[i].Street, DotM);
+                    Overlay.DrawCircle(DotEdge, Dot, 0.12f * DotM, OverlayRenderSystem.StyleFlags.Projected, up, new float3(dot.x, 0f, dot.y), DotM);
+                }
             }
         }
     }

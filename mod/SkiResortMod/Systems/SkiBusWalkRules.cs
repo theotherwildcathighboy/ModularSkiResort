@@ -48,7 +48,14 @@ namespace SkiResortMod.Systems
             people < 0 || spot == SkiDayRules.DepotSpot.None || spot == SkiDayRules.DepotSpot.NearLodge ? Line.None
             : people == 0 ? Line.Nobody : people == 1 ? Line.One : Line.Many;
 
-        /// <summary>A home's dot (diameter in m): about a house wide near the ground, and still visible from above the whole city.</summary>
-        public static float DotM(float lineScale) => lineScale > 0f ? math.clamp(8f * lineScale, 9f, 24f) : 9f;
+        /// <summary>A home's dot (diameter in m). Up to DotZoomM of camera zoom it has its plain size. Farther away it grows and keeps its size on
+        /// the screen, at most DotMaxScale times.</summary>
+        public const float DotPlainM = 7f, DotZoomM = 450f, DotMaxScale = 4f;
+
+        public static float DotM(float zoom) => DotPlainM * (zoom > DotZoomM ? math.min(zoom / DotZoomM, DotMaxScale) : 1f);
+
+        /// <summary>The middle of a dot. <paramref name="front"/>: the middle of the lot's edge at the sidewalk. <paramref name="street"/>: the unit
+        /// vector from there to the street. Nine tenths of the dot lie outside the lot, so the building does not hide it.</summary>
+        public static float2 DotAt(float2 front, float2 street, float dotM) => front + 0.4f * dotM * street;
     }
 }
