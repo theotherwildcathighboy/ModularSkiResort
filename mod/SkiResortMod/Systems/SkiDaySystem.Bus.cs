@@ -711,7 +711,7 @@ namespace SkiResortMod.Systems
                 double p = SkiDayRules.Chance(who, aj.Attraction, 0.0, aj.OpenShare, aj.Powder, aj.Ticket, co.PriceTolerance, aj.SchoolFactor, 1.0, Knobs, onPass, aj.GroomFactor, aj.Worth,
                                               SkiBudgetRules.GuestWorth(aj.Worth, BudgetOf(hh, tourist)));
                 p = SkiDayRules.WithWordOfMouth(p, aj.WordOfMouth * aj.StarDraw);
-                double worth = SkiBusPlanRules.TripWorth(skiHours, 2.0 * walk + offer.Up + math.min(offer.Home, offer.NightRide ? offer.Night : offer.Home));
+                double worth = SkiBusPlanRules.TripWorth(skiHours, 2.0 * (walk + offer.Walk) + offer.Up + math.min(offer.Home, offer.NightRide ? offer.Night : offer.Home));
                 return tourist ? p * worth : SkiBusPlanRules.DayChance(p, share, worth);   // a tourist party decides once a day
             }
 

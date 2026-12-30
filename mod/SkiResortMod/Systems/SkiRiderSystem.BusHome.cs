@@ -1,6 +1,7 @@
 // SkiRiderSystem.BusHome: the Ski Bus's guests on the way home. Way up: SkiRiderSystem.Bus.cs. Notes: EngineNotes/SkiRiderSystem.md.
 //   up       m_BusUp knows who came by bus, from the hill to the end of his day (ski day, lunch, the lodge)
 //   waits    his day ends in custody (EndDay), or the game leads him away, home or elsewhere (LookAtGuests): hidden, on a holding anchor at the lodge
+//            a bus at the drop-off: he sets out from the lodge, hidden, and gets on when he has had the time to walk there
 //   rides    as on the way up. At the stop he gets off, and the game walks him home
 // No coach for him: out of custody at the lodge, home by the ways of the city. Nobody waits longer than MostHomeWait.
 // Nothing new is saved: an anchor at a lodge is a guest who waits. Who still skis is found again by his home (SkiDaySystem.FindBusUp).
@@ -308,10 +309,53 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- waiting at the lodge
 
+        private readonly Dictionary<Entity, int> m_BusHomeWalks = new Dictionary<Entity, int>();   // stop -> its guests on the way from the lodge to the coach
+
+        private void CountHomeWalks()
+        {
+            m_BusHomeWalks.Clear();
+            foreach (Rider r in m_BusRiders.Values)
+                if (r.WalksTo != Entity.Null)
+                    CountHomeWalk(r.Host, 1);
+        }
+
+        private void CountHomeWalk(Entity stop, int more)
+        {
+            m_BusHomeWalks.TryGetValue(stop, out int n);
+            m_BusHomeWalks[stop] = n + more;
+        }
+
+        /// <summary>He is where the coach loads. A coach at the drop-off is a walk away: as many set out as it has seats, and only while it still waits for more
+        /// (BusView.HomeBoards). They walk hidden, in custody at the lodge, so a coach that leaves or is gone leaves nobody on the road.</summary>
+        private bool IsAtCoach(Rider r, in BusView view, uint now)
+        {
+            if (view.HomeStation == Entity.Null)
+            {
+                r.WalksTo = Entity.Null;
+                return true;
+            }
+            if (r.WalksTo == view.HomeStation)
+            {
+                if (!SkiLiftDayRules.AtOrAfter(now, r.ThereAt))
+                    return false;
+                CountHomeWalk(r.Host, -1);
+                return true;
+            }
+            m_BusHomeWalks.TryGetValue(r.Host, out int walks);
+            if (!view.HomeBoards || BusLoad(view.HomeCoach) + walks >= view.Seats)
+                return false;
+            r.WalksTo = view.HomeStation;
+            r.ThereAt = now + (uint)(view.WalkH * SkiDayRules.FramesPerHour);
+            CountHomeWalk(r.Host, 1);
+            return false;
+        }
+
         /// <summary>One guest who waits at the lodge. When no coach comes for him he goes home by the ways of the city.</summary>
         private void HomeStep(Rider r, in BusView view, uint now)
         {
-            if (view.HomeCoach != Entity.Null)
+            if (view.HomeCoach == Entity.Null)
+                r.WalksTo = Entity.Null;   // it left without him: he is back at the lodge
+            else if (IsAtCoach(r, view, now))
                 GetOn(r, view.HomeCoach, view.Seats, now);
             if (r.Riding)
                 return;

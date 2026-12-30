@@ -80,6 +80,13 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   When the lodge is gone, its people wait at the new lodge of the stop. When the stop is gone, everybody is released at that place.
 - A release sets the creature's `Target` to null and ends the `Leisure`. Then `ResidentAISystem.TickWalking` (:1422, 1.7.0f1)
   sends the citizen home. A release at the hill clears `Rider.Host` first. Else a lodge without a walk lane would release him at the stop.
+- **A bus at a drop-off** (Ski Bus Station, EngineNotes/SkiCoachSystem.md). On the way up the guest gets off at the station, and vanilla walks him to the lodge. His
+  two hours of skiing start after that walk.
+- On the way home he waits at the lodge. While the bus still waits for more people (`BusView.HomeBoards`), as many set out as the bus has seats (`IsAtCoach`).
+  They stay hidden, in custody at the lodge, for the time of the walk (`Rider.WalksTo`, `ThereAt`). Then they get on. The bus waits for those on the way
+  (`BusCount.HomeComing`), but not for the others when it must leave: they take the next one.
+- So nobody is on foot between the lodge and the bus. When the bus is gone, all of them wait at the lodge as before. The walk is memory only: after a load
+  they set out again.
 - A load reads the state from the host of the anchor: a stop, a lodge, or a bus with a stop as its `Owner`.
 - A guest who walks into the stop's building (the load forgot his plan, or his group cannot be split) is not lost. All from 1.7.0f1. The arrival removes
   his `TravelPurpose` (`CitizenTravelPurposeSystem`). `LeisureSystem` finds no provider at the stop and looks for another place. It finds one, or it

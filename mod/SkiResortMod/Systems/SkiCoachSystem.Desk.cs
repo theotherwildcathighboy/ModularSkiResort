@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>One of ours, and it stands.</summary>
         private bool IsStop(Entity stop) =>
-            m_Armed && !m_Disabled && m_StopPrefab != Entity.Null && Alive(stop) && EntityManager.TryGetComponent(stop, out PrefabRef its) && its.m_Prefab == m_StopPrefab;
+            m_Armed && !m_Disabled && m_StopPrefab != Entity.Null && Alive(stop) && EntityManager.TryGetComponent(stop, out PrefabRef its) && (its.m_Prefab == m_StopPrefab || its.m_Prefab == m_StationPrefab);
 
         /// <inheritdoc/>
         public bool TryCard(Entity stop, out SkiBusCard card)
@@ -44,6 +44,8 @@ namespace SkiResortMod.Systems
             SkiDaySystem.DepotView view = m_Views[at];
             m_Stops.TryGetValue(stop, out Stop its);
             card.Known = true;
+            if (view.DropOff)
+                return true;   // it owns no buses
             card.Buses = OwnedBy(EntityManager, stop);
             card.MaxBuses = MostBuses(stop, card.Buses);
             card.Seats = m_Seats > 0 ? m_Seats : -1;
@@ -59,7 +61,7 @@ namespace SkiResortMod.Systems
             {
                 float one = SkiBusRules.MonthlyBill(view.DistanceM);
                 card.OneBusMonthly = (int)Math.Round(one);
-                card.BusesMonthly = SkiBusRules.IsBilled(view.Verdict) ? (int)Math.Round(one * card.Buses) : 0;
+                card.BusesMonthly = SkiBusRules.IsBilled(view.Verdict) ? (int)Math.Round(one * SkiBusStationPlan.Billed(card.Buses, view.Station, view.DropOff)) : 0;
             }
             if (its != null && its.Working && its.Known && its.Times.Known && its.Day.Runs)
             {
@@ -92,7 +94,7 @@ namespace SkiResortMod.Systems
         /// <inheritdoc/>
         public bool ChangeBuses(Entity stop, bool buy, string source)
         {
-            if (!IsStop(stop))
+            if (!IsStop(stop) || m_Views.Exists(v => v.Depot == stop && v.DropOff))
                 return false;
             int owned = OwnedBy(EntityManager, stop), count = owned + (buy ? 1 : -1);
             bool fits = count >= 1 && count <= MostBuses(stop, owned);

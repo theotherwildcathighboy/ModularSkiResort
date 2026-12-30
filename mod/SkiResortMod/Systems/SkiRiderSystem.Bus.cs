@@ -1,7 +1,7 @@
 // SkiRiderSystem.Bus: the Ski Bus's guests on the way up (planned by SkiDaySystem.Bus.cs, driven by SkiCoachSystem). Way home: BusHome.cs.
 //   waits    at the stop's door he comes into custody, before the game lets him into the building: hidden, on a holding anchor at the stop
 //   rides    hidden, on a holding anchor whose host is the coach and that moves with it
-//   gets off at the hill: his Leisure, his Target and his claim now aim at the lodge, and he walks to its door like any guest
+//   gets off at the hill: his Leisure, his Target and his claim now aim at the lodge, and he walks to its door like any guest, from the drop-off too
 // They have a table of their own (m_BusRiders): no lift line, no ski day and no hold window sees them.
 // Nothing new is saved: the anchor's m_Host tells a load who waits and who rides. Main thread. Notes: EngineNotes/SkiRiderSystem.md.
 
@@ -53,6 +53,7 @@ namespace SkiResortMod.Systems
         {
             public int Waiting, Coming, Aboard;                         // up: at the stop, on the way there, in the coach
             public int Skiing, HomeWaiting, HomeLoaded, HomeRiding;     // home: still busy at the hill, at the lodge, in the coach there, on the road
+            public int HomeComing;                                      // of HomeWaiting: on the way to the coach at the drop-off
             public double Longest;                                      // hours the first of HomeWaiting and HomeLoaded has been ready
         }
 
@@ -115,9 +116,12 @@ namespace SkiResortMod.Systems
                 }
                 bool atHill = !r.Riding;
                 if (r.Riding)
-                    CoachOf(r, out _, out atHill);
+                    CoachOf(r, out _, out atHill, out _);
                 if (!r.Riding)
+                {
                     count.HomeWaiting++;
+                    count.HomeComing += r.WalksTo != Entity.Null ? 1 : 0;
+                }
                 else if (atHill)
                     count.HomeLoaded++;
                 else
@@ -166,12 +170,13 @@ namespace SkiResortMod.Systems
             return people == 0 ? ", empty" : $", {people} people, the longest wait for it {hours:F1} h";
         }
 
-        /// <summary>Where the coach is that he sits in. Both false: on the road.</summary>
-        private void CoachOf(Rider r, out bool atStop, out bool atHill)
+        /// <summary>Where the coach is that he sits in, and at which building. Both false: on the road.</summary>
+        private void CoachOf(Rider r, out bool atStop, out bool atHill, out Entity building)
         {
             atStop = atHill = false;
+            building = Entity.Null;
             if (m_Coaches != null && m_Anchors.TryGetValue(r.Vehicle, out Anchor a))
-                m_Coaches.CoachAt(a.Host, out atStop, out atHill);
+                m_Coaches.CoachAt(a.Host, out atStop, out atHill, out building);
         }
 
         /// <summary>Every frame, before the sweep and the heal: nobody stays on an anchor whose coach, stop or lodge is gone. On the way up he waits
@@ -269,6 +274,7 @@ namespace SkiResortMod.Systems
                 return;
             m_BusScratch.Clear();
             m_BusScratch.AddRange(m_BusRiders.Values);
+            CountHomeWalks();
             int off = 0;
             foreach (Rider r in m_BusScratch)
             {
@@ -305,7 +311,8 @@ namespace SkiResortMod.Systems
         /// <summary>In the coach: off at the hill on the way up, off at the stop on the way home, a few per step.</summary>
         private void RideStep(Rider r, in BusView view, uint now, ref int off)
         {
-            CoachOf(r, out bool atStop, out bool atHill);
+            CoachOf(r, out bool atStop, out bool atHill, out Entity building);
+            Entity hill = building == view.DropOff && building != Entity.Null ? building : view.Lodge;   // where he gets off there
             bool tooLong = (now - (r.Home ? r.ReadyAt : r.HeldSince)) / SkiDayRules.FramesPerHour >= SkiBusRideRules.MostHomeWait;
             if (atStop && (r.Home || view.Closed || tooLong))
             {
@@ -319,13 +326,13 @@ namespace SkiResortMod.Systems
             else if (atHill && !r.Home && off < BusOffPerStep && (view.Settled || now - m_BusSince >= BusOverFrames))
             {
                 off++;
-                GetOff(r, view, now);
+                GetOff(r, view, hill, now);
             }
             else if (atHill && r.Home && tooLong)
             {
                 WalksOf(r.Host, now).FromHill++;
                 DayOfStop(r.Host).Missed++;
-                SendHome(r, view.Lodge);
+                SendHome(r, hill);
             }
         }
 
@@ -545,6 +552,7 @@ namespace SkiResortMod.Systems
             Hand(r, coach.Entity, float3.zero, ActivityType.Standing);
             Hide(r);
             r.Riding = true;
+            r.WalksTo = Entity.Null;
             double waited = (now - r.HeldSince) / SkiDayRules.FramesPerHour;
             m_BusWaited.TryGetValue(bus, out double most);
             m_BusWaited[bus] = math.max(most, waited);
@@ -555,12 +563,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>Off the coach. From here on it is an ordinary ski day at the lodge: vanilla walks him to its door, the arrival intercept takes him there,
         /// and he counts and pays once. He may ski two hours, however late the coach was. A lodge without a road has no way on foot from the coach:
-        /// he goes to its lift's line at once. When the skiing is over he keeps his seat for the ride back, and pays nothing.</summary>
-        private void GetOff(Rider r, in BusView view, uint now)
+        /// he goes to its lift's line at once. When the skiing is over he keeps his seat for the ride back, and pays nothing. <paramref name="at"/>: the lodge, or
+        /// the drop-off, from where he has a longer walk.</summary>
+        private void GetOff(Rider r, in BusView view, Entity at, uint now)
         {
+            double walkH = at == view.DropOff ? view.WalkH : 0.0;
             EntityManager em = EntityManager;
             Entity stop = r.Host, citizen = r.Citizen;
-            if (view.Closed || view.Settled && !SkiBusRideRules.SkisStill(SkiDayRules.HourOf(m_Time.normalizedTime), view.Closes) || !LodgeStands(view.Lodge) ||
+            if (view.Closed || view.Settled && !SkiBusRideRules.SkisStill(SkiDayRules.HourOf(m_Time.normalizedTime) + walkH, view.Closes) || !LodgeStands(view.Lodge) ||
                 !em.Exists(citizen) || !em.TryGetComponent(citizen, out Leisure leisure) || leisure.m_TargetAgent != stop || !em.HasComponent<Target>(r.Body))
             {
                 if (em.TryGetComponent(citizen, out Leisure over) && over.m_TargetAgent == stop)
@@ -570,7 +580,7 @@ namespace SkiResortMod.Systems
                 DayOfStop(stop).TooLate++;
                 return;
             }
-            uint least = now + (uint)(SkiDayRules.MinStayHours * SkiDayRules.FramesPerHour);
+            uint least = now + (uint)((SkiDayRules.MinStayHours + walkH) * SkiDayRules.FramesPerHour);
             leisure.m_TargetAgent = view.Lodge;
             leisure.m_LastPossibleFrame = SkiLiftDayRules.AtOrAfter(leisure.m_LastPossibleFrame, least) ? leisure.m_LastPossibleFrame : least;
             leisure.m_LastPossibleFrameSkippingWork = leisure.m_LastPossibleFrame;
@@ -583,20 +593,20 @@ namespace SkiResortMod.Systems
             });
             m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = view.Lodge, Home = true, OffAt = math.max(1u, now), LookAt = now + BusLookFrames };
             DayOfStop(stop).Up++;
-            if (view.LodgeHasRoad || !IntoLine(r, view.Lodge, DayDeadline(leisure.m_LastPossibleFrame), now))
+            if (view.LodgeHasRoad || !IntoLine(r, view.Lodge, walkH, DayDeadline(leisure.m_LastPossibleFrame), now))
             {
                 r.Host = Entity.Null;   // as in SendHome: without a walk lane at the lodge the nearest lift's, never the stop's
-                ReleaseRider(r, null, spotHost: view.Lodge);
+                ReleaseRider(r, null, spotHost: at);
             }
         }
 
         /// <summary>From the coach to the line of the lift nearest the lodge, hidden on the way, as TakeSolo takes a walker.</summary>
-        private bool IntoLine(Rider r, Entity lodge, uint deadline, uint now)
+        private bool IntoLine(Rider r, Entity lodge, double walkH, uint deadline, uint now)
         {
             Entity lift = NearestOpenLift(lodge, Entity.Null);
             if (lift == Entity.Null)
                 return false;
-            uint walk = SkiLiftDayRules.WalkFrames(DistanceTo(lodge, lift));
+            uint walk = SkiLiftDayRules.WalkFrames(DistanceTo(lodge, lift)) + (uint)(walkH * SkiDayRules.FramesPerHour);
             uint ready = SkiLiftDayRules.IntakeReadyAt(now, walk, SkiDayRules.HourOf(m_Time.normalizedTime));
             Anchor line = SkiLiftDayRules.MayBoard(ready, deadline, RideFramesAt(lift)) ? AnchorAt(lift, SkiCustodyRules.KindLineAnchor) : null;
             if (line == null)
@@ -644,7 +654,7 @@ namespace SkiResortMod.Systems
                 RiderLive(r);
         }
 
-        /// <summary>A load: a holding anchor at a Ski Bus Stop, on a coach or at a lodge holds bus guests. In the coach his Leisure tells the way: it aims
+        /// <summary>A load: a holding anchor at a Ski Bus Stop or Station, on a coach or at a lodge holds bus guests. In the coach his Leisure tells the way: it aims
         /// at the stop until he gets off at the hill. At a lodge he waits for the coach home (the lifts hold at stations only).</summary>
         private bool AdoptsBus(Rider r, Entity host)
         {
@@ -653,13 +663,13 @@ namespace SkiResortMod.Systems
                 return false;
             bool riding = em.HasComponent<Game.Vehicles.PublicTransport>(host) && em.HasComponent<Owner>(host);
             Entity stop = riding ? em.GetComponentData<Owner>(host).m_Owner : host;
-            Entity prefab = m_Catalog.EntityOf(SkiCatalog.Names.BusDepot);
             if (!riding && IsOutingLodge(host))
             {
                 stop = Entity.Null;   // looked for when the stops are known (FindHisStop)
                 r.Home = true;
             }
-            else if (!Live(stop) || prefab == Entity.Null || !em.TryGetComponent(stop, out PrefabRef its) || its.m_Prefab != prefab)
+            else if (!Live(stop) || !em.TryGetComponent(stop, out PrefabRef its) || its.m_Prefab == Entity.Null ||
+                     its.m_Prefab != m_Catalog.EntityOf(SkiCatalog.Names.BusDepot) && its.m_Prefab != m_Catalog.EntityOf(SkiCatalog.Names.BusStation))
                 return false;
             r.Riding = riding;
             r.Home |= riding && !(em.TryGetComponent(r.Citizen, out Leisure leisure) && leisure.m_TargetAgent == stop);

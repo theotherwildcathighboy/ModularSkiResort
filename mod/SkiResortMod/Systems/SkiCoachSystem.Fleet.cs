@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
                 if (!Alive(coach.Target))
                 {
                     // its lodge or road end was removed: on to the new one, else back to the stop. In this tick, or the game removes the coach.
-                    Drive(coach, Alive(stop.End) ? stop.End : coach.Stop, frame, hour, "its end at the hill is gone");
+                    Drive(coach, Alive(stop.End) ? HillPlace(stop, coach, frame) : coach.Stop, frame, hour, "its end at the hill is gone");
                     continue;
                 }
                 if (coach.Crashed)
@@ -159,6 +159,8 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
+                if (!atStop && !HomeBoards(stop, home, hour))
+                    home.Waiting = m_People.TryGetValue(stop.Entity, out SkiRiderSystem.BusCount count) ? count.HomeComing : 0;
                 bool place = FreePlace(stop.Entity, coach, frame) >= 0;
                 Order order = SkiBusFleetRules.Decide(stop.Day, stop.Times, hour, stop.RanUp, people, home, m_Fleet, its, place, out bool parks);
                 if (parks)
@@ -168,9 +170,35 @@ namespace SkiResortMod.Systems
                 if (order != Order.Go)
                     continue;
                 stop.RanUp |= atStop && IsByDay(stop, hour);
-                Drive(coach, atStop ? stop.End : coach.Stop, frame, hour, null);
+                Drive(coach, atStop ? HillPlace(stop, coach, frame) : coach.Stop, frame, hour, null);
             }
         }
+
+        /// <summary>Where this bus stops at the hill: at the stop's hill end. With every bay of the drop-off taken, at the curb of the lodge.</summary>
+        private Entity HillPlace(Stop stop, Coach coach, uint frame)
+        {
+            HillEnd end = stop.HillEnd;
+            return end.Kind == SkiBusRules.CoachEndKind.Station && end.HillRoad && Alive(end.Hill) && FreePlace(stop.End, coach, frame) < 0 && FreePlace(end.Hill, coach, frame) >= 0
+                ? end.Hill : stop.End;
+        }
+
+        /// <summary>The drop-off that the bus which loads at the hill stands at. Null: none, or it stands at the lodge.</summary>
+        private Entity LoadsAt(Stop stop) =>
+            m_HillLoader >= 0 && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && m_FleetOf[m_HillLoader].Target == stop.HillEnd.Station ? stop.HillEnd.Station : Entity.Null;
+
+        /// <summary>More people may set out from the lodge for the bus that loads at the drop-off (SkiBusStationPlan.Boards). At the lodge they get on at once.</summary>
+        private bool HomeBoards(Stop stop, in SkiBusRideRules.Home home, double hour)
+        {
+            if (LoadsAt(stop) == Entity.Null)
+                return true;
+            m_People.TryGetValue(stop.Entity, out SkiRiderSystem.BusCount count);
+            SkiBusFleetRules.Bus bus = m_Fleet[m_HillLoader];
+            return SkiBusStationPlan.Boards(SkiBusRideRules.GoesHome(stop.Day, stop.Times, hour, home), bus.Stood, home.Skiing, bus.Home + count.HomeComing);
+        }
+
+        /// <summary>From the stop's hill end to the lodge where its people ski. Only a drop-off is a walk away.</summary>
+        private float LodgeWalkM(Stop stop) => stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station
+            ? SkiDayRules.DistanceXZ(Place(stop.HillEnd.Station).m_Position.xz, Place(stop.HillEnd.Hill).m_Position.xz) : 0f;
 
         /// <summary>More coaches on the road than the stop owns: one was sold, or a save has one too many. It goes when it stands empty.</summary>
         private void SendSold(Stop stop, uint frame)
@@ -191,7 +219,7 @@ namespace SkiResortMod.Systems
             if (why != null)
                 Mod.Log.Info($"SkiBus [turn] {Who(coach)}: {why}, now to {SkiLog.Ent(to)}");
             EndPlaces from = coach.AtEnd && coach.Place >= 0 ? PlacesOf(coach.Target, frame) : null;
-            coach.LeftMarker = from != null && from.Lane != Entity.Null && coach.Place < from.Count ? MarkerOf(from, coach.Place) : Entity.Null;
+            coach.LeftMarker = from != null && from.Own && coach.Place < from.Count ? MarkerOf(from, coach.Place) : Entity.Null;
             coach.Target = to;
             SetOff(coach, frame, hour);
             Give(coach.Vehicle, to);
@@ -272,11 +300,16 @@ namespace SkiResortMod.Systems
                         Stop = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes,
                     });
                 }
+                Entity homeCoach = HomeCoachOf(stop, planned, home, frame, hour);
+                bool loads = m_HillLoader >= 0 && homeCoach == m_FleetOf[m_HillLoader].Vehicle;
                 Views.Add(new BusView
                 {
-                    Stop = stop.Entity, UpCoach = m_StopLoader >= 0 ? m_FleetOf[m_StopLoader].Vehicle : Entity.Null, HomeCoach = HomeCoachOf(stop, planned, home, frame, hour),
+                    Stop = stop.Entity, UpCoach = m_StopLoader >= 0 ? m_FleetOf[m_StopLoader].Vehicle : Entity.Null, HomeCoach = homeCoach,
+                    HomeStation = loads ? LoadsAt(stop) : Entity.Null, HomeBoards = HomeBoards(stop, home, hour),
+                    DropOff = stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station ? stop.HillEnd.Station : Entity.Null, WalkH = SkiBusPlanRules.WalkHours(LodgeWalkM(stop)),
                     Sign = stop.Sign, Lodge = lodge, LodgeXz = lodge == Entity.Null ? default : Place(lodge).m_Position.xz,
-                    Open = open, Late = planned && m_StopLoader < 0 && at == At.Down && !stop.Offer.Sure, LodgeHasRoad = stop.HillEnd.Kind != SkiBusRules.CoachEndKind.RoadNearHill,
+                    Open = open, Late = planned && m_StopLoader < 0 && at == At.Down && !stop.Offer.Sure,
+                    LodgeHasRoad = stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station ? stop.HillEnd.HillRoad : stop.HillEnd.Kind != SkiBusRules.CoachEndKind.RoadNearHill,
                     Calls = planned && (m_HillLoader >= 0 || m_Fleet.Count == 0) && SkiBusFleetRules.CallsAll(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader),
                     Drives = lodge != Entity.Null && !(stop.NoRoad && m_Fleet.Count == 0) && stop.Idle < NoStopTicks,
                     Closed = closed, Settled = closed || stop.Working && stop.Known, Closes = stop.Closes, Seats = m_Seats,
@@ -303,7 +336,9 @@ namespace SkiResortMod.Systems
                 pace = !its.CanDrive ? double.PositiveInfinity
                     : SkiBusPlanRules.PaceHours(its.RestM, its.Row.DrivenM - its.PaceM, (frame - its.PaceAt) / SkiDayRules.FramesPerHour);
             }
-            return SkiBusPlanRules.OfferOf(stop.Day, stop.Times, hour, at, since, rest, pace, seats);
+            SkiBusPlanRules.Offer offer = SkiBusPlanRules.OfferOf(stop.Day, stop.Times, hour, at, since, rest, pace, seats);
+            offer.Walk = SkiBusPlanRules.WalkHours(LodgeWalkM(stop));
+            return offer;
         }
 
         /// <summary>The coach that takes people home now: the one that loads at the hill, or a new one that drives off at once.</summary>
@@ -318,12 +353,13 @@ namespace SkiResortMod.Systems
             return Entity.Null;
         }
 
-        /// <summary>Where a coach with people in it is now. Both false: on the road, or gone.</summary>
-        internal void CoachAt(Entity vehicle, out bool atStop, out bool atHill)
+        /// <summary>Where a coach with people in it is now, and at which building it stands. Both false: on the road, or gone.</summary>
+        internal void CoachAt(Entity vehicle, out bool atStop, out bool atHill, out Entity building)
         {
             bool atEnd = m_Coaches.TryGetValue(vehicle, out Coach coach) && coach.AtEnd && !coach.Removed;
             atStop = atEnd && coach.Target == coach.Stop;
             atHill = atEnd && !atStop;
+            building = atEnd ? coach.Target : Entity.Null;
         }
     }
 }

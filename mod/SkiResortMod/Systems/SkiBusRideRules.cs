@@ -154,6 +154,7 @@ namespace SkiResortMod.Systems
             public double LastArrive;  // a ride up is worth it when it arrives by now: MinStayHours of skiing are left, and the coach is there for the way home
             public double LastBus;     // the latest hour for the last coach from the hill: with everybody up aboard it leaves before
             public bool NightAtStop;   // SkiBusRideRules.NightAtStop
+            public double Hold;        // MaxHold, or less on a route with more stops (SkiBusRouteRules.HomeHold)
         }
 
         /// <summary>Where a coach spends the night after the last ride home. True: it stands at the stop until the first run up, with no empty ride down
@@ -170,6 +171,7 @@ namespace SkiResortMod.Systems
                 LastArrive = Math.Min(closes - SkiDayRules.MinStayHours, HomeFrom),
                 LastBus = closes + AfterClosing,
                 NightAtStop = nightAtStop,
+                Hold = MaxHold,
             };
             day.Start = Math.Max(EarliestStart, day.FirstLeave - StandBefore - times.DownMorning);
             day.Runs = day.Open = areaOpen && times.Known && closes > 0.0;
@@ -193,8 +195,9 @@ namespace SkiResortMod.Systems
             public int Aboard, Seats;
             public int Fetch;     // at the hill, waiting for a coach home
             public int Up;        // at the hill, waiting or skiing
-            public bool Full => Seats > 0 && Aboard >= Seats;
-            public bool Any => Waiting + Coming + Asking > 0;
+            public int OnWay;     // at the other stops of the route, waiting or coming, and no bus on the road has a seat for them (SkiBusRouteRules)
+            public bool Full => Seats > 0 && Aboard + OnWay >= Seats;
+            public bool Any => Waiting + Coming + Asking + OnWay > 0;
         }
 
         /// <summary>The guests of a stop who are at the hill and go home with the coach.</summary>
@@ -215,20 +218,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>The latest hour at which a coach that was ready at <paramref name="ready"/> leaves with people.</summary>
         public static double LatestLeave(in Day day, in RideTimes times, double ready) =>
-            Math.Max(ready, Math.Min(ready + MaxHold, day.LastArrive - times.Up(ready + MaxHold)));
+            Math.Max(ready, Math.Min(ready + day.Hold, day.LastArrive - times.Up(ready + day.Hold)));
 
         /// <summary>A coach parked at the stop by day: today's first run is over or comes too late, nobody wants a ride and nobody is at the hill. Its stand
         /// begins with the next guest.</summary>
         public static bool Parks(in Day day, in RideTimes times, double hour, bool ranUp, in People people) =>
             day.NightAtStop && day.Runs && !IsNight(day, hour) && (ranUp || hour + times.Up(hour) > day.LastArrive) &&
-            people.Waiting + people.Coming + people.Aboard + people.Up == 0;
+            people.Waiting + people.Coming + people.OnWay + people.Aboard + people.Up == 0;
 
         /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first. By
         /// day it leaves when it is full, when nobody waits or is on the way, or at the latest hour. In the night it stays and takes the first ride. Without
         /// NightAtStop it goes home to the hill, unless it would not be there before the next day starts.</summary>
         public static Order AtStop(in Day day, in RideTimes times, double hour, double stood, in People people)
         {
-            if (!day.Runs || people.Fetch > 0 && people.Waiting + people.Coming == 0)
+            if (!day.Runs || people.Fetch > 0 && people.Waiting + people.Coming + people.OnWay == 0)
                 return stood >= MinStand ? Order.Go : Order.Hold;
             if (IsNight(day, hour))
             {

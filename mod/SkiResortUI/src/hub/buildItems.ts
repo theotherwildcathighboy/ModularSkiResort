@@ -35,6 +35,7 @@ export const BUILD_ITEMS: readonly BuildItemMeta[] = [
   { id: "lodgeSummit", kind: "lodge", liftType: "", runKind: -1 },
   { id: "lodgeGrand", kind: "lodge", liftType: "", runKind: -1 },
   { id: "busDepot", kind: "depot", liftType: "", runKind: -1 },
+  { id: "busStation", kind: "depot", liftType: "", runKind: -1 },
   { id: "school", kind: "school", liftType: "", runKind: -1 },
   { id: "patrolHut", kind: "patrol", liftType: "", runKind: -1 },
   { id: "patrolHQ", kind: "patrol", liftType: "", runKind: -1 },
@@ -83,6 +84,7 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   lodgeSummit: "assetdb://global/5788df57f9c120d48cd9b722f841ad41", // SkiLodgeSummitCard.png
   lodgeGrand: "assetdb://global/6bb60ccd3e6b85985840ca7a1e89d522", // SkiLodgeGrandCard.png
   busDepot: "assetdb://global/5744dbb5fcc1a9b5a062d5d33d7b988a", // SkiBusDepotCard.png
+  busStation: "assetdb://global/5744dbb5fcc1a9b5a062d5d33d7b988a", // the stop's card until the station has its own
   school: "assetdb://global/67484b450f60a3b395c203af90404157", // SkiSchoolCard.png
   patrolHut: "assetdb://global/66e373cc6884cd6b423109da234c205a", // SkiPatrolHutCard.png
   patrolHQ: "assetdb://global/0b9ff4fc9e536390ca687590edcaa1f4", // SkiPatrolHQCard.png
@@ -121,7 +123,7 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
 /** The groups in build order (gate R16 checks every id appears exactly once). The families (hubRules.familyOfKind) draw the items in this
  *  order: Safety reads Patrol hut, Patrol HQ, Avalanche cannon, Snow shed, Fence. The sign is in no family (no tile). */
 export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
-  ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot"],
+  ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot", "busStation"],
   ["school", "patrolHut", "patrolHQ", "avalancheCannon"],
   ["groomingShed", "pumpHouse"],   // the Services family, after the depot and the school
   ["snowShed08", "snowShed16", "snowShed24"],   // the Safety family: the snow sheds (nets drawn over a road, track or path), ONE tile (hubRules.shedTileId)
@@ -214,6 +216,7 @@ export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>>
   lodgeSummit: { prefab: "SkiLodgeSummit", upkeep: 8000, power: 0, water: 0, garbage: 0, workers: 6, terrain: "slope" },
   lodgeGrand: { prefab: "SkiLodgeGrand", upkeep: 10000, power: 3500, water: 5000, garbage: 430, workers: 16, terrain: "level" },
   busDepot: { prefab: "SkiBusDepot", upkeep: 2000, power: 1000, water: 600, garbage: 50, workers: 0, terrain: "level" },
+  busStation: { prefab: "SkiBusStation", upkeep: 6000, power: 1000, water: 600, garbage: 50, workers: 0, terrain: "level" },
   school: { prefab: "SkiSchool", upkeep: 3000, power: 2500, water: 1700, garbage: 130, workers: 6, terrain: "slope" },
   patrolHut: { prefab: "SkiPatrolHut", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },
   patrolHQ: { prefab: "SkiPatrolHQ", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },

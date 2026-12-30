@@ -641,7 +641,7 @@ function run(srcDir) {
   eq("T14.3 kept in the band, C# order; the mixed row's line item is the dot",
     [R.bandRowsOf([P(A, 23, 2, { buildItem: "liftDetachable" }), P(A, 24, 1, { count: 1 }), P(A, 25, 1)], A).map((p) => p.code),
       R.dotItem([P(A, 23, 2, { buildItem: "liftDetachable" })], A, true)], [[23, 24, 25], "liftDetachable"]);
-  eq("T14.4 isBuildItemId: all 38 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 38); // includes runCatTrack, safetyFence, ropeLine, busDepot, the 3 sheds, the 2 operations buildings and the avalanche cannon
+  eq("T14.4 isBuildItemId: all 39 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 39); // includes runCatTrack, safetyFence, ropeLine, busDepot, the 3 sheds, the 2 operations buildings and the avalanche cannon
   eq("T14.5 isBuildItemId: strangers", ["lift2", "", null, "Lodge", "liftCable"].map((id) => R.isBuildItemId(id)), [false, false, false, false, false]);
   eq("T14.6 liftTypesOf", [R.liftTypesOf([{ type: "fixedGrip" }, { type: "fixedGrip" }, { type: "" }, { type: "detachable" }, {}]), R.liftTypesOf(null)],
     [["fixedGrip", "detachable"], []]);
@@ -719,13 +719,13 @@ function run(srcDir) {
   const kindFams = {};
   for (const m of META) kindFams[m.id] = R.familyOfItem(m.id, META);
   const famCount = (f) => Object.values(kindFams).filter((x) => x === f).length;
-  eq("T17.1 every one of the 38 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [38, 1]);
+  eq("T17.1 every one of the 39 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [39, 1]);
   eq("T17.1b the sign is in no family (r28 F4: the area list's New ski area row and the Start card launch it)", kindFams.sign, null);
-  eq("T17.2 family sizes (r28): 15 lifts (3 roles x 5 types, ONE family), 5 trails items, 5 lodge tiers, 4 services, 8 safety (2 patrol, 3 shed widths, 2 fences, the avalanche cannon)",
-    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [15, 5, 5, 4, 8]);
-  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fences, the avalanche cannon; Services keeps the bus stop, the school, the grooming shed and the pump house",
+  eq("T17.2 family sizes (r28): 15 lifts (3 roles x 5 types, ONE family), 5 trails items, 5 lodge tiers, 5 services, 8 safety (2 patrol, 3 shed widths, 2 fences, the avalanche cannon)",
+    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [15, 5, 5, 5, 8]);
+  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fences, the avalanche cannon; Services keeps the bus stop, the bus station, the school, the grooming shed and the pump house",
     [META.filter((m) => kindFams[m.id] === "safety").map((m) => m.id), META.filter((m) => kindFams[m.id] === "services").map((m) => m.id)],
-    [["patrolHut", "patrolHQ", "safetyFence", "ropeLine", "snowShed08", "snowShed16", "snowShed24", "avalancheCannon"], ["busDepot", "school", "groomingShed", "pumpHouse"]]);
+    [["patrolHut", "patrolHQ", "safetyFence", "ropeLine", "snowShed08", "snowShed16", "snowShed24", "avalancheCannon"], ["busDepot", "busStation", "school", "groomingShed", "pumpHouse"]]);
   // r25 + r24: the snow sheds sit in Hazards as ONE tile (the running width, else the last started, else 16 m) and the dock's Width row
   // switches the width (BuildDock.vanillaCells: one chip per sent width, a click launches it; labels BUILD_LABEL[snowShedNN]).
   {
@@ -1274,7 +1274,8 @@ function run(srcDir) {
       if (!fs.existsSync(b)) return true;
       const same = fs.readFileSync(b).equals(fs.readFileSync(path.join(iconDir, c)));
       return KEEP_CARD.has(base) ? !same : same; });
-    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the twelve flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) + (fs.existsSync(path.join(iconDir, "SkiAvalancheCannonCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
+    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the twelve flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) + (fs.existsSync(path.join(iconDir, "SkiAvalancheCannonCard.png")) ? 0 : 1)
+        + (fs.existsSync(path.join(iconDir, "SkiBusStationCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
   }
   const blocksOf = (txt) => {
     const re = /"\$type": "\d+\|Game\.Prefabs\.(\w+), Game"/g; const at = []; let m;

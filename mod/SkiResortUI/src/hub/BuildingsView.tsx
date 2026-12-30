@@ -41,6 +41,7 @@ const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   patrolHut: BUILD_LABEL.patrolHut,
   patrolHQ: BUILD_LABEL.patrolHQ,
   busDepot: BUILD_LABEL.depot,
+  busStation: BUILD_LABEL.busStation,
   groomingShed: BUILD_LABEL.groomingShed,
   pumpHouse: BUILD_LABEL.pumpHouse,
   avalancheCannon: BUILD_LABEL.cannonRow,

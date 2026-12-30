@@ -1,0 +1,184 @@
+// The Ski Bus Station's rules: the bays, the role of a station, the walk to the lodge in the plan, and who sets out for a bus.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using SkiResortMod.Systems;
+using Plan = SkiResortMod.Systems.SkiBusPlanRules;
+using Rides = SkiResortMod.Systems.SkiBusRideRules;
+using Station = SkiResortMod.Systems.SkiBusStationPlan;
+
+namespace ResortBatch
+{
+    public static class SkiBusStationTests
+    {
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station";
+            const float busM = 12.32f, busWide = 2.55f, half = 20f;
+            bool apart = Station.Bays.Length == SkiBusFleetRules.MaxBuses, inside = true;
+            for (int i = 0; i < Station.Bays.Length; i++)
+            {
+                Station.Bay b = Station.Bays[i];
+                double turn = b.Heading * Math.PI / 180.0, halfX = Math.Abs(Math.Sin(turn)) * busM / 2 + Math.Abs(Math.Cos(turn)) * busWide / 2,
+                       halfZ = Math.Abs(Math.Cos(turn)) * busM / 2 + Math.Abs(Math.Sin(turn)) * busWide / 2;
+                inside &= Math.Abs(b.X) + halfX < half && Math.Abs(b.Z) + halfZ < half;
+                for (int k = 0; k < i; k++)
+                    apart &= Station.Bays[k].Heading == b.Heading && Math.Abs(Station.Bays[k].Z - b.Z) >= busWide + 2.0 && Station.Bays[k].Z > b.Z;
+            }
+            check(apart && inside, w, "a bay for each bus a stop can own, on the lot, side by side, number 1 next to the street");
+            check(Station.IsDropOff(true, 0f) && Station.IsDropOff(true, 200f) && !Station.IsDropOff(true, 200.5f) && !Station.IsDropOff(false, 10f) && !Station.IsDropOff(true, float.PositiveInfinity) &&
+                  !Station.IsDropOff(true, float.NaN), w, "the drop-off: within 200 m of a hill lodge");
+            check(Station.PlaceAt(0, 4, false) == 0 && Station.PlaceAt(3, 4, false) == 3 && Station.PlaceAt(0, 4, true) == 3 && Station.PlaceAt(3, 4, true) == 0, w, "bay 1 first in town, bay 4 first at the hill");
+            check(Station.Billed(1, false, false) == 1 && Station.Billed(3, false, false) == 3 && Station.Billed(1, true, false) == 0 && Station.Billed(3, true, false) == 2 && Station.Billed(3, true, true) == 0, w,
+                  "a stop pays for each bus, a station for each after the first, a drop-off for none");
+            check(Station.Boards(false, 9.0, 5, 3) && Station.Boards(true, 9.0, 0, 3) && Station.Boards(true, 9.0, 5, 0) && Station.Boards(true, 0.1, 5, 3) && !Station.Boards(true, 0.25, 5, 3), w,
+                  "a bus that leaves the last skiers behind waits only for those on the way. The last bus waits for all");
+
+            Rides.RideTimes t = Rides.FromRoad(182.0);
+            Rides.Day day = Rides.DayOf(true, 9.0, 16.5, t, true);
+            Plan.Offer near = Plan.OfferOf(day, t, 6.0, Plan.At.Stop, 2.0, 0.0, 0.0, 30), far = near;
+            far.Walk = Plan.WalkHours(150.0);
+            check(near.Walk == 0.0 && far.Walk > 0.4 && far.Walk < 0.8, w, "150 m on foot cost over half an hour on the clock");
+            check(Math.Abs(Plan.Arrives(far, 6.0, 0.2) - Plan.Arrives(near, 6.0, 0.2) - far.Walk) < 1e-9 && Math.Abs(Plan.SkiUntil(near, 0.2, 18.0) - Plan.SkiUntil(far, 0.2, 18.0) - far.Walk) < 1e-9, w,
+                  "the walk is part of the plan, both ways");
+            int later = 0, lost = 0;
+            for (double walk = 0.0; walk < 1.5; walk += 0.1)
+                for (double homeBy = 14.0; homeBy < 25.0; homeBy += 0.1)
+                {
+                    BusAnswer a = Plan.Judge(near, 6.0, walk, homeBy, 16.5), b = Plan.Judge(far, 6.0, walk, homeBy, 16.5);
+                    later += a != BusAnswer.Planned && b == BusAnswer.Planned ? 1 : 0;
+                    lost += a == BusAnswer.Planned && b != BusAnswer.Planned ? 1 : 0;
+                }
+            check(later == 0 && lost > 0, w, "nobody gets a plan because of the walk, and who has too little time gets none");
+            WholeEvenings(check);
+            Lanes(check);
+        }
+
+        /// <summary>The prefab has a lane through each bay of the table. SKI_BUS_STATION: another file, for a stand-in (tools/make-bus-station-standin.js). With the
+        /// catalog row still pending there may be none.</summary>
+        private static void Lanes(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station lanes";
+            string file = Environment.GetEnvironmentVariable("SKI_BUS_STATION");
+            if (string.IsNullOrEmpty(file))
+                file = Path.Combine("gamedata-mirror", "ImportedData", SkiCatalog.Names.BusStation, SkiCatalog.Names.BusStation + ".Prefab");
+            if (!File.Exists(file))
+            {
+                check(!SkiCatalog.IsExpected(SkiCatalog.Names.BusStation), w, $"the catalog expects the station, and {file} is not there");
+                return;
+            }
+            List<double[]> curves = Curves(File.ReadAllText(file));
+            for (int b = 0; b < Station.Bays.Length; b++)
+            {
+                Station.Bay bay = Station.Bays[b];
+                double turn = bay.Heading * Math.PI / 180.0, best = double.PositiveInfinity;
+                foreach (double[] c in curves)
+                    for (int i = 0; i <= 200; i++)
+                    {
+                        double t = i / 200.0, u = 1.0 - t;
+                        double x = u * u * u * c[0] + 3 * u * u * t * c[2] + 3 * u * t * t * c[4] + t * t * t * c[6], z = u * u * u * c[1] + 3 * u * u * t * c[3] + 3 * u * t * t * c[5] + t * t * t * c[7];
+                        double dx = u * u * (c[2] - c[0]) + 2 * u * t * (c[4] - c[2]) + t * t * (c[6] - c[4]), dz = u * u * (c[3] - c[1]) + 2 * u * t * (c[5] - c[3]) + t * t * (c[7] - c[5]);
+                        if ((dx * Math.Sin(turn) + dz * Math.Cos(turn)) / Math.Max(1e-9, Math.Sqrt(dx * dx + dz * dz)) >= Math.Cos(Station.LaneTurn * Math.PI / 180.0))
+                            best = Math.Min(best, Math.Sqrt((x - bay.X) * (x - bay.X) + (z - bay.Z) * (z - bay.Z)));
+                    }
+                check(best <= Station.LaneM, w, $"bay {b + 1}: the nearest lane in its direction is {best:F2} m away, of {curves.Count} pieces");
+            }
+        }
+
+        /// <summary>The pieces of the prefab's sub-nets, from above: x and z of a, b, c and d.</summary>
+        private static List<double[]> Curves(string prefab)
+        {
+            var curves = new List<double[]>();
+            foreach (Match net in Regex.Matches(prefab, "\"m_NetPrefab\".*?\"m_NodeIndex\"", RegexOptions.Singleline))
+            {
+                var c = new List<double>();
+                foreach (Match at in Regex.Matches(net.Value, "\"([xz])\": (-?[0-9.]+)"))
+                    c.Add(double.Parse(at.Groups[2].Value, CultureInfo.InvariantCulture));
+                if (c.Count == 8)
+                    curves.Add(c.ToArray());
+            }
+            return curves;
+        }
+
+        /// <summary>A bus at the drop-off and its guests, minute by minute: everybody gets on, and the bus never waits for good.</summary>
+        private static void WholeEvenings(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station";
+            Rides.RideTimes t = Rides.FromRoad(182.0);
+            Rides.Day day = Rides.DayOf(true, 9.0, 16.5, t, true);
+            int left = 0, tooFull = 0, late = 0, evenings = 0;
+            for (int seed = 0; seed < 400; seed++)
+            {
+                var random = new Random(seed);
+                int people = 1 + random.Next(160);
+                double walk = Plan.WalkHours(20.0 + 180.0 * random.NextDouble());
+                double[] ready = new double[people], there = new double[people];
+                for (int i = 0; i < people; i++)
+                {
+                    ready[i] = 11.0 + 6.0 * random.NextDouble();
+                    there[i] = double.PositiveInfinity;
+                }
+                bool[] gone = new bool[people], aboard = new bool[people];
+                double at = 10.0, away = 0.0, hour = 10.0;
+                evenings++;
+                for (; hour < 40.0 && Array.Exists(gone, g => !g); hour += 1.0 / 60.0)
+                {
+                    if (hour < away)
+                        continue;
+                    if (away > 0.0)
+                    {
+                        at = hour;
+                        away = 0.0;
+                    }
+                    int skiing = 0, lodge = 0, coming = 0, on = 0;
+                    double longest = 0.0;
+                    for (int i = 0; i < people; i++)
+                    {
+                        if (gone[i])
+                            continue;
+                        if (!aboard[i] && there[i] <= hour && Count(aboard, gone) < 80)
+                            aboard[i] = true;
+                        skiing += ready[i] > hour ? 1 : 0;
+                        on += aboard[i] ? 1 : 0;
+                        coming += !aboard[i] && !double.IsInfinity(there[i]) ? 1 : 0;
+                        lodge += ready[i] <= hour && double.IsInfinity(there[i]) ? 1 : 0;
+                        longest = Math.Max(longest, hour - ready[i]);
+                    }
+                    var home = new Rides.Home { Ready = lodge + coming + on, Waiting = lodge + coming, Skiing = skiing, Seats = 80, Longest = longest };
+                    double clock = hour % 24.0;
+                    bool boards = Station.Boards(Rides.GoesHome(day, t, clock, home), hour - at, skiing, on + coming);
+                    for (int i = 0; i < people && boards && on + coming < 80; i++)
+                        if (!gone[i] && ready[i] <= hour && double.IsInfinity(there[i]))
+                        {
+                            there[i] = hour + walk;
+                            coming++;
+                            lodge--;
+                        }
+                    home.Waiting = boards ? lodge + coming : coming;
+                    home.Ready = home.Waiting + on;
+                    if (Rides.AtHill(day, t, clock, hour - at, true, false, home) != Rides.Order.Go || on == 0)
+                        continue;
+                    tooFull += on > 80 ? 1 : 0;
+                    late += longest > Rides.MostHomeWait ? 1 : 0;
+                    for (int i = 0; i < people; i++)
+                        if (aboard[i] && !gone[i])
+                            gone[i] = true;
+                    away = hour + 2.0 * Rides.MinRide + 0.5;
+                }
+                left += Array.Exists(gone, g => !g) ? 1 : 0;
+            }
+            check(left == 0 && tooFull == 0 && late * 50 <= evenings, w, $"{evenings} evenings with a walk to the bus: {left} with somebody left up, {tooFull} buses too full, {late} rides after a wait of more than {Rides.MostHomeWait:F0} hours");
+        }
+
+        private static int Count(bool[] aboard, bool[] gone)
+        {
+            int n = 0;
+            for (int i = 0; i < aboard.Length; i++)
+                n += aboard[i] && !gone[i] ? 1 : 0;
+            return n;
+        }
+    }
+}

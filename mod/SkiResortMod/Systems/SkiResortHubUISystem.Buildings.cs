@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
             IReadOnlyDictionary<Entity, SchoolDef> schoolDefs = m_PrefabCatalog.SchoolDefs;
             IReadOnlyDictionary<Entity, PatrolDef> patrolDefs = m_PrefabCatalog.PatrolDefs;
             HashSet<Entity> depots = m_PrefabCatalog.DepotPrefabSet;
-            string depotItem = SkiCatalog.Depots.Count > 0 ? SkiCatalog.Depots[0].BuildItemId : "busDepot";
+            Entity busStation = m_PrefabCatalog.EntityOf(SkiCatalog.Names.BusStation);
             for (int i = 0; i < m_BuildingTop.Count; i++)
             {
                 Entity b = m_BuildingTop[i];
@@ -135,7 +135,7 @@ namespace SkiResortMod.Systems
                 else if (depots.Contains(prefab))
                 {
                     kind = BuildingKind.Depot;
-                    item = depotItem;
+                    item = SkiCatalog.DepotByPrefab(prefab == busStation ? SkiCatalog.Names.BusStation : SkiCatalog.Names.BusDepot).BuildItemId;
                 }
                 else
                     continue;
