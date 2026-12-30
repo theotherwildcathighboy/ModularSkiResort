@@ -134,7 +134,9 @@
     <Compile Include="ParkScopeTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ParkScope.cs" Link="ParkScope.cs" />
     <Compile Include="SystemCostTests.cs" />
+    <Compile Include="PerfAbTests.cs" />
     <Compile Include="..\..\tools\testbridge\SystemCostRules.cs" Link="SystemCostRules.cs" />
+    <Compile Include="..\..\tools\testbridge\PerfAbRules.cs" Link="PerfAbRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowReportRules.cs" Link="SnowReportRules.cs" />
     <Compile Include="SnowReportTests.cs" />
