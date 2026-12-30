@@ -310,7 +310,7 @@ export const HUB_LOC = {
   schoolClosed: ["SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season"],
   /* the same in a winter with no open trail (hubRules.closedWhy "noTrail") and while the old runs wait (closedWhy "convert") */
   schoolClosedNoTrail: ["SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: waiting for snow"],
-  schoolClosedConvert: ["SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed until you convert the old runs"],
+  schoolClosedConvert: ["SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: convert old runs"],
   /* the Lifts receipt's Not counted part for the lifts held while the old runs wait (hubRules.liftsSeasonKey "convert") */
   liftsMissingConvert: ["SkiResort.Hub.CONVERT_LINE[LiftsHeld]", "convert old runs"],
   receiptOpenNone: ["SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –"],

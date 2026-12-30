@@ -1887,7 +1887,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCHOOL_WAITING", "No trail open yet" },
                 { "SkiResort.Hub.SCHOOL_CLOSED", "Closed: off-season" },
                 { "SkiResort.Hub.SCHOOL_CLOSED[NoTrail]", "Closed: waiting for snow" },
-                { "SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed until you convert the old runs" },
+                { "SkiResort.Hub.CONVERT_LINE[SchoolClosed]", "Closed: convert old runs" },
                 { "SkiResort.Hub.CONVERT_LINE[LiftsHeld]", "convert old runs" },
                 { "SkiResort.Hub.RECEIPT_OPEN_NONE", "Trails open now: –" },
                 { "SkiResort.Hub.RECEIPT[Efficiency]", "Efficiency" },

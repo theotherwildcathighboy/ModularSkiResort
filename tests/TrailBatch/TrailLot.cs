@@ -164,8 +164,8 @@ namespace TrailBatch
             Check(TrailLotKinds.LotKey(true, 1) == "LOT_SIGN" && TrailLotKinds.LotKey(true, 3) == "LOT_SIGN_MORE" &&
                   TrailLotKinds.LotKey(false, 1) == "LOT" && TrailLotKinds.LotKey(false, 2) == "LOT_MORE", "TB-LOT10", "LotKey picks the wrong line");
             Match sign = Regex.Match(loc, "\"SkiResort\\.Trail\\.LOT_SIGN\", \"([^\"]*)\""), signMore = Regex.Match(loc, "\"SkiResort\\.Trail\\.LOT_SIGN_MORE\", \"([^\"]*)\"");
-            Check(sign.Success && sign.Groups[1].Value == "Crosses the lot of the Welcome Sign" && signMore.Success &&
-                  signMore.Groups[1].Value == "Crosses the lot of the Welcome Sign and {N} more", "TB-LOT10", "LOT_SIGN / LOT_SIGN_MORE texts are off");
+            Check(sign.Success && sign.Groups[1].Value == "The trail crosses the lot of the Welcome Sign" && signMore.Success &&
+                  signMore.Groups[1].Value == "The trail crosses the lot of the Welcome Sign and {N} more", "TB-LOT10", "LOT_SIGN / LOT_SIGN_MORE texts are off");
             Check(lotsCs.Contains("Sign = TrailLotKinds.NamedAsSign(n.Kind)") && lotsCs.Contains("live.LotSign = hit && m_LotSigns[k];") &&
                   lotsCs.Contains("m_LotSigns.Add(lp.Sign);") && tip.Contains("if (live.LotSign)") &&
                   tip.Contains("Prefix + TrailLotKinds.LotKey(true, live.LotCount)"), "TB-LOT10",

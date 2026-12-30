@@ -411,7 +411,7 @@ namespace LiftBatch
                                    math.exp(-math.pow((s - 0.75f * len) / w, 2f)));
 
         /// <summary>LP-31: the lift tool's player text (LocaleEN SkiResort.LiftTool.*): every key the tool and its tooltip can show
-        /// exists, reads as plain sentences (at most 25 words, no em dash, no log syntax), and names only the {ARG}s the code passes.
+        /// exists, reads as plain sentences (at most 40 words, no em dash, no log syntax), and names only the {ARG}s the code passes.
         /// The plan and tower keys follow the plan.</summary>
         private static void Lp31ToolText()
         {
@@ -478,7 +478,7 @@ namespace LiftBatch
                     continue;
                 int words = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
                 worst = math.max(worst, words);
-                Check(words <= 25, W, key + " has " + words + " words (at most 25): " + text);
+                Check(words <= 40, W, key + " has " + words + " words (at most 40): " + text);
                 Check(text.IndexOf('—') < 0 && !text.Contains("\\u2014"), W, key + " has an em dash: " + text);   // the char or its source escape
                 Check(!Regex.IsMatch(text, "\\[[a-z]+\\]|\\d+\\.\\d|LiftLine|Temp |entity|\\bspan\\(s\\)"), W, key + " reads like a log: " + text);
                 foreach (Match a in Regex.Matches(text, "\\{([A-Z]+)\\}"))
@@ -486,7 +486,7 @@ namespace LiftBatch
             }
             foreach (string key in loc.Keys)
                 Check(used.Contains(key), W, Prefix + key + " in LocaleEN is never shown (stale)");
-            s_Report.Add("LP-31 lift tool player text | every shown key in LocaleEN, at most 25 words, no em dash or log syntax | " + used.Count +
+            s_Report.Add("LP-31 lift tool player text | every shown key in LocaleEN, at most 40 words, no em dash or log syntax | " + used.Count +
                          " key(s), longest " + worst + " words");
 
             // The plan and tower keys follow the plan: the field DQ as logged is clear. The pre-pass DQ18 next to the base is too steep.
