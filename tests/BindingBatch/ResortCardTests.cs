@@ -92,12 +92,6 @@ namespace BindingBatch
             check(Facts(pump) == "Now:HaInUse(300,412) Helps:NeedsPump(0,0)", W, "pumps that give less than the guns want: " + Facts(pump));
             ResortCardRules.AddCapacity(shed, 24.3, 24, 0, false, CardFact.NeedsGroomer);
             check(Facts(shed) == "Now:HaInUse(243,243)", W, "never more in use than there is: " + Facts(shed));
-            ResortCard depot = Card(CardKind.Own), linked = Card(CardKind.Own), early = Card(CardKind.Own);
-            ResortCardRules.AddDepot(depot, 3, 0);
-            ResortCardRules.AddDepot(linked, 3, 2);
-            ResortCardRules.AddDepot(early, -1, 0);
-            check(Facts(depot) == "Now:BusLodges(0,3) Helps:NeedsBusLine(0,0)" && Facts(linked) == "Now:BusLodges(2,3)" && Facts(early) == "", W,
-                  "a depot without a line, with one, before the first count: " + Facts(depot) + " | " + Facts(linked) + " | " + Facts(early));
 
             // an avalanche cannon
             ResortCard works = Card(CardKind.Own), off = Card(CardKind.Own), bare = Card(CardKind.Own), alone = Card(CardKind.Own), unknown = Card(CardKind.Own), low = Card(CardKind.Own), taken = Card(CardKind.Own);
@@ -138,7 +132,7 @@ namespace BindingBatch
                   !ResortCardRules.OfferUnasked(MergeRules.Kind.Decor, false, 600), W, "with the hub closed only signature buildings and landmarks get the offer");
 
             // one shape
-            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, empty, inn, usedInn, offer, poor, used, far, lodge, full2, hut, patrol, pump, depot, works, bare };
+            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, empty, inn, usedInn, offer, poor, used, far, lodge, full2, hut, patrol, pump, works, bare };
             var shapes = new Dictionary<string, ulong>();
             var slot = new HubWriterSlot();
             foreach (ResortCard card in cards)

@@ -4,7 +4,7 @@
 //  P2 visitor icons: VisitorNotifications is removed from our buildings (the game re-adds it at every load, so the pass repeats).
 //  P3 capacity: the VisitLocationData of our prefab entities is removed (lodges get their lunch seats as capacity instead).
 //  P4 bus depot leisure: the depot's LeisureProvider data and instance tag are removed, so leisure seekers skip it.
-//  P5 running costs: the lodge prefabs' upkeep and workplaces, the school's workplaces and the bus depot's upkeep = SkiCatalog, at every Game load (m_KeepJobs).
+//  P5 running costs: the lodge prefabs' upkeep and workplaces and the school's workplaces = SkiCatalog, at every Game load (m_KeepJobs).
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
@@ -263,7 +263,7 @@ namespace SkiResortMod.Systems
                     m_DepotLeisureDataRemoved++;
                 }
             }
-            string costs = WriteRunningCosts(changes) + WriteSchoolJobs(changes) + WriteDepotCosts(changes);
+            string costs = WriteRunningCosts(changes) + WriteSchoolJobs(changes);
             SkiLog.Armed("ParkRules", $"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
                          $"full (factor 1, no Low maintenance icon, no van), no visitor icons, lodge capacity = lunch seats ({m_SeatsSet} set:{seatsLine}), " +
                          "no visitor capacity on the others; bus depot no leisure venue; " +
@@ -324,27 +324,6 @@ namespace SkiResortMod.Systems
                     changes.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas).Append(" -> ").Append(d.Upkeep).Append(';');
                 if (jobsWas >= 0 && jobsWas != d.Jobs)
                     changes.Append(' ').Append(d.Prefab).Append(" jobs ").Append(jobsWas).Append(" -> ").Append(d.Jobs).Append(';');
-            }
-            return line.ToString();
-        }
-
-        /// <summary>P5 for the bus depot: its money upkeep becomes its catalog row (DepotDef.Upkeep). Its build price is the file's.</summary>
-        private string WriteDepotCosts(System.Text.StringBuilder changes)
-        {
-            var line = new System.Text.StringBuilder();
-            for (int i = 0; i < SkiCatalog.Depots.Count; i++)
-            {
-                DepotDef d = SkiCatalog.Depots[i];
-                Entity prefab = m_PrefabCatalog.EntityOf(d.Prefab);
-                if (prefab == Entity.Null)
-                    continue;
-                int upkeepWas = WriteUpkeep(prefab, d.Upkeep);
-                if (upkeepWas < 0)
-                    continue;
-                m_CostsSet++;
-                line.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(d.Upkeep).Append(';');
-                if (upkeepWas != d.Upkeep)
-                    changes.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas).Append(" -> ").Append(d.Upkeep).Append(';');
             }
             return line.ToString();
         }

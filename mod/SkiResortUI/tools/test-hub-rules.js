@@ -1200,17 +1200,18 @@ function run(srcDir) {
     buildingsSoFar: 400, wagesSoFar: 600, busChargedMonth: 0 };
   eq("T22.1 netRows: the nine rows in the column's order, income +, costs -", [R.netRows(lv(3, false, N8)).map((r) => r.id), R.netRows(lv(3, false, N8)).map((r) => r.sign)],
     [["tickets", "lodge", "lessons", "passes", "lifts", "runs", "bus", "buildings", "wages"], [1, 1, 1, 1, -1, -1, -1, -1, -1]]);
-  eq("T22.1b a coach bill booked earlier this month is in the Net; the Ski bus row shows only with money, not for a depot",
+  eq("T22.1b the coach bill is in the Net; the Ski bus row shows only with money",
     [R.netRowsTotal(lv(3, false, Object.assign({}, N8, { busChargedMonth: 150 }))),
       R.netRowShown("bus", lv(3, false, { depots: 0, busChargedMonth: 0 }), { passShare: 0 }), R.netRowShown("bus", lv(3, false, { depots: 1, busChargedMonth: 0 }), { passShare: 0 }),
       R.netRowShown("bus", lv(3, false, { depots: 0, busChargedMonth: 9 }), { passShare: 0 })], [2700, false, false, true]);
-  // The player text repeats the number of buses: SkiDepotRules.cs is the truth.
-  const busesInCode = /Vehicles = (\d+);/.exec(fs.readFileSync(path.join(csDir, "Systems", "SkiDepotRules.cs"), "utf8"))?.[1];
+  // The player text repeats the coach bill: SkiBusRules.cs is the truth.
+  const busRules = fs.readFileSync(path.join(csDir, "Systems", "SkiBusRules.cs"), "utf8");
+  const bill = ["BillFixedPerMonth", "BillPerKmPerMonth"].map((k) => new RegExp(k + " = (\\d+)f;").exec(busRules)?.[1]);
   const localeCs = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
-  const depotTexts = localeCs.split("\n").filter((l) => /DESCRIPTION\[SkiBusDepot\]|BUILD_TIP_DEPOT"|Tooltip\.DEPOT_IN_TOWN|\[DepotNoLine\]|BUILD_SHORT\[Depot\]/.test(l));
-  eq("T22.1c the depot's texts say its 6 buses and promise no guests, coach or bill of its own",
-    [busesInCode, depotTexts.length, depotTexts.filter((l) => l.includes(" 6 buses ")).length, depotTexts.filter((l) => /coach|start|bill|per month|sends/i.test(l)).length],
-    ["6", 6, 2, 0]);
+  const depotTexts = localeCs.split("\n").filter((l) => /DESCRIPTION\[SkiBusDepot\]|BUILD_TIP_DEPOT"|Tooltip\.DEPOT_IN_TOWN|MONEY_TIP\[BusBooked\]|BUILD_SHORT\[Depot\]/.test(l));
+  eq("T22.1c the stop's texts name its coach bill and no bus depot of the city",
+    [bill, depotTexts.length, depotTexts.filter((l) => l.includes("1,500 per month, plus 300 per km")).length, depotTexts.filter((l) => /bus line|\d buses/i.test(l)).length],
+    [["1500", "300"], 5, 2, 0]);
   eq("T22.2 netRowsTotal: 4250 - 1400 = 2850; an unknown row (-1) reads 0; all unknown = 0",
     [R.netRowsTotal(lv(3, false, N8)), R.netRowsTotal(lv(3, false, Object.assign({}, N8, { lodgeIncomeMonth: -1, wagesSoFar: -1 }))),
       R.netRowsTotal(lv(3, false, Object.fromEntries(Object.keys(N8).map((k) => [k, -1]))))], [2850, 3250, 0]);

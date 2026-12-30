@@ -1,4 +1,4 @@
-// What the season report needs and nothing else stored: the hours a ski area and each lift could not run, a depot without a bus line, the
+// What the season report needs and nothing else stored: the hours a ski area and each lift could not run, the
 // riders of a lift. Saved per month (SkiSeasonMonth) on the Welcome Sign and on the lift's base station, the running month in place.
 // A pass every 512 frames in GameSimulation (pause stops it, the Editor never arms it), main thread; the frames since the last pass count.
 // The findings themselves are pure (SeasonReportRules); SkiResortHubUISystem.Season.cs asks for them and sends them.
@@ -40,13 +40,13 @@ namespace SkiResortMod.Systems
 
         private struct AreaNow
         {
-            public bool InHours, NoTrail, DepotIdle;
+            public bool InHours, NoTrail;
             public double FullWeight;   // DaylightRules.FullWeight while it is full, else 0
             public SkiDayLimit FullBy;
-            public int Lifts, StormHeld, Off, Closed, Rides, Depots;   // Closed = of Off, by the player
+            public int Lifts, StormHeld, Off, Closed, Rides;   // Closed = of Off, by the player
         }
 
-        private readonly List<Entity> m_Signs = new List<Entity>(8), m_Depots = new List<Entity>(4);
+        private readonly List<Entity> m_Signs = new List<Entity>(8);
         private readonly Dictionary<Entity, AreaNow> m_Areas = new Dictionary<Entity, AreaNow>();
         private readonly List<SkiLiftChargeSystem.LiftSeasonRow> m_Lifts = new List<SkiLiftChargeSystem.LiftSeasonRow>(32);
         private readonly List<SeasonLift> m_LiftPool = new List<SeasonLift>(32);   // CopyLifts' rows, used again
@@ -161,13 +161,12 @@ namespace SkiResortMod.Systems
                     continue;
                 m_SkiDays.TryNightRunOpen(sign, out bool night);
                 bool scored = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) && !v.WriteHeld;
-                bool idle = DepotIdle(sign);
                 double weight = m_SkiDays.IsFull(sign, out SkiDayLimit limit) ? DaylightRules.FullWeight(hour, night, today) : 0.0;
                 m_Areas[sign] = new AreaNow
                 {
                     InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, dayClose),
                     NoTrail = scored && v.Result.SeasonRuns == 0,
-                    FullWeight = weight, FullBy = weight > 0.0 ? limit : SkiDayLimit.None, DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
+                    FullWeight = weight, FullBy = weight > 0.0 ? limit : SkiDayLimit.None,
                 };
             }
         }
@@ -203,7 +202,6 @@ namespace SkiResortMod.Systems
 
         private void Store(int key, int passed)
         {
-            double depotCents = 100.0 * SkiCatalog.Depots[0].Upkeep * passed / SkiMoneyRules.MonthFrames(m_Time.daysPerYear);
             foreach (KeyValuePair<Entity, AreaNow> kv in m_Areas)
             {
                 AreaNow a = kv.Value;
@@ -212,8 +210,6 @@ namespace SkiResortMod.Systems
                 row.Key = key;
                 row.Full = (int)Math.Round(day * a.FullWeight);
                 row.FullBy = a.FullBy;
-                row.Depot = a.DepotIdle ? passed : 0;
-                row.DepotCents = (int)Math.Round(depotCents * a.Depots);
                 row.Rides = a.Rides;
                 Add(kv.Key, SeasonReportRules.AreaMonths, Entity.Null, row);
             }
@@ -300,9 +296,5 @@ namespace SkiResortMod.Systems
                     return true;
             return false;
         }
-
-        /// <summary>The area has a bus depot and no bus line serves a lodge (the hub's depot row). m_Depots holds its depots then.</summary>
-        internal bool DepotIdle(Entity sign) =>
-            m_SkiDays.TryGetArea(sign, out SkiDayAreaView day) && day.DepotNoLine != Entity.Null && m_Attractiveness.CopyActiveDepots(sign, m_Depots) > 0;
     }
 }

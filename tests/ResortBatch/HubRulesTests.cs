@@ -944,20 +944,6 @@ namespace ResortBatch
             }
             Check(depotRows == 1 && sameRows == without.Count && with.Count == without.Count + 1, "hub C",
                   $"the depot row adds 1 and changes none: {Text(without)} / {Text(with)}");
-            // No line serves a lodge while a bus depot stands: one quiet row, off-season too, and no other row changes.
-            foreach (bool off in new[] { false, true })
-            {
-                HubProblemInput plain = noDepot;
-                plain.OffSeason = off;
-                HubProblems.Build(in plain, without);
-                HubProblemInput noLine = plain;
-                noLine.DepotNoLine = true;
-                HubProblems.Build(in noLine, with);
-                HubProblem row = with.Find(r => r.Code == HubProblemCode.DepotNoLine);
-                Check(with.Count == without.Count + 1 && row.Code == HubProblemCode.DepotNoLine && row.Severity == 1 && row.Count == -1 &&
-                      without.TrueForAll(a => with.Exists(b => b.Code == a.Code && b.Count == a.Count)), "hub C",
-                      $"DepotNoLine, off-season {off}: one row, severity 1: {Text(without)} / {Text(with)}");
-            }
             x = In(1, 1, 100, 1, 3);
             x.Lifts = Ls(L(0, true, true, true));
             x.FreeSchools = 3;

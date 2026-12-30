@@ -25,8 +25,7 @@ sign. The resort stars read all of them. A month that fell out of a full record 
   - The month has one number for its lift hours. A full daylight frame thus counts lift hours / daylight hours times. Example: 13 lift hours, 6.5 of
     them in daylight, full for 1.3 hours: 2.6 hours are booked, 20 %.
   - `m_Flags` bits 0 to 2 say what set the room at the last full pass: trails, lodges or lifts. Parking never does: it holds back only guests who drive.
-- **Depot (area):** frames in which a bus depot stood and no bus line served a lodge, and the upkeep of the depots in them. The cost is counted as it
-  runs up, so a depot built later does not raise the bill of the last season.
+- **Depot (area):** two numbers of the saved row that nothing writes any more. Their place in the layout stays.
 - **Ski area (lift):** the Welcome Sign the lift belonged to. A lift that changes its area starts a second row in that month. The season page of an area
   reads only the rows with its sign. The reference is remapped on load, like `SkiMapLift.m_Lift`, and is empty when the sign was gone at the save.
 - **Riders:** everyone who boarded.
@@ -61,19 +60,15 @@ dates the one that saves most counts. A later opening also keeps the snow guns: 
 **Lift without an open trail.** Nobody rode it in the month, and its trails were closed in 98 % of the lift hours. It was billed in full for at least
 half the month, and it was not closed or without power. At least one of its groomed trails has no snow guns. Otherwise the lever would not help.
 
-**Depot without a line.** Its upkeep in the months without a bus line to a lodge. It goes away once a line serves a lodge. The depot may still supply
-other lines of the city, so the text says only that no line reaches a lodge.
-
 **Lift without power.** `SeasonReportRules.NoPower` gives the hub a list of its own, three lifts at most, the longest first. A lift is on it
 when it had no power in at least half of the lift hours of a month. It is the part of "closed or without power" that the player had not closed. It has no cost and no
 worth, because nothing tells what the lift would have earned.
 
-The lift without an open trail and the depot name a cost, not a saving. Snow guns and a bus line cost money, and the lift or the depot is billed as before. Each needs a cost of
-1,000.
+The lift without an open trail names a cost, not a saving. Snow guns cost money, and the lift is billed as before. It needs a cost of 1,000.
 
 ## What is left out, and why
 
-- **Guests for each depot:** guests start at home, not at a depot. The count would always be 0.
+- **Guests for each stop:** the coach takes no people yet. The count would always be 0.
 - **Wages as a share of the costs:** true, but no control changes it alone. The cost bar of the season page shows it.
 - **A lift the player closed:** it pays a tenth already, and the player chose it.
 - **"Close the tram in summer":** only a summer tram pays in full without skiers. Its saving cannot be calculated from the tram alone. With the tram closed, the

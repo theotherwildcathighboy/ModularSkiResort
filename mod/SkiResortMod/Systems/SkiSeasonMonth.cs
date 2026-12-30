@@ -44,10 +44,10 @@ namespace SkiResortMod.Systems
         /// (SkiDayRules.AreaState.Full), measured in the hours with open unlit trails (DaylightRules.FullWeight).</summary>
         public int m_FullFrames;
 
-        /// <summary>An area: frames in which a bus depot stood and no bus line served a lodge, at any hour.</summary>
+        /// <summary>Not used: 0 since the Ski Bus Stop is no bus depot any more. A saved layout only grows.</summary>
         public int m_DepotFrames;
 
-        /// <summary>An area: the upkeep of its bus depots in those frames, in hundredths.</summary>
+        /// <summary>Not used, as m_DepotFrames.</summary>
         public int m_DepotCents;
 
         /// <summary>A lift: riders it carried, also those who came on their seat from the lift below. An area: the boardings at its lifts.</summary>

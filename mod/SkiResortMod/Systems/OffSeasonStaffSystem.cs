@@ -547,10 +547,10 @@ namespace SkiResortMod.Systems
                 }
                 else
                     work = workSeason && m_Operations != null && m_Operations.HasWork(sign, kind);
-                // a lodge in reach of a tram base stays open for the summer sightseers (SkiLiftChargeSystem.ServesTram), and a bus depot always
-                // (SkiDepotRules.StaysOpen: its buses run the city's lines all year). One that the resort closed in an older save opens again.
+                // a lodge in reach of a tram base stays open for the summer sightseers (SkiLiftChargeSystem.ServesTram), and so does the Ski Bus Stop
+                // of such an area
                 bool tram = kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b)
-                    : kind == OffSeasonRules.CloseKind.Depot && SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, m_TramAreas.Contains(sign));
+                    : kind == OffSeasonRules.CloseKind.Depot && m_TramAreas.Contains(sign);
                 OffSeasonRules.CloseAction ActionOf(bool isInactive, bool isOurs) => service
                     ? OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)
                     : OffSeasonRules.CloseActionOf(enabled, linked, known, off, due, isInactive, isOurs, tram);
@@ -585,7 +585,7 @@ namespace SkiResortMod.Systems
                 string line = $"OffSeason [close] {name} {SkiLog.Ent(b)} " +
                              (close
                                  ? $"deactivated: ski area {SkiLog.Ent(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
-                                 : "activated again: " + (service && tram ? SkiDepotRules.DepotTakesGuests ? "its ski area's tram takes summer sightseers" : "its buses run the city's lines all year" : tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram's base station or in its base area (its summer sightseers)"
+                                 : "activated again: " + (service && tram ? "its ski area's tram takes summer sightseers" : tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram's base station or in its base area (its summer sightseers)"
                                      : !enabled ? "closing turned off" : !linked ? "not linked to a ski area" : !off ? $"ski area {SkiLog.Ent(sign)} in season"
                                      : $"ski area {SkiLog.Ent(sign)} has work for it before its season" + (kind == OffSeasonRules.CloseKind.Patrol
                                          ? $" (avalanche danger word {DangerWordOf(sign)}, open trail {(m_Areas[sign].Pending ? "yes" : "no")})" : string.Empty)));

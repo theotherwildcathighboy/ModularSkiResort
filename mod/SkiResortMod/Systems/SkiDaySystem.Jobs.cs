@@ -2027,6 +2027,8 @@ namespace SkiResortMod.Systems
                     };
                     int hills = hillArea >= 0 && hillArea < areaCount ? hillLodges[hillArea] : 0;
                     SkiDayRules.LodgeReject verdict = SkiDayRules.CheckDepot(facts, hills);
+                    if (verdict == SkiDayRules.LodgeReject.None)
+                        verdict = SkiDayRules.LodgeReject.NoBusRun;   // the coach drives empty: the stop works and is no target yet
                     LodgeReject[li] = (byte)verdict;
                     if (li < LodgePresale.Length)
                         LodgePresale[li] = 0;   // the pre-season sale pools households by the real lodges only

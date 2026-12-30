@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
                 m_SeasonSign = row.Sign;
                 m_SeasonPassKept ??= SeasonPassKept;
                 var last = new SeasonDates { Season = over, FirstMonth = firstMonth, OpenMonth = open, CloseMonth = close, Count = m_Seasons.DatesCount };
-                SeasonReportRules.Findings(last, m_SeasonMonths, m_SeasonWatch, m_SeasonReport.DepotIdle(row.Sign), m_SeasonLifts,
+                SeasonReportRules.Findings(last, m_SeasonMonths, m_SeasonWatch, m_SeasonLifts,
                                            SkiMoneyRules.MonthFrames(m_Time.daysPerYear), m_SeasonPassKept, m_SeasonFindings);
                 SeasonReportRules.NoPower(over, firstMonth, m_SeasonLifts, m_SeasonNoPower);
             }

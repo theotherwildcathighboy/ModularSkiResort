@@ -363,13 +363,13 @@ namespace SkiResortMod
             // Lift running charge: the run-upkeep pattern, next to it in the frame and the log. In GameSimulation, pause stops the meter
             // and the Editor never bills.
             updateSystem.UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem>(SystemUpdatePhase.GameSimulation);
-            // The bus depots' coach bill: the lift charge's pattern, next to it in the frame. Pause stops it. The Editor never bills.
+            // The Ski Bus Stops' coach bill: the lift charge's pattern, next to it in the frame. Pause stops it. The Editor never bills.
             updateSystem.UpdateAfter<SkiBusChargeSystem, SkiLiftChargeSystem>(SystemUpdatePhase.GameSimulation);
             // Merged buildings (SkiMergedLodge): the monthly fee, the duplicate guard, tier lowering. The actions come from the hub. Pause
             // stops the meter. The Editor never arms it. Not anchored.
             updateSystem.UpdateAt<SkiMergeSystem>(SystemUpdatePhase.GameSimulation);
-            // The depots' visual coach. Anchor AND interval (16) are load-bearing: it inherits the AI's offset and runs right before it,
-            // after navigation. A turnaround therefore clears EndOfPath before the AI's delete check of the same frame
+            // The Ski Bus. Anchor AND interval (16) are load-bearing: it inherits the AI's offset and runs right before it, after
+            // navigation. A coach that stands therefore has its EndOfPath cleared before the AI's delete check of the same frame
             // (EngineNotes/SkiCoachSystem.md). The Editor never arms it.
             updateSystem.UpdateBefore<SkiCoachSystem, Game.Simulation.TransportCarAISystem>(SystemUpdatePhase.GameSimulation);
             // Ski days. Anchor AND interval (64) are load-bearing: it follows LeisureSystem and inherits its offset
@@ -768,10 +768,6 @@ namespace SkiResortMod
             // Coach livery on game 1.7: the coach's meshes become decal receivers again. Deserialize is load-bearing: the
             // write must land before culling builds the first coach batch (the material key is made once per mesh group).
             updateSystem.UpdateAfter<SkiCoachLiverySystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
-
-            // The Ski Bus Depot's bus depot parts, on its prefab and on the depots of the save. Deserialize is load-bearing: the game counts the
-            // standing buildings for its unlocks once, at the first ModificationEnd after the load, and a structural add belongs into the load.
-            updateSystem.UpdateAfter<SkiDepotPartsSystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
 
             // Low spans (hub row LiftLowSpan). AFTER the census at 4B for the same reason as the trains: the rope lanes LaneSystem built at
             // Modification4 are this frame's. The phase must stay Modification4B or the anchor is skipped.

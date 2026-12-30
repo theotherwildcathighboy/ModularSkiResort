@@ -675,8 +675,7 @@ namespace LiftBatch
                 Eq("SkiBusDepot", depot.Prefab, W, "depot Prefab (save identity, never rename)");
                 Eq("busDepot", depot.BuildItemId, W, "depot item");
                 Eq(60000, depot.BuildCost, W, "depot BuildCost");
-                Eq(4000, depot.Upkeep, W, "depot Upkeep (in game)");
-                Eq(2000, depot.PrefabUpkeep, W, "depot PrefabUpkeep (the file)");
+                Eq(2000, depot.Upkeep, W, "depot Upkeep");
                 Eq(LodgeRoadRule.Base, depot.RoadRule, W, "depot RoadRule (it needs its own road)");
                 Eq(true, depot.Expected, W, "depot Expected");
             }
@@ -1509,7 +1508,7 @@ namespace LiftBatch
                 if (text == null)
                     continue;
                 compared++;
-                UpgradeFields(text, d.Prefab, d.BuildCost, false, 0, d.PrefabUpkeep, W);   // the file; Upkeep runs in game
+                UpgradeFields(text, d.Prefab, d.BuildCost, false, 0, d.Upkeep, W);
             }
             foreach (OperationsDef d in SkiCatalog.Operations)
             {

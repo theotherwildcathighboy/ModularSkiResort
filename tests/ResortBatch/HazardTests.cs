@@ -1012,7 +1012,7 @@ namespace ResortBatch
             ("ChairPinSystem.cs", "IsLiftClosedForLoop(", 1),
             ("TramShuttleSystem.cs", "IsLiftClosedForLoop(", 1),
             ("SkiRiderSystem.Day.cs", "HazardRules.IsClosedForLoop(", 1),
-            ("SkiGuestCounterSystem.cs", "DestroyedRules.VenueOff(", 2),
+            ("SkiGuestCounterSystem.cs", "DestroyedRules.VenueOff(", 1),
             ("TrailSignSystem.Junctions.cs", "IsLiftClosedForRiders(", 1),
             ("TrailRunSource.cs", "HazardRules.TakesSkiers(", 1),
             ("SkiCarrierSystem.Graph.cs", "HazardRules.TopBlocksBoarding(", 1),

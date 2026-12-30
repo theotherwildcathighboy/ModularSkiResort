@@ -1,6 +1,5 @@
-// The rules of a Ski Bus Depot that takes guests: the coach bill, the hill lodge it serves, what a claim verdict means for the bill and the hub.
-// SkiDepotRules.DepotTakesGuests is off, so no depot is a claim target (SkiDayRules.CheckDepot) and no bill or coach comes from here.
-// Nothing here moves a vehicle: the visual coach (SkiCoachSystem) reads SkiDaySystem.CopyDepots and asks CoachEnd where its far end is.
+// The rules of a Ski Bus Stop: the coach bill, the hill lodge it serves, the coach's hill end, and what a verdict means for them.
+// The timetable is SkiBusRideRules, the vehicle SkiCoachSystem, the money SkiBusChargeSystem. The prefab and the code still say "depot".
 // Pure file: System, System.Collections.Generic and Unity.Mathematics only (tests/ResortBatch links it).
 // Engine notes: EngineNotes/SkiBusChargeSystem.md
 
@@ -24,22 +23,22 @@ namespace SkiResortMod.Systems
             return BillFixedPerMonth + BillPerKmPerMonth * km;
         }
 
-        /// <summary>The coach runs, and is paid, only while the depot can receive guests.</summary>
-        public static bool IsBilled(SkiDayRules.LodgeReject verdict) => verdict == SkiDayRules.LodgeReject.None;
+        /// <summary>The coach runs, and is paid, while the stop works: whether a ski day may start there now does not matter.</summary>
+        public static bool IsBilled(SkiDayRules.LodgeReject verdict) => verdict == SkiDayRules.LodgeReject.None || verdict == SkiDayRules.LodgeReject.NoBusRun;
 
         /// <summary>A hill lodge without a road (a Mountain Hut, a Swanky Summit Lodge up the hill) gets its coach end at the nearest road
         /// within this straight distance (m) of it. Farther, the coach takes the fallback end: the nearest billed lodge with a road.</summary>
         public const float CoachRoadRadiusM = 400f;
 
-        /// <summary>Where the visual coach turns around at the far end. HillLodge = the hill lodge itself (it has a road).
+        /// <summary>Where the coach has its hill end. HillLodge = the hill lodge itself (it has a road).
         /// RoadNearHill = the road nearest the hill lodge (within CoachRoadRadiusM). OtherLodge = the nearest billed lodge with a road (the
         /// fallback). None = no coach.</summary>
         public enum CoachEndKind : byte { None = 0, HillLodge = 1, RoadNearHill = 2, OtherLodge = 3 }
 
-        /// <summary>The coach's far end. <paramref name="hillLodge"/>: the depot has a hill lodge (the one the guests and the bill use).
+        /// <summary>The coach's hill end. <paramref name="hillLodge"/>: the depot has a hill lodge (the one the guests and the bill use).
         /// <paramref name="hillHasRoad"/>: it has a road edge. <paramref name="roadDistanceM"/>: the straight xz distance from the hill lodge to
         /// the nearest road point a coach can drive to (+inf or NaN: none found). <paramref name="otherLodgeWithRoad"/>: a billed lodge with
-        /// a road exists (the fallback). The coach stays a visual: guests and the bill never read this.</summary>
+        /// a road exists (the fallback). The bill never reads this.</summary>
         public static CoachEndKind CoachEnd(bool hillLodge, bool hillHasRoad, float roadDistanceM, bool otherLodgeWithRoad)
         {
             if (hillLodge && hillHasRoad)
@@ -66,6 +65,27 @@ namespace SkiResortMod.Systems
                 }
             }
             return best;
+        }
+
+        /// <summary>The working stops of one ski area, with a road and without. FirstNoRoad = the index of the first one, -1 without one.</summary>
+        public struct AreaDepots
+        {
+            public int WithRoad, NoRoad, FirstNoRoad;
+        }
+
+        /// <summary>The stops of an area by their road (one entry per working stop). Without a road no coach comes, so such a stop has its own hub
+        /// row.</summary>
+        public static AreaDepots DepotsOf(IReadOnlyList<bool> hasRoad)
+        {
+            var d = new AreaDepots { FirstNoRoad = -1 };
+            for (int i = 0; i < hasRoad.Count; i++)
+            {
+                if (hasRoad[i])
+                    d.WithRoad++;
+                else if (d.NoRoad++ == 0)
+                    d.FirstNoRoad = i;
+            }
+            return d;
         }
     }
 }

@@ -131,7 +131,8 @@ namespace SkiResortMod.Systems
         {
             None = 0, NotLodge = 1, NotInstalled = 2, Inactive = 3, Destroyed = 4,
             NoLeisureTag = 5, NoRoad = 6, NotSlopeside = 7,
-            NoHillLodge = 8,   // a bus depot in an area with no passing hill lodge (CheckDepot)
+            NoHillLodge = 8,   // a Ski Bus Stop in an area with no passing hill lodge (CheckDepot)
+            NoBusRun = 9,      // a Ski Bus Stop that works, but its coach takes no guests: no ski day starts there
         }
         public enum AreaState : byte        // the simulation's gate. The hub maps its own HubSkiDayState
         {

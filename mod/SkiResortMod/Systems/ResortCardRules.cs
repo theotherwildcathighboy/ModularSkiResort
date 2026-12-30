@@ -61,8 +61,8 @@ namespace SkiResortMod.Systems
         NeedsPatrol = 28,    // trails with a start zone have no patrol
         NeedsGroomer = 29,   // no groomer gets to some of tonight's trails
         NeedsPump = 30,      // the guns want more water than the pumps give
-        BusLodges = 31,      // A of B lodges at a road have a passenger line
-        NeedsBusLine = 32,   // no lodge has one
+        BusLodges = 31,      // reserved, with NeedsBusLine: the bus depot's lines. Nothing makes them any more
+        NeedsBusLine = 32,
         TrailsMissed = 33,   // A: trails no patrol covers, or that no groomer gets to tonight
         NoRestart = 34,      // after Stop this building cannot be used as a lodge again
         CannonTrails = 35,   // A: trails that this avalanche cannon covers
@@ -213,16 +213,6 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.TrailsMissed, missed);
             if (help)
                 card.Add(CardSlot.Helps, needs);
-        }
-
-        /// <summary>A bus depot. lodges -1 = not known yet.</summary>
-        public static void AddDepot(ResortCard card, int lodges, int served)
-        {
-            if (lodges <= 0)
-                return;
-            card.Add(CardSlot.Now, CardFact.BusLodges, served, lodges);
-            if (served == 0)
-                card.Add(CardSlot.Helps, CardFact.NeedsBusLine);
         }
 
         /// <summary>An avalanche cannon. trails: the ones it fires for, -1 = not known; idle: why it fires for none.</summary>

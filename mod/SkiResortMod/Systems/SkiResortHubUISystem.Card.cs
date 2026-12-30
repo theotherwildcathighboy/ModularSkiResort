@@ -228,10 +228,6 @@ namespace SkiResortMod.Systems
                 case BuildingKind.Patrol when state == BuildingState.Open && SkiHazardSystem.PatrolUse(b, sign, out double used, out int openSteep):
                     ResortCardRules.AddCapacity(card, used, own.Hq ? PatrolCoverageRules.HqHa : PatrolCoverageRules.HutHa, openSteep, openSteep > 0, CardFact.NeedsPatrol);
                     break;
-                case BuildingKind.Depot when state == BuildingState.Open:
-                    (int lodges, int served) = m_SkiDays.CityBusLodges;
-                    ResortCardRules.AddDepot(card, lodges, served);
-                    break;
                 case BuildingKind.GroomingShed:
                 case BuildingKind.PumpHouse:
                     if (state == BuildingState.Open && m_Operations.InForceFor(sign) && m_Operations.TryArea(sign, out SkiOperationsSystem.AreaAnswer a))

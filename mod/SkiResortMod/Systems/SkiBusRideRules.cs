@@ -1,0 +1,183 @@
+// The Ski Bus's timetable: when a coach is made at the hill, how long it stands at each end, when it drives and when it goes.
+// A coach has no saved state. Where it stands, where it drives to and the hour on the clock decide, so it goes on after every load.
+// - RideTimes: the hours of a ride per stop, up, down and home, by the time of day. The road search gives the first guess, real rides
+//   teach the rest. Memory only.
+// - Day: today's hours of one stop. AtStop / AtHill: what a standing coach does now. Due: whether a missing coach is made now.
+// Pure file: System only (tests/ResortBatch links it).
+// Engine notes: EngineNotes/SkiCoachSystem.md
+
+using System;
+
+namespace SkiResortMod.Systems
+{
+    public static class SkiBusRideRules
+    {
+        /// <summary>Real seconds of driving in one hour on the clock (SkiDayRules.FramesPerHour at 60 frames).</summary>
+        public const double DriveSecondsPerHour = SkiDayRules.FramesPerHour / 60.0;
+
+        /// <summary>No coach leaves the stop before 05:15: the people it is for are asleep.</summary>
+        public const double EarliestLeave = 5.25;
+        /// <summary>The first coach is at the hill this long before the lifts open.</summary>
+        public const double BeforeOpening = 0.5;
+        /// <summary>The first coach is at the stop this long before it leaves.</summary>
+        public const double StandBefore = 0.5;
+        /// <summary>A stop between two rides of a day.</summary>
+        public const double MinStand = 0.25;
+        /// <summary>The stand at the stop after the last ride home.</summary>
+        public const double EveningStand = 0.5;
+        /// <summary>From here on the coach stands ready at the hill: the way home is long, and the first guests want to be in bed in time. No ride
+        /// down for more guests that is not back by now.</summary>
+        public const double HomeFrom = 14.0;
+        /// <summary>The last coach leaves the hill this long after the lifts close.</summary>
+        public const double AfterClosing = 1.0;
+        /// <summary>A coach that is not there on time can still be made this long after the last coach's hour.</summary>
+        public const double LastBusLate = 0.5;
+        /// <summary>The coach starts its day at the hill no earlier than this.</summary>
+        private const double EarliestStart = 0.25;
+
+        /// <summary>A ride that starts before this hour is a morning ride: the roads are empty.</summary>
+        public const double MorningEnds = 10.0;
+        /// <summary>The first guesses against a morning ride. Measured on 7 km: 1.2 to 1.7 h up at dawn, 2.8 to 3.5 h up from 10:00 to 15:00, 6.2 to
+        /// 6.7 h home after 14:40. So a ride later in the day counts twice the morning's, and the way home twice that.</summary>
+        public const double LaterFactor = 2.0, HomeFactor = 2.0;
+        /// <summary>The weight of a new ride in the learned time.</summary>
+        public const double LearnWeight = 0.5;
+        /// <summary>A learned ride stays inside these hours: one jam or one jump of the clock never moves the timetable out of the day.</summary>
+        public const double MinRide = 0.05, MaxRide = 12.0;
+
+        /// <summary>The hours of a ride, by direction and part of the day: down before 10:00, down for another run, and the way home from HomeFrom
+        /// on. A later time never reads shorter than the morning's.</summary>
+        public struct RideTimes
+        {
+            public double UpMorning, UpLater, DownMorning, DownLater, Home;
+
+            public bool Known => UpMorning > 0.0;
+            public double Up(double hour) => hour < MorningEnds ? UpMorning : Math.Max(UpMorning, UpLater);
+            public double Down(double hour) => hour < MorningEnds ? DownMorning : Math.Max(DownMorning, hour < HomeFrom ? DownLater : Home);
+        }
+
+        /// <summary>The first guess from the seconds the road search gives for one way.</summary>
+        public static RideTimes FromRoad(double seconds)
+        {
+            double hours = Ride(seconds / DriveSecondsPerHour), later = Ride(hours * LaterFactor);
+            return new RideTimes { UpMorning = hours, UpLater = later, DownMorning = hours, DownLater = later, Home = Ride(later * HomeFactor) };
+        }
+
+        /// <summary>The times after one real ride of <paramref name="hours"/> that left at <paramref name="leftHour"/>. A ride up before EarliestLeave is
+        /// the empty coach after the last ride home: it takes no guests, and the late evening's traffic is no lesson for the morning.</summary>
+        public static RideTimes Learn(RideTimes times, bool up, double leftHour, double hours)
+        {
+            if (!times.Known || !(hours > 0.0) || double.IsInfinity(hours) || up && leftHour < EarliestLeave)
+                return times;
+            bool morning = leftHour < MorningEnds;
+            double Next(double was) => Ride(was + (hours - was) * LearnWeight);
+            if (up && morning)
+                times.UpMorning = Next(times.UpMorning);
+            else if (up)
+                times.UpLater = Next(times.UpLater);
+            else if (morning)
+                times.DownMorning = Next(times.DownMorning);
+            else if (leftHour < HomeFrom)
+                times.DownLater = Next(times.DownLater);
+            else
+                times.Home = Next(times.Home);
+            return times;
+        }
+
+        private static double Ride(double hours) => hours > MinRide ? Math.Min(hours, MaxRide) : MinRide;   // NaN reads MinRide
+
+        /// <summary>Today's hours of one stop. Runs false: no coach is made today, and one that drives goes home to the hill.</summary>
+        public struct Day
+        {
+            public bool Runs;
+            public double Start;       // the coach leaves the hill for the first ride
+            public double FirstLeave;  // the first coach leaves the stop
+            public double LastArrive;  // a ride up is worth it when it arrives by now: MinStayHours of skiing are left, and the coach is there for the way home
+            public double LastBus;     // the last coach leaves the hill
+        }
+
+        /// <summary><paramref name="opens"/> / <paramref name="closes"/>: the lifts' hours today, closes 0 = closed all day.</summary>
+        public static Day DayOf(bool areaOpen, double opens, double closes, in RideTimes times)
+        {
+            var day = new Day
+            {
+                FirstLeave = Math.Max(EarliestLeave, opens - BeforeOpening - times.UpMorning),
+                LastArrive = Math.Min(closes - SkiDayRules.MinStayHours, HomeFrom),
+                LastBus = closes + AfterClosing,
+            };
+            day.Start = Math.Max(EarliestStart, day.FirstLeave - StandBefore - times.DownMorning);
+            day.Runs = areaOpen && times.Known && closes > 0.0;
+            day.Runs = Worth(day, times, day.Start);
+            return day;
+        }
+
+        /// <summary>What a standing coach does now. Go = drive to the other end. Remove only at the hill.</summary>
+        public enum Order : byte { Hold = 0, Go = 1, Remove = 2 }
+
+        /// <summary>The night: after the last coach's hour, or before the first one starts.</summary>
+        private static bool IsNight(in Day day, double hour) => hour >= day.LastBus || hour < day.Start;
+
+        /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. In the night it goes home to the hill, unless it
+        /// would not be there before the next day starts: then it stays and takes the first ride.</summary>
+        public static Order AtStop(in Day day, in RideTimes times, double hour, double stood)
+        {
+            if (!day.Runs)
+                return stood >= MinStand ? Order.Go : Order.Hold;
+            if (IsNight(day, hour))
+            {
+                double left = day.Start - hour + (hour >= day.LastBus ? 24.0 : 0.0);
+                return stood >= EveningStand && times.Up(hour) <= left ? Order.Go : Order.Hold;
+            }
+            return hour >= day.FirstLeave && stood >= MinStand ? Order.Go : Order.Hold;
+        }
+
+        /// <summary>A coach at the hill. <paramref name="canStand"/>: false at a road end, where it would stand in the lane.
+        /// <paramref name="lastToCome"/>: today's last ride home is still to be driven by this coach, so it drives it however late it is.</summary>
+        public static Order AtHill(in Day day, in RideTimes times, double hour, double stood, bool canStand, bool lastToCome)
+        {
+            bool rested = stood >= MinStand || !canStand;
+            if (day.Runs && hour < day.Start && lastToCome)
+                return rested ? Order.Go : Order.Hold;   // up after midnight: people still wait for it
+            if (!day.Runs || hour < day.Start)
+                return Order.Remove;
+            if (hour >= day.LastBus)
+                return hour - stood >= day.LastBus + LastBusLate && !lastToCome ? Order.Remove : rested ? Order.Go : Order.Hold;
+            if (Worth(day, times, hour) || EarlyHome(day, times, hour))
+                return rested ? Order.Go : Order.Hold;
+            return canStand ? Order.Hold : Order.Remove;
+        }
+
+        /// <summary>A coach that leaves the hill now brings people up while there is still skiing left.</summary>
+        public static bool Worth(in Day day, in RideTimes times, double hour)
+        {
+            double leave = Math.Max(hour + times.Down(hour) + MinStand, day.FirstLeave);
+            return day.Runs && leave + times.Up(leave) <= day.LastArrive;
+        }
+
+        /// <summary>A ride home before the last one: from HomeFrom on, while the coach can be back at the hill for the last one. With a long way home it
+        /// stands ready instead, as the last coach.</summary>
+        public static bool EarlyHome(in Day day, in RideTimes times, double hour)
+        {
+            double up = hour + times.Down(hour) + MinStand;
+            return day.Runs && hour >= HomeFrom && up + times.Up(up) + MinStand <= day.LastBus;
+        }
+
+        /// <summary>A stop without a coach gets one now, at the hill: for a ride that is worth it, an early ride home, or as the last coach.</summary>
+        public static bool Due(in Day day, in RideTimes times, double hour)
+        {
+            if (!day.Runs || hour < day.Start)
+                return false;
+            return hour >= day.LastBus ? hour < day.LastBus + LastBusLate : Worth(day, times, hour) || EarlyHome(day, times, hour);
+        }
+
+        /// <summary>07:30 as text, for the log.</summary>
+        public static string Clock(double hour)
+        {
+            if (double.IsNaN(hour) || double.IsInfinity(hour))
+                return "--:--";
+            int minutes = (int)Math.Round(hour * 60.0) % 1440;
+            minutes = minutes < 0 ? minutes + 1440 : minutes;
+            return $"{minutes / 60:00}:{minutes % 60:00}";
+        }
+    }
+}

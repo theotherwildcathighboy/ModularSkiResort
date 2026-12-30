@@ -23,7 +23,7 @@ SkiRunAreaTypeSystem.cs Apply 1 | once per Game load: writes the cat track prefa
 SkiRunAreaTypeSystem.cs RestoreForEditor 1 | once per Editor load: restores the prefab's area type
 SkiLiftTicketSystem.Presale.cs SaleOnLoad 1 | on load: drains the sale job before its lists are reset
 SkiLiftTicketSystem.Presale.cs SaleOnDestroy 1 | on destroy: drains the sale job before its lists are freed
-SkiCoachSystem.cs DropProbes 1 | before a load: destroys the pending road probes (a structural change while the sim is stopped)
+SkiCoachSystem.cs DropCityDepotParts 4 | once per load, only in a city with bus depots: removes two parts from the stops of a test save, before the first tick
 SkiResortAttractivenessSystem.cs ReadHeldValues 2 | first tick after a load only: reads the providers the save holds, before any write of ours
 SkiRunOwnershipSystem.cs CleanSignBuffer 5 | the load pass, once per live sign: drops sub-area entries that point at our runs
 SkiRunOwnershipSystem.cs CreditKnownSteps 1 | once per load, after the load pass
@@ -77,10 +77,11 @@ SkiChirpSystem.cs Enqueue 1 | a chirp: completes the queue's reader job of the l
 SkiChirpSystem.cs FirstCitizen 1 | a chirp: one creature read
 SkiChirpSystem.cs HouseholdAdult 3 | a chirp: one household read
 SkiChirpSystem.cs FindDevCitizens 2 | dev only (a developer request): lists and scans the citizens
-SkiCoachSystem.cs StartProbe 2 | a depot without a coach: one road probe entity
-SkiCoachSystem.cs FinishProbe 2 | the probe's answer: one read and one destroy
-SkiCoachSystem.cs TendSpawns 1 | a depot without a coach: one probe destroy
-SkiCoachSystem.cs Spawn 2 | a coach spawn: one vehicle (vanilla's own spawn path)
+SkiCoachSystem.cs StartProbe 2 | a stop without a coach that is due: one road probe entity
+SkiCoachSystem.cs FinishProbe 1 | the probe's answer: one read
+SkiCoachSystem.cs DropProbe 1 | after a probe's answer or before a load: one destroy
+SkiCoachSystem.cs Place 2 | a coach spawn or a new hill end: the place of one lodge or road edge
+SkiCoachSystem.cs Spawn 1 | a coach spawn: one vehicle (vanilla's own spawn path)
 SkiCoachSystem.cs NearestRoadEdge 4 | a coach spawn or route change: the road edges near one lodge
 SkiCoachSystem.cs Drivable 4 | a coach spawn or route change: one edge's car lanes
 SkiLiftTicketSystem.Presale.cs ApplySale 1 | the season pass sale: once per season, sliced over ticks

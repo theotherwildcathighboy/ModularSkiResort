@@ -237,7 +237,7 @@ namespace ResortBatch
             string src = File.ReadAllText("mod/SkiResortMod/Systems/OffSeasonStaffSystem.cs");
             Check(src.Contains("OffSeasonRules.PatrolWork(workSeason, danger, openTrail,") && src.Contains("OffSeasonRules.PatrolCloseDue(due, urgent, ref held)") &&
                   src.Contains("bool tram = kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b)") &&
-                  src.Contains(": kind == OffSeasonRules.CloseKind.Depot && SkiDepotRules.StaysOpen("), "PC-4",
+                  src.Contains(": kind == OffSeasonRules.CloseKind.Depot && m_TramAreas.Contains(sign);"), "PC-4",
                   "OffSeasonStaffSystem asks PatrolWork, holds the close, and keeps no patrol open for a tram");
         }
     }

@@ -4155,7 +4155,6 @@ namespace SkiResortMod.Systems
                     LodgesNoParking = skiDayRows ? d.LodgesNoParking : 0,
                     LodgesNotSlopeside = skiDayRows ? d.LodgesNotSlopeside : 0,
                     DepotsNoRoad = skiDayRows ? d.DepotsNoRoad : 0,
-                    DepotNoLine = skiDayRows && d.DepotNoLine != Entity.Null,
                     // Did the band show the Efficiency row on this area's previous build?
                     EfficiencyRowWasOn = !notLinked && m_EffRowOn.Contains(sign),
                     // Rows 24 and 25. School: active, runs count, none of them a counted green or cat track. Closed: such a run
@@ -4196,8 +4195,6 @@ namespace SkiResortMod.Systems
                         subject = d.FirstLodgeNotSlopeside;
                     else if (p.Code == HubProblemCode.DepotNoRoad)
                         subject = d.FirstDepotProblem;
-                    else if (p.Code == HubProblemCode.DepotNoLine)
-                        subject = d.DepotNoLine;
                     else if (p.Code == HubProblemCode.SummitLodgeNotLiftServed)
                         subject = work.SummitNotServedLodge; // the lowest such lodge
                     else if (p.Code == HubProblemCode.SchoolNoGreenRun)

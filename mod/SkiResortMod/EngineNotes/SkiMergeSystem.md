@@ -161,8 +161,6 @@ Where the numbers of an own building come from. Each read is a value that anothe
 - Grooming shed and pump house: `SkiOperationsSystem.TryArea`, one sum for all sheds or pump houses of the ski area.
 - Upkeep: the catalog's number at the city's service budget, as the game counts it. The game's panel adds the wages, so the line says "without
   wages". City modifiers and district policies are left out.
-- Depot: `SkiDaySystem.CityBusLodges`, the city's road lodges with a passenger line. No line at all
-  shows only after two looks at the stops (`SkiDepotRules.NoLinePasses`), as the hub's row does.
 
 `MergeCore` refuses a building out of reach too, so a trigger that skips the card (bridge, dev) cannot bill a merge that never counts.
 `SkiMergeSystem.CanUse` is the one test. The card of a used building asks it too. Stop names the price of starting again (`Restart`) only when

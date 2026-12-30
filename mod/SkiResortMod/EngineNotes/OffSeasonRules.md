@@ -40,7 +40,7 @@ except when the saved staff reads half (`ReadsHalf`, `WaitingAtLoad`). So a load
 | Building | Closes | Opens |
 | --- | --- | --- |
 | Lodge, Ski School | The area turns off-season | The area is back in season |
-| Bus depot | Never (`SkiDepotRules.StaysOpen`): its buses run the city's lines all year | At once, when the resort closed it in an older save |
+| Ski Bus Stop | The area turns off-season, except where a tram runs in summer | The area is back in season |
 | Grooming shed | Off-season, outside the guns' season and the open season | There is snow to groom, or the area is back in season |
 | Pump house | Off-season, outside the guns' season | Its guns want water, or the area is back in season |
 | Ski Patrol | Off-season, outside the guns' season and the open season, also in an area whose tram runs in summer: it has no work there | `PatrolWork`, or the area is back in season |
