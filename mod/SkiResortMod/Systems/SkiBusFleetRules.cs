@@ -103,6 +103,13 @@ namespace SkiResortMod.Systems
                    !ranUp && byDay && down + Others(buses, its, At.Stop) == 0;
         }
 
+        /// <summary>A powder day can have an early run here: a second bus can stand at the stop for the people who get up later.</summary>
+        public static bool HasEarlyRun(int owned, int places) => Math.Min(owned, places) >= 2;
+
+        /// <summary>After the early run of a powder day an empty bus goes down again before anybody asks: when they do, it is too late for one more run.</summary>
+        private static bool GoesAgain(in Day day, double hour, bool ranUp, in Home home, IReadOnlyList<Bus> buses, int its) =>
+            day.EarlyLeave < day.FirstLeave && ranUp && hour < SkiBusRideRules.MorningEnds && buses[its].Home + home.Waiting + Others(buses, its, At.Down) + Others(buses, its, At.Hill) == 0;
+
         /// <summary>The bus <paramref name="its"/> takes the early run of a powder day: it loads for the first run, and another bus stands there for the people
         /// who get up later.</summary>
         public static bool IsEarly(in Day day, bool ranUp, IReadOnlyList<Bus> buses, int its) =>
@@ -128,7 +135,7 @@ namespace SkiResortMod.Systems
                 its1.Up = Math.Max(0, people.Up - hill * seats);
                 if (!bus.Loads)
                     its1.Waiting = its1.Coming = its1.OnWay = 0;
-                parks = SkiBusRideRules.Parks(day, times, hour, ranUp || !bus.Loads, its1);
+                parks = SkiBusRideRules.Parks(day, times, hour, ranUp, its1);
                 bool early = bus.Up + its1.OnWay > 0 && IsEarly(day, ranUp, buses, its);   // empty it waits for the usual hour
                 return parks ? Order.Hold : SkiBusRideRules.AtStop(early ? SkiBusRideRules.Early(day) : day, times, hour, bus.Stood, its1);
             }
@@ -136,7 +143,7 @@ namespace SkiResortMod.Systems
             tonight.NightAtStop &= freePlace;
             // Who loads goes down for people who ask only when no other bus can.
             bool asked = freePlace && (!bus.Loads || Others(buses, its, At.Hill) == 0) &&
-                         (Asked(people, buses, its, seats, ranUp, ByDay(day, hour)) || ByDay(day, hour) && !ranUp && !home.Any);
+                         (Asked(people, buses, its, seats, ranUp, ByDay(day, hour)) || ByDay(day, hour) && !ranUp && !home.Any || GoesAgain(day, hour, ranUp, home, buses, its));
             Order order = SkiBusRideRules.AtHill(tonight, times, hour, bus.Stood, bus.CanStand, asked, HomeOf(home, buses, its, hill * seats));
             return order == Order.Go && bus.Home == 0 && bus.CanStand && JustLeft(buses) ? Order.Hold : order;   // empty buses go one by one too
         }
