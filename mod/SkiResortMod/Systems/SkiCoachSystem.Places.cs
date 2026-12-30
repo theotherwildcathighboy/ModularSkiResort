@@ -45,6 +45,7 @@ namespace SkiResortMod.Systems
             public float3 Front;
             public uint Frame, Seen;   // measured, looked at
             public int Count;
+            public int Held;           // the places whose curb is kept free of parked cars now, a bit each
             public readonly float3[] At = new float3[SkiBusFleetRules.MaxBuses];
             public readonly quaternion[] Along = new quaternion[SkiBusFleetRules.MaxBuses];
             public readonly float[] Curve = new float[SkiBusFleetRules.MaxBuses], PullInM = new float[SkiBusFleetRules.MaxBuses];
@@ -72,6 +73,7 @@ namespace SkiResortMod.Systems
             public quaternion Along;
             public float2 ToCurb;
             public float PullInM;
+            public bool Stays;                      // it stands and has no place: it stays where it is until it leaves
         }
 
         /// <summary>The bus's own numbers, for the job.</summary>
@@ -82,6 +84,7 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<Entity, EndPlaces> m_Places = new Dictionary<Entity, EndPlaces>(4);
         private readonly float[] m_AlongM = new float[SkiBusFleetRules.MaxBuses];
+        private float m_BusM = 12f;   // its length
         private readonly List<Curb> m_FreeCurbs = new List<Curb>(4);
         private EntityArchetype m_PlaceArchetype;
         private ComponentLookup<Transform> m_TransformRO;
@@ -189,6 +192,7 @@ namespace SkiResortMod.Systems
             if (EntityManager.TryGetComponent(nearest, out SlaveLane slave) && slave.m_MasterIndex < lanes.Length)
                 places.SearchLane = lanes[slave.m_MasterIndex].m_SubLane;   // a road search knows only this one (PathfindTargetSeeker.AddLaneTarget)
             float busM = bus.m_Bounds.max.z - bus.m_Bounds.min.z, widthM = bus.m_Bounds.max.x - bus.m_Bounds.min.x, laneM = curve.m_Length;
+            m_BusM = busM;
             float side = math.dot(RightOf(curve, mid), places.Front.xz - MathUtils.Position(curve.m_Bezier, mid).xz) < 0f ? -1f : 1f;
             int room = SkiBusPlaceRules.Along(mid * laneM, laneM, busM, m_AlongM);
             places.Count = 0;
@@ -205,7 +209,7 @@ namespace SkiResortMod.Systems
                 at -= math.rotate(along, new float3((bus.m_Bounds.max.x + bus.m_Bounds.min.x) * 0.5f, 0f, (bus.m_Bounds.max.z + bus.m_Bounds.min.z) * 0.5f));
                 bool free = true;
                 for (int k = 0; k < places.Count; k++)   // a bent road
-                    free &= math.distance(at.xz, places.At[k].xz) > busM + 0.5f;
+                    free &= !SkiBusPlaceRules.Overlap(math.distance(at.xz, places.At[k].xz), busM);
                 if (!free)
                 {
                     places.Curbs.RemoveAll(c => c.Place == places.Count);
@@ -273,31 +277,132 @@ namespace SkiResortMod.Systems
         private bool IsFree(Entity end, Coach bus, int place)
         {
             foreach (Coach other in m_Coaches.Values)
-                if (other != bus && !other.Removed && other.Target == end && other.Place == place)
+                if (other != bus && Holds(other, end, place))
                     return false;
             return true;
         }
 
-        /// <summary>Every bus gets a place when it starts (Drive). Here: the buses of a save, those that found none, and those whose road piece has become
-        /// shorter. Who stands goes first, and keeps the place it stands on.</summary>
-        private void TendPlaces(uint frame)
+        /// <summary>It stands on this place or drives to it, or to one of another building on the same curb that lies in it.</summary>
+        private bool Holds(Coach bus, Entity end, int place)
         {
-            for (int pass = 0; pass < 2; pass++)
-                foreach (Coach coach in m_Coaches.Values)
+            if (bus.Removed || bus.Place < 0)
+                return false;
+            if (bus.Target == end)
+                return bus.Place == place;
+            return m_Places.TryGetValue(end, out EndPlaces places) && m_Places.TryGetValue(bus.Target, out EndPlaces others) && bus.Place < others.Count &&
+                   AreOne(places, place, others, bus.Place);
+        }
+
+        private bool AreOne(EndPlaces places, int place, EndPlaces others, int other) =>
+            places.Lane != Entity.Null && places.Lane == others.Lane && SkiBusPlaceRules.Overlap(math.distance(places.At[place].xz, others.At[other].xz), m_BusM);
+
+        /// <summary>The places at a stop that the buses of the other stops on the same curb leave to it.</summary>
+        private int PlacesFor(Entity stop, uint frame)
+        {
+            EndPlaces places = PlacesOf(stop, frame);
+            if (places == null)
+                return 1;
+            int free = 0;
+            for (int i = 0; i < places.Count; i++)
+            {
+                bool taken = false;
+                foreach (EndPlaces others in m_Places.Values)
+                    for (int k = 0; others != places && k < math.min(others.Count, BusesAt(others)); k++)
+                        taken |= AreOne(places, i, others, k);
+                free += taken ? 0 : 1;
+            }
+            return free;
+        }
+
+        /// <summary>Every bus gets a place when it starts (SetOff). Here: the buses of a save, those that found none, and those whose place is another one
+        /// now, because the building moved or the road piece changed. Who stands goes first: it takes the nearest place along the curb, or
+        /// drives to one farther away. With none free it stays where it is (Stay), or the game would lead it onto the sidewalk.</summary>
+        private void TendPlaces(uint frame, double hour)
+        {
+            m_Moved.Clear();
+            foreach (Coach coach in m_Coaches.Values)
+            {
+                if (coach.Removed || coach.MissingSince != 0 || coach.Crashed)
+                    continue;
+                EndPlaces places = PlacesOf(coach.Target, frame);
+                bool stands = coach.AtEnd || (coach.Row.LaneFlags & Game.Vehicles.CarLaneFlags.TransformTarget) != 0 && coach.Row.Lane == coach.Target;
+                if (!stands || places == null)
                 {
-                    if (coach.Removed || coach.MissingSince != 0 || coach.AtEnd != (pass == 0))
-                        continue;
-                    EndPlaces places = PlacesOf(coach.Target, frame);
-                    if (places == null)
-                        coach.Place = 0;
-                    else if (coach.Place < 0 || coach.Place >= places.Count)
-                    {
-                        coach.Place = FreePlace(coach.Target, coach, frame);
-                        for (int i = 0; i < places.Count; i++)
-                            if (coach.AtEnd && math.distance(coach.Row.At.xz, places.At[i].xz) < OnPlaceM && IsFree(coach.Target, coach, i))
-                                coach.Place = i;
-                    }
+                    coach.Front = NoFront;
+                    continue;
                 }
+                bool atCurb = places.Lane != Entity.Null, had = coach.Place >= 0 && !math.isnan(coach.Front.x);
+                float far = !atCurb ? had ? math.distance(coach.Front.xz, places.Front.xz) : 0f
+                    : coach.Place >= 0 && coach.Place < places.Count ? math.distance(coach.Row.At.xz, places.At[coach.Place].xz) : float.PositiveInfinity;
+                if (!had)
+                    coach.Front = places.Front;
+                if (atCurb ? far > (coach.AtEnd ? OnPlaceM : SkiBusPlaceRules.MostPullM) : far > SkiBusPlaceRules.SlideM)
+                {
+                    m_Moved.Add(new KeyValuePair<Coach, bool>(coach, had));
+                    coach.Place = -1;
+                }
+            }
+            foreach (KeyValuePair<Coach, bool> moved in m_Moved)
+            {
+                Coach coach = moved.Key;
+                EndPlaces places = PlacesOf(coach.Target, frame);
+                int near = places.Lane == Entity.Null ? -1 : NearestPlace(coach, places);
+                if (near >= 0)
+                {
+                    foreach (Coach other in m_Coaches.Values)
+                        if (other != coach && Holds(other, coach.Target, near))
+                            other.Place = -1;   // it is on the road, and gets another one below
+                    coach.Place = near;
+                }
+                else if (moved.Value && FreePlace(coach.Target, coach, frame) < 0)
+                    Mod.Log.Info($"SkiBus [places] {Who(coach)}: its place at {SkiLog.Ent(coach.Target)} is gone and no other is free, it stays at {PlaceText(coach)} until it leaves");
+                else if (moved.Value)
+                {
+                    Mod.Log.Info($"SkiBus [places] {Who(coach)}: its place at {SkiLog.Ent(coach.Target)} has moved, it stands at {PlaceText(coach)} and drives there");
+                    coach.AtEnd = false;
+                    coach.LeftMarker = Entity.Null;
+                    coach.Stops++;
+                    m_PeopleRead = false;
+                    SetOff(coach, frame, hour);
+                    m_JobAgain.Add(coach.Vehicle);
+                }
+            }
+            foreach (Coach coach in m_Coaches.Values)
+            {
+                if (coach.Removed || coach.MissingSince != 0)
+                    continue;
+                EndPlaces places = PlacesOf(coach.Target, frame);
+                if (places == null)
+                    coach.Place = 0;
+                else if ((coach.Place < 0 || coach.Place >= places.Count) && !(coach.AtEnd && places.Lane != Entity.Null))
+                    coach.Place = FreePlace(coach.Target, coach, frame);
+            }
+        }
+
+        private static readonly float3 NoFront = new float3(float.NaN);
+
+        /// <summary>The buses whose place has moved, and whether they had one before.</summary>
+        private readonly List<KeyValuePair<Coach, bool>> m_Moved = new List<KeyValuePair<Coach, bool>>(SkiBusFleetRules.MaxBuses);
+
+        /// <summary>The nearest place that a bus which stands can move over to. The one it stands on is its own, also when a bus on the road has it. -1: none.</summary>
+        private int NearestPlace(Coach coach, EndPlaces places)
+        {
+            int near = -1;
+            float best = SkiBusPlaceRules.SlideM;
+            for (int i = 0; i < places.Count; i++)
+            {
+                float d = math.distance(coach.Row.At.xz, places.At[i].xz);
+                if (d > best)
+                    continue;
+                bool free = true;
+                foreach (Coach other in m_Coaches.Values)
+                    free &= other == coach || !Holds(other, places.Building, i) || d <= OnPlaceM && !other.AtEnd;
+                if (!free)
+                    continue;
+                best = d;
+                near = i;
+            }
+            return near;
         }
 
         /// <summary>For the job: each bus with the place it drives to or stands on, and the one it left.</summary>
@@ -308,10 +413,10 @@ namespace SkiResortMod.Systems
                 if (coach.Removed)
                     continue;
                 EndPlaces to = coach.Place >= 0 ? PlacesOf(coach.Target, frame) : null;
-                bool own = to != null && to.Lane != Entity.Null && coach.Place < to.Count;
-                if (!own && coach.LeftMarker == Entity.Null)
+                bool own = to != null && to.Lane != Entity.Null && coach.Place < to.Count, stays = coach.AtEnd && coach.Place < 0;
+                if (!own && !stays && coach.LeftMarker == Entity.Null)
                     continue;
-                var order = new PlaceOrder { LeftMarker = coach.LeftMarker };
+                var order = new PlaceOrder { LeftMarker = coach.LeftMarker, Stays = stays };
                 if (own)
                 {
                     order.Building = to.Building;
@@ -381,26 +486,57 @@ namespace SkiResortMod.Systems
             foreach (Curb curb in places.Curbs)
                 m_FreeCurbs.Add(new Curb { Lane = curb.Lane, Keep = curb.Keep, Free = true });
             places.Curbs.Clear();
+            places.Held = 0;
         }
 
-        /// <summary>For the job, now and then: the curbs that stay free of parked cars. As many places at a stop as it owns buses, and at a lodge as the stops
-        /// own that go there.</summary>
+        /// <summary>How many places at this building the buses need: as many at a stop as it owns, and at a lodge as the stops own that go there. None for a
+        /// stop that does not work or whose area is closed.</summary>
+        private int BusesAt(EndPlaces places)
+        {
+            int buses = 0;
+            foreach (Stop stop in m_Stops.Values)
+                buses += stop.Working && (stop.AreaOpen || !stop.Known) && (stop.Entity == places.Building || stop.End == places.Building) ? stop.Buses : 0;
+            return buses;
+        }
+
+        /// <summary>A curb is still kept free or not given back yet: the job must run, also when no stop works.</summary>
+        private bool HoldsCurbs()
+        {
+            if (m_FreeCurbs.Count > 0)
+                return true;
+            foreach (EndPlaces places in m_Places.Values)
+                if (places.Held != 0)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The curbs that stay free of parked cars: for the buses the building needs, and under each bus that is there or on its way.</summary>
+        private int CurbsOf(EndPlaces places)
+        {
+            int buses = BusesAt(places), held = 0;
+            foreach (Curb curb in places.Curbs)
+                held |= curb.Place < buses || !IsFree(places.Building, null, curb.Place) ? 1 << curb.Place : 0;
+            return held;
+        }
+
+        /// <summary>For the job, at each change and now and then.</summary>
         private void GiveCurbs()
         {
-            if (m_FreeCurbs.Count == 0 && m_Tick % CurbTicks != 1)
+            bool due = m_FreeCurbs.Count > 0 || m_Tick % CurbTicks == 1;
+            foreach (EndPlaces places in m_Places.Values)
+                due |= CurbsOf(places) != places.Held;
+            if (!due)
                 return;
             foreach (Curb free in m_FreeCurbs)
                 m_JobCurbs.Add(free);
             m_FreeCurbs.Clear();
             foreach (EndPlaces places in m_Places.Values)
             {
-                int buses = 0;
-                foreach (Stop stop in m_Stops.Values)
-                    buses += stop.Working && (stop.Entity == places.Building || stop.End == places.Building) ? stop.Buses : 0;
+                places.Held = CurbsOf(places);
                 foreach (Curb curb in places.Curbs)
                 {
                     Curb its = curb;
-                    its.Free = curb.Place >= buses;
+                    its.Free = (places.Held & 1 << curb.Place) == 0;
                     m_JobCurbs.Add(its);
                 }
             }
@@ -409,6 +545,17 @@ namespace SkiResortMod.Systems
         private partial struct TendCoachesJob
         {
             private const float TickSeconds = 4f / 15f;   // CarMoveSystem's step
+
+            /// <summary>It does not move in this step.</summary>
+            private void Stay(Entity vehicle)
+            {
+                if (!Transforms.TryGetComponent(vehicle, out Transform at) || !Navigations.TryGetComponent(vehicle, out CarNavigation navigation))
+                    return;
+                navigation.m_TargetPosition = at.m_Position;
+                navigation.m_TargetRotation = at.m_Rotation;
+                navigation.m_MaxSpeed = 0f;
+                Navigations[vehicle] = navigation;
+            }
 
             /// <summary>The navigation has the end of the way in its list: the last lane, that lane's end once more (GroupTarget), and the building itself
             /// (CarNavigationSystem.FillNavigationPaths, 1.7.0f1). The bus leaves the lane before its place instead of in front of the building.

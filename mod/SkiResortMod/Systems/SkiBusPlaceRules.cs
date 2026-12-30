@@ -39,6 +39,16 @@ namespace SkiResortMod.Systems
             return places;
         }
 
+        /// <summary>Two places on one lane, of two buildings, with this distance between their middles: only one of them can have a bus.</summary>
+        public static bool Overlap(float distanceM, float busM) => distanceM <= busM + 0.5f;
+
+        /// <summary>A bus whose place has moved goes over to the nearest one along the curb, when that is not farther than this. Else it drives there. MostPullM: a
+        /// bus that has left its lane for its place is never farther from it.</summary>
+        public const float SlideM = 20f, MostPullM = 40f;
+
+        /// <summary>A road this far away and this much higher or lower can be the same street on a slope. False: it crosses above or below.</summary>
+        public static bool IsLevel(float distanceM, float heightM) => Math.Abs(heightM) <= 4f + 0.15f * distanceM;
+
         /// <summary>From the middle of the lane to the middle of a bus at the curb. <paramref name="curbM"/>: from the middle of the lane to the curb.</summary>
         public static float Side(float curbM, float busWidthM) => curbM - busWidthM * 0.5f - CurbGapM;
 

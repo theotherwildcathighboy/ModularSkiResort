@@ -25,6 +25,7 @@ namespace ResortBatch
             OneBus();
             Evening();
             AtLodge();
+            Neighbors();
             Sale();
             Leads();
             AtTheCurb();
@@ -138,6 +139,13 @@ namespace ResortBatch
             bool Due(Rides.Day day, int guests, bool free, params Fleet.Bus[] on) => Fleet.Due(day, near, 12.0, true, none, new Rides.Home { Skiing = guests, Seats = 80 }, on, free);
             s_Check(Due(open, 0, true) && Due(open, 80, true, At(Plan.At.Hill)) && Due(open, 150, true, At(Plan.At.Hill), At(Plan.At.Up)), w, "bought at noon: it starts at once when the other buses have seats for all guests at the hill");
             s_Check(!Due(open, 81, true, At(Plan.At.Hill)) && !Due(open, 10, true, At(Plan.At.Stop)) && !Due(open, 0, false) && !Due(closed, 0, true), w, "not when a guest needs it, without a place at the stop, or in a closed area");
+        }
+
+        private static void Neighbors()
+        {
+            const string w = "bus places";
+            s_Check(Places.Overlap(0f, 12f) && Places.Overlap(12.5f, 12f) && !Places.Overlap(12f + Places.GapM, 12f), w, "two buildings on one curb: no bus in another one, and the next place is free");
+            s_Check(Places.IsLevel(0f, 3f) && Places.IsLevel(90f, -12f) && !Places.IsLevel(0f, 6f) && !Places.IsLevel(5f, -8f), w, "a street on a slope is a way on, a bridge overhead or a road below is not");
         }
 
         private static void AtLodge()

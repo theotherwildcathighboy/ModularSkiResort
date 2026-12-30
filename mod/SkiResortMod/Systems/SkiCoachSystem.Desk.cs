@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
             return its != null && its.TooFar ? BusWhyNot.TooLong : BusWhyNot.None;
         }
 
-        private int MostBuses(Entity stop, int owned) => SkiBusFleetRules.MostOwned(PlacesOf(stop, m_SimulationSystem.frameIndex)?.Count ?? 1, owned);
+        private int MostBuses(Entity stop, int owned) => SkiBusFleetRules.MostOwned(PlacesFor(stop, m_SimulationSystem.frameIndex), owned);
 
         /// <inheritdoc/>
         public bool ChangeBuses(Entity stop, bool buy, string source)
