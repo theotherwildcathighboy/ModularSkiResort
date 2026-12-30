@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 177;
+export const HUB_CONTRACT = 178;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -772,11 +772,14 @@ export const CARD_FACT = {
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
   BusCount: 41, BusNext: 42, BusLastHome: 43, BusOnBoard: 44, BusBrought: 45, BusNoSeat: 46, BusMonthly: 47, NeedsBus: 48, NoBusWhy: 49,
+  BusShared: 50, BusRouteStops: 51,
 } as const;
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7 } as const;
 /** How the time of a stop's next bus reads. C# BusDay. */
 export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2, Powder: 3 } as const;
+/** May a stop share the buses of another one. C# BusJoin. */
+export const BUS_JOIN = { Can: 0, Unknown: 1, Full: 2, NoDay: 3 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;
 
@@ -2237,6 +2240,23 @@ export interface BusStopRow {
   why: number;
   /** AreaClosed: the month (0..11) the ski area opens in. */
   openMonth: number;
+  /** The stop whose buses serve it. Null = its own. */
+  home: Entity;
+  /** With a home: the buses it owns and does not use, from 2 on. */
+  kept: number;
+  /** Other stops that ride along with its buses. */
+  routeStops: number;
+  /** The ride to the hill in the morning, minutes. */
+  rideMin: number;
+  /** Other stops with their own buses in the ski area. Empty also when others ride along with this one. */
+  choices: readonly BusChoice[];
+}
+
+/** Another stop whose buses could serve this one. addMin: what that adds to the ride from there. can: BUS_JOIN. */
+export interface BusChoice {
+  home: Entity;
+  addMin: number;
+  can: number;
 }
 
 /** The grooming sheds and pump houses (C# OperationsRowRules.State). */
@@ -2873,6 +2893,7 @@ export const TRIGGER = {
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
   busUnits: "busUnits",  // buy or sell a bus of a Ski Bus Stop (stop, buy)
+  busRoute: "busRoute",  // whose buses serve a Ski Bus Stop (stop, home; Null = its own)
   snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, SNOW_ORDER_STEP)
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
   hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
@@ -3232,6 +3253,7 @@ export const hubTriggers = {
   /** Buy (true) or sell (false) a groomer of a grooming shed or a pump of a pump house. C# checks the count and the city's money. */
   operationsUnits: (building: Entity, buy: boolean): void => fire(TRIGGER.operationsUnits, wire(building), buy),
   busUnits: (stop: Entity, buy: boolean): void => fire(TRIGGER.busUnits, wire(stop), buy),
+  busRoute: (stop: Entity, home: Entity): void => fire(TRIGGER.busRoute, wire(stop), wire(home)),
   /** Move a trail in its ski area's snowmaking order. */
   snowOrderMove: (trail: Entity, step: number): void => fire(TRIGGER.snowOrderMove, wire(trail), step),
   addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),
