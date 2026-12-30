@@ -233,13 +233,13 @@ export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckS
 /** Names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
 
-/** Build-strip ids: the 38 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
+/** Build-strip ids: the 39 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /
  *  BUILD_ITEM_ICON with that table. C# owns what each id launches and which ids it SENDS. C# does not send a pending prefab
  *  that is not imported, and it does not send any item of a Shuttle lift type. The strip draws
  *  BUILD_GROUPS. */
 export type BuildItemId =
-  | "sign" | "lodge" | "lodgeHut" | "lodgeMid" | "lodgeSummit" | "lodgeGrand" | "busDepot"
+  | "sign" | "lodge" | "lodgeHut" | "lodgeMid" | "lodgeSummit" | "lodgeGrand" | "busDepot" | "busStation"
   | "school" | "patrolHut" | "patrolHQ"
   | "baseStation" | "topStation" | "lift"
   | "baseStationDetachable" | "topStationDetachable" | "liftDetachable"
@@ -251,7 +251,7 @@ export type BuildItemId =
   | "snowShed08" | "snowShed16" | "snowShed24"
   | "groomingShed" | "pumpHouse" | "avalancheCannon";
 export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
-  "sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot",
+  "sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot", "busStation",
   "school", "patrolHut", "patrolHQ",
   "baseStation", "topStation", "lift",
   "baseStationDetachable", "topStationDetachable", "liftDetachable",
@@ -275,6 +275,7 @@ export const BUILD_ITEM_PREFAB: Readonly<Record<BuildItemId, string>> = {
   lodgeSummit: "SkiLodgeSummit",
   lodgeGrand: "SkiLodgeGrand",
   busDepot: "SkiBusDepot",
+  busStation: "SkiBusStation",
   school: "SkiSchool",
   patrolHut: "SkiPatrolHut",
   patrolHQ: "SkiPatrolHQ",

@@ -58,7 +58,7 @@ export function hintEntry(id: BuildItemId): LocEntry | null {
   switch (kindOf(id)) {
     case "sign": return HUB_LOC.buildHintSign;
     case "fence": return HUB_LOC.buildHintFence;
-    case "depot": return HUB_LOC.buildShortDepot;
+    case "depot": return id === "busStation" ? HUB_LOC.buildShortBusStation : HUB_LOC.buildShortDepot;
     case "shed": return HUB_LOC.buildShortShed;
     case "school": return HUB_LOC.buildShortSchool;
     case "patrol": return HUB_LOC.buildShortPatrol;
@@ -211,7 +211,7 @@ export function labelEntry(id: BuildItemId): LocEntry {
     case "line": return BUILD_LABEL.line;
     case "fence": return BUILD_LABEL.fence;
     case "lodge": return LODGE_BUILDING[id] ?? BUILD_LABEL.lodge;
-    case "depot": return BUILD_LABEL.depot;
+    case "depot": return id === "busStation" ? BUILD_LABEL.busStation : BUILD_LABEL.depot;
     case "school": return BUILD_LABEL.school;
     case "patrol": return id === "patrolHQ" ? BUILD_LABEL.patrolHQ : BUILD_LABEL.patrolHut;
     case "cannon": return BUILD_LABEL.cannon;

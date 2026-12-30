@@ -727,6 +727,7 @@ namespace SkiResortMod.Systems
             public const string LodgeSummit = "SkiLodgeSummit"; // BuildingPrefab, item lodgeSummit
             public const string LodgeGrand = "SkiLodgeGrand"; // BuildingPrefab, item lodgeGrand
             public const string BusDepot = "SkiBusDepot"; // BuildingPrefab, item busDepot
+            public const string BusStation = "SkiBusStation"; // BuildingPrefab, item busStation, pending
             public const string School = "SkiSchool"; // BuildingPrefab, item school
             public const string PatrolHut = "SkiPatrolHut"; // BuildingPrefab, item patrolHut
             public const string PatrolHQ = "SkiPatrolHQ"; // BuildingPrefab, item patrolHQ
@@ -856,7 +857,7 @@ namespace SkiResortMod.Systems
         public static readonly IReadOnlyList<StationDef> Stations;
         /// <summary>5 rows, APPEND ONLY. Lodges[0] = the A-frame forever.</summary>
         public static readonly IReadOnlyList<LodgeDef> Lodges;
-        public static readonly IReadOnlyList<DepotDef> Depots;     // 1 row
+        public static readonly IReadOnlyList<DepotDef> Depots;     // 2 rows
         public static readonly IReadOnlyList<SchoolDef> Schools;   // 1 row
         public static readonly IReadOnlyList<PatrolDef> Patrols;   // 2 rows
         public static readonly IReadOnlyList<OperationsDef> Operations;   // 2 rows: the grooming shed, the pump house
@@ -887,6 +888,7 @@ namespace SkiResortMod.Systems
             new BuildItemDef("lodgeSummit", Names.LodgeSummit, BuildItemKind.Lodge, "", -1),
             new BuildItemDef("lodgeGrand", Names.LodgeGrand, BuildItemKind.Lodge, "", -1),
             new BuildItemDef("busDepot", Names.BusDepot, BuildItemKind.Depot, "", -1),
+            new BuildItemDef("busStation", Names.BusStation, BuildItemKind.Depot, "", -1),
             new BuildItemDef("school", Names.School, BuildItemKind.School, "", -1),
             new BuildItemDef("patrolHut", Names.PatrolHut, BuildItemKind.Patrol, "", -1),
             new BuildItemDef("patrolHQ", Names.PatrolHQ, BuildItemKind.Patrol, "", -1),
@@ -1189,9 +1191,11 @@ namespace SkiResortMod.Systems
                 };
 
                 // The Ski Bus Stop = SkiBusDepot.Prefab: a Base road row, jobs 0, upkeep 2,000, a 2 x 1 lot on mesh SkiBusDepotA.
+                // The Ski Bus Station: a 5 x 5 lot. Its upkeep pays its first bus (SkiBusStationPlan.Billed). Pending: no tile until the prefab is there.
                 depots = new[]
                 {
                     new DepotDef(Names.BusDepot, "busDepot", buildCost: 60000, upkeep: 2000, roadRule: LodgeRoadRule.Base, expected: true),
+                    new DepotDef(Names.BusStation, "busStation", buildCost: 100000, upkeep: 6000, roadRule: LodgeRoadRule.Base, expected: false),
                 };
 
                 // School and patrol (the school is a Base road row, patrol huts stay roadless and are not written)

@@ -94,11 +94,11 @@ namespace ResortBatch
             s_Check(shipped.Count > 100, "DA-2b", $"shipped list parsed ({shipped.Count} prefabs)");
             // In the catalog, not frozen in the shipped list yet. A name leaves this set when tools/freeze-shipped.ps1 adds it (DA-2d fails then).
             var unshipped = new HashSet<string>(StringComparer.Ordinal);
-            // The prefabs of a type that only developer builds offer: tools/unreleased-prefabs.json (gate tools/check-unreleased.js).
-            Match list = Regex.Match(File.ReadAllText(Path.Combine("tools", "unreleased-prefabs.json")), "\"prefixes\"\\s*:\\s*\\[([^\\]]*)\\]");
-            s_Check(list.Success, "DA-2e", "the prefixes of unreleased-prefabs.json are read");
+            // The prefabs of a type that only developer builds offer, and single objects that are not released: tools/unreleased-prefabs.json (gate tools/check-unreleased.js).
+            Match list = Regex.Match(File.ReadAllText(Path.Combine("tools", "unreleased-prefabs.json")), "\"prefixes\"\\s*:\\s*\\[([^\\]]*)\\]\\s*,\\s*\"objects\"\\s*:\\s*\\[([^\\]]*)\\]");
+            s_Check(list.Success, "DA-2e", "the prefixes and objects of unreleased-prefabs.json are read");
             foreach (KeyValuePair<string, string> t in TargetTypes())
-                foreach (Match p in Regex.Matches(list.Groups[1].Value, "\"([^\"]+)\""))
+                foreach (Match p in Regex.Matches(list.Groups[1].Value + list.Groups[2].Value, "\"([^\"]+)\""))
                     if (t.Key.StartsWith(p.Groups[1].Value, StringComparison.Ordinal))
                         unshipped.Add(t.Key);
             foreach (KeyValuePair<string, string> t in TargetTypes())
