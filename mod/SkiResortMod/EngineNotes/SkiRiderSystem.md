@@ -54,6 +54,38 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   0.25 m or about 3 deg). This moves the fallback pose of a new lift and an anchor from an older save to the corral beside the up
   lane. Each move writes one "Riders [anchor]" line (`LogAfterFrame`).
 
+## The Ski Bus's guests
+
+`SkiRiderSystem.Bus.cs` (way up) and `SkiRiderSystem.BusHome.cs` (way home), state `CustodyState.Bus`, in a table of their own (`m_BusRiders`). No lift line, no ski day and no hold window sees them.
+
+- Waiting: on a holding anchor whose host is the stop, or the lodge on the way home. Riding: on a holding anchor whose host is the coach. `Rider.Host` is
+  the stop in every state. `Rider.Home` says that the ski day is over, and `ReadyAt` says since when.
+- `m_BusUp` holds the guests who got off at the hill, until their day ends. There are two ways into the wait at the lodge:
+  - `EndDay`: the ordinary end of a ski day in custody (line, run, walk home, lunch). With less than 1 hour of the day left, the guest goes from the seat
+    to the lodge's anchor. A fault, an avalanche, a walking group or a removed lift system releases the guest at once.
+  - `LookAtGuest`: the day ended outside custody. The game ends the `Leisure` and leads the guest out of the lodge. There custody takes him with the code of
+    the stop's door (`TakeAtDoor`).
+- **Every guest on foot takes the coach.** After `Leisure` the game does not always send a citizen home (`CitizenBehaviorSystem`, 1.7.0f1). Work and school come
+  first, then sleep, shopping and another leisure. Up to the third game test only GoingHome within 150 m of the lodge counted. 18 of 80 left "another
+  way". A bus guest has no car at the hill, so that errand is kilometers on foot. Now such an errand waits (`CanWait`). Custody takes the guest wherever he
+  walks, while he is nearer the lodge than his stop. It removes the new `Leisure`. From the stop he goes home.
+- **In another building.** In the fourth game test 32 of 136 guests went into a shop or a bar next to the lodge after their day. There a citizen has no body, so custody cannot
+  take him. A building within 500 m of the lodge, and nearer to it than the stop, does not cost the ride (`ComesBack`). His `Leisure` there ends at once.
+  When he comes out on foot, custody takes him. The coaches wait for one hour. After that he waits at the lodge, and a coach comes for him. After 8 h
+  he counts as gone another way.
+- Not taken: a guest in a vehicle or in a building farther away. The same for one on the way to a doctor, a shelter or out of the city. The
+  same for one who got no place for one hour. The `[day]` line
+  counts each of these ways.
+- `BusHosts` runs each frame before `SkiCustodyHeal`. When the coach is gone, its people wait at the stop again, or get off at the stop when they ride home.
+  When the lodge is gone, its people wait at the new lodge of the stop. When the stop is gone, everybody is released at that place.
+- A release sets the creature's `Target` to null and ends the `Leisure`. Then `ResidentAISystem.TickWalking` (:1422, 1.7.0f1)
+  sends the citizen home. A release at the hill clears `Rider.Host` first. Else a lodge without a walk lane would release him at the stop.
+- A load reads the state from the host of the anchor: a stop, a lodge, or a bus with a stop as its `Owner`.
+- A guest who walks into the stop's building (the load forgot his plan, or his group cannot be split) is not lost. All from 1.7.0f1. The arrival removes
+  his `TravelPurpose` (`CitizenTravelPurposeSystem`). `LeisureSystem` finds no provider at the stop and looks for another place. It finds one, or it
+  removes `Leisure`. Then `CitizenBehaviorSystem` sends him to something else or home (a tourist to the hotel).
+- See also the notes of SkiCoachSystem.
+
 ## Persistence
 
 Nothing persisted of ours beyond `SkiCustodyVehicle`. At load the rider table is rebuilt from the saved ride components (vanilla saves

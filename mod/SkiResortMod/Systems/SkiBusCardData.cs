@@ -1,0 +1,208 @@
+// SkiBusCardData: what the hub shows of one Ski Bus Stop, on its building card (`buildingCard`) and in its row of the Buildings view
+// (`busStops`, bindings.ts BusStopRow). The bus system fills one SkiBusCard per stop (SkiBusDesk) and the rules below pick what shows.
+// A number that is not known is below 0 and takes its row away: the hub never shows a 0 or a time for it. A bus system that gives no card
+// (SkiBusCard.Known false, or no desk) leaves the stop as it is without these rows.
+// Pure on purpose (IJsonWriter and System only): tests/BindingBatch SkiBusCardTests.
+
+using System;
+using System.Collections.Generic;
+using Colossal.UI.Binding;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>bindings.ts BUS_WHY_NOT: why no bus drives to the hill today. The first that is true is the one to give. APPEND ONLY.</summary>
+    public enum BusWhyNot : byte
+    {
+        None = 0,          // buses run, or the last bus of today has left
+        StopNoRoad = 1,
+        NoLodge = 2,       // the ski area has no lodge that the bus can go to
+        LodgeNoRoad = 3,   // the hill lodge has no road
+        NoWay = 4,         // both have a road, and no road leads from one to the other
+        AreaClosed = 5,    // the ski area is out of season
+        NoOpenTrail = 6,   // in season, and no trail is open today
+        TooLong = 7,       // the ride takes so long that no ski day is left
+    }
+
+    /// <summary>One Ski Bus Stop as the bus system knows it. Start from <see cref="Unknown"/>, set <see cref="Known"/> and what is known.</summary>
+    public struct SkiBusCard
+    {
+        /// <summary>False: the bus system has nothing to say about this stop yet. No row of the hub shows.</summary>
+        public bool Known;
+        public int Buses, MaxBuses;
+        /// <summary>The seats of ONE bus.</summary>
+        public int Seats;
+        /// <summary>Money for one more bus, and what a sold one brings back.</summary>
+        public int BuyPrice, SellPrice;
+        /// <summary>When the next bus leaves the stop for the hill, and when the last bus of the day leaves the hill lodge. Hours on the clock,
+        /// counted from the midnight that today began with: 8.5 = today 08:30, 32.5 = tomorrow 08:30, 24.25 = 00:15 in the coming night.</summary>
+        public double NextUpHour, LastHomeHour;
+        /// <summary>People on this stop's buses now, both ways together.</summary>
+        public int OnBoard;
+        /// <summary>Since midnight: people its buses took to the hill, and people who wanted to go and found no seat all day.</summary>
+        public int BroughtToday, LeftToday;
+        /// <summary>Money a month: the building's upkeep, all its buses together, and one bus.</summary>
+        public int StopMonthly, BusesMonthly, OneBusMonthly;
+        public BusWhyNot Why;
+
+        /// <summary>Nothing known: every number is below 0.</summary>
+        public static SkiBusCard Unknown => new SkiBusCard
+        {
+            Buses = -1, MaxBuses = -1, Seats = -1, BuyPrice = -1, SellPrice = -1, NextUpHour = -1.0, LastHomeHour = -1.0, OnBoard = -1, BroughtToday = -1,
+            LeftToday = -1, StopMonthly = -1, BusesMonthly = -1, OneBusMonthly = -1,
+        };
+    }
+
+    /// <summary>bindings.ts BUS_DAY: how the time of the next bus reads. APPEND ONLY.</summary>
+    public enum BusDay : byte { Today = 0, Tomorrow = 1, Now = 2 }
+
+    public static class SkiBusCardRules
+    {
+        /// <summary>The minutes a shown time is rounded to.</summary>
+        public const int StepMin = 5;
+
+        /// <summary>One stop as the hub shows it: only what is known and says something now. A number below 0 = no row.</summary>
+        public struct Row : IEquatable<Row>
+        {
+            public EntityRef Stop;
+            public int Buses, MaxBuses, Seats, BuyPrice, SellPrice;
+            /// <summary>The city can pay one more bus, and the stop has room for it. The stop can give one away.</summary>
+            public bool CanBuy, CanSell;
+            /// <summary>Minutes since midnight.</summary>
+            public int NextMin, LastMin;
+            public BusDay NextDay;
+            /// <summary>People on the buses, and the seats of all buses.</summary>
+            public int OnBoard, AllSeats;
+            public int Brought, Left, StopMonthly, BusesMonthly, OneBusMonthly;
+            public BusWhyNot Why;
+            /// <summary>AreaClosed: the month (0..11) the ski area opens in, -1 = not known.</summary>
+            public int OpenMonth;
+
+            public bool Equals(Row o) =>
+                Stop.Equals(o.Stop) && Buses == o.Buses && MaxBuses == o.MaxBuses && Seats == o.Seats && BuyPrice == o.BuyPrice && SellPrice == o.SellPrice &&
+                CanBuy == o.CanBuy && CanSell == o.CanSell && NextMin == o.NextMin && LastMin == o.LastMin && NextDay == o.NextDay && OnBoard == o.OnBoard &&
+                AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
+                OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth;
+            public override bool Equals(object obj) => obj is Row o && Equals(o);
+            public override int GetHashCode() => Stop.GetHashCode();
+        }
+
+        /// <summary>What shows of a stop that is switched on. False: nothing is known.
+        /// - With a reason no next bus shows. The last bus home, the people aboard and the people brought stay while the day had riders (the trails can
+        ///   close at noon).
+        /// - A bus whose time has come reads Now: it loads at the stop, or it is late.</summary>
+        public static bool TryRow(EntityRef stop, in SkiBusCard card, double hour, long money, int openMonth, out Row row)
+        {
+            row = default;
+            if (!card.Known)
+                return false;
+            bool runs = card.Why == BusWhyNot.None, riders = card.OnBoard > 0 || card.BroughtToday > 0, day = runs || riders;
+            bool buses = card.Buses > 0 && card.MaxBuses > 0;
+            row = new Row
+            {
+                Stop = stop,
+                Buses = buses ? card.Buses : -1,
+                MaxBuses = buses ? Math.Max(card.Buses, card.MaxBuses) : -1,
+                Seats = card.Seats > 0 ? card.Seats : -1,
+                BuyPrice = Shown(card.BuyPrice),
+                SellPrice = Shown(card.SellPrice),
+                CanBuy = buses && card.Buses < card.MaxBuses && card.BuyPrice >= 0 && (card.BuyPrice == 0 || money >= card.BuyPrice),
+                CanSell = buses && card.Buses > 1 && card.SellPrice >= 0,
+                NextMin = runs ? MinuteOf(card.NextUpHour) : -1,
+                LastMin = day ? MinuteOf(card.LastHomeHour) : -1,
+                OnBoard = day && buses && card.Seats > 0 ? Shown(card.OnBoard) : -1,
+                Brought = day ? Shown(card.BroughtToday) : -1,
+                Left = card.LeftToday > 0 ? card.LeftToday : -1,
+                StopMonthly = Shown(card.StopMonthly),
+                BusesMonthly = Shown(card.BusesMonthly),
+                OneBusMonthly = Shown(card.OneBusMonthly),
+                Why = card.Why,
+                OpenMonth = card.Why == BusWhyNot.AreaClosed && openMonth >= 0 && openMonth < 12 ? openMonth : -1,
+            };
+            row.AllSeats = row.OnBoard >= 0 ? card.Buses * card.Seats : -1;
+            row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : BusDay.Today;
+            return true;
+        }
+
+        private static int Shown(int n) => Math.Max(-1, n);
+
+        /// <summary>A clock hour as minutes since midnight, rounded to StepMin. -1 = not known.</summary>
+        public static int MinuteOf(double hour) =>
+            !(hour >= 0.0) || hour > 72.0 ? -1 : (int)Math.Round(hour * 60.0 / StepMin, MidpointRounding.AwayFromZero) * StepMin % 1440;
+
+        /// <summary>The card's lines about its buses. The building's own upkeep is not one of them (SkiResortHubUISystem.OwnCard).</summary>
+        internal static void AddLines(ResortCard card, in Row r)
+        {
+            if (r.Why != BusWhyNot.None)
+                card.Add(CardSlot.Now, CardFact.NoBusWhy, (int)r.Why, r.OpenMonth);
+            if (r.Buses >= 0)
+                card.Add(CardSlot.Now, CardFact.BusCount, r.Buses, r.MaxBuses);
+            if (r.NextMin >= 0)
+                card.Add(CardSlot.Now, CardFact.BusNext, r.NextMin, (int)r.NextDay);
+            if (r.LastMin >= 0)
+                card.Add(CardSlot.Now, CardFact.BusLastHome, r.LastMin);
+            if (r.OnBoard >= 0)
+                card.Add(CardSlot.Now, CardFact.BusOnBoard, r.OnBoard, r.AllSeats);
+            if (r.Brought >= 0)
+                card.Add(CardSlot.Now, CardFact.BusBrought, r.Brought);
+            if (r.Left > 0)
+                card.Add(CardSlot.Now, CardFact.BusNoSeat, r.Left);
+            if (r.BusesMonthly >= 0)
+                card.Add(CardSlot.Costs, CardFact.BusMonthly, r.BusesMonthly);
+            if (r.Left > 0 && r.Buses >= 0 && r.Buses < r.MaxBuses)
+                card.Add(CardSlot.Helps, CardFact.NeedsBus);
+        }
+
+        /// <summary>`busStops` (bindings.ts BusStopRow): every field on every row.</summary>
+        public static void Write(IJsonWriter writer, IReadOnlyList<Row> rows, Action<IJsonWriter, EntityRef> entity)
+        {
+            writer.ArrayBegin((uint)rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Row r = rows[i];
+                writer.TypeBegin("SkiResortMod.BusStopRow");
+                writer.PropertyName("stop");
+                entity(writer, r.Stop);
+                writer.PropertyName("buses");
+                writer.Write(r.Buses);
+                writer.PropertyName("maxBuses");
+                writer.Write(r.MaxBuses);
+                writer.PropertyName("seats");
+                writer.Write(r.Seats);
+                writer.PropertyName("buyPrice");
+                writer.Write(r.BuyPrice);
+                writer.PropertyName("sellPrice");
+                writer.Write(r.SellPrice);
+                writer.PropertyName("canBuy");
+                writer.Write(r.CanBuy);
+                writer.PropertyName("canSell");
+                writer.Write(r.CanSell);
+                writer.PropertyName("nextMin");
+                writer.Write(r.NextMin);
+                writer.PropertyName("nextDay");
+                writer.Write((int)r.NextDay);
+                writer.PropertyName("lastMin");
+                writer.Write(r.LastMin);
+                writer.PropertyName("onBoard");
+                writer.Write(r.OnBoard);
+                writer.PropertyName("allSeats");
+                writer.Write(r.AllSeats);
+                writer.PropertyName("brought");
+                writer.Write(r.Brought);
+                writer.PropertyName("left");
+                writer.Write(r.Left);
+                writer.PropertyName("stopMonthly");
+                writer.Write(r.StopMonthly);
+                writer.PropertyName("busesMonthly");
+                writer.Write(r.BusesMonthly);
+                writer.PropertyName("oneBusMonthly");
+                writer.Write(r.OneBusMonthly);
+                writer.PropertyName("why");
+                writer.Write((int)r.Why);
+                writer.PropertyName("openMonth");
+                writer.Write(r.OpenMonth);
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
+        }
+    }
+}

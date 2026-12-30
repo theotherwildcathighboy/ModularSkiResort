@@ -61,8 +61,8 @@ namespace SkiResortMod.Systems
         NeedsPatrol = 28,    // trails with a start zone have no patrol
         NeedsGroomer = 29,   // no groomer gets to some of tonight's trails
         NeedsPump = 30,      // the guns want more water than the pumps give
-        BusLodges = 31,      // A of B lodges at a road have a passenger line
-        NeedsBusLine = 32,   // no lodge has one
+        BusLodges = 31,      // reserved, with NeedsBusLine: the bus depot's lines. Nothing makes them any more
+        NeedsBusLine = 32,
         TrailsMissed = 33,   // A: trails no patrol covers, or that no groomer gets to tonight
         NoRestart = 34,      // after Stop this building cannot be used as a lodge again
         CannonTrails = 35,   // A: trails that this avalanche cannon covers
@@ -71,6 +71,15 @@ namespace SkiResortMod.Systems
         CannonNoZone = 38,   // A: its reach in meters; no start zone lies within it
         CannonTooLow = 39,   // it stands below the start zone
         CannonTaken = 40,    // another cannon covers its trails
+        BusCount = 41,       // A of B buses of a Ski Bus Stop
+        BusNext = 42,        // A: minutes since midnight, B: BusDay; the next bus to the hill
+        BusLastHome = 43,    // A: minutes since midnight
+        BusOnBoard = 44,     // A people on its buses, B seats of all of them
+        BusBrought = 45,     // A: people it took to the hill since midnight
+        BusNoSeat = 46,      // A: people who found no seat today, above 0
+        BusMonthly = 47,     // A: money a month for all its buses
+        NeedsBus = 48,       // people found no seat, and the stop has room for a bus
+        NoBusWhy = 49,       // A: BusWhyNot, B: the month (0..11) the ski area opens in, -1 = not known
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -213,16 +222,6 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.TrailsMissed, missed);
             if (help)
                 card.Add(CardSlot.Helps, needs);
-        }
-
-        /// <summary>A bus depot. lodges -1 = not known yet.</summary>
-        public static void AddDepot(ResortCard card, int lodges, int served)
-        {
-            if (lodges <= 0)
-                return;
-            card.Add(CardSlot.Now, CardFact.BusLodges, served, lodges);
-            if (served == 0)
-                card.Add(CardSlot.Helps, CardFact.NeedsBusLine);
         }
 
         /// <summary>An avalanche cannon. trails: the ones it fires for, -1 = not known; idle: why it fires for none.</summary>

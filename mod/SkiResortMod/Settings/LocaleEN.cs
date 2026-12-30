@@ -626,7 +626,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
                     "Deletes everything Modular Ski Resort placed in this city. This includes lifts, stations, lodges, ski " +
-                    "schools, patrol huts, grooming sheds, pump houses, ski bus depots and Welcome Signs. Trails, cat tracks, snow " +
+                    "schools, patrol huts, grooming sheds, pump houses, Ski Bus Stops and Welcome Signs. Trails, cat tracks, snow " +
                     "guns, lights, safety fences and season passes go too. It also deletes trees planted by the tree tool or the " +
                     "Resort Planner. Use this button before you unsubscribe from the mod, then save the city. Otherwise the mod's " +
                     "buildings turn into checkered blocks and the trails are lost. Your own roads, power lines and buildings stay. " +

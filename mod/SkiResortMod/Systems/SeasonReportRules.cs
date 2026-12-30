@@ -1,6 +1,6 @@
 // The pure rules of the season report: which season the hub shows, and what cost money in the last one that is over without need.
 // A finding that could be wrong is not shown: a month counts only with a whole money record and with its own watched hours. The dates come
-// first, they save money (SeasonFinding.Worth). A lift without snow guns and a depot without a line only name a cost. At most MaxFindings.
+// first, they save money (SeasonFinding.Worth). A lift without snow guns only names a cost. At most MaxFindings.
 // Months are SkiMoneyRules.MonthKey, a season is SkiMoneyRules.SeasonKeyOf (the year of its first month). Tests: ResortBatch SR-*.
 // Engine notes: EngineNotes/SkiSeasonReportSystem.md
 
@@ -10,7 +10,7 @@ using System.Collections.Generic;
 namespace SkiResortMod.Systems
 {
     /// <summary>What the player could change. The numbers go to the hub (bindings.ts SEASON_FINDING).</summary>
-    internal enum SeasonFindingKind : byte { None = 0, EndEarlier = 1, OpenLater = 2, LiftNoTrail = 3, DepotNoLine = 4, LiftNoPower = 5 }
+    internal enum SeasonFindingKind : byte { None = 0, EndEarlier = 1, OpenLater = 2, LiftNoTrail = 3, DepotNoLine = 4 /* reserved */, LiftNoPower = 5 }
 
     /// <summary>One closed month of the area as the history has it.</summary>
     internal struct SeasonMoneyMonth
@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
         public int MonthMask;        // the calendar months it is about, bit 0 = January
         public int Month;            // EndEarlier: the new last month, OpenLater: the new first month (0..11), else -1
         public int Guests;           // of those months
-        public long Cost;            // what those months (that lift, that depot) cost
+        public long Cost;            // what those months (that lift) cost
         public long Worth;           // EndEarlier, OpenLater: what the change saves in a year. 0 = the change costs money too
         public int Lift;             // LiftNoTrail, LiftNoPower: SeasonLift.Id, else -1
     }
@@ -147,10 +147,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The findings of a season. <paramref name="months"/> = the area's months, <paramref name="area"/> = its watched rows, both
-        /// oldest first; <paramref name="depotIdle"/> = still no line helps its depots; <paramref name="monthFrames"/> = the frames of one month;
+        /// oldest first; <paramref name="monthFrames"/> = the frames of one month;
         /// <paramref name="passKept"/> = the share of the pass income that stays with other dates (first month, last month), NaN = not
         /// known.</summary>
-        public static void Findings(in SeasonDates d, List<SeasonMoneyMonth> months, List<SkiSeasonMonthRow> area, bool depotIdle, List<SeasonLift> lifts,
+        public static void Findings(in SeasonDates d, List<SeasonMoneyMonth> months, List<SkiSeasonMonthRow> area, List<SeasonLift> lifts,
             double monthFrames, Func<int, int, double> passKept, List<SeasonFinding> into)
         {
             into.Clear();
@@ -165,8 +165,6 @@ namespace SkiResortMod.Systems
                 Dates(d, first, months, area, passKept, Math.Max(MinWorth, (long)(costs * MinWorthShare)), into);
             for (int i = 0; i < lifts.Count; i++)
                 Lift(lifts[i], first, monthFrames, into);
-            if (depotIdle)
-                Depot(area, first, monthFrames, into);
 
             into.Sort((a, b) => a.Worth != b.Worth ? b.Worth.CompareTo(a.Worth) : a.Cost != b.Cost ? b.Cost.CompareTo(a.Cost) :
                                 a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Lift.CompareTo(b.Lift));
@@ -332,22 +330,5 @@ namespace SkiResortMod.Systems
                 into.RemoveRange(MaxFindings, into.Count - MaxFindings);
         }
 
-        /// <summary>The upkeep of the bus depots in the months without a bus line to a lodge, as billed then.</summary>
-        private static void Depot(List<SkiSeasonMonthRow> area, int first, double monthFrames, List<SeasonFinding> into)
-        {
-            var f = new SeasonFinding { Kind = SeasonFindingKind.DepotNoLine, Month = -1, Lift = -1 };
-            long cents = 0;
-            for (int i = 0; i < area.Count; i++)
-            {
-                SkiSeasonMonthRow m = area[i];
-                if (m.Key < first || m.Key >= first + Months || m.Depot < BilledShare * monthFrames)
-                    continue;
-                cents += m.DepotCents;
-                f.MonthMask |= 1 << (m.Key % Months);
-            }
-            f.Cost = (cents + 50) / 100;
-            if (f.Cost >= MinWorth)
-                into.Add(f);
-        }
     }
 }

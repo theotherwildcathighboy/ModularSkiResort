@@ -37,6 +37,7 @@ namespace LiftBatch
             Cr10HighwayAndLadder();
             Cr11BoundPruning();
             Cr12LunchSeat();
+            Cr13Bus();
             s_Check = null;
         }
 
@@ -481,6 +482,19 @@ namespace LiftBatch
             foreach (CustodyEvent e in new[] { CustodyEvent.PowerCut, CustodyEvent.CloseLift, CustodyEvent.ClosingTime, CustodyEvent.LodgeRemoved,
                                                CustodyEvent.TrailEdit, CustodyEvent.ForeignCart })
                 s_Check(SkiCustodyRules.Decide(D, e, true, false) == CustodyOutcome.Untouched, W, e + ": the lunch goes on");
+        }
+
+        /// <summary>CR-13: a guest of the Ski Bus waits at the stop when the coach goes, and walks home when the stop goes.</summary>
+        private static void Cr13Bus()
+        {
+            const string W = "custody/CR-13";
+            const CustodyState B = CustodyState.Bus;
+            s_Check(SkiCustodyRules.Decide(B, CustodyEvent.CarrierDeleted, true, false) == CustodyOutcome.Hold, W, "coach gone: he waits at the stop again");
+            s_Check(SkiCustodyRules.Decide(B, CustodyEvent.CarrierDeleted, false, false) == CustodyOutcome.Release &&
+                    SkiCustodyRules.Decide(B, CustodyEvent.CarrierDeleted, true, true) == CustodyOutcome.Release, W, "coach and stop gone, or Delete all: home");
+            s_Check(SkiCustodyRules.Decide(B, CustodyEvent.HostRemoved, false, false) == CustodyOutcome.Release, W, "stop gone: home");
+            s_Check(SkiCustodyRules.Decide(B, CustodyEvent.LiftRemoved, true, false) == CustodyOutcome.Untouched, W, "a lift bulldozed alone");
+            s_Check(SkiCustodyRules.StateOfKind(SkiCustodyRules.KindHoldingAnchor) == CustodyState.Holding, W, "a load reads him from the host of his holding anchor, not from its kind");
         }
 
         /// <summary>CR-11 (r8 perf): the bound-pruned release pick, base ladder and lane filter give exactly the brute-force answers. The

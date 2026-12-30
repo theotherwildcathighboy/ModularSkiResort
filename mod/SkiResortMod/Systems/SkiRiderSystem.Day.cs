@@ -1117,9 +1117,7 @@ namespace SkiResortMod.Systems
         {
             if ((m_DevDayOff & DayOffRelease) != 0)
                 return;
-            bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
-            Entity spot = r.Day && Live(r.Lodge) ? r.Lodge : Entity.Null;
-            ReleaseRider(r, null, spotHost: spot, endVisit: endVisit);
+            EndDay(r, now, spotHost: r.Day && Live(r.Lodge) ? r.Lodge : Entity.Null);
             m_LeftDay++;
         }
 

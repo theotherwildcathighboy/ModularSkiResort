@@ -1,0 +1,445 @@
+// SkiRiderSystem.BusHome: the Ski Bus's guests on the way home. Way up: SkiRiderSystem.Bus.cs. Notes: EngineNotes/SkiRiderSystem.md.
+//   up       m_BusUp knows who came by bus, from the hill to the end of his day (ski day, lunch, the lodge)
+//   waits    his day ends in custody (EndDay), or the game leads him away, home or elsewhere (LookAtGuests): hidden, on a holding anchor at the lodge
+//   rides    as on the way up. At the stop he gets off, and the game walks him home
+// No coach for him: out of custody at the lodge, home by the ways of the city. Nobody waits longer than MostHomeWait.
+// Nothing new is saved: an anchor at a lodge is a guest who waits. Who still skis is found again by his home (SkiDaySystem.FindBusUp).
+
+using System.Collections.Generic;
+using Colossal.Entities;
+using Game.Buildings;
+using Game.Citizens;
+using Game.Common;
+using Game.Creatures;
+using Game.Objects;
+using Game.Prefabs;
+using Game.Tools;
+using Unity.Entities;
+using Unity.Mathematics;
+using static System.FormattableString;
+using BusView = SkiResortMod.Systems.SkiCoachSystem.BusView;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiRiderSystem
+    {
+        /// <summary>A day in custody that ends this soon is over for a bus guest: he waits for the coach, not for his deadline.</summary>
+        private const double DayEndsWithin = 1.0;
+
+        /// <summary>The hour of the day line: the last ride home is over, the first guests are not up yet.</summary>
+        private const double BusDaySaid = 6.0;
+
+        /// <summary>One stop's day at the hill, for the log. Memory only.</summary>
+        private sealed class BusDay
+        {
+            public int Up, Skied, Waited, ByCoach, OwnWay, Missed, Lost, TooLate;
+            public readonly Dictionary<string, int> Ways = new Dictionary<string, int>();      // of OwnWay
+            public readonly Dictionary<string, int> Errands = new Dictionary<string, int>();   // of Waited: what the game had planned instead of home
+        }
+
+        private static void CountOne(Dictionary<string, int> of, string what)
+        {
+            of.TryGetValue(what, out int n);
+            of[what] = n + 1;
+        }
+
+        private static string Reasons(Dictionary<string, int> of)
+        {
+            var parts = new List<string>();
+            foreach (KeyValuePair<string, int> one in of)
+                parts.Add($"{one.Key} {one.Value}");
+            return parts.Count == 0 ? "" : $" ({string.Join(", ", parts)})";
+        }
+
+        private readonly Dictionary<Entity, BusWalker> m_BusUp = new Dictionary<Entity, BusWalker>();   // citizen -> he came by bus and is still at the hill
+        private readonly List<BusWalker> m_BusUpScratch = new List<BusWalker>();
+        private readonly Dictionary<Entity, uint> m_BusNoCoach = new Dictionary<Entity, uint>();   // stop -> no coach home since
+        private readonly Dictionary<Entity, BusDay> m_BusDays = new Dictionary<Entity, BusDay>();
+        private uint m_BusSince;                 // the first step after the load
+        private double m_BusLastHour = 24.0;
+        private bool m_BusDaysSinceLoad = true;
+
+        private void ForgetBusHome()
+        {
+            m_BusUp.Clear();
+            m_BusNoCoach.Clear();
+            m_BusDays.Clear();
+            m_BusSince = 0;
+            m_BusLastHour = 24.0;
+            m_BusDaysSinceLoad = true;
+        }
+
+        private BusDay DayOfStop(Entity stop)
+        {
+            if (!m_BusDays.TryGetValue(stop, out BusDay day))
+                m_BusDays[stop] = day = new BusDay();
+            return day;
+        }
+
+        // ---------------------------------------------------------------- the end of the ski day
+
+        /// <summary>A ski day in custody ends in the ordinary way: a Ski Bus guest waits for his coach, everybody else is released.</summary>
+        private void EndDay(Rider r, uint now, Entity spotStation = default, Entity spotHost = default, bool mayWait = true)
+        {
+            if (!mayWait || !WaitsForCoach(r, now))
+                ReleaseRider(r, null, spotStation, spotHost, r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline));
+        }
+
+        /// <summary>From his seat to a place at the lodge, without a walk in the open. False: his day is not over, he did not come by bus, or no coach
+        /// comes for him.</summary>
+        private bool WaitsForCoach(Rider r, uint now)
+        {
+            if (!r.Day || r.Outing || !m_BusUp.TryGetValue(r.Citizen, out BusWalker guest) ||
+                !SkiLiftDayRules.AtOrAfter(now + (uint)(DayEndsWithin * SkiDayRules.FramesPerHour), r.Deadline) || !RiderLive(r))
+                return false;
+            BusView view = ViewOf(guest.Stop);
+            Anchor a = view.Drives && Live(guest.Stop) && LodgeStands(view.Lodge) ? AnchorAt(view.Lodge, SkiCustodyRules.KindHoldingAnchor) : null;
+            if (a == null)
+                return false;
+            EntityManager em = EntityManager;
+            if (em.TryGetComponent(r.Citizen, out Leisure leisure) && leisure.m_TargetAgent == r.Lodge)
+            {
+                em.RemoveComponent<Leisure>(r.Citizen);   // perf-sync-ok: once per guest and day, at his change of seat, a structural change too
+                m_VisitsEnded++;
+            }
+            m_CardBook.Release(r.Citizen, now);
+            Forget(r);
+            LeaveParty(r.Body);
+            var home = new Rider
+            {
+                Body = r.Body, Citizen = r.Citizen, State = CustodyState.Bus, Home = true, Host = guest.Stop, Lodge = view.Lodge, HeldSince = now, ReadyAt = now,
+            };
+            Hand(home, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.Standing);
+            m_BusRiders[home.Body] = home;
+            m_BusAboard.Add(home.Citizen);
+            EndsHisDay(home.Citizen, now);
+            Hide(home);
+            return true;
+        }
+
+        private void EndsHisDay(Entity citizen, uint now)
+        {
+            if (!m_BusUp.TryGetValue(citizen, out BusWalker guest))
+                return;
+            m_BusUp.Remove(citizen);
+            BusDay day = DayOfStop(guest.Stop);
+            day.Waited++;
+            if (guest.Errand != null)
+                CountOne(day.Errands, guest.Errand);
+            if (guest.OffAt != 0 && now - guest.OffAt >= SkiDayRules.MinStayHours * SkiDayRules.FramesPerHour)
+                day.Skied++;
+        }
+
+        /// <summary>The guests who are not in custody at the end of their day: the game leads them out of the lodge, and there they are taken.</summary>
+        private void LookAtGuests(uint now)
+        {
+            if (m_BusUp.Count == 0)
+                return;
+            CallGuests(now);
+            m_BusUpScratch.Clear();
+            foreach (BusWalker w in m_BusUp.Values)
+                if ((int)(now - w.LookAt) >= 0)
+                    m_BusUpScratch.Add(w);
+            foreach (BusWalker w in m_BusUpScratch)
+            {
+                bool done;
+                try
+                {
+                    done = LookAtGuest(w, now);
+                }
+                catch (System.Exception e)
+                {
+                    if (!PutOut(w.Creature, "ski bus", e))
+                        throw;
+                    done = true;
+                }
+                if (done && m_BusUp.Remove(w.Citizen))
+                {
+                    BusDay day = DayOfStop(w.Stop);
+                    day.OwnWay++;
+                    CountOne(day.Ways, w.Way ?? "gone, or put out after an error");
+                }
+            }
+        }
+
+        /// <summary>The coach goes home with everybody (SkiBusRideRules.CallsAll). Who has had his two hours skis his run to its end and comes. After a
+        /// load nobody's arrival is known, so the two hours count from there.</summary>
+        private void CallGuests(uint now)
+        {
+            int called = 0;
+            foreach (BusWalker w in m_BusUp.Values)
+            {
+                if (w.Called || now - (w.OffAt != 0 ? w.OffAt : m_BusSince) < SkiDayRules.MinStayHours * SkiDayRules.FramesPerHour || !ViewOf(w.Stop).Calls)
+                    continue;
+                w.Called = true;
+                EndsNow(w.Citizen, now);
+                called++;
+            }
+            if (called > 0)
+                Mod.Log.Info($"SkiBus [last call] {called} guest(s) end their ski day for the coach home, at frame {now}");
+        }
+
+        private void EndsNow(Entity citizen, uint now)
+        {
+            EntityManager em = EntityManager;
+            if (em.TryGetComponent(citizen, out Leisure leisure) && !SkiLiftDayRules.AtOrAfter(now, leisure.m_LastPossibleFrame))
+            {
+                leisure.m_LastPossibleFrame = leisure.m_LastPossibleFrameSkippingWork = now;
+                em.SetComponentData(citizen, leisure);
+            }
+            Entity body = em.TryGetComponent(citizen, out CurrentTransport transport) ? transport.m_CurrentTransport : Entity.Null;
+            if (m_Riders.TryGetValue(body, out Rider r) && r.Day && !r.Outing && !SkiLiftDayRules.AtOrAfter(now, r.Deadline))
+                r.Deadline = now;
+            else if (m_OnCarrier.TryGetValue(body, out CarrierDay d) && d.Day && !d.Outing && !SkiLiftDayRules.AtOrAfter(now, d.Deadline))
+            {
+                d.Deadline = now;
+                m_OnCarrier[body] = d;
+            }
+        }
+
+        /// <summary>True: he waits for the coach now (then EndsHisDay took him off the list), or he left the hill in another way (BusWalker.Way). He
+        /// came without a car, so whatever the game has planned for him after his day waits until he is home: on foot it would be kilometers.</summary>
+        private bool LookAtGuest(BusWalker w, uint now)
+        {
+            EntityManager em = EntityManager;
+            if (m_BusAboard.Contains(w.Citizen) || !Live(w.Citizen) || !Live(w.Stop))
+                return true;
+            w.LookAt = now + BusLookFrames;
+            if (em.HasComponent<EngagedInActivity>(w.Citizen))
+                return false;   // on a lift, on a trail or at lunch
+            bool free = em.TryGetComponent(w.Citizen, out Leisure leisure);
+            if (free && IsOutingLodge(leisure.m_TargetAgent))
+                w.Door = leisure.m_TargetAgent;
+            if (free && (leisure.m_TargetAgent == Entity.Null || leisure.m_TargetAgent == w.Door))
+            {
+                w.InsideSince = 0;
+                return false;
+            }
+            w.LookAt = now + BusLookFrames / 4u;   // his day is over: the game sends him away within its next looks
+            if (em.TryGetComponent(w.Citizen, out CurrentBuilding inside) && inside.m_CurrentBuilding != Entity.Null)
+            {
+                w.SeenAt = 0;
+                if (!IsOutingLodge(inside.m_CurrentBuilding))
+                    return !ComesBack(w, inside.m_CurrentBuilding, now) && Left(w, "in another building");
+                w.InsideSince = 0;
+                w.Door = inside.m_CurrentBuilding;
+                return false;
+            }
+            Entity c = em.TryGetComponent(w.Citizen, out CurrentTransport transport) ? transport.m_CurrentTransport : Entity.Null;
+            if (!Live(c))
+                return false;
+            if (em.HasComponent<CurrentVehicle>(c))
+                return Left(w, "in a car, a taxi or a bus of the city");
+            if (!em.HasComponent<HumanCurrentLane>(c) || em.HasComponent<Unspawned>(c) || em.HasComponent<TripSource>(c) || em.HasComponent<Temp>(c) ||
+                !em.HasComponent<Transform>(c) || !em.TryGetComponent(w.Citizen, out TravelPurpose purpose) || !free && purpose.m_Purpose == Purpose.Leisure)
+                return false;
+            if (!CanWait(purpose.m_Purpose))
+                return Left(w, purpose.m_Purpose.ToString());
+            float2 at = em.GetComponentData<Transform>(c).m_Position.xz;
+            if (!em.TryGetComponent(w.Stop, out Transform stop) || !Live(w.Door) || !em.TryGetComponent(w.Door, out Transform door) ||
+                math.distance(at, stop.m_Position.xz) < math.distance(at, door.m_Position.xz))
+                return Left(w, "on foot, nearer the stop than the lodge");
+            w.Creature = c;
+            if (w.SeenAt == 0)
+                w.SeenAt = math.max(1u, now);
+            if (now - w.SeenAt >= SkiLiftDayRules.DoorWatchFrames)
+                return Left(w, "on foot, no place could be given to him");
+            w.Errand = purpose.m_Purpose == Purpose.GoingHome ? null : purpose.m_Purpose.ToString();
+            TakeAtDoor(w, now);
+            return !m_BusUp.ContainsKey(w.Citizen);
+        }
+
+        /// <summary>He is in a building next to the lodge, a shop or a bar. His leisure there ends now, and when he comes out on foot he is taken like the
+        /// others. The buses wait an hour for him (CountBuses). Later he waits for one at the lodge.</summary>
+        private bool ComesBack(BusWalker w, Entity building, uint now)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(w.Door) || !em.TryGetComponent(building, out Transform at) || !em.TryGetComponent(w.Door, out Transform door) ||
+                !em.TryGetComponent(w.Stop, out Transform stop) ||
+                !SkiBusRideRules.IsAtLodge(math.distance(at.m_Position.xz, door.m_Position.xz), math.distance(at.m_Position.xz, stop.m_Position.xz)))
+                return false;
+            w.LookAt = now + BusLookFrames;
+            if (w.InsideSince == 0)
+            {
+                w.InsideSince = math.max(1u, now);
+                EndsNow(w.Citizen, now);
+            }
+            return HoursInside(w, now) < SkiBusRideRules.MostHomeWait;
+        }
+
+        private static double HoursInside(BusWalker w, uint now) => w.InsideSince == 0 ? 0.0 : (now - w.InsideSince) / SkiDayRules.FramesPerHour;
+
+        private static bool Left(BusWalker w, string way)
+        {
+            w.Way = way;
+            return true;
+        }
+
+        /// <summary>What a guest may put off until he is home. Not among them: a doctor, a shelter, the police, a move out of the city.</summary>
+        private static bool CanWait(Purpose purpose)
+        {
+            switch (purpose)
+            {
+                case Purpose.GoingHome:
+                case Purpose.Shopping:
+                case Purpose.Leisure:
+                case Purpose.Relaxing:
+                case Purpose.Sightseeing:
+                case Purpose.VisitAttractions:
+                case Purpose.SendMail:
+                case Purpose.GoingToWork:
+                case Purpose.GoingToSchool:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>He came by this stop's coach, his day is over, and the game leads him home or to something that can wait.</summary>
+        private bool GoesHome(Entity creature, Entity stop)
+        {
+            EntityManager em = EntityManager;
+            return Live(creature) && em.TryGetComponent(creature, out Game.Creatures.Resident res) && res.m_Citizen != Entity.Null &&
+                   m_BusUp.TryGetValue(res.m_Citizen, out BusWalker his) && his.Stop == stop && !em.HasComponent<EngagedInActivity>(res.m_Citizen) &&
+                   em.TryGetComponent(res.m_Citizen, out TravelPurpose purpose) && CanWait(purpose.m_Purpose) &&
+                   (em.TryGetComponent(res.m_Citizen, out Leisure leisure) ? leisure.m_TargetAgent != Entity.Null && !IsOutingLodge(leisure.m_TargetAgent) : purpose.m_Purpose != Purpose.Leisure);
+        }
+
+        // ---------------------------------------------------------------- waiting at the lodge
+
+        /// <summary>One guest who waits at the lodge. When no coach comes for him he goes home by the ways of the city.</summary>
+        private void HomeStep(Rider r, in BusView view, uint now)
+        {
+            if (view.HomeCoach != Entity.Null)
+                GetOn(r, view.HomeCoach, view.Seats, now);
+            if (r.Riding)
+                return;
+            bool over = IsOver(m_BusNoCoach, r.Host, view.Drives, now);
+            if (!over && (now - r.ReadyAt) / SkiDayRules.FramesPerHour < SkiBusRideRules.MostHomeWait)
+            {
+                Hide(r);
+                return;
+            }
+            WalksOf(r.Host, now).FromHill++;
+            DayOfStop(r.Host).Missed++;
+            SendHome(r, AnchorHost(r));
+        }
+
+        private Entity AnchorHost(Rider r) => m_Anchors.TryGetValue(r.Vehicle, out Anchor a) ? a.Host : Entity.Null;
+
+        /// <summary>The lodge where this stop's guests wait now.</summary>
+        private bool LodgeOf(Entity stop, out Entity lodge)
+        {
+            lodge = m_Coaches != null ? ViewOf(stop).Lodge : Entity.Null;
+            return LodgeStands(lodge);
+        }
+
+        // ---------------------------------------------------------------- after a load
+
+        /// <summary>He waited at the lodge when the game was saved, and the stops are not known yet.</summary>
+        private bool SeeksStop(Rider r) => r.Home && !r.Riding && r.Host == Entity.Null && m_Simulation.frameIndex - r.HeldSince < 2u * BusOverFrames;
+
+        /// <summary>His stop is the one nearest his home, when all of them are known.</summary>
+        private bool FindHisStop(Rider r)
+        {
+            EntityManager em = EntityManager;
+            Entity home = m_Coaches.StopsKnown ? m_SkiDays.BusHomeOf(r.Citizen) : Entity.Null;
+            if (home == Entity.Null || !em.TryGetComponent(home, out Transform at))
+                return false;
+            float best = float.MaxValue;
+            foreach (BusView view in m_Coaches.Views)
+            {
+                if (!Live(view.Stop) || !em.TryGetComponent(view.Stop, out Transform stop))
+                    continue;
+                float d = math.distance(at.m_Position.xz, stop.m_Position.xz);
+                if (d >= best)
+                    continue;
+                best = d;
+                r.Host = view.Stop;
+            }
+            return r.Host != Entity.Null;
+        }
+
+        /// <summary>SkiDaySystem, once per load: this guest is at the hill and lives at that stop, so he goes home by coach.</summary>
+        internal void BusBack(Entity citizen, Entity stop, Entity lodge)
+        {
+            if (m_BusAboard.Contains(citizen) || m_BusUp.ContainsKey(citizen))
+                return;
+            m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = lodge, Home = true };
+            DayOfStop(stop).Up++;
+        }
+
+        /// <summary>The citizens on a ski day in custody now: at a lift, on a trail, at lunch.</summary>
+        internal void CopyDayGuests(List<Entity> into)
+        {
+            foreach (Rider r in m_Riders.Values)
+                if (r.Day && !r.Outing)
+                    into.Add(r.Citizen);
+            foreach (CarrierDay d in m_OnCarrier.Values)
+                if (d.Day && !d.Outing)
+                    into.Add(d.Citizen);
+        }
+
+        // ---------------------------------------------------------------- the log
+
+        /// <summary>A stop's people of this hour whom no coach takes, for the log.</summary>
+        private sealed class BusWalks
+        {
+            public uint Since;
+            public int FromStop, FromHill;
+        }
+
+        private readonly Dictionary<Entity, BusWalks> m_BusWalks = new Dictionary<Entity, BusWalks>();   // stop -> not said yet
+        private readonly List<Entity> m_BusWalksSaid = new List<Entity>();
+
+        private BusWalks WalksOf(Entity stop, uint now)
+        {
+            if (!m_BusWalks.TryGetValue(stop, out BusWalks walks))
+                m_BusWalks[stop] = walks = new BusWalks { Since = now };
+            return walks;
+        }
+
+        /// <summary>At most one line per stop and hour, an hour after the first of them.</summary>
+        private void SayBusWalks(uint now, bool all)
+        {
+            if (m_BusWalks.Count == 0)
+                return;
+            m_BusWalksSaid.Clear();
+            foreach (KeyValuePair<Entity, BusWalks> said in m_BusWalks)
+            {
+                BusWalks w = said.Value;
+                if (!all && now - w.Since < SkiDayRules.FramesPerHour)
+                    continue;
+                Mod.Log.Info($"SkiBus [people] stop {SkiLog.Ent(said.Key)}, in one hour from frame {w.Since}: {w.FromStop} walked home from the stop (no coach, or none within {SkiBusPlanRules.MostStopWait:F0} h), " +
+                             $"{w.FromHill} at the hill got no coach home and went by the ways of the city");
+                m_BusWalksSaid.Add(said.Key);
+            }
+            foreach (Entity stop in m_BusWalksSaid)
+                m_BusWalks.Remove(stop);
+        }
+
+        /// <summary>One line per stop and day: how its guests came home.</summary>
+        private void SayBusDays()
+        {
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+            bool due = m_BusLastHour < BusDaySaid && hour >= BusDaySaid;
+            m_BusLastHour = hour;
+            if (!due)
+                return;
+            var counts = new Dictionary<Entity, BusCount>();
+            CountBuses(counts);
+            foreach (KeyValuePair<Entity, BusDay> said in m_BusDays)
+            {
+                BusDay d = said.Value;
+                counts.TryGetValue(said.Key, out BusCount now);
+                Mod.Log.Info(Invariant($"SkiBus [day] stop {SkiLog.Ent(said.Key)}{(m_BusDaysSinceLoad ? " since the load" : "")}: {d.Up} guests got off at the hill, {d.TooLate} came too late to ski and rode back, ") +
+                             Invariant($"{d.Skied} were there for {SkiDayRules.MinStayHours:F0} hours or more, {d.Waited} waited for the coach home{Reasons(d.Errands)}, {d.ByCoach} got off at their stop. ") +
+                             Invariant($"Without the coach: {d.OwnWay} left the lodge another way{Reasons(d.Ways)}, {d.Missed} got no coach, {d.Lost} lost their coach, stop or lodge. ") +
+                             Invariant($"Still away: {now.Skiing + now.HomeWaiting + now.HomeLoaded + now.HomeRiding}"));
+            }
+            m_BusDays.Clear();
+            m_BusDaysSinceLoad = false;
+        }
+    }
+}

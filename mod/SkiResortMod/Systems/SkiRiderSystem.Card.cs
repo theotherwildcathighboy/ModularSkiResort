@@ -65,6 +65,15 @@ namespace SkiResortMod.Systems
                     lodge = r.Host;
                 return true;
             }
+            if (body != Entity.Null && m_BusRiders.TryGetValue(body, out Rider onBus))
+            {
+                f.InTable = true;
+                f.State = onBus.State;
+                f.BusRides = onBus.Riding;
+                f.BusHome = onBus.Home;
+                place = onBus.Host;
+                return true;
+            }
             if (body != Entity.Null && carriers != null && carriers.CardState(body, ref f, out Entity run, out Entity baseStation, out Entity walkLodge))
             {
                 if ((SkiPatrolSweepSystem.Current != null && SkiPatrolSweepSystem.Current.IsOnPatrol(body)) ||

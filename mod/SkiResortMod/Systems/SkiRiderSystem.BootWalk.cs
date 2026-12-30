@@ -413,12 +413,10 @@ namespace SkiResortMod.Systems
                 AdoptDay(r);
             }
             r.Leaving = true;
-            uint now = m_Simulation.frameIndex;
-            bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
-            ReleaseRider(r, null, spotHost: r.Day && Live(r.Lodge) ? r.Lodge : (Live(lodge) ? lodge : Entity.Null), endVisit: endVisit);
+            EndDay(r, m_Simulation.frameIndex, spotHost: r.Day && Live(r.Lodge) ? r.Lodge : (Live(lodge) ? lodge : Entity.Null));
             m_LeftDay++;
             m_WalkHomeDone++;
-            return !EntityManager.HasComponent<CurrentVehicle>(creature);
+            return !OnCarrier(creature, carrier);
         }
 
         /// <summary>A walker the carrier system adopted from a save on its way to <paramref name="baseStation"/>'s line: its day read back

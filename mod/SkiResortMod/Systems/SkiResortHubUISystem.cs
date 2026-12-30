@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 176;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 177;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -556,6 +556,7 @@ namespace SkiResortMod.Systems
             SetTrailGround, UndoTrail,       // the trail row's Ground (Int = TrailGround) and Undo
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, Int = step)
+            BusUnits,                        // SkiResortHubUISystem.Bus.cs (Entity = the Ski Bus Stop, Bool = buy)
             HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Int = its count, Bool = hide)
             AvalancheMorning,                // SkiResortHubUISystem.Morning.cs (Entity = sign, Int = MorningChoice)
             SnowLoad,                        // SkiResortHubUISystem.Load.cs (Entity = trail, Int = LoadHold)
@@ -916,6 +917,7 @@ namespace SkiResortMod.Systems
             m_Cannons = World.GetOrCreateSystemManaged<SkiAvalancheCannonSystem>();
             m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             AddBinding(m_OpsBinding = new RawValueBinding(Group, "operations", GuardWriter("operations", WriteOperations)));   // panel binding, no Demand (.Operations.cs)
+            AddBinding(m_BusPush.Binding = m_BusBinding = new RawValueBinding(Group, "busStops", GuardWriter("busStops", WriteBusStops)));   // the Ski Bus Stops, panel binding, no Demand (.Bus.cs)
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -937,6 +939,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding(Group, "convertKeep", OnConvertKeep));
             AddBinding(new TriggerBinding(Group, "convertUndo", OnConvertUndo));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "operationsUnits", OnOperationsUnits));   // grooming sheds and pump houses
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "busUnits", OnBusUnits));   // a Ski Bus Stop's buses
             AddBinding(new TriggerBinding<Entity, int>(Group, "snowOrderMove", OnSnowOrderMove));
             AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
@@ -1068,6 +1071,7 @@ namespace SkiResortMod.Systems
                 ResetLodgeSeats();
                 ResetBuildings();
                 m_OpsWasActive = false;
+                ResetBus();
                 ResetMerged();
                 ResetCard();
                 ResetSnowCard();
@@ -1491,6 +1495,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.UndoTrail:
                 case RequestKind.JoinLooseEnd:
                 case RequestKind.OperationsUnits:
+                case RequestKind.BusUnits:
                 case RequestKind.SnowOrderMove:
                 case RequestKind.AddAreaGuns:
                     return true;
@@ -1673,6 +1678,9 @@ namespace SkiResortMod.Systems
                 case RequestKind.AddAreaGuns:
                 case RequestKind.OperationsNoticeClose:
                     ApplyOperations(r);
+                    break;
+                case RequestKind.BusUnits:
+                    ApplyBusUnits(r);
                     break;
                 case RequestKind.SetTicketPrice:
                     ApplyTicketPrice(r.Int, r.Source);
@@ -2769,6 +2777,7 @@ namespace SkiResortMod.Systems
                 case "liftRiders": return m_LiftRidersBinding;
                 case "convert": return m_ConvertBinding;
                 case "operations": return m_OpsBinding;
+                case "busStops": return m_BusBinding;
                 case "trailMap": return m_TrailMapBinding;
                 case "skiDay": return m_SkiDayBinding;
                 case "seasonReport": return m_SeasonBinding;
@@ -3495,6 +3504,7 @@ namespace SkiResortMod.Systems
             PushSync();
             PushConvert();   // also opens the hub once at a load with old runs waiting
             PushOperations();
+            PushBus();          // after the buildings push (it reads the same rows)
             PushLiftRiders();   // after the lifts push (it reads the same stats rows)
             PushTrailMap();     // while open and observed
             PushSkiDay();       // the day ledger and the resident scan, while observed

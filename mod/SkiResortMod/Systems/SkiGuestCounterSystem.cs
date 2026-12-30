@@ -1153,7 +1153,6 @@ namespace SkiResortMod.Systems
             m_LiveSigns.Clear();
             m_ListedScratch.Clear();
             m_TargetSigns = m_TargetLodges = m_LodgesOff = m_LodgesFree = 0;
-            int targetDepots = 0;
 
             if (!m_Ownership.PrefabSetsReady)
             {
@@ -1164,7 +1163,6 @@ namespace SkiResortMod.Systems
             int lodgeBuildings = 0;
             // The catalog's lodge-prefab view, fetched once for this rebuild.
             HashSet<Entity> lodgePrefabs = m_Attractiveness.LodgePrefabSet;
-            HashSet<Entity> depotPrefabs = m_Attractiveness.DepotPrefabSet;
             if (!m_TargetQuery.IsEmptyIgnoreFilter)
             {
                 // Sync only what the walk reads: PrefabRef (Entity needs no sync, Building and Park only select chunks). Vanilla does the same
@@ -1210,21 +1208,7 @@ namespace SkiResortMod.Systems
                 if (sign == Entity.Null || !m_LiveSigns.Contains(Ref(sign)) || !EntityManager.Exists(lodge) ||
                     EntityManager.HasComponent<Deleted>(lodge) || !m_LodgePrefabRO.TryGetComponent(lodge, out PrefabRef pr))
                     continue;
-                // A bus depot is in no lodge count. Only while it takes guests (SkiDepotRules.DepotTakesGuests), its arrivals are the area's guests.
-                if (depotPrefabs.Contains(pr.m_Prefab))
-                {
-                    if (!SkiDepotRules.DepotTakesGuests)
-                        continue;
-                    // a destroyed depot counts no arrivals (DestroyedRules.VenueOff, as a switched-off one)
-                    if (m_LodgeBuildingRO.TryGetComponent(lodge, out Building depotBuilding) &&
-                        !DestroyedRules.VenueOff(BuildingUtils.CheckOption(depotBuilding, BuildingOption.Inactive), EntityManager.HasComponent<Destroyed>(lodge)) &&
-                        m_TargetSign.TryAdd(lodge, sign))
-                    {
-                        targetDepots++;
-                        m_Targets.Add(lodge);
-                    }
-                    continue;
-                }
+                // A guest counts at the lodge the Ski Bus brings him to, never at the stop.
                 if (!lodgePrefabs.Contains(pr.m_Prefab) || !m_ListedScratch.Add(lodge))
                     continue;
                 // a destroyed lodge counts as off (DestroyedRules.VenueOff): no guests, no baseline
@@ -1257,7 +1241,6 @@ namespace SkiResortMod.Systems
             }
             m_IdleReason = null;
             string line = $"Guests [targets] {m_TargetSigns} sign(s), {m_TargetLodges} lodge(s) counted" +
-                          (targetDepots > 0 ? $", {targetDepots} bus depot(s) counted" : "") +
                           (m_LodgesOff > 0 ? $"; out of service ignored: {m_LodgesOff}" : "") +
                           (m_LodgesFree > 0 ? $"; free-standing lodges ignored: {m_LodgesFree}" : "");
             if (line != m_LastTargetsLine)

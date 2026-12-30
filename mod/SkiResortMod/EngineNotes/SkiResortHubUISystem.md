@@ -586,7 +586,7 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
-- Problem code 39 `DepotNoLine` has no contract step: a bus depot with a road stands and no line serves a lodge. Its `subject` is the depot. No field was added.
+- Problem code 39 `DepotNoLine` had no contract step. Nothing sends it any more, and the number stays taken.
 - 129 (out of time): problem code 38 `SkiDaysOutOfTime`. Many guests of the last day ran out of time on the way, by any way to travel (`SkiDayRules.ManyTooLate`).
   Its `subject` is the sign. It stands for row 20 when that row has the cause 4 (out of time). No field was added.
 - 128 (budgets): `ResortLive` ends with `budgets`, 16 parts of 1,000 (`SkiBudgetRules.Shares`). The first 8 are residents by budget (0.7 to 1.4), the last 8 are tourists.
@@ -596,6 +596,10 @@ Appended fields and bindings by contract:
 - 175 (regrade): `DrawRun` ends with `regradeTo` (the band the picked trail can be regraded to, 0 no offer), `regrade` (`RegradeStage`),
   `regradeEarth`, `regradeDepth`, `regradeCost` and `regradeWhy`. `pickedRefund` and a trail row's `refund` = what its delete gives back. `setDrawRun "regrade"` writes 1 = show the plan, 2 = build it, 0 = back.
 - 176 (delete a lift): the trigger `deleteLift` (lift, top): the whole line and its stations (`SkiLiftDeleteSystem`).
+- 177 (ski bus): the binding `busStops` (`BusStopRow`, one row per Ski Bus Stop with known data) and the trigger `busUnits` (stop, buy).
+  The numbers and the buy come from the bus system through `SkiBusDesk` (`SkiBusCard`): a number below 0 is not known and has no line.
+  `CARD_FACT` 41 to 49, `BUS_WHY_NOT`, `BUS_DAY`, problem codes 43 to 45. `RIDER_STATE.Bus`, `SKIER_PLACE.Stop` and `doing` 17 to 20 of the
+  skier card. `WalkM` of the rider plan is named in the build tile and while placing.
 - 174 (Keep to): `DrawRun` ends with `target`, the hardest band a new trail may get (`TrailStrokeToolSystem.TargetBand`: 0 any, 1 Green,
   2 Blue, 3 Black). `setDrawRun "target"` writes it. It is kept for the session and never saved.
 - 173 (trail rating): `RunRow` has `easier` after `steepestPct`. The band is easier than the ground of the steepest pitch
@@ -664,7 +668,7 @@ Appended fields and bindings by contract:
 - 148 (hotels and the building card): new binding `buildingCard` { kind, building, area, item, action, payable, lines }, always observed. Its lines are { slot, fact, a, b, c }. SkiMergeSystem.md, "Hub: the building card", has the rules.
   New panel binding `hotels`: rows of { sign, building, name, rented, rooms, people, skiing }. `mergeOverlay` has `hotels` after `tooSmall`.
   New triggers: `makeLodge (Entity)` and `stopLodge (Entity)`. Gone: the bindings `mergeCard`, `mergedLodges`, `busCard` and `staffCard`, the triggers
-  `mergeBuilding` and `unmergeBuilding`. The bus card could not show since depots take no guests. The staff card is a line of the building card. `ResortLive.hotel*` count every hotel of the area.
+  `mergeBuilding` and `unmergeBuilding`. The bus card could not show, because no guest went to a stop at that time. The staff card is a line of the building card. `ResortLive.hotel*` count every hotel of the area.
 - 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
   `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
   the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.

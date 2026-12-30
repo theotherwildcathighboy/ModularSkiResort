@@ -59,10 +59,6 @@ namespace SkiResortMod.Systems
         public const double PriorNoCarLine = 0.5;
         public const double StartFixedLine = 4.0, StartSpeedLine = 1.5;
         public const double StartLineMost = 8.0;   // hours: a day that closes at 15:00 or later lets the first guests of a far home try the line
-        // The coach of a bus depot: the wait, and its speed on a mix of roads (km per game hour)
-        public const double CoachWaitHours = 0.5, CoachKmPerHour = 3.3;
-        // The coach carries the guests: then the wait and both rides must fit into a depot guest's day (CoachFitHours). Off, he skis at once.
-        public const bool CoachRidesRun = false;
         public const double TrackKeep = 0.975;                       // = 1 − 1/40, the hub's car row and its causes
         // The confidence remembers about two days: the older days count as many guests as today, within these limits (EndTripDay).
         public const double ConfidenceGuestsMin = 40.0, ConfidenceGuestsMax = 400.0;
@@ -131,7 +127,8 @@ namespace SkiResortMod.Systems
         {
             None = 0, NotLodge = 1, NotInstalled = 2, Inactive = 3, Destroyed = 4,
             NoLeisureTag = 5, NoRoad = 6, NotSlopeside = 7,
-            NoHillLodge = 8,   // a bus depot in an area with no passing hill lodge (CheckDepot)
+            NoHillLodge = 8,   // a Ski Bus Stop in an area with no passing hill lodge (CheckDepot)
+            NoBusRun = 9,      // a Ski Bus Stop that works, its guests ski and count at the hill lodge, so it is never a lodge itself
         }
         public enum AreaState : byte        // the simulation's gate. The hub maps its own HubSkiDayState
         {
@@ -418,25 +415,6 @@ namespace SkiResortMod.Systems
         /// <summary>Straight line ≤ the reach setting (clamped 2..12 km), inclusive. NaN gives false.</summary>
         public static bool WithinReach(double distanceM, int reachKm) => distanceM <= math.clamp(reachKm, ReachKmMin, ReachKmMax) * 1000.0;
 
-        /// <summary>The carless rule of the target pick: a guest with no car whose nearest road lodge is beyond walking distance (WalkMaxM)
-        /// goes to the area's nearest bus depot instead, when that depot is within reach, even if the depot is farther than the lodge.
-        /// Measured on a winter capture: carless ski days to a lodge 3-5 km away arrived 4 of 43, depot ski days 77 of 81. Everyone
-        /// else keeps the nearest target (lodge or depot). No depot (NaN or negative distance) gives false.</summary>
-        public static bool PreferDepot(bool withCar, double nearestLodgeM, double nearestDepotM, int reachKm)
-            => !withCar && nearestLodgeM > WalkMaxM && nearestDepotM >= 0.0 && WithinReach(nearestDepotM, reachKm);
-
-        /// <summary>The coach ride between a bus depot and the hill lodge <paramref name="depotToLodgeM"/> away (straight line). An unknown
-        /// distance gives 0.</summary>
-        public static double CoachRideHours(double depotToLodgeM)
-            => depotToLodgeM >= 0.0 && math.isfinite(depotToLodgeM) ? TravelHours(depotToLodgeM, CoachKmPerHour) : 0.0;
-
-        /// <summary>What a depot guest's day needs beyond the way to the depot: the wait, the ride up and the ride back. His visit ends at the
-        /// depot, so the ride back falls into it. The way home from there comes after it, as for every lodge guest.</summary>
-        public static double CoachDayHours(double rideHours) => CoachWaitHours + 2.0 * rideHours;
-
-        /// <summary>The part of CoachDayHours that has to fit into the day: all of it once the coach carries the guests (CoachRidesRun).</summary>
-        public static double CoachFitHours(double rideHours) => CoachRidesRun ? CoachDayHours(rideHours) : 0.0;
-
         /// <summary>A line stop near a lodge that a line really serves. <paramref name="stopOpen"/>: the line stops there (it does not just pass),
         /// and the stop's own station is not switched off. <paramref name="runsByDay"/>: the game's own answer (switched on, not a night line, not
         /// all of its stations closed). <paramref name="wholeWay"/>: every part of the line has a path. Without a vehicle it counts only while
@@ -456,7 +434,7 @@ namespace SkiResortMod.Systems
 
         /// <summary><paramref name="areaLodges"/>: the lodges of the depot's ski area that can serve it (a mountain lodge counts).
         /// <paramref name="nearestRoadLodgeM"/>: the straight line to the nearest road lodge of any area. Within WalkMaxM (inclusive) is
-        /// too near, as PreferDepot never sends those guests past it. NaN and +inf (no road lodge) are not near.</summary>
+        /// too near: those guests walk to the lodge. NaN and +inf (no road lodge) are not near.</summary>
         public static DepotSpot DepotSpotOf(double nearestRoadLodgeM, int areaLodges)
         {
             if (areaLodges <= 0)

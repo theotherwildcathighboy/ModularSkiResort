@@ -67,10 +67,9 @@ export function inSeason(m: number, open: number, close: number): boolean {
   return open <= close ? m >= open && m <= close : m >= open || m <= close;
 }
 
-/** A finding of the last season still says something: its months are still ski months, its lift still stands, the depot still has no line. */
-export function findingHolds(f: SeasonFinding, lifts: readonly LiftRow[], depotIdle: boolean, open: number, close: number): boolean {
+/** A finding of the last season still says something: its months are still ski months, its lift still stands. */
+export function findingHolds(f: SeasonFinding, lifts: readonly LiftRow[], open: number, close: number): boolean {
   if (f.kind === SEASON_FINDING.LiftNoTrail) return lifts.some((l) => sameEntity(l.entity, f.lift));
-  if (f.kind === SEASON_FINDING.DepotNoLine) return depotIdle;
   for (let m = 0; m < 12; m++) if (f.monthMask & (1 << m) && inSeason(m, open, close)) return true;
   return false;
 }
@@ -117,17 +116,12 @@ const DANGER_ROW = 3;
 export function lookRows(x: LookInput): { faults: LookRow[]; hints: LookRow[] } {
   const attraction = x.live && !x.live.attractionHeld ? x.live.attraction : -1;
   const faults: LookRow[] = [], hints: LookRow[] = [];
-  let depotIdle = false;
-  const depot = x.findings.find((f) => f.kind === SEASON_FINDING.DepotNoLine);
   for (const b of x.band) {
     const p = b.row, fault = p.severity >= 2;
     if (p.code === PROBLEM.RunsRating) continue;   // it ends by itself within seconds
     if (x.firstSteps && FIRST_STEP_CODES.indexOf(p.code) >= 0) continue;
     if (x.liftStep && LIFT_STEP_CODES.indexOf(p.code) >= 0) continue;
-    const isDepot = p.code === PROBLEM.DepotNoLine;
-    if (isDepot) depotIdle = true;
-    const worth = isDepot && depot ? { kind: "season" as const, value: -depot.cost } : problemWorth(b, attraction, x.lifts);
-    const row: LookRow = { kind: "problem", id: hintId("p", p.code, p.name), fault, band: b, worth };
+    const row: LookRow = { kind: "problem", id: hintId("p", p.code, p.name), fault, band: b, worth: problemWorth(b, attraction, x.lifts) };
     (fault ? faults : hints).push(row);
   }
   if (x.danger >= DANGER_ROW) faults.push({ kind: "danger", id: "danger", fault: true, worth: null });
@@ -137,7 +131,7 @@ export function lookRows(x: LookInput): { faults: LookRow[]; hints: LookRow[] } 
   if (x.guestLossPct > 0) hints.push({ kind: "grooming", id: "groom", fault: false, missed: x.missed, worth: { kind: "guests", value: -x.guestLossPct } });
   const open = x.live ? x.live.seasonOpen : -1, close = x.live ? x.live.seasonClose : -1;
   for (const f of x.findings) {
-    if (f.kind === SEASON_FINDING.DepotNoLine || !findingHolds(f, x.lifts, depotIdle, open, close)) continue;
+    if (!findingHolds(f, x.lifts, open, close)) continue;
     const lift = x.lifts.find((l) => sameEntity(l.entity, f.lift));
     hints.push({ kind: "finding", id: hintId("f", f.kind, lift ? lift.name : ""), fault: false, finding: f, worth: { kind: "season", value: -f.cost } });
   }

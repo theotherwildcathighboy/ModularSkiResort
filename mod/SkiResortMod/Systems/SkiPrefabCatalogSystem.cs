@@ -1076,8 +1076,8 @@ namespace SkiResortMod.Systems
                 case CatalogKind.Depot:
                     DepotDef depot = SkiCatalog.DepotByPrefab(s.Name);
                     if (depot != null)
-                        sb.Append("; a bus depot of the city with ").Append(I(SkiDepotRules.Vehicles)).Append(" buses, no capacity, no score, ")
-                          .Append(RoadLabel(depot.RoadRule));
+                        sb.Append("; a stop for the coach to the hill, no capacity, no score, coach bill ").Append(F(SkiBusRules.BillFixedPerMonth, "0"))
+                          .Append(" + ").Append(F(SkiBusRules.BillPerKmPerMonth, "0")).Append("/km a month, ").Append(RoadLabel(depot.RoadRule));
                     break;
                 case CatalogKind.School:
                     SchoolDef school = SkiCatalog.SchoolByPrefab(s.Name);

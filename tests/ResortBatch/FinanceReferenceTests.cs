@@ -199,16 +199,15 @@ namespace ResortBatch
             // with the StillSpends allowance in. On the old spend the same staff put both at a loss.
             check(oldS150.Net < 0 && s150.Net >= 0 && s150.Net <= 15000, W,
                   $"FR14a small, 150 guests: net {s150.Net:0} in 0..15,000 (the same jobs on the old lodge spend: {oldS150.Net:0})");
-            // A bus depot is no part a ski area must have. By hand, from the same month at the old costs (net 455, 2,000 upkeep and a
-            // coach bill of 2,448): 4,903 without a depot, 903 with one at 4,000. The destination fee of 80 takes
-            // 1,646 of both. The depot costs the income of about 17 guests.
+            // A ski bus is no part a ski area must have. By hand, from the same month (net 455 with 2,000 upkeep and a coach bill of 2,448): 4,903
+            // without one. The destination fee of 80 takes 1,646 of both. The guests it brings are not in this month.
             Resort noDepot = MidReference();
             noDepot.Depots = 0;
             Month mid0 = Winter(noDepot, guests: 500, ticket: SkiMoneyRules.TicketPriceDefault);
             check(old500.Net < 0 && mid0.Net >= 0 && mid0.Net <= 25000, W,
-                  $"FR14b mid-size without a bus depot, 500 guests: net {mid0.Net:0} in 0..25,000 (the same jobs on the old lodge spend: {old500.Net:0})");
-            check(m500.Net >= -2000 && m500.Net < 0 && Math.Abs(mid0.Net - m500.Net - SkiCatalog.Depots[0].Upkeep) < 0.5, W,
-                  $"FR14d mid-size with a bus depot, 500 guests: net {m500.Net:0} in -2,000..0, less by the depot's upkeep and nothing else");
+                  $"FR14b mid-size without a ski bus, 500 guests: net {mid0.Net:0} in 0..25,000 (the same jobs on the old lodge spend: {old500.Net:0})");
+            check(m500.Net >= -2000 && m500.Net < 0 && Math.Abs(mid0.Net - m500.Net - 4448.0) < 0.5, W,
+                  $"FR14d mid-size with a ski bus, 500 guests: net {m500.Net:0} in -2,000..0, less by its upkeep and coach bill and nothing else");
             check(now784.Net >= 20000 && now784.Net <= 80000, W,
                   $"FR14c Corwen as built, 784 guests: net {now784.Net:0} in 20,000..80,000 (the measured month: {MeasuredNet:0})");
         }
@@ -333,13 +332,12 @@ namespace ResortBatch
                 m.Jobs += d.Jobs + d.SignJobs;
                 m.JobsBefore += JobsWithoutLiftStaff[id];
             }
-            // The measured months had a depot at 2,000 a month with a coach bill. Today's depot holds buses at 4,000 and has no coach.
             m.Upkeep += r.Schools * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep +
-                        r.Depots * (oldSpend ? SkiCatalog.Depots[0].PrefabUpkeep : SkiCatalog.Depots[0].Upkeep);
+                        r.Depots * SkiCatalog.Depots[0].Upkeep;
             m.Jobs += m.LiftJobs + r.Schools * SkiCatalog.Schools[0].Jobs + r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
             m.JobsBefore += r.Schools * JobsWithoutLiftStaff["school"] + r.Patrols * 2;
             m.Wages = m.Jobs * WagePerJob;
-            m.Bus = oldSpend ? r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0)) : 0.0;
+            m.Bus = r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0));
             m.Cost = m.Lifts + m.Runs + m.Upkeep + m.Wages + m.Bus;
 
             // r44: each spending guest pays the arrival part at the arrival lodge, and the lunch part at the lodge it lunches at on the hill
@@ -414,8 +412,8 @@ namespace ResortBatch
         }
 
         /// <summary>No counted run: stopped lifts bill a tenth, lodges and the school close (a tenth of the upkeep, no wages, a closed hut's
-        /// carried jobs leave the sign), the patrols close too, and unsnowed runs bill nothing. The bus depot stays open: its buses run the
-        /// city's lines all year.</summary>
+        /// carried jobs leave the sign), the patrols close too, and unsnowed runs bill nothing. The ski bus stop closes too, and its
+        /// coach bills nothing.</summary>
         private static Month Summer(Resort r)
         {
             var m = new Month();
@@ -429,7 +427,7 @@ namespace ResortBatch
             }
             foreach (string id in r.Lodges)
                 m.Upkeep += 0.1 * Lodge(id).Upkeep;
-            m.Upkeep += 0.1 * (r.Schools * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep) + r.Depots * SkiCatalog.Depots[0].Upkeep;
+            m.Upkeep += 0.1 * (r.Schools * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep + r.Depots * SkiCatalog.Depots[0].Upkeep);
             m.Jobs = m.LiftJobs;
             m.JobsBefore = 0;
             m.Wages = m.Jobs * WagePerJob;

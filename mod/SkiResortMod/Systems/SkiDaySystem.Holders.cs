@@ -13,6 +13,7 @@ using Game.Citizens;
 using Game.Common;
 using Game.Companies;
 using Game.Economy;
+using Game.Events;
 using Game.Simulation;
 using Game.Tools;
 using Unity.Collections;
@@ -30,7 +31,7 @@ namespace SkiResortMod.Systems
             public SkiDayClaim Claim;
             public Entity Household;
             public uint SkippingWork;   // Leisure.m_LastPossibleFrameSkippingWork: bedtime
-            public byte PastLodge, Redirected, LeavesCar;   // SkiDayPick's, for the counts (BookPlan)
+            public byte Redirected, LeavesCar;   // SkiDayPick's, for the counts (BookPlan)
         }
 
         /// <summary>A holder who needs a car of the household. ClaimJob puts it in the game's reserve queue in the pass that adds the Leisure: earlier,
@@ -158,7 +159,9 @@ namespace SkiResortMod.Systems
                     EntityManager.HasComponent<Deleted>(plan.Household) || EntityManager.HasComponent<MovingAway>(plan.Household))
                 {
                     m_HolderSent.Remove(c.Citizen);   // asked again until the end of the plans
-                    if (known)
+                    if (c.Bus != 0)
+                        BusPlanDropped(c.Citizen);
+                    else if (known)
                     {
                         co.HolderDropped++;
                         m_ClaimOut[a] = co;
@@ -175,6 +178,11 @@ namespace SkiResortMod.Systems
                     m_TargetAgent = c.Lodge, m_LastPossibleFrame = c.Deadline, m_LastPossibleFrameSkippingWork = plan.SkippingWork,
                 });
                 commands.AppendToBuffer(c.Citizen, new TripNeeded { m_TargetAgent = c.Lodge, m_Purpose = Game.Citizens.Purpose.Leisure, m_Priority = 128 });
+                if (c.Bus != 0)
+                {
+                    m_BusClaims++;
+                    m_BusNew.Add(c.Lodge, BusGuestsRevision + 1);   // the revision that ReadBusClaims raises after this
+                }
                 c.ClaimFrame = now;   // ResolveJob leaves a claim of its own frame alone: the buffer has not played back yet
                 m_Claims.Add(c);
                 if (c.CarEnqueued != 0)
@@ -192,9 +200,13 @@ namespace SkiResortMod.Systems
         private void BookPlan(ref ClaimOut co, int a, in HolderPlan plan)
         {
             SkiDayClaim c = plan.Claim;
-            co.HolderPicked++;
-            co.HolderSent++;
+            if (c.Bus == 0)
+            {
+                co.HolderPicked++;
+                co.HolderSent++;
+            }
             co.Sent++;
+            co.SentTourists += c.Kind == (byte)SkiDayRules.GuestKind.Tourist ? 1 : 0;
             if (c.Class == (byte)SkiDayRules.TravelClass.Walk)
                 co.SentWalk++;
             else if (c.Class == (byte)SkiDayRules.TravelClass.Car)
@@ -203,9 +215,8 @@ namespace SkiResortMod.Systems
                 co.SentNoCar++;
             if (c.Line != 0)
                 co.SentLine++;
-            if ((c.Flags & ClaimFlag.ToDepot) != 0)
-                co.SentDepot++;
-            co.SentDepotCarless += plan.PastLodge;
+            if (c.Bus != BusLeg.None)
+                co.SentBus++;
             co.ParkingRedirected += plan.Redirected;
             co.ParkingRides += plan.LeavesCar;
             if (c.CarEnqueued != 0)
@@ -361,6 +372,7 @@ namespace SkiResortMod.Systems
                         if (SkiMoneyRules.PassStandingOf(true, passes[i].m_SeasonKey, passes[i].m_Flags, SeasonKey) != SkiMoneyRules.PassStanding.Holder ||
                             !HouseholdCitizens.TryGetBuffer(hh, out DynamicBuffer<HouseholdCitizen> people))
                             continue;
+                        bool byBus = asks && TakesBus(hh);   // step D asks them, but for those whom the bus cannot take
                         HeldPass held = PassOf(hh, passes[i]);
                         int good = 0;
                         for (int a = 0; a < areaCount; a++)
@@ -379,6 +391,8 @@ namespace SkiResortMod.Systems
                         PassStats[Stat.HoldersLooked] += people.Length;
                         for (int k = 0; asks && k < people.Length; k++)
                         {
+                            if (byBus && !(BusSeen.TryGetValue(people[k].m_Citizen, out BusSeen seen) && SkiBusPlanRules.CannotRide(seen.Answer)))
+                                continue;
                             if (Claims.Length + Plans.Length >= Tuning.ClaimsCap)
                             {
                                 PassStats[Stat.CapReached] = 1;
@@ -419,7 +433,7 @@ namespace SkiResortMod.Systems
                 // CitizenBehaviorSystem must not handle this person around the frame of the hand-over. Until another look he counts as not free.
                 if (FreeMask.MatchesIgnoreFilter(chunk) &&
                     SkiPassDayRules.ClearOfBehavior(chunk.GetSharedComponent(UpdateFrameType).m_Index, Now + (uint)LeisureInterval, BehaviorInterval, BehaviorOffset) &&
-                    IsFree(hh, e, citizen, home, trips, isWorker, worker, isStudent, student))
+                    WhyNotFree(hh, e, citizen, home, trips, isWorker, worker, isStudent, student, false, default) == BusAnswer.Planned)
                 {
                     float duty = isWorker ? WorkerSystem.GetTimeToWork(citizen, worker, ref Economy, true).x
                         : isStudent ? StudentSystem.GetTimeToStudy(citizen, student, ref Economy).x : float.NaN;
@@ -441,36 +455,46 @@ namespace SkiResortMod.Systems
             }
 
             /// <summary>The person is at home with nothing to do. These are the tests by which CitizenBehaviorSystem takes a Leisure away again (moving
-            /// away, ill, a meeting, work or school, sleep, shopping: 1.7.0f1 :751-934), so a plan given here stands at its next visit.</summary>
-            private bool IsFree(Entity hh, Entity e, Citizen citizen, Entity home, int trips, bool isWorker, Worker worker, bool isStudent,
-                                Game.Citizens.Student student)
+            /// away, ill, a meeting, work or school, sleep, shopping: 1.7.0f1 :751-934), so a plan given here stands at its next visit. Planned = he
+            /// is free. A tourist's home is his hotel, as in Candidate.</summary>
+            private BusAnswer WhyNotFree(Entity hh, Entity e, Citizen citizen, Entity home, int trips, bool isWorker, Worker worker, bool isStudent,
+                                         Game.Citizens.Student student, bool tourist, in TouristHousehold th)
             {
                 var facts = new SkiDayRules.CitizenFacts
                 {
                     HasLeisure = true, LeisureTargetNull = true,   // the plan gives it (FreeMask: the person has none)
                     TripCount = trips,
                     HasCurrentBuilding = home != Entity.Null,
+                    HouseholdTourist = tourist,
+                    HouseholdLodgingSeeker = tourist && LodgingSeekers.HasComponent(hh),
+                    HouseholdOnOuting = tourist && AttendingEvents.TryGetComponent(hh, out AttendingEvent ev) && ev.IsActive(EntityLookup, Deleteds),
                     HouseholdCommuter = CommuterHouseholds.HasComponent(hh) || (citizen.m_State & CitizenFlags.Commuter) != 0 ||
                                         (Households.TryGetComponent(hh, out Household household) && (household.m_Flags & HouseholdFlags.Commuter) != 0),
                     HouseholdHomeless = HomelessHouseholds.HasComponent(hh),
                     HouseholdMovingAway = MovingAways.HasComponent(hh),
-                    AtHome = PropertyRenters.TryGetComponent(hh, out PropertyRenter rent) && rent.m_Property == home,
+                    AtHome = tourist ? th.m_Hotel != Entity.Null && LodgingProviders.HasComponent(th.m_Hotel) && PropertyRenters.TryGetComponent(th.m_Hotel, out PropertyRenter hotel) && hotel.m_Property == home
+                        : PropertyRenters.TryGetComponent(hh, out PropertyRenter rent) && rent.m_Property == home,
                 };
-                if (SkiDayRules.CheckCitizen(facts, out _) != SkiDayRules.Reject.None)
-                    return false;
+                if (CitizenBehaviorSystem.IsSleepTime(e, citizen, ref Economy, TimeOfDay, isWorker, worker, isStudent, student))
+                    return BusAnswer.Asleep;
+                SkiDayRules.Reject reject = SkiDayRules.CheckCitizen(facts, out _);
+                if (reject != SkiDayRules.Reject.None)
+                    return trips > 0 || facts.HouseholdOnOuting ? BusAnswer.Busy : BusAnswer.Away;
                 if (Dangers.TryGetComponent(home, out Game.Events.InDanger danger) && danger.m_Flags != 0)
-                    return false;   // told to stay inside or to leave the house
+                    return BusAnswer.Busy;   // told to stay inside or to leave the house
                 CitizenAge age = citizen.GetAge();
                 if ((age == CitizenAge.Adult || age == CitizenAge.Elderly) && HouseholdNeeds.TryGetComponent(hh, out HouseholdNeed need) &&
                     need.m_Resource != Resource.NoResource)
-                    return false;   // shops first
+                    return BusAnswer.Busy;   // shops first
+                return OnDuty(citizen, isWorker, worker, isStudent, student) ? BusAnswer.Duty : BusAnswer.Planned;
+            }
+
+            /// <summary>Work or school now.</summary>
+            private bool OnDuty(Citizen citizen, bool isWorker, Worker worker, bool isStudent, Game.Citizens.Student student)
+            {
                 int population = Populations.TryGetComponent(PopulationEntity, out Game.City.Population p) ? p.m_Population : 0;
-                if (isWorker && !WorkerSystem.IsTodayOffDay(citizen, ref Economy, Now, TimeData, population) &&
-                    WorkerSystem.IsTimeToWork(citizen, worker, ref Economy, TimeOfDay))
-                    return false;
-                if (isStudent && StudentSystem.IsTimeToStudy(citizen, student, ref Economy, TimeOfDay, Now, TimeData, population))
-                    return false;
-                return !CitizenBehaviorSystem.IsSleepTime(e, citizen, ref Economy, TimeOfDay, isWorker, worker, isStudent, student);
+                return isWorker && !WorkerSystem.IsTodayOffDay(citizen, ref Economy, Now, TimeData, population) && WorkerSystem.IsTimeToWork(citizen, worker, ref Economy, TimeOfDay) ||
+                       isStudent && StudentSystem.IsTimeToStudy(citizen, student, ref Economy, TimeOfDay, Now, TimeData, population);
             }
 
             /// <summary>The trip of a free holder: the same target, parking, room and time checks as for a guest who decides by himself
@@ -543,7 +567,6 @@ namespace SkiResortMod.Systems
                 {
                     Household = hh,
                     SkippingWork = bedtime,
-                    PastLodge = (byte)(best.PastLodge ? 1 : 0),
                     Redirected = (byte)(best.Redirected ? 1 : 0),
                     LeavesCar = (byte)(best.LeavesCar ? 1 : 0),
                     Claim = new SkiDayClaim
@@ -561,7 +584,7 @@ namespace SkiResortMod.Systems
                         ClaimMinute = (ushort)SkiDayTiming.MinuteOfDay(TimeOfDay),
                         ClosestM = float.PositiveInfinity,
                         LodgeXz = li < Sites.Length && Sites[li].HasPosition != 0 ? Sites[li].Xz : new float2(float.NaN, float.NaN),
-                        Flags = (byte)((deadline == won.ClosingFrame ? ClaimFlag.DeadlineIsClosing : 0) | (Lodges[li].IsDepot != 0 ? ClaimFlag.ToDepot : 0)),
+                        Flags = deadline == won.ClosingFrame ? ClaimFlag.DeadlineIsClosing : (byte)0,
                         RemoveWhy = 255,
                         MoveReason = 255,
                         ExitAt = 255,

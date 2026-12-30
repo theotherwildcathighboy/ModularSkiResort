@@ -2,7 +2,7 @@
 // during a ski day (the rider table, the ski carriers, the released), so one function (Of) reads all of them in one order and the card
 // follows the person, not a table. SkierDayBook keeps each guest's rides, vertical and trails of the day.
 // Users: SkiRiderSystem.Card.cs (facts, book), SkiResortHubUISystem.SkierCard.cs (the binding skierCard).
-// Pure file: System only. Host tests: tests/LiftBatch SkierCardTests (SC-1..SC-8).
+// Pure file: System only. Host tests: tests/LiftBatch SkierCardTests (SC-1..SC-11).
 
 using System;
 using System.Collections.Generic;
@@ -29,13 +29,17 @@ namespace SkiResortMod.Systems
         WaitFamily = 14,   // its day is over, it stands at a lift until its family is there
         Break = 15,        // it stands at the side of a trail for a moment
         Fell = 16,         // it fell there and gets up again
+        ToStop = 17,       // on the way to a Ski Bus Stop
+        WaitBus = 18,      // it waits for the ski bus, at the stop or at the hill for the way home
+        BusUp = 19,        // on the ski bus to the hill
+        BusHome = 20,      // on the ski bus home
     }
 
     /// <summary>What a guest came in on (bindings.ts SKIER_TICKET). None: not known, and the card has no such row.</summary>
     public enum SkierTicket : byte { None = 0, Ticket = 1, SeasonPass = 2, DestinationPass = 3, ParkEntry = 4 }
 
     /// <summary>What the named place of a doing is (bindings.ts SKIER_PLACE).</summary>
-    public enum SkierPlace : byte { None = 0, Trail = 1, Lift = 2, Lodge = 3 }
+    public enum SkierPlace : byte { None = 0, Trail = 1, Lift = 2, Lodge = 3, Stop = 4 }
 
     /// <summary>One person as the systems see it now. A default value is a person none of them knows.</summary>
     public struct SkierFacts
@@ -50,6 +54,8 @@ namespace SkiResortMod.Systems
         public bool Waits;       // in a lift's line for its family, to go home together
         public bool Down;        // on its way down by lift
         public bool AtTable;     // a lunch seat: the walk to lunch is over
+        public bool BusRides;    // CustodyState.Bus: it sits in the bus, else it waits for it
+        public bool BusHome;     // its day on the hill is over: that bus goes home, else to the hill
         // SkiCarrierSystem.m_States: on a ski carrier
         public bool OnSlope;
         public bool HasRun;      // a trail, else a glide to a lift
@@ -68,6 +74,7 @@ namespace SkiResortMod.Systems
         public bool InLodge;     // that building is its lodge
         public bool HeadsToLodge;
         public bool GoesHome;    // the trip's purpose
+        public bool ByBus;       // the "lodge" of its claimed day is a Ski Bus Stop: it goes there first
     }
 
     public static class SkierCardRules
@@ -93,9 +100,9 @@ namespace SkiResortMod.Systems
             if (f.Claimed)
             {
                 if (f.InLodge)
-                    return SkierDoing.AtLodge;
+                    return f.ByBus ? SkierDoing.WaitBus : SkierDoing.AtLodge;
                 if (f.Moving)
-                    return SkierDoing.ToLodge;
+                    return f.ByBus ? SkierDoing.ToStop : SkierDoing.ToLodge;
                 over = f.InBuilding;   // it has not left yet
                 return SkierDoing.None;
             }
@@ -113,6 +120,8 @@ namespace SkiResortMod.Systems
                     return SkierDoing.InLine;   // off a rebuilt lift: the hub counts it in line too
                 case CustodyState.DeckSeat:
                     return f.AtTable ? SkierDoing.Lunch : SkierDoing.WalkToLunch;
+                case CustodyState.Bus:
+                    return !f.BusRides ? SkierDoing.WaitBus : f.BusHome ? SkierDoing.BusHome : SkierDoing.BusUp;
                 case CustodyState.Line:
                     if (f.Leaving)
                         return SkierDoing.BackToLodge;
@@ -158,8 +167,9 @@ namespace SkiResortMod.Systems
             : covered == people ? SkierTicket.ParkEntry
             : paid == people ? SkierTicket.Ticket : SkierTicket.None;
 
-        /// <summary>The ticket row: from the lodge on. On the way there nothing is paid yet.</summary>
-        public static bool ShowsTicket(SkierDoing doing) => doing != SkierDoing.None && doing != SkierDoing.ToLodge;
+        /// <summary>The ticket row: from the lodge on. On the way there nothing is paid yet. At a bus stop it is not known which way the person goes.</summary>
+        public static bool ShowsTicket(SkierDoing doing) =>
+            doing != SkierDoing.None && doing != SkierDoing.ToLodge && doing != SkierDoing.ToStop && doing != SkierDoing.WaitBus && doing != SkierDoing.BusUp;
 
         /// <summary>A refresh found nothing: the last content stays while the day is not over and fewer than HoldRefreshes went by.</summary>
         public static bool Holds(SkierDoing now, bool over, int missed) => now == SkierDoing.None && !over && missed < HoldRefreshes;
@@ -186,6 +196,9 @@ namespace SkiResortMod.Systems
                 case SkierDoing.Lunch:
                 case SkierDoing.BackToLodge:
                     return SkierPlace.Lodge;
+                case SkierDoing.ToStop:
+                case SkierDoing.WaitBus:
+                    return SkierPlace.Stop;
                 default:
                     return SkierPlace.None;
             }

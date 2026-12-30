@@ -213,7 +213,9 @@ namespace SkiResortMod.Systems
             card.Area = AreaNameOf(sign);
             if (own.Kind != BuildingKind.Lodge)
                 card.Add(CardSlot.Does, CardFact.Purpose);
-            if (state != BuildingState.Open)
+            SkiBusCardRules.Row bus = default;
+            bool busRow = own.Kind == BuildingKind.Depot && TryBusRow(b, sign, state, out bus);   // the row of a closed stop says why, in place of its state
+            if (state != BuildingState.Open && !busRow)
                 card.Add(CardSlot.Now, CardFact.OwnState, (int)state);
             switch (own.Kind)
             {
@@ -227,10 +229,6 @@ namespace SkiResortMod.Systems
                     break;
                 case BuildingKind.Patrol when state == BuildingState.Open && SkiHazardSystem.PatrolUse(b, sign, out double used, out int openSteep):
                     ResortCardRules.AddCapacity(card, used, own.Hq ? PatrolCoverageRules.HqHa : PatrolCoverageRules.HutHa, openSteep, openSteep > 0, CardFact.NeedsPatrol);
-                    break;
-                case BuildingKind.Depot when state == BuildingState.Open:
-                    (int lodges, int served) = m_SkiDays.CityBusLodges;
-                    ResortCardRules.AddDepot(card, lodges, served);
                     break;
                 case BuildingKind.GroomingShed:
                 case BuildingKind.PumpHouse:
@@ -247,8 +245,10 @@ namespace SkiResortMod.Systems
                 ResortCardRules.AddCannon(card, state == BuildingState.Open, SkiHazardSystem.CannonUse(b, cannon.At, cannon.Turn, out CannonWork work) ? work.Own : -1, work.Idle,
                                           m_Cannons.ShotsOf(cannon), AvalancheCannonRules.GasPerTrail, (int)AvalancheCannonRules.ReachM);
             else if (own.Kind != BuildingKind.Cannon && state != BuildingState.Destroyed)
-                card.Add(CardSlot.Costs, CardFact.Upkeep, (int)Math.Round(AtServiceBudget(b, own.Upkeep) * (on ? 1f : OperationsPrices.OffShare) +
+                card.Add(CardSlot.Costs, CardFact.Upkeep, busRow ? bus.StopMonthly : (int)Math.Round(AtServiceBudget(b, own.Upkeep) * (on ? 1f : OperationsPrices.OffShare) +
                                                                        (operations ? OperationsPrices.UnitUpkeep(own.Kind == BuildingKind.GroomingShed, units, on) : 0f)));
+            if (busRow)
+                SkiBusCardRules.AddLines(card, bus);
         }
 
         /// <summary>The upkeep at the city's service budget, as the game's own panel counts it (UpkeepSection.cs CalculateServiceUpkeepDatas, 1.7.0f1). Its

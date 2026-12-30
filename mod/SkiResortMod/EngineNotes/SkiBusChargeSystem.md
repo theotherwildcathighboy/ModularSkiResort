@@ -1,10 +1,11 @@
-# SkiBusChargeSystem: the Ski Bus Depot, its claim path and its coach bill
+# SkiBusChargeSystem: the Ski Bus Stop, its verdict and its coach bill
 
-**The claim path, the coach and the bill are switched off** (`SkiDepotRules.DepotTakesGuests`). The depot supplies buses for the city's bus
-lines (EngineNotes/SkiDepotPartsSystem.md). The rest of this page says what the code does when the switch is on. The link applies always.
+The stop is no bus depot of the city: it supplies no line and unlocks nothing. Its coach drives (EngineNotes/SkiCoachSystem.md) and has a bill.
+Its guests are planned by `SkiDaySystem.Bus.cs`. They ski, count and pay at the hill lodge. So step A gives a working stop the verdict
+`NoBusRun`: it bills, and no other claim starts for it.
 
-The depot is a road-side building in town (`SkiBusDepot`, `SkiCatalog.Depots`, deliberately not a row of `SkiCatalog.Lodges`). It
-is a ski-day claim target and nothing else: no capacity, no score weight, no lodge spend, no lodge count, no lodge problem line.
+The stop is a road-side building in town (`SkiBusDepot`, `SkiCatalog.Depots`, deliberately not a row of `SkiCatalog.Lodges`). It has
+no capacity, no score weight, no lodge spend, no lodge count and no lodge problem line.
 
 ## Link
 
@@ -13,47 +14,47 @@ is a ski-day claim target and nothing else: no capacity, no score weight, no lod
 `AreaSlot.DepotActive`, read through `CopyActiveDepots`. The list moves `LodgeSetRevision` and `Generation`. So the ski days and
 the guest counter's map follow a placement, a removal and an out-of-service switch.
 
-## Claim
+## Verdict
 
 `SkiDaySystem.RebuildSnapshot` appends the depots to the area's contiguous lodge range after its lodges (`LodgeJob.IsDepot`, Capacity 0,
-PriceTolerance 0, NoRoadNeeded 0, LodgeIndex -1). So `SkiDayTargets` picks home to depot or home to lodge by straight line with no routing
-code. Reach, distance factor, fit check, class, the presale and the reach census all measure home to depot through the same path.
+PriceTolerance 0, NoRoadNeeded 0, LodgeIndex -1).
 
 Step A runs the real lodges first (`CheckLodge`), then the depots (`SkiDayRules.CheckDepot`). The depot check follows the lodge order
 with these differences:
 
 - The road is always required.
 - `IsSlopeside` is skipped.
-- The check rejects the depot as `NoHillLodge` while the area has no passing hill lodge.
+- The check rejects the stop as `NoHillLodge` while the area has no passing hill lodge.
+- A stop that passes all checks reads `NoBusRun`.
 
-A mountain lodge counts. A lodge gated only by the missing leisure tag counts too, since step A keeps it in capacity. A passing depot
+A mountain lodge counts. A lodge gated only by the missing leisure tag counts too, since step A keeps it in capacity. A passing stop
 adds to `target` (the area state, so a mountain-only hill with a depot can open). It does not add to `lodgeCapacity`. Capacity stays
 min(runs, hill lodges).
 
-A claim carries `SkiDayTiming.FlagToDepot` (claim Flags bit 128). `SentDepot` / `ArrivedDepot` sum in `SkiDayMonth` and print on the
-`SkiDays [day]` line as `bus depots: sent N, arrived N`.
+A claim of a bus guest carries `SkiDayClaim.Bus`. `SentBus` / `ArrivedBus` sum in `SkiDayMonth` and print on the `SkiDays [day]` line as
+`Ski Bus: planned N, arrived N`.
 
 ## Guests
 
-`SkiGuestCounterSystem.RebuildMap` adds an active linked depot to the target map, outside the lodge counters (`Guests [targets]` prints
-`N bus depot(s) counted`). Arrivals there count as the area's guests and pay tickets, lessons and passes through the usual ticket
-pass. No lodge spend: `SkiLiftTicketSystem` reads spend only from `LodgeDefs`. The depot has no LeisureProvider:
+`SkiGuestCounterSystem.RebuildMap` never puts a stop into the target map. A guest counts and pays at the lodge. The stop has no LeisureProvider:
 ResortParkRulesSystem (P4) removes the tag and the prefab data, so vanilla leisure seekers skip it. `CheckDepot` therefore never asks for
-the tag. From 1.0.5 to 1.1.3 it did, and no depot received a guest.
+the tag. From 1.0.5 to 1.1.3 it did, and no stop received a guest.
 
 ## Bill
 
-Every 1,024 sim frames (the lift charge's cadence) `Charge` reads `SkiDaySystem.CopyDepots`. Each depot whose verdict is `SkiBusRules.IsBilled` (only
-None) bills `SkiBusRules.MonthlyBill(DistanceM)` = 1,500 + 300 per straight-line km to the area's nearest
-hill lodge. The bill accrues on an `AccrualMeter` (tag `Bus`), like the lift charge and the run upkeep. The meter keeps the pass gate,
+Every 1,024 sim frames (the lift charge's cadence) `Charge` reads `SkiDaySystem.CopyDepots`. Each depot whose verdict is `SkiBusRules.IsBilled` (None
+or NoBusRun) bills `SkiBusRules.MonthlyBill(DistanceM)` = 1,500 + 300 per straight-line km to the area's nearest
+hill lodge. It bills this for each bus that the stop owns (`SkiCoachSystem.OwnedBy`), whether it drives today or not. The 2,000 for the stop itself are the upkeep of the prefab,
+and the game bills them. The bill accrues on an `AccrualMeter` (tag `Bus`), like the lift charge and the run upkeep. The meter keeps the pass gate,
 the carry and the PlayerMoney debit. It writes the `Bus [charge]` lines (a rounded-rate change, a heartbeat, a folded burst). It writes
 one `Bus [idle]` line per reason transition (no working depot). Shares go to `SkiResortLedger.AddBusCharge` on every pass, paid or not, as the lift charge books its own.
 An exception disables the bill until the next load and clears the per-sign rates the hub reads (`MonthlyRateOf`).
 
 Ski days off or disarmed: `CopyDepots` is empty, so there is no bill. A depot with `NoHillLodge` or `NoRoad` bills nothing.
-The hub's row `DepotNoRoad` does not come from here (EngineNotes/SkiDepotPartsSystem.md).
+The hub's row `DepotNoRoad` comes from `SkiBusRules.DepotsOf` over `AreaSlot.DepotRoad`, not from here.
 
-Off-season the depot closes with the lodges (`OffSeasonRules.ServiceActionOf`): a tenth of its upkeep, and no coach drives, so no bill.
+While the stop is closed, no bus runs and the buses cost nothing. Off-season the depot closes with the lodges (`OffSeasonRules.ServiceActionOf`): a tenth of
+its upkeep, and its verdict is `Inactive`, so no bill.
 The coach had no bill in those months before either, because the hill lodges were closed. An area whose tram runs in summer keeps its
 lodge, its depot and its coach at the full rate.
 

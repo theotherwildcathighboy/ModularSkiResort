@@ -148,7 +148,7 @@ function LiftsRow({ row, l, build, samples, t }: {
   );
 }
 
-/** The coach bill booked this month, and the depots' fact row under it (netRowShown: only while the row holds money). */
+/** The bill of the ski buses booked this month, and the fact row of their stops under it (netRowShown: only while the row holds money). */
 function BusRow({ l, city, samples, t }: { l: ResortLive | null; city: CityStats; samples: NumberSamples; t: Translate }): JSX.Element | null {
   if (!l || !netRowShown("bus", l, city)) return null;
   return (

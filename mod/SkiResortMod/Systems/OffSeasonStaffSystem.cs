@@ -12,7 +12,7 @@
 // Closing (setting SkiResortSettings.OffSeasonCloseLodges): when an area turns off-season, its seasonal buildings get vanilla's Inactive option
 // through the info panel's own policy event, marked as the mod's (OffSeasonRules.CloseMarker). In season, or with the setting off, the
 // marked ones are activated again. The player's own choices are never touched (OffSeasonRules.CloseActionOf).
-// The grooming sheds, the pump houses and the patrol buildings close the same way (ServiceActionOf, HasWork, PatrolWork); the bus depot stays open.
+// The grooming sheds, the pump houses and the patrol buildings close the same way (ServiceActionOf, HasWork, PatrolWork), and the Ski Bus Stop too.
 // Logs: "created", ARMED once per load, "OffSeason [area]", "[staff]", "[close]" per change, "!!!" once on a throw.
 // Engine notes: EngineNotes/OffSeasonStaffSystem.md
 
@@ -254,7 +254,7 @@ namespace SkiResortMod.Systems
                              "upkeep is not halved (vanilla's budget formula has no honest half for it; Inactive = upkeep x0.1, no wages); " +
                              "a carrier lodge's workplaces = its own plus what it carries; an off-road lodge on a cat track chain hands its own on; " +
                              $"closing {(m_LastCloseEnabled ? "on" : "off")}: lodges, school, grooming sheds, pump houses and patrols deactivated when the area " +
-                             "turns off-season (a pump house, a shed and a patrol not while they may have work), the bus depot never, the ones the mod deactivated activated in " +
+                             "turns off-season (a pump house, a shed and a patrol not while they may have work), the Ski Bus Stop not while a tram of its area runs, the ones the mod deactivated activated in " +
                              "season or when there is work, the player's own choices left alone");
         }
 
@@ -547,10 +547,10 @@ namespace SkiResortMod.Systems
                 }
                 else
                     work = workSeason && m_Operations != null && m_Operations.HasWork(sign, kind);
-                // a lodge in reach of a tram base stays open for the summer sightseers (SkiLiftChargeSystem.ServesTram), and a bus depot always
-                // (SkiDepotRules.StaysOpen: its buses run the city's lines all year). One that the resort closed in an older save opens again.
+                // a lodge in reach of a tram base stays open for the summer sightseers (SkiLiftChargeSystem.ServesTram), and so does the Ski Bus Stop
+                // of such an area
                 bool tram = kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b)
-                    : kind == OffSeasonRules.CloseKind.Depot && SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, m_TramAreas.Contains(sign));
+                    : kind == OffSeasonRules.CloseKind.Depot && m_TramAreas.Contains(sign);
                 OffSeasonRules.CloseAction ActionOf(bool isInactive, bool isOurs) => service
                     ? OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)
                     : OffSeasonRules.CloseActionOf(enabled, linked, known, off, due, isInactive, isOurs, tram);
@@ -585,7 +585,7 @@ namespace SkiResortMod.Systems
                 string line = $"OffSeason [close] {name} {SkiLog.Ent(b)} " +
                              (close
                                  ? $"deactivated: ski area {SkiLog.Ent(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
-                                 : "activated again: " + (service && tram ? SkiDepotRules.DepotTakesGuests ? "its ski area's tram takes summer sightseers" : "its buses run the city's lines all year" : tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram's base station or in its base area (its summer sightseers)"
+                                 : "activated again: " + (service && tram ? "its ski area's tram takes summer sightseers" : tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram's base station or in its base area (its summer sightseers)"
                                      : !enabled ? "closing turned off" : !linked ? "not linked to a ski area" : !off ? $"ski area {SkiLog.Ent(sign)} in season"
                                      : $"ski area {SkiLog.Ent(sign)} has work for it before its season" + (kind == OffSeasonRules.CloseKind.Patrol
                                          ? $" (avalanche danger word {DangerWordOf(sign)}, open trail {(m_Areas[sign].Pending ? "yes" : "no")})" : string.Empty)));

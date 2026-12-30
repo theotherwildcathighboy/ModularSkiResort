@@ -1,0 +1,134 @@
+// SkiBusCardTests: SkiBusCardRules, what the hub shows of a Ski Bus Stop (`busStops` and the building card's lines).
+//   * Nothing known: no row. One field not known: that line goes, and no 0 stands in its place.
+//   * The next bus today, tomorrow and due now; a last bus after midnight; every reason; people left behind.
+//   * One shape on the wire, and every field of a row moves Equals.
+
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using SkiResortMod.Systems;
+using Colossal.UI.Binding;
+using Row = SkiResortMod.Systems.SkiBusCardRules.Row;
+
+namespace BindingBatch
+{
+    internal static class SkiBusCardTests
+    {
+        private static readonly EntityRef Stop = new EntityRef(445, 1);
+
+        private static void WriteEntity(IJsonWriter w, EntityRef e)
+        {
+            w.TypeBegin("Unity.Entities.Entity");
+            w.PropertyName("index");
+            w.Write(e.Index);
+            w.PropertyName("version");
+            w.Write(e.Version);
+            w.TypeEnd();
+        }
+
+        private static SkiBusCard Bus() => new SkiBusCard
+        {
+            Known = true, Buses = 2, MaxBuses = 4, Seats = 80, BuyPrice = 45000, SellPrice = 22500, NextUpHour = 9.25, LastHomeHour = 18.0, OnBoard = 31, BroughtToday = 118,
+            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300,
+        };
+
+        private static Row Of(SkiBusCard card, double hour = 8.0, long money = 1000000, int month = 10) =>
+            SkiBusCardRules.TryRow(Stop, card, hour, money, month, out Row row) ? row : throw new InvalidOperationException("no row");
+
+        private static string Lines(SkiBusCard card, double hour = 8.0, int month = 10)
+        {
+            var c = new ResortCard();
+            SkiBusCardRules.AddLines(c, Of(card, hour, month: month));
+            var parts = new List<string>();
+            foreach (CardLine l in c.Lines)
+                parts.Add(l.Slot + ":" + l.Fact + "(" + l.A + "," + l.B + ")");
+            return string.Join(" ", parts);
+        }
+
+        internal static void Run(Func<bool, string, string, bool> check)
+        {
+            const string W = "ski bus card";
+            check(!SkiBusCardRules.TryRow(Stop, default, 8.0, 0, 10, out _) && !SkiBusCardRules.TryRow(Stop, SkiBusCard.Unknown, 8.0, 0, 10, out _), W, "nothing known: no row");
+            SkiBusCard blank = SkiBusCard.Unknown;
+            blank.Known = true;
+            check(Lines(blank) == "", W, "a known stop without one known number: no line: " + Lines(blank));
+            check(Lines(Bus()) == "Now:BusCount(2,4) Now:BusNext(555,0) Now:BusLastHome(1080,0) Now:BusOnBoard(31,160) Now:BusBrought(118,0) Costs:BusMonthly(6600,0)", W, "two buses: " + Lines(Bus()));
+
+            // a field that is not known takes its line and no other
+            string all = Lines(Bus());
+            foreach ((string field, string line) in new[] { ("Buses", "BusCount"), ("NextUpHour", "BusNext"), ("LastHomeHour", "BusLastHome"), ("OnBoard", "BusOnBoard"), ("Seats", "BusOnBoard"),
+                         ("BroughtToday", "BusBrought"), ("BusesMonthly", "BusMonthly") })
+            {
+                object boxed = Bus();
+                FieldInfo f = typeof(SkiBusCard).GetField(field);
+                f.SetValue(boxed, f.FieldType == typeof(double) ? (object)double.NaN : -1);
+                string lines = Lines((SkiBusCard)boxed);
+                check(all.Contains(line) && !lines.Contains(line), W, field + " not known: " + lines);
+            }
+
+            // the next bus
+            SkiBusCard b = Bus();
+            check(Of(b, 9.25).NextDay == BusDay.Now && Of(b, 9.5).NextDay == BusDay.Now && Of(b, 9.2).NextDay == BusDay.Today, W, "its time has come: it loads, or it is late");
+            b.NextUpHour = 32.5;
+            check(Of(b, 20.0).NextDay == BusDay.Tomorrow && Of(b, 20.0).NextMin == 510, W, "tomorrow at 08:30");
+            b.LastHomeHour = 24.25;
+            check(Of(b, 20.0).LastMin == 15, W, "a last bus after midnight");
+            check(SkiBusCardRules.MinuteOf(8.99) == 540 && SkiBusCardRules.MinuteOf(23.99) == 0 && SkiBusCardRules.MinuteOf(0.0) == 0 && SkiBusCardRules.MinuteOf(-1.0) == -1 &&
+                  SkiBusCardRules.MinuteOf(double.PositiveInfinity) == -1, W, "times in steps of 5 minutes; midnight is known, -1 is not");
+
+            // people left behind
+            b = Bus();
+            b.LeftToday = 57;
+            check(Lines(b).Contains(" Now:BusNoSeat(57,0) ") && Lines(b).EndsWith(" Helps:NeedsBus(0,0)"), W, "57 people found no seat: " + Lines(b));
+            b.Buses = 4;
+            check(Lines(b).Contains("BusNoSeat(57") && !Lines(b).Contains("NeedsBus"), W, "a stop with all its buses gets no advice to buy one: " + Lines(b));
+
+            // money
+            check(Of(Bus(), money: 45000).CanBuy && !Of(Bus(), money: 44999).CanBuy && Of(Bus()).CanSell && !Of(b).CanBuy, W, "the price in the city's money, and room at the stop");
+            b.Buses = 1;
+            check(!Of(b).CanSell, W, "the last bus stays");
+            b = Bus();
+            b.BuyPrice = b.SellPrice = -1;
+            check(!Of(b).CanBuy && !Of(b).CanSell && Of(b).BuyPrice == -1, W, "no price: no button");
+
+            // the reasons
+            foreach (BusWhyNot why in Enum.GetValues(typeof(BusWhyNot)))
+            {
+                if (why == BusWhyNot.None)
+                    continue;
+                b = Bus();
+                b.Why = why;
+                b.OnBoard = b.BroughtToday = 0;
+                int month = why == BusWhyNot.AreaClosed ? 10 : -1;
+                check(Lines(b) == "Now:NoBusWhy(" + (int)why + "," + month + ") Now:BusCount(2,4) Costs:BusMonthly(6600,0)", W, why + ": the reason in place of times and people: " + Lines(b));
+            }
+            b = Bus();
+            b.Why = BusWhyNot.AreaClosed;
+            check(Of(b, month: -1).OpenMonth == -1 && Of(b, month: 12).OpenMonth == -1, W, "a month that is not known");
+            b.Why = BusWhyNot.NoOpenTrail;
+            check(!Lines(b).Contains("BusNext") && Lines(b).Contains("BusLastHome(1080") && Lines(b).Contains("BusBrought(118"), W, "the trails closed at noon: the people on the hill still get home: " + Lines(b));
+
+            check(OperationsPrices.BusBuy == OperationsPrices.GroomerBuy && OperationsPrices.BusSell == 22500, W, "one more bus costs what a groomer costs, and half of it comes back");
+
+            // one shape, every field
+            var slot = new HubWriterSlot();
+            var shapes = new Dictionary<string, ulong>();
+            bool ok = slot.Write(new WireWriter(), w => SkiBusCardRules.Write(w, new[] { Of(Bus()), Of(blank), Of(b) }, WriteEntity), shapes, out string problem, out _);
+            check(ok && problem == null && shapes.Count == 2, W, "one shape for every stop (" + problem + ")");
+            ok = slot.Write(new WireWriter(), w => SkiBusCardRules.Write(w, new Row[0], WriteEntity), shapes, out problem, out _);
+            check(ok && problem == null, W, "no stop passes (" + problem + ")");
+            var wire = new WireWriter();
+            SkiBusCardRules.Write(wire, new[] { Of(Bus()) }, WriteEntity);
+            string text = wire.Wire.ToString();
+            foreach (FieldInfo f in typeof(Row).GetFields())
+            {
+                object boxed = Of(Bus());
+                object v = f.GetValue(boxed);
+                f.SetValue(boxed, v is int i ? i + 1 : v is bool t ? !t : v is BusDay ? BusDay.Now : v is BusWhyNot ? BusWhyNot.TooLong : (object)new EntityRef(9, 9));
+                check(!Of(Bus()).Equals((Row)boxed), W, "Equals does not see " + f.Name);
+                check(text.Contains("." + char.ToLowerInvariant(f.Name[0]) + f.Name.Substring(1)), W, "not on the wire: " + f.Name);
+            }
+            check(Of(Bus()).Equals(Of(Bus())), W, "the same stop");
+        }
+    }
+}

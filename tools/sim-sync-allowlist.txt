@@ -23,7 +23,7 @@ SkiRunAreaTypeSystem.cs Apply 1 | once per Game load: writes the cat track prefa
 SkiRunAreaTypeSystem.cs RestoreForEditor 1 | once per Editor load: restores the prefab's area type
 SkiLiftTicketSystem.Presale.cs SaleOnLoad 1 | on load: drains the sale job before its lists are reset
 SkiLiftTicketSystem.Presale.cs SaleOnDestroy 1 | on destroy: drains the sale job before its lists are freed
-SkiCoachSystem.cs DropProbes 1 | before a load: destroys the pending road probes (a structural change while the sim is stopped)
+SkiCoachSystem.cs DropCityDepotParts 4 | once per load, only in a city with bus depots: removes two parts from the stops of a test save, before the first tick
 SkiResortAttractivenessSystem.cs ReadHeldValues 2 | first tick after a load only: reads the providers the save holds, before any write of ours
 SkiRunOwnershipSystem.cs CleanSignBuffer 5 | the load pass, once per live sign: drops sub-area entries that point at our runs
 SkiRunOwnershipSystem.cs CreditKnownSteps 1 | once per load, after the load pass
@@ -77,12 +77,27 @@ SkiChirpSystem.cs Enqueue 1 | a chirp: completes the queue's reader job of the l
 SkiChirpSystem.cs FirstCitizen 1 | a chirp: one creature read
 SkiChirpSystem.cs HouseholdAdult 3 | a chirp: one household read
 SkiChirpSystem.cs FindDevCitizens 2 | dev only (a developer request): lists and scans the citizens
-SkiCoachSystem.cs StartProbe 2 | a depot without a coach: one road probe entity
-SkiCoachSystem.cs FinishProbe 2 | the probe's answer: one read and one destroy
-SkiCoachSystem.cs TendSpawns 1 | a depot without a coach: one probe destroy
-SkiCoachSystem.cs Spawn 2 | a coach spawn: one vehicle (vanilla's own spawn path)
-SkiCoachSystem.cs NearestRoadEdge 4 | a coach spawn or route change: the road edges near one lodge
-SkiCoachSystem.cs Drivable 4 | a coach spawn or route change: one edge's car lanes
+SkiCoachSystem.cs SearchRoad 2 | a stop that needs a coach, or a coach without a road: one road probe entity
+SkiCoachSystem.cs ReadSearch 1 | the probe's answer: one read per tick while a search runs
+SkiCoachSystem.cs TendRoad 1 | a coach without a road: the path that its search found
+SkiCoachSystem.cs DropProbe 1 | after a probe's answer or before a load: one destroy
+SkiCoachSystem.cs Place 1 | a coach spawn or a new hill end: the place of one lodge or road edge
+SkiCoachSystem.cs Spawn 1 | a coach spawn: one vehicle (vanilla's own spawn path)
+SkiCoachSystem.cs NearestRoadEdge 3 | a coach spawn or route change: the road edges near one lodge
+SkiCoachSystem.cs CollectRoads 1 | a coach spawn, a route change or a coach on a lane that leads nowhere: the net search tree
+SkiCoachSystem.cs RoadsAround 1 | a coach on a lane that leads nowhere: the road edges within 100 m
+SkiCoachSystem.cs Seat 2 | a coach on a lane that leads nowhere: the path that its search found
+SkiCoachSystem.cs Drivable 2 | a coach spawn or route change: one road edge
+SkiCoachSystem.cs CarryBus 2 | a coach spawn, a route change or the places of one building: one car lane
+SkiCoachSystem.Places.cs PlacesOf 1 | one building when its road piece changes, else every 16384 frames
+SkiCoachSystem.Places.cs HasRoadDoor 3 | one building, whenever PlacesOf measures it
+SkiCoachSystem.Places.cs Measure 3 | one building, whenever PlacesOf measures it
+SkiCoachSystem.Places.cs CurbOf 4 | one building, whenever PlacesOf measures it: its parking lanes
+SkiCoachSystem.Places.cs MarkerOf 3 | once per place and load
+SkiCoachSystem.Places.cs SetMarker 2 | once per place and load, and when its road piece changes
+SkiCoachSystem.Places.cs DropPlaces 1 | a building is gone, or before a load
+SkiCoachSystem.Desk.cs IsStop 1 | the hub asks for a shown stop, twice a second at most
+SkiCoachSystem.Desk.cs ChangeBuses 3 | a click: one bus more or less
 SkiLiftTicketSystem.Presale.cs ApplySale 1 | the season pass sale: once per season, sliced over ticks
 SkiLiftTicketSystem.Presale.cs ApplySaleSlice 5 | the season pass sale: once per season, SaleRowsPerTick rows per tick; one batched add per kind per slice (candidate: an EndFrameBarrier buffer)
 SkiLiftTicketSystem.cs FirstTicketLine 1 | the first paid ticket per ski area per load: one log line
@@ -120,6 +135,11 @@ SkiDaySystem.cs TryCopyPresaleInputs 1 | the season sale and the reach census: c
 SkiDaySystem.cs Schedule 3 | Options > Diagnostics only (r240): the [cost] pass completes Dependency, our reserve job and the pass, timed
 SkiDaySystem.cs TripSystemsTick 1 | the leisure interval: completes our pass job (done one interval ago) before a trip-system change
 SkiDaySystem.cs PublishDepots 1 | a pass that changed the depots: one Building read per hill lodge (a handful)
+SkiDaySystem.Bus.cs ReadBusClaims 1 | a Ski Bus guest gets off whose claim a load forgot: one household read each
+SkiDaySystem.Bus.cs FindBusGuests 1 | once per load: the Leisure of the guests found on their ski day
+SkiDaySystem.Bus.cs FindBusUp 2 | once per load: who of the guests at the hill lives at a Ski Bus stop
+SkiDaySystem.Bus.cs BusHomeOf 3 | after a load only: the home of a guest at the hill, or of one who waits at the lodge for the coach
+SkiDaySystem.Bus.cs HasCarWithHim 2 | once per load (FindBusUp): whether his household has a car with it
 SkiDaySystem.cs ScheduleNear 1 | the leisure interval: our two walk jobs, scheduled in this pass (candidate)
 SkiGuestCounterSystem.cs OnUpdateBody 2 | interval 16: completes our scan job of the last tick
 SkiLiftTicketSystem.cs OnUpdateBody 1 | interval 16: completes our ticket job of the last tick

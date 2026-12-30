@@ -74,6 +74,8 @@ namespace SkiResortMod.Systems
             public byte Line;             // 1 = without a car to a lodge with a line stop near it (LineTripHours, LineConfidence)
             public byte Planned;          // 1 = a pass holder's plan for today (SkiPassDayRules)
             public float FirstStopM;     // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
+            public byte Bus, BusOut;      // the Ski Bus: BusLeg, and 1 = counted as set out
+            public Entity BusStop;
             public int Fare;              // the first transit line's TransportLine.m_TicketPrice (FareOf), -1 = not read
         }
 
@@ -87,7 +89,6 @@ namespace SkiResortMod.Systems
             public const byte PathFailedAtStart = SkiDayTiming.FlagPathFailedAtStart;   // 16: the walker carried Divert{PathFailed}
             public const byte DeadlineIsClosing = SkiDayTiming.FlagDeadlineIsClosing;   // 32: the claim's deadline is the lifts' closing
             public const byte LateArrived = SkiDayTiming.FlagLateArrived;               // 64: arrived during the late watch (state 3)
-            public const byte ToDepot = SkiDayTiming.FlagToDepot;                       // 128: the claim's target is a bus depot
         }
 
         /// <summary>SkiDayClaim.Flags2 bits (the values of SkiDayTiming.Flag2…).</summary>
@@ -310,8 +311,8 @@ namespace SkiResortMod.Systems
         /// <summary>ClaimJob's per-area result (step A values, step B counts, the first claim of the pass).</summary>
         private struct ClaimOut
         {
-            public int Pool, PoolTourists, Sent, SentWalk, SentCar, SentNoCar, SentTourists, CarsEnqueued, SentOffDay, SentDepot,
-                       SentDepotCarless, CapacityPeople, TargetLodges;   // SentDepotCarless: of SentDepot, those the carless rule sent
+            public int Pool, PoolTourists, Sent, SentWalk, SentCar, SentNoCar, SentTourists, CarsEnqueued, SentOffDay, SentBus,
+                       CapacityPeople, TargetLodges;   // SentBus: of Sent, those planned for the Ski Bus
             public int LineLodges, SentLine;   // the target lodges with a line stop near them, and of SentNoCar those sent to one
             public byte State /*AreaState*/, Limit /*SkiDayLimit*/, ClaimHours, HasFirst, FirstClass, FirstKind;
             public uint ClosingFrame;
@@ -348,7 +349,7 @@ namespace SkiResortMod.Systems
         /// <summary>ResolveJob's per-area outcome counters (one extra row for orphans).</summary>
         private struct ResolveOut
         {
-            public int ArrivedDepot;   // of the arrivals, those whose claim target was a bus depot
+            public int ArrivedBus;     // of the arrivals, those the Ski Bus brought
             public int ArrivedLine;    // of ArrivedNoCar, those whose lodge had a line stop near it at the claim
             public int ArrivedPlanned; // of the arrivals, the pass holders' own plans
             public int Residents;      // per-pass snapshot: of OnTheWay + OnSite, the residents (SkiDayRules.DrawPlaces)
@@ -733,8 +734,8 @@ namespace SkiResortMod.Systems
                     SkiDayClaim c = Claims[i];
                     int a = AreaOfSign.TryGetValue(c.Sign, out int ai) && ai >= 0 && ai < orphan ? ai : -1;   // −1 → orphan
                     int ti = SkiDayTiming.TrackIndex(a, c.Class);
-                    if (ti >= Tracks.Length)
-                        ti = -1;
+                    if (ti >= Tracks.Length || c.Bus != 0)
+                        ti = -1;   // a coach's timetable says nothing about the city's own ways
                     int r = a >= 0 ? a : orphan;   // outcome counters only
                     int mb = measureRows > 0 ? math.min(r, measureRows - 1) * RM.Count : NoRow;
                     int hb = hourRows > 0 ? math.min(r, hourRows - 1) * RH.Count : NoRow;
@@ -743,7 +744,8 @@ namespace SkiResortMod.Systems
                     bool gone = !Citizens.HasComponent(c.Citizen) || Deleteds.HasComponent(c.Citizen);
                     bool hasL = Leisures.TryGetComponent(c.Citizen, out Leisure l);
                     bool hasCb = CurrentBuildings.TryGetComponent(c.Citizen, out CurrentBuilding cb);
-                    bool at = (hasCb && cb.m_CurrentBuilding == c.Lodge) ||
+                    // The stop is no place to ski: only the lodge counts as arrived.
+                    bool at = c.Bus != BusLeg.ToStop && (hasCb && cb.m_CurrentBuilding == c.Lodge) ||
                               (Custody.TryGetValue(c.Citizen, out Entity custodyLodge) && custodyLodge == c.Lodge);
                     bool inBuilding = hasCb && cb.m_CurrentBuilding != Entity.Null;
                     bool atOrigin = inBuilding && cb.m_CurrentBuilding == c.Origin;
@@ -754,9 +756,9 @@ namespace SkiResortMod.Systems
 
                     if (c.ClaimFrame == Now)
                     {
-                        // A holder's plan handed over in this frame (HandPlans): its Leisure and trip play back after this pass. It takes its room now.
+                        // A plan handed over in this frame (HandPlans): its Leisure and trip play back after this pass. It takes its room now.
                         ro.OnTheWay++;
-                        ro.Residents++;
+                        ro.Residents += kind == (int)SkiDayRules.GuestKind.Resident ? 1 : 0;
                         ro.NotLeft++;
                         Out[r] = ro;
                         Claims[w++] = c;
@@ -1127,7 +1129,8 @@ namespace SkiResortMod.Systems
                 // a seat in our own lift chair or ski carrier (lift custody, Custody) is no trip leg. Such a seat makes the claim arrive
                 // (the "at" test above), so the trip measure booked it as a ride at the arrival pass. A field day logged "car class
                 // by foot 6 (held a car 6): 6.56 / 4.52 / 0.00 / 0.00 h": an Other leg, first ride = last ride = arrival.
-                if (!Custody.ContainsKey(c.Citizen) &&
+                // The Ski Bus's guests sit in our custody too; its ride is booked when they get off (MoveToLodge).
+                if (!Custody.ContainsKey(c.Citizen) && c.Bus == BusLeg.None &&
                     CurrentVehicles.TryGetComponent(walker, out Game.Creatures.CurrentVehicle cv) && cv.m_Vehicle != Entity.Null &&
                     (cv.m_Flags & Game.Creatures.CreatureVehicleFlags.Ready) != 0)
                 {
@@ -1240,8 +1243,8 @@ namespace SkiResortMod.Systems
                 }
                 if (c.Kind == (byte)SkiDayRules.GuestKind.Tourist)
                     ro.ArrivedTourists++;
-                if ((c.Flags & ClaimFlag.ToDepot) != 0)
-                    ro.ArrivedDepot++;
+                if (c.Bus != BusLeg.None)
+                    ro.ArrivedBus++;
                 if (c.Line != 0)
                     ro.ArrivedLine++;
                 if (c.Planned != 0)
@@ -1859,6 +1862,13 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<MovingAway> MovingAways;
             [ReadOnly] public ComponentLookup<AttendingEvent> AttendingEvents;
             [ReadOnly] public EntityStorageInfoLookup EntityLookup;   // AttendingEvent.IsActive (game 1.7)
+            // step D: the Ski Bus's guests (SkiDaySystem.Bus.cs)
+            public NativeList<BusStop> BusStops;
+            [ReadOnly] public NativeList<BusHome> BusHomes;
+            [ReadOnly] public NativeParallelHashMap<Entity, Entity> BusHomeStop;
+            public NativeParallelHashMap<Entity, BusSeen> BusSeen;
+            [ReadOnly] public BufferLookup<Renter> Renters;
+            public int BusTurn;
             [ReadOnly] public ComponentLookup<LodgingSeeker> LodgingSeekers;
             [ReadOnly] public ComponentLookup<LodgingProvider> LodgingProviders;
             [ReadOnly] public ComponentLookup<HouseholdNeed> HouseholdNeeds;
@@ -1882,7 +1892,6 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<LodgeJob> Lodges;
             [ReadOnly] public NativeArray<SiteOut> Sites;   // SiteJob's result, aligned with Lodges
             [ReadOnly] public NativeArray<byte> LineStops;  // LineStopJob's result, aligned with Lodges
-            public NativeArray<float> CoachRide;            // step A: a passing depot's ride to its hill lodge in hours, aligned with Lodges
             [ReadOnly] public NativeArray<SkiDayRules.ClassTrack> Tracks;
             [ReadOnly] public NativeArray<int> ActiveNow;
             [ReadOnly] public NativeArray<ResolveOut> Resolved;   // areas + 1, this pass's ResolveJob
@@ -1932,7 +1941,8 @@ namespace SkiResortMod.Systems
                 bool walk = StepA(areaCount) && (Knobs.LocalsPct > 0 || Knobs.TouristsPct > 0);
                 for (int i = 0; i < PlanCars.Length; i++)
                     CarReserve.Enqueue(PlanCars[i].Citizen);
-                if (!walk && Turn < 0)
+                bool bus = BusStops.Length > 0 && BusHomes.Length > 0;
+                if (!walk && Turn < 0 && !bus)
                     return;
                 if (Claims.Length >= Tuning.ClaimsCap)
                 {
@@ -1954,6 +1964,8 @@ namespace SkiResortMod.Systems
                     StepB(areaCount, active, ways, promised);
                 if (Turn >= 0)
                     StepC(areaCount, active, ways, promised);
+                if (bus && Knobs.LocalsPct + Knobs.TouristsPct > 0)
+                    StepD(areaCount, active);
                 promised.Dispose();
                 ways.Dispose();
                 active.Dispose();
@@ -2027,14 +2039,13 @@ namespace SkiResortMod.Systems
                     };
                     int hills = hillArea >= 0 && hillArea < areaCount ? hillLodges[hillArea] : 0;
                     SkiDayRules.LodgeReject verdict = SkiDayRules.CheckDepot(facts, hills);
+                    if (verdict == SkiDayRules.LodgeReject.None)
+                        verdict = SkiDayRules.LodgeReject.NoBusRun;   // the stop works, and its guests ski at the lodge
                     LodgeReject[li] = (byte)verdict;
                     if (li < LodgePresale.Length)
                         LodgePresale[li] = 0;   // the pre-season sale pools households by the real lodges only
                 }
                 hillLodges.Dispose();
-                for (int li = 0; li < math.min(lodges, CoachRide.Length); li++)
-                    CoachRide[li] = Lodges[li].IsDepot != 0 && LodgeReject[li] == (byte)SkiDayRules.LodgeReject.None
-                        ? (float)SkiDayRules.CoachRideHours(HillLodgeM(li, lodges)) : 0f;
 
                 bool anyOpen = false;
                 // The city's half of the draw, once per pass. Without the economy or the population it is a town's (draw 1).
@@ -2045,14 +2056,19 @@ namespace SkiResortMod.Systems
                 {
                     AreaJob aj = Areas[a];
                     double draw = SkiDayRules.DrawPart(SkiDayRules.Draw(letThrough, aj.FreeRoom), aj.DrawPart);
-                    // Targets = passing Base-road lodges and passing bus depots. Capacity and tolerance = passing lodges (every one holds
-                    // skiers. A depot's Capacity and PriceTolerance are 0, so it adds to neither: capacity stays min(runs, hill lodges)).
-                    int target = 0, tolerance = 0, claimable = 0, lineLodges = 0;
+                    // Targets = passing Base-road lodges, and Ski Bus Stops that work: a hill whose lodges have no road opens for the bus's guests.
+                    // Capacity and tolerance = passing lodges (every one holds skiers)
+                    int target = 0, tolerance = 0, claimable = 0, lineLodges = 0, busStops = 0;
                     long lodgeCapacity = 0;
                     int end = math.min(aj.LodgeStart + aj.LodgeCount, lodges);
                     for (int li = math.max(0, aj.LodgeStart); li < end; li++)
                     {
                         bool isGated = gated[li] != 0;   // NoLeisureTag only. Counted, never claimed
+                        if (LodgeReject[li] == (byte)SkiDayRules.LodgeReject.NoBusRun)
+                        {
+                            target++;
+                            busStops++;
+                        }
                         if (LodgeReject[li] != (byte)SkiDayRules.LodgeReject.None && !isGated)
                             continue;
                         LodgeJob lj = Lodges[li];
@@ -2090,7 +2106,7 @@ namespace SkiResortMod.Systems
                         CutOff = aj.CutOff != 0,
                     };
                     SkiDayRules.AreaState state = SkiDayRules.AreaStateOf(facts, TimeOfDay, night, act, capacityCarless, aj.DayClose);
-                    if (state == SkiDayRules.AreaState.Open && target > 0 && claimable == 0)
+                    if (state == SkiDayRules.AreaState.Open && target > 0 && claimable == 0 && busStops == 0)
                         state = SkiDayRules.AreaState.Full;   // every target lodge is gated: no room to send a guest (not NoLodge)
                     Out[a] = new ClaimOut
                     {
@@ -2300,7 +2316,6 @@ namespace SkiResortMod.Systems
                 EntityRef bestSign = default;
                 int bestAttraction = 0;
                 bool bestOffDayOnly = false;   // the winner fits only with the off-day deadline (the measure)
-                bool bestCarlessDepot = false;   // the winner is a depot picked by the carless rule (the measure)
                 bool bestLine = false;           // the winner is a lodge with a line stop near it, for a guest without a car
                 bool bestRedirected = false;     // 1.0.5: the winner's nearest lot was full, this lodge has room
                 bool bestRides = false;          // the winner leaves the car at home: every lot in reach was full
@@ -2390,7 +2405,6 @@ namespace SkiResortMod.Systems
                     bestLi = li;
                     bestRedirected = pick.Redirected;
                     bestRides = pick.LeavesCar;
-                    bestCarlessDepot = pick.PastLodge;
                     bestLine = pick.Line;
                     bestCls = (byte)cls;
                     bestOnPass = onPass;
@@ -2449,11 +2463,6 @@ namespace SkiResortMod.Systems
                 // The claim: LeisureSystem's own two writes (LeisureSystem.cs:398-405, 1.6.2 :392-399), the
                 // deadline = min(own, closing), own being vanilla's or bedtime on a day off. Nothing else. No structural change.
                 Entity lodge = Lodges[bestLi].Lodge;
-                bool toDepot = Lodges[bestLi].IsDepot != 0;
-                if (toDepot)
-                    won.SentDepot++;
-                if (bestCarlessDepot)
-                    won.SentDepotCarless++;
                 if (bestLine)
                     won.SentLine++;
                 if (bestOffDayOnly)
@@ -2501,7 +2510,7 @@ namespace SkiResortMod.Systems
                     ClaimMinute = (ushort)SkiDayTiming.MinuteOfDay(TimeOfDay),
                     ClosestM = float.PositiveInfinity,
                     LodgeXz = bestLi < Sites.Length && Sites[bestLi].HasPosition != 0 ? Sites[bestLi].Xz : new float2(float.NaN, float.NaN),
-                    Flags = (byte)((deadline == won.ClosingFrame ? ClaimFlag.DeadlineIsClosing : 0) | (toDepot ? ClaimFlag.ToDepot : 0)),
+                    Flags = deadline == won.ClosingFrame ? ClaimFlag.DeadlineIsClosing : (byte)0,
                     // "not read" / "none" / "n/a". Every other new field starts at 0.
                     RemoveWhy = 255,
                     MoveReason = 255,
@@ -2628,7 +2637,7 @@ namespace SkiResortMod.Systems
                 MeasureWrite.Bump(Measure, a * CM.Count + (fit == SkiDayRules.Fit.NoTimeBeforeOwnDeadline ? CM.TooLateOwn : CM.TooLateClosing) + (int)cls);
                 ClaimOut co = Out[a];
                 co.TooLateLine += pick.Line ? 1 : 0;
-                bool tooLong = SkiDayRules.ClaimFits(Now, vanillaDeadline, closingFrame, SkiDayRules.BestTripHours(d, cls) + pick.CoachHours, TripKnobs.StayHours);
+                bool tooLong = SkiDayRules.ClaimFits(Now, vanillaDeadline, closingFrame, SkiDayRules.BestTripHours(d, cls), TripKnobs.StayHours);
                 double p = SkiDayRules.WithRush(SkiDayRules.WithTilt(SkiDayRules.WithWordOfMouth(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                        co.PriceTolerance, aj.SchoolFactor, pick.Trust, Knobs, passHolder, aj.GroomFactor, aj.Worth, guestWorth), word), TiltOf(who, aj)),
@@ -2664,23 +2673,6 @@ namespace SkiResortMod.Systems
             /// <summary>A real lodge with a served line stop near it (LineStopJob), while the rule is on.</summary>
             private bool HasLine(int li) => LineTrustOn != 0 && li >= 0 && li < LineStops.Length && LineStops[li] != 0 && Lodges[li].IsDepot == 0;
 
-            /// <summary>The straight line from a depot to the hill lodge it serves: the nearest passing lodge of its area, a mountain lodge too
-            /// (the one the coach bill reads). NaN when none has a position.</summary>
-            private float HillLodgeM(int depot, int lodges)
-            {
-                float best = float.NaN;
-                for (int li = 0; li < lodges && depot < Sites.Length && Sites[depot].HasPosition != 0; li++)
-                {
-                    if (Lodges[li].IsDepot != 0 || Lodges[li].Area != Lodges[depot].Area || LodgeReject[li] != (byte)SkiDayRules.LodgeReject.None ||
-                        li >= Sites.Length || Sites[li].HasPosition == 0)
-                        continue;
-                    float d = SkiDayRules.DistanceXZ(Sites[depot].Xz, Sites[li].Xz);
-                    if (!(d >= best))
-                        best = d;
-                }
-                return best;
-            }
-
             /// <summary>1.0.5: a lodge whose parking pool has room for one more car guest, or one without a gate.</summary>
             private bool CarFits(int li)
             {
@@ -2714,14 +2706,14 @@ namespace SkiResortMod.Systems
                 return any ? (int)math.min((long)act + room, 1000000L) : -1;
             }
 
-            /// <summary>The nearest targets of an area from the origin (straight line, xz): lodges at a road, and bus depots.</summary>
+            /// <summary>The nearest targets of an area from the origin (straight line, xz): lodges at a road.</summary>
             private SkiDayTargets TargetsOf(in AreaJob aj, float2 origin, bool withCar)
             {
                 SkiDayTargets near = SkiDayTargets.None;
                 int end = math.min(aj.LodgeStart + aj.LodgeCount, math.min(LodgeReject.Length, math.min(Sites.Length, Lodges.Length)));
                 for (int li = math.max(0, aj.LodgeStart); li < end; li++)
-                    near.Add(li, LodgeReject[li] == (byte)SkiDayRules.LodgeReject.None, Lodges[li].NoRoadNeeded != 0, Lodges[li].IsDepot != 0, Sites[li].HasPosition != 0,
-                             SkiDayRules.DistanceXZ(origin, Sites[li].Xz), withCar && CarFits(li), HasLine(li), li < CoachRide.Length ? CoachRide[li] : 0f);
+                    near.Add(li, LodgeReject[li] == (byte)SkiDayRules.LodgeReject.None, Lodges[li].NoRoadNeeded != 0, Sites[li].HasPosition != 0,
+                             SkiDayRules.DistanceXZ(origin, Sites[li].Xz), withCar && CarFits(li), HasLine(li));
                 return near;
             }
 

@@ -147,7 +147,8 @@ namespace SkiResortMod.Systems
         /// <summary>Releases a skier from its ski carrier the vanilla way (ReleaseRider: the release spot, EngagedInActivity off).
         /// <paramref name="host"/> is the base station whose walk lanes come first (also where a deleted one stood; Null: the nearest
         /// walk lane). False when the rider is not on that carrier (gone or moved: nothing to release). Main thread.</summary>
-        public bool ReleaseFromCarrier(Entity creature, Entity carrier, Entity host)
+        /// <param name="runEnds">The run or the walk ended in the ordinary way: a Ski Bus guest at the end of his day may wait for the coach.</param>
+        public bool ReleaseFromCarrier(Entity creature, Entity carrier, Entity host, bool runEnds = false)
         {
             if (!m_InGame || !OnCarrier(creature, carrier))
                 return false;
@@ -159,8 +160,7 @@ namespace SkiResortMod.Systems
             Rider r = Adopted(creature, carrier, host, CustodyState.SkiCarrier);
             if (day)
                 TakeDayNote(r, d);
-            bool endVisit = day && SkiLiftDayRules.AtOrAfter(m_Simulation.frameIndex, d.Deadline);
-            ReleaseRider(r, null, endVisit: endVisit);
+            EndDay(r, m_Simulation.frameIndex, mayWait: runEnds);
             if (day)
             {
                 m_Leaving++;
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
                 m_SkiHome++;
                 NoteExit(HomeExit.RunEnd, false);   // no lift base there, or the walk home refused before the corral
             }
-            return !EntityManager.HasComponent<CurrentVehicle>(creature);
+            return !OnCarrier(creature, carrier);
         }
 
         /// <summary>The plan spot of a day skier's lodge while it skis (its walk home sets how far it may wander late in the day). False

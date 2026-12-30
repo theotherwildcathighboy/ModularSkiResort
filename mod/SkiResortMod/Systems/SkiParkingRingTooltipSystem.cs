@@ -138,9 +138,9 @@ namespace SkiResortMod.Systems
                 m_DepotUnits = units;
                 m_DepotShown = spot;
                 m_DepotShownM = nearM;
-                m_Depot.value = spot == SkiDayRules.DepotSpot.NearLodge
-                    ? LocalizedString.Id(KeyDepotNear, ("DIST", DisplayText.Length(nearM)))
-                    : LocalizedString.Id(spot == SkiDayRules.DepotSpot.InTown ? KeyDepotTown : KeyDepotNoLodge);
+                m_Depot.value = spot == SkiDayRules.DepotSpot.NearLodge ? LocalizedString.Id(KeyDepotNear, ("DIST", DisplayText.Length(nearM)))
+                    : spot == SkiDayRules.DepotSpot.InTown ? LocalizedString.Id(KeyDepotTown, ("DIST", DisplayText.Length(SkiBusPlanRules.WalkM)))
+                    : LocalizedString.Id(KeyDepotNoLodge);
                 m_Depot.color = spot == SkiDayRules.DepotSpot.InTown ? TooltipColor.Info : TooltipColor.Warning;
             }
             AddMouseTooltip(m_Depot);

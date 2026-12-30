@@ -1,0 +1,266 @@
+// A Ski Bus Stop with up to four buses: what each one does next, when another one is made, and how many seats the next run has.
+// Every bus keeps the timetable of SkiBusRideRules. What differs is only what it sees: the people whom the other buses do not take. At each end
+// one bus at a time takes people (Loads), and the next one stands its time after that, so they leave one after the other. Every bus
+// sleeps at the stop when it has a place there (GoesToSleep), so a jam or an accident in the night costs the morning nothing.
+// With one bus every answer is the one SkiBusRideRules gives (tests/ResortBatch "bus fleet").
+// Pure file: System only. Engine notes: EngineNotes/SkiCoachSystem.md
+
+using System;
+using System.Collections.Generic;
+using At = SkiResortMod.Systems.SkiBusPlanRules.At;
+using Day = SkiResortMod.Systems.SkiBusRideRules.Day;
+using Home = SkiResortMod.Systems.SkiBusRideRules.Home;
+using Order = SkiResortMod.Systems.SkiBusRideRules.Order;
+using People = SkiResortMod.Systems.SkiBusRideRules.People;
+using RideTimes = SkiResortMod.Systems.SkiBusRideRules.RideTimes;
+
+namespace SkiResortMod.Systems
+{
+    public static class SkiBusFleetRules
+    {
+        public const int MaxBuses = 4;
+
+        /// <summary>SkiSetting.BusCount as it counts: the first bus belongs to the stop.</summary>
+        public static int Owned(int saved) => Math.Max(1, Math.Min(MaxBuses, saved));
+
+        /// <summary>The most buses a stop can own: as many as find a place at its curb, and those it has.</summary>
+        public static int MostOwned(int places, int owned) => Math.Max(Owned(places), Owned(owned));
+
+        /// <summary>One bus on the road.</summary>
+        public struct Bus
+        {
+            public At Where;       // Stop, Hill: it stands there. Down, Up: on the way there
+            public bool Able;      // it can drive now
+            public bool Loads;     // of the buses at this end the one that takes people
+            public bool HasPlace;  // a place of its own at the end it stands at
+            public bool CanStand;  // at the hill: false at a road end, where it would stand in the lane
+            public int Up, Home;   // aboard, by their direction
+            public double Stood;   // hours at its end, for one that loads: since the bus before it left. On the road: since it left
+            public double Rest;    // Down: the hours it still needs
+        }
+
+        /// <summary>The bus at this end that takes people: one that has begun, then one that is empty, then the lowest <paramref name="order"/>. One that cannot
+        /// drive comes last. -1: none.</summary>
+        public static int Loader(IReadOnlyList<Bus> buses, IReadOnlyList<int> order, At end)
+        {
+            int best = -1, bestRank = 0;
+            for (int i = 0; i < buses.Count; i++)
+            {
+                Bus b = buses[i];
+                if (b.Where != end)
+                    continue;
+                int begun = end == At.Stop ? b.Up : b.Home, leaving = end == At.Stop ? b.Home : b.Up;
+                int rank = !b.Able ? 4 : begun > 0 && leaving == 0 ? 0 : leaving > 0 ? 3 : b.HasPlace ? 1 : 2;
+                if (best < 0 || rank < bestRank || rank == bestRank && order[i] < order[best])
+                {
+                    best = i;
+                    bestRank = rank;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The other buses that can drive and are at <paramref name="where"/>.</summary>
+        private static int Others(IReadOnlyList<Bus> buses, int its, At where)
+        {
+            int n = 0;
+            for (int i = 0; i < buses.Count; i++)
+                n += i != its && buses[i].Able && buses[i].Where == where ? 1 : 0;
+            return n;
+        }
+
+        private static int FreeAtStop(IReadOnlyList<Bus> buses, int its, int seats)
+        {
+            int free = 0;
+            for (int i = 0; i < buses.Count; i++)
+                free += i != its && buses[i].Able && buses[i].Where == At.Stop ? Math.Max(0, seats - buses[i].Up) : 0;
+            return free;
+        }
+
+        /// <summary>Empty buses leave the hill for the stop this long one after the other.</summary>
+        public const double Gap = 0.25;
+
+        /// <summary>A bus that is not on the road starts for the stop, at any hour of a season's day, when the buses at the hill and on the way up have seats
+        /// for every guest who is there.</summary>
+        private static bool GoesToSleep(in Day day, in Home home, IReadOnlyList<Bus> buses) =>
+            day.Runs && day.NightAtStop && home.Ready + home.Skiing <= (Others(buses, -1, At.Hill) + Others(buses, -1, At.Up)) * home.Seats && !JustLeft(buses);
+
+        /// <summary>A bus has just started for the stop.</summary>
+        private static bool JustLeft(IReadOnlyList<Bus> buses)
+        {
+            for (int i = 0; i < buses.Count; i++)
+                if (buses[i].Where == At.Down && buses[i].Stood < Gap)
+                    return true;
+            return false;
+        }
+
+        /// <summary>One more bus is wanted at the stop: for people whom the buses there and on the way down do not take, or for the first run of the
+        /// day.</summary>
+        private static bool Asked(in People people, IReadOnlyList<Bus> buses, int its, int seats, bool ranUp, bool byDay)
+        {
+            int down = Others(buses, its, At.Down);
+            return people.Waiting + people.Coming + people.Asking > FreeAtStop(buses, its, seats) + down * seats ||
+                   !ranUp && byDay && down + Others(buses, its, At.Stop) == 0;
+        }
+
+        private static bool ByDay(in Day day, double hour) => day.Runs && hour >= day.Start && hour < day.LastBus;
+
+        /// <summary>What the bus <paramref name="its"/>, which stands at an end, does now. <paramref name="people"/> and <paramref name="home"/> are those of
+        /// the whole stop (home.Ready with everybody who sits in a bus at the hill). <paramref name="freePlace"/>: a place at the stop is free for it.
+        /// <paramref name="parks"/>: its stand begins with the next guest.</summary>
+        public static Order Decide(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, int its, bool freePlace, out bool parks)
+        {
+            Bus bus = buses[its];
+            int seats = people.Seats, hill = Others(buses, its, At.Hill) + Others(buses, its, At.Up);
+            parks = false;
+            if (bus.Where == At.Stop)
+            {
+                if (!bus.HasPlace && bus.Up == 0 && !bus.Loads)
+                    return bus.Stood >= SkiBusRideRules.MinStand ? Order.Go : Order.Hold;   // it only brought people home: no room to stay
+                People its1 = people;
+                its1.Aboard = bus.Up;
+                its1.Fetch = Math.Max(0, people.Fetch - hill * seats);
+                its1.Up = Math.Max(0, people.Up - hill * seats);
+                if (!bus.Loads)
+                    its1.Waiting = its1.Coming = 0;
+                parks = SkiBusRideRules.Parks(day, times, hour, ranUp || !bus.Loads, its1);
+                return parks ? Order.Hold : SkiBusRideRules.AtStop(day, times, hour, bus.Stood, its1);
+            }
+            Day tonight = day;
+            tonight.NightAtStop &= freePlace;
+            // Who loads goes down for people who ask only when no other bus can.
+            bool asked = freePlace && (!bus.Loads || Others(buses, its, At.Hill) == 0) &&
+                         (Asked(people, buses, its, seats, ranUp, ByDay(day, hour)) || ByDay(day, hour) && !ranUp && !home.Any);
+            Order order = SkiBusRideRules.AtHill(tonight, times, hour, bus.Stood, bus.CanStand, asked, HomeOf(home, buses, its, hill * seats));
+            return order == Order.Go && bus.Home == 0 && bus.CanStand && JustLeft(buses) ? Order.Hold : order;   // empty buses go one by one too
+        }
+
+        /// <summary>The guests as this bus sees them. The one that loads sees all of them, and that others are there for the rest. Another one sees those
+        /// for whom the others have no seat, and its own people.</summary>
+        private static Home HomeOf(in Home home, IReadOnlyList<Bus> buses, int its, int otherSeats)
+        {
+            Bus bus = buses[its];
+            Home h = home;
+            if (bus.Loads)
+            {
+                h.Ready = home.Waiting + bus.Home;
+                h.Covered = otherSeats > 0 && home.Skiing <= otherSeats;
+                return h;
+            }
+            h.Ready = bus.Home;
+            h.Waiting = 0;
+            h.Skiing = bus.Home > 0 ? 0 : Math.Max(0, home.Ready + home.Skiing - otherSeats);
+            return h;
+        }
+
+        /// <summary>The guests of a stop end their day now: its last bus goes home with everybody.</summary>
+        public static bool CallsAll(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader)
+        {
+            Home h = home;
+            h.Covered = loader >= 0 && home.Skiing <= (Others(buses, loader, At.Hill) + Others(buses, loader, At.Up)) * home.Seats && home.Skiing > 0;
+            return SkiBusRideRules.CallsAll(day, times, hour, h);
+        }
+
+        /// <summary>A stop that owns more buses than are on the road gets one now, at the hill. <paramref name="freePlace"/>: at the stop.</summary>
+        public static bool Due(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, bool freePlace)
+        {
+            if (freePlace && GoesToSleep(day, home, buses))
+                return true;
+            int left = 0;   // seats for those who wait at the lodge: none in a bus that drives down
+            for (int i = 0; i < buses.Count; i++)
+                left += !buses[i].Able || buses[i].Where == At.Down ? 0 : Math.Max(0, people.Seats - (buses[i].Where == At.Hill ? buses[i].Home : 0));
+            bool asked = people.Waiting + people.Coming + people.Asking > FreeAtStop(buses, -1, people.Seats) + Others(buses, -1, At.Down) * people.Seats;
+            Home h = home;
+            h.Ready = Math.Max(0, home.Waiting - left);
+            h.Covered = left > 0;
+            return SkiBusRideRules.Due(day, times, hour, ranUp || buses.Count > 0 || !freePlace, asked && freePlace, h);
+        }
+
+        /// <summary>The next run that has seats.</summary>
+        public struct Lead
+        {
+            public At Where;       // where its bus is
+            public int Bus;        // -1: a bus that is not on the road yet, or one at the hill
+            public int Seats;      // free, less the people at the stop and on the way there
+            public int MoreSeats;  // later runs of the other buses
+        }
+
+        /// <summary>First the buses at the stop, then those on the way down in the order they come, then the rest. <paramref name="room"/>: how many people
+        /// the stop may still take today (SkiBusRideRules.EveningSeats). <paramref name="another"/>: a bus that starts at the hill now is still worth it.</summary>
+        public static Lead LeadOf(in People people, IReadOnlyList<Bus> buses, int owned, int loader, int room, bool another)
+        {
+            int seats = people.Seats, free = -people.Waiting - people.Coming, stand = 0, down = 0, used = 0;
+            for (int i = 0; i < buses.Count; i++)
+            {
+                if (buses[i].Where == At.Stop)
+                {
+                    free += Math.Max(0, seats - buses[i].Up);
+                    stand++;
+                }
+                down += buses[i].Where == At.Down ? 1 : 0;
+            }
+            var lead = new Lead { Where = At.Stop, Bus = loader };
+            if (stand == 0 || free <= 0 && down > 0)
+            {
+                double last = double.NegativeInfinity;
+                int lastBus = -1;
+                while (used < down && (used == 0 || free <= 0))
+                {
+                    int next = -1;
+                    for (int i = 0; i < buses.Count; i++)
+                        if (buses[i].Where == At.Down && (buses[i].Rest > last || buses[i].Rest == last && i > lastBus) && (next < 0 || buses[i].Rest < buses[next].Rest))
+                            next = i;
+                    if (next < 0)
+                        break;
+                    last = buses[next].Rest;
+                    lastBus = next;
+                    free += seats;
+                    used++;
+                    lead.Where = At.Down;
+                    lead.Bus = next;
+                }
+                if (used == 0)
+                {
+                    free += seats;
+                    used = 1;
+                    lead.Bus = -1;
+                    lead.Where = At.None;
+                    for (int i = 0; i < buses.Count; i++)
+                        if (lead.Bus < 0 || buses[i].Where == At.Hill && buses[lead.Bus].Where == At.Up)
+                        {
+                            lead.Bus = i;
+                            lead.Where = buses[i].Where;
+                        }
+                }
+            }
+            lead.Seats = Math.Min(free, room);
+            int more = Math.Max(0, owned - stand - used);
+            bool comes = another || down > (lead.Where == At.Down ? used : 0);
+            lead.MoreSeats = more > 0 && comes ? Math.Max(0, Math.Min(more * seats, room - Math.Max(0, lead.Seats))) : 0;
+            return lead;
+        }
+
+        /// <summary>A sold bus leaves empty and at an end only. Of the buses that can go, one that takes no people goes first, and one at the hill before
+        /// one at the stop. The one that takes people stays while somebody is on the way to it (<paramref name="toStop"/>, <paramref name="toHill"/>) or another
+        /// bus is on the road. -1: none can go yet, or the stop owns them all.</summary>
+        public static int Leaves(IReadOnlyList<Bus> buses, int owned, int toStop, int toHill)
+        {
+            int best = -1, bestRank = 0, onRoad = 0;
+            for (int i = 0; i < buses.Count; i++)
+                onRoad += buses[i].Where == At.Up || buses[i].Where == At.Down ? 1 : 0;
+            for (int i = 0; i < buses.Count && buses.Count > owned; i++)
+            {
+                Bus b = buses[i];
+                if (b.Up + b.Home > 0 || b.Where != At.Stop && b.Where != At.Hill || b.Loads && (onRoad > 0 || (b.Where == At.Stop ? toStop : toHill) > 0))
+                    continue;
+                int rank = (b.Loads ? 2 : 0) + (b.Where == At.Stop ? 1 : 0);
+                if (best < 0 || rank <= bestRank)
+                {
+                    best = i;
+                    bestRank = rank;
+                }
+            }
+            return best;
+        }
+    }
+}

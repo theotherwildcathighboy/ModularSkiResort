@@ -74,6 +74,10 @@ namespace BindingBatch
             w.AddSystem(c, 50 * ms1);
             w.AddSystem(d, 1 * ms1);
             w.AddSystem(99, 1000 * ms1);   // out of range: dropped
+            check(!w.Format(300.0, default, null).Contains("garbage collection in them"), "perf systems", "no collection, no word of it");
+            w.AddSystem(a, 0, collected: true);
+            w.AddSystem(d, 34 * ms1, collected: true);
+            w.AddSystem(d, -34 * ms1);   // the totals below stay as they were
             w.AddPass(PerfPass.ChairRebuild, 2.5);
             w.AddPass(PerfPass.ChairRebuild, 0.5);
             w.AddPass(PerfPass.CensusBuild, 7.25);
@@ -93,6 +97,7 @@ namespace BindingBatch
                 "perf line", "our share: " + line);
             check(line.Contains("Most per frame: SysB 0.60, SysC 0.50, SysA 0.10 ms"), "perf line", "top 3 by total (ms per frame)");
             check(line.Contains("Slowest single updates: SysC 50.00, SysB 30.00, SysA 10.00 ms"), "perf line", "top 3 by single update");
+            check(line.Contains("SysA 10.00 ms. Updates with a garbage collection in them: 2, the longest other systems 34.00 ms. Periodic"), "perf line", "a collection is told apart from the slowest updates");
             check(line.Contains("Periodic passes by max: lift census build 7.25 ms (1x), chair loop rebuild 2.50 ms (2x), tram rebuild 0.10 ms (1x)"),
                 "perf line", "top 3 passes by max, with counts");
             check(line.Contains("Worst frame (the whole game) 33.0 ms at 2027-02 08:00 game time"), "perf line", "worst frame + game time");
@@ -113,6 +118,7 @@ namespace BindingBatch
             w.Reset();
             check(w.Frames == 0 && w.ModMaxMs == 0.0 && w.WorstMonthKey == -1 && w.Systems == 4, "perf reset", "numbers cleared, names kept");
             string empty = w.Format(300.0, default, null);
+            check(!empty.Contains("garbage collection in them"), "perf reset", "the collections are cleared");
             check(empty.Contains("Most per frame: none") && empty.Contains("Periodic passes by max: none ran") && empty.Contains("at unknown game time") &&
                   empty.Contains("Burst OFF (managed jobs)"), "perf reset", "an empty window still formats: " + empty);
 

@@ -24,7 +24,6 @@ namespace ResortBatch
             Dates();
             Lifts();
             NoPower();
-            Depots();
             Order();
             FirstTown();
             Kept();
@@ -52,12 +51,12 @@ namespace ResortBatch
 
         private static readonly Func<int, int, double> NoPasses = (open, close) => double.NaN;
 
-        private static List<SeasonFinding> Of(List<SeasonMoneyMonth> months, List<SkiSeasonMonthRow> area = null, bool depot = false, List<SeasonLift> lifts = null,
+        private static List<SeasonFinding> Of(List<SeasonMoneyMonth> months, List<SkiSeasonMonthRow> area = null, List<SeasonLift> lifts = null,
             int open = Open, int close = Close, bool count = true, Func<int, int, double> kept = null)
         {
             var f = new List<SeasonFinding>();
             var d = new SeasonDates { Season = 2028, FirstMonth = First, OpenMonth = open, CloseMonth = close, Count = count };
-            SeasonReportRules.Findings(d, months, area ?? Hours(), depot, lifts ?? new List<SeasonLift>(), MonthFrames, kept ?? NoPasses, f);
+            SeasonReportRules.Findings(d, months, area ?? Hours(), lifts ?? new List<SeasonLift>(), MonthFrames, kept ?? NoPasses, f);
             return f;
         }
 
@@ -204,8 +203,8 @@ namespace ResortBatch
             return l;
         }
 
-        private static SkiSeasonMonthRow Row(int place, int day = 90000, int snow = 0, int storm = 0, int off = 0, int full = (int)MonthFrames, int rides = 0, int depot = 0, int cents = 0) =>
-            new SkiSeasonMonthRow { Key = Key0 + place, Day = day, Snow = snow, Storm = storm, Off = off, Full = full, Rides = rides, Depot = depot, DepotCents = cents };
+        private static SkiSeasonMonthRow Row(int place, int day = 90000, int snow = 0, int storm = 0, int off = 0, int full = (int)MonthFrames, int rides = 0) =>
+            new SkiSeasonMonthRow { Key = Key0 + place, Day = day, Snow = snow, Storm = storm, Off = off, Full = full, Rides = rides };
 
         private static List<SeasonFinding> LiftFindings(params SeasonLift[] lifts)
         {
@@ -250,41 +249,18 @@ namespace ResortBatch
             Check(f.Count == 3 && f[0].Lift == 1 && f[1].Lift == 2 && f[2].Lift == 0, "SR-8", "the longest first, at most three");
         }
 
-        /// <summary>A year with a depot and no line: 4,000 a month.</summary>
-        private static List<SkiSeasonMonthRow> IdleDepot()
-        {
-            var rows = new List<SkiSeasonMonthRow>();
-            for (int i = 0; i < 12; i++) rows.Add(Row(i, day: 0, depot: (int)MonthFrames, cents: 400000));
-            return rows;
-        }
-
-        private static void Depots()
-        {
-            List<SeasonFinding> f = Of(Year(), IdleDepot(), true);
-            Check(f.Count == 1 && f[0].Kind == SeasonFindingKind.DepotNoLine && f[0].Cost == 48000 && f[0].Worth == 0 && f[0].MonthMask == 0xFFF, "SR-4", "a depot without a line for a year costs 48,000, no saving");
-            Check(Of(Year(), IdleDepot()).Count == 0, "SR-4", "a line serves a lodge now");
-            var rows = new List<SkiSeasonMonthRow> { Row(5, depot: 60000, cents: 100000) };
-            Check(!Has(Of(Year(), rows, true), SeasonFindingKind.DepotNoLine), "SR-4", "a week without a line counts");
-            rows = IdleDepot();
-            for (int i = 6; i < 12; i++) rows[i] = Row(i, day: 0, depot: (int)MonthFrames, cents: 800000);
-            f = Of(Year(), rows, true);
-            Check(f.Count == 1 && f[0].Cost == 72000, "SR-4", "a second depot from January on: not the cost of that time");
-        }
-
         private static void Order()
         {
             var lifts = new List<SeasonLift> { LiftOf(0, true, Row(8, snow: 90000)), LiftOf(1, true, Row(7, snow: 90000), Row(8, snow: 90000)) };
-            List<SkiSeasonMonthRow> rows = IdleDepot();
-            foreach (SkiSeasonMonthRow r in Hours()) rows[r.Key - Key0] = Row(r.Key - Key0, rides: r.Rides, depot: (int)MonthFrames, cents: 400000);
-            List<SeasonFinding> f = Of(Year(), rows, true, lifts);
-            Check(f.Count == SeasonReportRules.MaxFindings && f[0].Worth == 52200 && f[1].Worth == 26100 && f[2].Kind == SeasonFindingKind.DepotNoLine, "SR-5",
+            List<SeasonFinding> f = Of(Year(), lifts: lifts);
+            Check(f.Count == SeasonReportRules.MaxFindings && f[0].Worth == 52200 && f[1].Worth == 26100 && f[2].Kind == SeasonFindingKind.LiftNoTrail && f[2].Lift == 1, "SR-5",
                   "savings first, the largest first, then the largest cost");
-            f = Of(Year(), IdleDepot(), true, lifts);
-            Check(f.Count == 3 && f[1].Lift == 1 && f[2].Lift == 0, "SR-5", "the dearer lift first");
+            f = Of(Year(), new List<SkiSeasonMonthRow>(), lifts);
+            Check(f.Count == 2 && f[0].Lift == 1 && f[1].Lift == 0, "SR-5", "the dearer lift first");
             List<SeasonMoneyMonth> rich = Year();
             rich[6] = new SeasonMoneyMonth { Key = rich[6].Key, Known = true, Guests = 9000, Income = 9000000, Costs = 4000000 };
             Check(Of(rich).Count == 0, "SR-5", "a finding below a fiftieth of the season's costs is named");
-            Check(Of(new List<SeasonMoneyMonth>(), rows, true, lifts).Count == 0, "SR-5", "a season without a month on record gives findings");
+            Check(Of(new List<SeasonMoneyMonth>(), lifts: lifts).Count == 0, "SR-5", "a season without a month on record gives findings");
         }
 
         /// <summary>First Town, its third winter: measured from August to March, April to June as the resort's year is estimated (34,600 for a

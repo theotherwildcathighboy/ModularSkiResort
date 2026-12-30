@@ -120,7 +120,7 @@ rule R17 of mod/SkiResortUI/tools/check-bundle.js compares each name and value w
     - `NoParkingNearLodge` and `LodgeNotSlopeside` severity 1, count = `min(n, Lodges)`, none when 0.
     - `LodgeNotSlopeside` only when the area has runs (Runs > 0).
     - `DepotNoRoad` severity 2, count = the area's working depots without a road, subject = the first of them.
-    - `DepotNoLine` severity 1, subject = the area's first depot with a road (`SkiDepotRules.NoLineRow`, EngineNotes/SkiDepotPartsSystem.md).
+    - Code 39 (`DepotNoLine`) is not used any more. The number stays taken.
   - `LiftBend` (30, 2026-11-02): a lift row of state 0, 1 or 2 (complete or open) with `BendTenths` > 0 -> severity 1, count = `BendTower`,
     detail = `BendTenths`. The census decides the threshold (`LiftCensus.BendWarnTenths`: over `LiftAlignMath.BendWarnDeg`), so this pure
     file needs no Unity.Mathematics. Warn, never refuse: the row changes nothing else. A Mixed row never reaches it (it is Unfinished).

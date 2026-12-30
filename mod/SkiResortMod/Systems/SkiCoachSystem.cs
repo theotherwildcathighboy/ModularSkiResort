@@ -1,14 +1,11 @@
-// The Ski Bus Depots' coach, only while depots take guests (SkiDepotRules.DepotTakesGuests; off: it deletes the coaches of a save): one SkiCoachBus (Bus01 with a decal) per working depot, in the fixed CoachColor oxblood, driving real lanes between the depot and the
-// far end, back and forth. The far end is the hill lodge when it has a road, else the road nearest it within SkiBusRules.CoachRoadRadiusM (a
-// road edge as the target: the pathfinder takes its car lanes at their middle), else the nearest billed lodge with a road (SkiBusRules.CoachEnd). A visual: DummyTraffic carries nobody, belongs to no line, bills nothing.
-// Guests, tickets and the coach bill never read it (SkiDaySystem, SkiBusChargeSystem). No citizen routes through it.
-// Phase: GameSimulation, UpdateBefore<SkiCoachSystem, TransportCarAISystem> (Mod.cs). Anchor AND interval (16) are load-bearing: the same
-// interval inherits the AI's offset 1 (UpdateSystem.cs:431-436, 1.6.2f1), so the turnaround lands between navigation and the AI tick of the
-// same frame.
-// Stateless across a save: a coach is found by its Owner's prefab. The probe carries LivePath, which the saver skips. Pause stops it. The
-// Editor never arms it.
-// The vehicles are read in a job on the system's Dependency, never on the main thread: there, a read of a car's lane waits for that frame's navigation jobs.
-// Engine notes: EngineNotes/SkiCoachSystem.md
+// The Ski Bus: one to four SkiCoachBus (Bus01 with a decal) per working Ski Bus Stop, in the fixed oxblood. A bus is made at the hill lodge, drives
+// empty to the stop, takes the people up, stands at the lodge, drives them home and spends the night at the stop.
+// When: SkiBusRideRules for one, SkiBusFleetRules for more (Fleet.cs). Where they stand: Places.cs. The hub: Desk.cs. The people: SkiDaySystem.Bus.cs
+// plans them by SetBusOffers, SkiRiderSystem.Bus.cs carries them by Views. It is DummyTraffic with the stop as Owner, on no line of the city.
+// Phase: GameSimulation, UpdateBefore<SkiCoachSystem, TransportCarAISystem> (Mod.cs). Anchor AND interval (16) are load-bearing: the stand
+// lands between the navigation and the AI tick of the same frame, else the game deletes a coach that has arrived.
+// The vehicles are read in a job on the system's Dependency: on the main thread a read of a car's lane waits for the navigation jobs.
+// Saved: how many buses a stop owns (SkiSetting.BusCount). Engine notes: EngineNotes/SkiCoachSystem.md
 
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -20,6 +17,7 @@ using Game;
 using Game.Buildings;
 using Game.Common;
 using Game.Net;
+using Game.Notifications;
 using Game.Objects;
 using Game.Pathfind;
 using Game.Prefabs;
@@ -40,30 +38,47 @@ namespace SkiResortMod.Systems
         /// <summary>Bus01 cloned with its SKI BUS panels and out of the vanilla bus pool (m_Purposes 0, m_MaintenanceRange 0).</summary>
         internal const string BusPrefabName = "SkiCoachBus";
 
-        /// <summary>Elapsed frames before a depot whose probe found no road tries again.</summary>
+        /// <summary>Elapsed frames before a stop whose road search found no road tries again.</summary>
         private const uint NoRoadRetryFrames = 16384;
 
-        /// <summary>A probe unanswered for this long is dropped and tried again.</summary>
+        /// <summary>A road search unanswered for this long is dropped and tried again.</summary>
         private const uint ProbeTimeoutFrames = 2048;
 
-        /// <summary>Ticks of an empty depot list before coaches are removed: the list is empty after a load until the first ski-day pass.</summary>
-        private const int EmptyViewTicks = 32;
+        /// <summary>A new coach is in the vehicle query one tick later. Until then no second one is made.</summary>
+        private const uint SpawnGuardFrames = 64;
 
-        /// <summary>The first turnarounds of a load print, the rest count in the spawn line.</summary>
-        private const int LoggedTurns = 4;
+        /// <summary>Ticks a coach stays without a working stop before it goes, once nobody sits in it: the list of stops is empty after a load until
+        /// the first ski-day pass, and a road that is being rebuilt cuts the stop off for a moment.</summary>
+        private const int NoStopTicks = 64;
 
         /// <summary>Ticks in the one `Coach [cost]` line of a load.</summary>
         private const int CostTicks = 256;
 
-        /// <summary>Elapsed frames before a depot's road end is searched again (a new road may be nearer). A dead end edge, a new hill
+        /// <summary>Elapsed frames before a stop's road end is searched again (a new road may be nearer). A dead end edge, a new hill
         /// lodge or a new fallback lodge searches at once.</summary>
         private const uint RoadEndRefreshFrames = 16384;
 
-        /// <summary>The depot palette's oxblood.</summary>
+        /// <summary>A new coach takes the people who wait at the hill during this time after it was made: it drives off at once.</summary>
+        private const uint NewCoachFrames = 512;
+
+        /// <summary>After a load, the stops without an answer by then are left out of StopsKnown. Longer than a road search, and shorter than the wait of
+        /// a guest at a lodge for his stop (SkiRiderSystem.SeeksStop).</summary>
+        private const uint StopsKnownFrames = 3072;
+
+        /// <summary>The game counts a chain of blocked vehicles up to this length (StuckMovingObjectSystem.IsBlocked).</summary>
+        private const int MaxChain = 100;
+
+        /// <summary>A coach that has driven this far since its last jam line is out of that jam: the next one gets its own line.</summary>
+        private const float JamOverM = 100f;
+
+        /// <summary>A hill end that moves farther than this is another ride: its learned hours start again.</summary>
+        private const float SameEndM = 300f;
+
+        /// <summary>The stop palette's oxblood.</summary>
         private static readonly UnityEngine.Color32 CoachColor = new UnityEngine.Color32(112, 38, 36, 255);
 
-        /// <summary>One depot's far end, the inputs it was chosen from and when. Kind says which entity is the end.</summary>
-        private struct CoachEnd
+        /// <summary>One stop's hill end, the inputs it was chosen from and when. Kind says which entity is the end.</summary>
+        private struct HillEnd
         {
             public bool Valid, HillRoad;
             public Entity Hill, Fallback, Edge;
@@ -72,47 +87,150 @@ namespace SkiResortMod.Systems
             public SkiBusRules.CoachEndKind Kind;
         }
 
-        private struct Slot
+        /// <summary>A stop and its coaches, for the people (SkiRiderSystem.Bus.cs). As of the last tick.</summary>
+        internal struct BusView
         {
-            public Entity Probe, From, To, LastTarget;
-            public uint ProbeFrame, RetryFrame;
-            public bool NoRoadLogged;
+            public Entity Stop, Sign, Lodge;   // Lodge: where the guests of this stop ski
+            public Entity UpCoach;     // at the stop: the one that people get on. Null: none
+            public Entity HomeCoach;   // at the hill: the one that takes people home. Null: none
+            public float2 LodgeXz;
+            public bool Open;          // a run up is still to come today, or loads now
+            public bool Late;          // its coach is on the way, but not in time
+            public bool LodgeHasRoad;
+            public bool Calls;         // the last coach goes home with everybody: the day of the others ends now
+            public bool Drives;        // a coach comes for the people at the hill, now or later
+            public bool Closed;        // no skiing: the area is closed, or the stop has not worked for a while
+            public bool Settled;       // Closed and Closes are known (not yet after a load)
+            public double Closes;      // the lifts, hours on the clock
+            public int Seats;
+        }
+
+        /// <summary>What this session knows of one stop. Memory only: a load starts with the road search's guess again.</summary>
+        private sealed class Stop
+        {
+            public Entity Entity;
+            public bool Working;     // this tick: it passes its checks, stands and has a hill end
+            public bool Known;       // the ski day knows whether its area runs
+            public HillEnd HillEnd;
+            public Entity End;       // the hill lodge, or a road edge
+            public float2 EndXz;
+            public SkiBusRideRules.RideTimes Times, FirstTimes;   // FirstTimes: the road search's guess
+            public SkiBusRideRules.Day Day;
+            public Entity Probe, ProbeEnd;
+            public uint ProbeFrame, RetryFrame, SpawnFrame;
+            public double SpawnHour;
+            public float RoadM;      // the way down by the last road search
+            public bool AnySide;     // no road leads to the lane at its curb: the search takes the other side of the street too
+            public bool Spawned, NoRoad, HasCoach;
+            public int Idle;         // ticks without working
+            public bool AreaOpen;
+            public bool RanUp;       // today's first run has left the stop
+            public Entity Sign;
+            public double Closes;    // the lifts of its area
+            public bool TooFar;      // its area is open, but a first ride would come too late
+            public double LastHour;
+            public string State = "";
+            public int Buses;        // how many it owns (SkiSetting.BusCount)
+            public Entity LoadsUp, LoadsHome;   // the coach that took people at each end at the last look
+            public SkiBusPlanRules.Offer Offer; // what the people were told last
+        }
+
+        /// <summary>One coach as the job last saw it. Its target says which way it drives.</summary>
+        private sealed class Coach
+        {
+            public Entity Vehicle, Stop, Target;
+            public bool AtEnd, Removed;
+            public uint Since;                    // the frame it left, or the frame it arrived
+            public double LeftHour = double.NaN;  // NaN: it left before the load
+            public bool New;                      // made at the hill, and that ride has not ended
+            public uint Seen;
+            public CoachRow Row;                  // the last thing the job saw
+            public float StillFromM, JamFromM;    // odometer: where it stands, and where its last jam line was
+            public uint StillSince, RingSince;    // RingSince 0: in no ring
+            public bool InJam, Leaving, Out;      // Leaving: told to leave the traffic. Out: it waits for room beside the road
+            public int Jams, Stops;               // on this ride. Stops: accidents and missing roads, such a ride teaches nothing
+            public bool Crashed;
+            public string Accident = "";
+            public uint MissingSince;             // 0: the job sees it
+            public uint NoRoadSince, RoadAgain;   // NoRoadSince 0: it has a road, or its first own search runs. RoadAgain 0: the game finds its road
+            public Entity Probe;                  // its own road search, which no wreck stops (TendRoad)
+            public uint ProbeFrame;
+            public int Try;                       // which search of TendRoad is next
+            public List<Entity> Pieces;           // the road pieces around it, for the last ones
+            public int Seated;                    // on this ride: how often it was put on another road piece
+            public bool Past;                     // its road leads through a closed place: it drives there and waits
+            public uint WreckSince;               // it waits before a wreck, 0: no
+            public float RestM = float.NaN;       // to its target, as last known
+            public int Place = NoPlaceYet;        // at its target (SkiCoachSystem.Places). -1: none is free
+            public Entity LeftMarker;             // of the place it left, Null for a building's own place
+            public uint LoadsSince;               // it took over from another coach that took people here
+            public float PaceM, NextPaceM;        // odometer at the two last marks
+            public uint PaceAt, NextPaceAt;
+            public bool CanDrive => !Crashed && MissingSince == 0 && NoRoadSince == 0 && WreckSince == 0;
         }
 
         private SimulationSystem m_SimulationSystem;
+        private TimeSystem m_Time;
         private SkiDaySystem m_SkiDays;
+        private SkiRiderSystem m_Riders;
+        private SkiDaylightSystem m_Daylight;
         private PathfindSetupSystem m_PathfindSetup;
         private EndFrameBarrier m_Barrier;
-        private EntityQuery m_VehicleQuery;
+        private IconCommandSystem m_Icons;
+        private PrefabSystem m_Prefabs;
+        private EntityQuery m_VehicleQuery, m_CityDepots;
         private EntityArchetype m_ProbeArchetype;
-        private readonly List<SkiDaySystem.DepotView> m_Depots = new List<SkiDaySystem.DepotView>(2);
-        private readonly Dictionary<Entity, Slot> m_Slots = new Dictionary<Entity, Slot>(2);
-        private readonly Dictionary<Entity, Entity> m_LodgeOf = new Dictionary<Entity, Entity>(2);   // depot -> far end (a lodge, or a road edge)
-        private readonly Dictionary<Entity, CoachEnd> m_EndOf = new Dictionary<Entity, CoachEnd>(2);
+        private readonly List<SkiDaySystem.DepotView> m_Views = new List<SkiDaySystem.DepotView>(2);
+        private readonly Dictionary<Entity, Stop> m_Stops = new Dictionary<Entity, Stop>(2);
+        private readonly Dictionary<Entity, Coach> m_Coaches = new Dictionary<Entity, Coach>(2);
+        private readonly List<SkiDaySystem.BusStop> m_Offers = new List<SkiDaySystem.BusStop>(2);
+        private int m_Seats;
+        private readonly List<Entity> m_Gone = new List<Entity>(2);
         private readonly List<float2> m_RoadXz = new List<float2>(32);
         private readonly List<Entity> m_RoadEdges = new List<Entity>(32);
         private Game.Net.SearchSystem m_NetSearch;
         private SkiPrefabCatalogSystem m_Catalog;
-        private Entity m_BusPrefab, m_DepotPrefab;
+        private Entity m_BusPrefab, m_StopPrefab;
         private bool m_Armed, m_Disabled, m_OffsetLogged, m_JobInFlight;
-        private int m_EmptyTicks, m_Turns, m_Spawns;
-        private int m_CleanupLeft;   // coach-job ticks left after the last route / slot (PerfScaleRules.CoachJobRuns)
+        private int m_Spawns, m_Rides, m_Lost, m_JamLines, m_RoadLines;
+        private uint m_Tick, m_FirstFrame;
+        private int m_CleanupLeft;   // job ticks left after the last working stop / coach (PerfScaleRules.CoachJobRuns)
         private Unity.Mathematics.Random m_Random;
 
         // The job's data: written on the main thread only with no job in flight.
         private JobHandle m_JobHandle;
-        private NativeParallelHashMap<Entity, Entity> m_JobLodgeOf;
-        private NativeParallelHashSet<Entity> m_JobDriving;
-        private NativeParallelHashMap<Entity, Entity> m_JobLastTargets;
-        private NativeList<TurnRow> m_JobTurns;
+        private NativeParallelHashMap<Entity, Entity> m_JobOrders;   // coach -> its new target, Null = remove it
+        private NativeParallelHashSet<Entity> m_JobOut;              // coaches that leave the traffic
+        private NativeParallelHashSet<Entity> m_JobPast;             // coaches that keep their road when a wreck closes it (Coach.Past)
+        private NativeParallelHashSet<Entity> m_JobFresh;            // wrecks that a replacement takes over from
+        private NativeList<CoachRow> m_JobRows;
 
         private int m_CostTicks;
         private double m_CostSumMs, m_CostMaxMs;
         private bool m_CostLogged;
 
-        private struct TurnRow
+        internal List<BusView> Views { get; } = new List<BusView>(2);
+
+        /// <summary>Each stop of the save has its answer: its hours, or that it does not run. Until then nobody is told which stop is his.</summary>
+        internal bool StopsKnown { get; private set; }
+
+        private struct CoachRow
         {
-            public Entity Vehicle, Depot, Target;
+            public Entity Vehicle, Stop, Target;
+            public bool AtEnd;
+            public bool Stuck, NoPath;   // the game's marks for a vehicle it removes: in a jam, no road to its target
+            public bool Out;             // it waits for room beside the road
+            public bool Ring;            // it waits for a vehicle that waits for it
+            public bool RingAhead;       // the ring is ahead of it
+            public int Chain;            // blocked vehicles ahead, up to MaxChain
+            public bool Crashed, Slides; // in an accident, and not at rest yet
+            public bool AtWreck;         // m_JobPast: it waits before a closed place
+            public Entity Accident;      // the game's event
+            public uint CrashFrame;
+            public float DrivenM, RestM; // RestM: the road to its target. NaN: no path now
+            public float3 At;
+            public Entity Lane;
+            public Game.Vehicles.CarLaneFlags LaneFlags;
         }
 
         protected override void OnCreate()
@@ -123,8 +241,25 @@ namespace SkiResortMod.Systems
             GetComponentLookup<CarCurrentLane>(isReadOnly: false);
             GetComponentLookup<PathOwner>(isReadOnly: false);
             GetComponentLookup<Target>(isReadOnly: false);
+            GetComponentLookup<Blocker>(isReadOnly: true);
+            GetComponentLookup<Controller>(isReadOnly: true);
+            GetComponentLookup<Odometer>(isReadOnly: true);
+            GetComponentLookup<Curve>(isReadOnly: true);
+            GetComponentLookup<Transform>(isReadOnly: true);
+            GetComponentLookup<Moving>(isReadOnly: true);
+            GetComponentLookup<Game.Net.CarLane>(isReadOnly: true);
+            GetComponentLookup<SlaveLane>(isReadOnly: true);
+            GetComponentLookup<Game.Events.InvolvedInAccident>(isReadOnly: true);
+            GetBufferLookup<PathElement>(isReadOnly: true);
+            GetBufferLookup<CarNavigationLane>(isReadOnly: false);
+            GetBufferLookup<BlockedLane>(isReadOnly: true);
+            m_Icons = World.GetOrCreateSystemManaged<IconCommandSystem>();
+            m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_Riders = World.GetOrCreateSystemManaged<SkiRiderSystem>();
+            m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_PathfindSetup = World.GetOrCreateSystemManaged<PathfindSetupSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
@@ -138,24 +273,32 @@ namespace SkiResortMod.Systems
                 },
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
+            m_CityDepots = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.TransportDepot>(), ComponentType.ReadOnly<PrefabRef>());
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ProbeArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<PathInformation>(), ComponentType.ReadWrite<PathElement>(),
                 ComponentType.ReadWrite<LivePath>());
             m_Random = new Unity.Mathematics.Random(0x5B05C0ACu);
-            m_JobLodgeOf = new NativeParallelHashMap<Entity, Entity>(4, Allocator.Persistent);
-            m_JobDriving = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
-            m_JobLastTargets = new NativeParallelHashMap<Entity, Entity>(4, Allocator.Persistent);
-            m_JobTurns = new NativeList<TurnRow>(4, Allocator.Persistent);
+            m_JobOrders = new NativeParallelHashMap<Entity, Entity>(4, Allocator.Persistent);
+            m_JobOut = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
+            m_JobPast = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
+            m_JobFresh = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
+            m_JobRows = new NativeList<CoachRow>(4, Allocator.Persistent);
+            CreatePlaces();
+            OpenDesk();
             Mod.Log.Info($"{nameof(SkiCoachSystem)} created");
         }
 
         protected override void OnDestroy()
         {
             m_JobHandle.Complete();
-            m_JobLodgeOf.Dispose();
-            m_JobDriving.Dispose();
-            m_JobLastTargets.Dispose();
-            m_JobTurns.Dispose();
+            m_JobOrders.Dispose();
+            m_JobOut.Dispose();
+            m_JobPast.Dispose();
+            m_JobFresh.Dispose();
+            m_JobRows.Dispose();
+            m_JobPlaces.Dispose();
+            m_JobCurbs.Dispose();
+            CloseDesk();
             base.OnDestroy();
         }
 
@@ -165,28 +308,35 @@ namespace SkiResortMod.Systems
             m_JobHandle.Complete();
             m_JobInFlight = false;
             DropProbes();
+            DropPlaces(all: true);
         }
 
-        /// <summary>Destroys every pending road probe before a load. A probe has no PrefabRef, so the load's ClearSystem keeps it
-        /// (ClearSystem.cs:23-51). The slots, cleared at OnGameLoadingComplete, hold the only references. Without this, each load would
-        /// leak one entity per pending probe. The destroy is the same as for a depot that stops working mid-probe.</summary>
+        /// <summary>Destroys every pending road search before a load. A probe has no PrefabRef, so the load's ClearSystem keeps it
+        /// (ClearSystem.cs:23-51). The stops and the coaches hold the only references. Without this, each load would leak one entity per
+        /// pending probe.</summary>
         private void DropProbes()
         {
             int dropped = 0;
-            foreach (Slot slot in m_Slots.Values)
-            {
-                if (slot.Probe != Entity.Null && EntityManager.Exists(slot.Probe))
-                {
-                    EntityManager.DestroyEntity(slot.Probe);
-                    dropped++;
-                }
-            }
-            m_Slots.Clear();
+            foreach (Stop stop in m_Stops.Values)
+                dropped += DropProbe(ref stop.Probe) ? 1 : 0;
+            foreach (Coach coach in m_Coaches.Values)
+                dropped += DropProbe(ref coach.Probe) ? 1 : 0;
+            m_Stops.Clear();
+            m_Coaches.Clear();
             if (dropped > 0)
                 Mod.Log.Info($"Coach [probe] {dropped} pending road probe(s) destroyed before the load");
         }
 
-        /// <summary>TransportCarAISystem's interval (engine notes: the turnaround).</summary>
+        private bool DropProbe(ref Entity probe)
+        {
+            bool there = probe != Entity.Null && EntityManager.Exists(probe);
+            if (there)
+                EntityManager.DestroyEntity(probe);
+            probe = Entity.Null;
+            return there;
+        }
+
+        /// <summary>TransportCarAISystem's interval (engine notes: the stand).</summary>
         public override int GetUpdateInterval(SystemUpdatePhase phase)
         {
             return 16;
@@ -200,19 +350,51 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
             m_BusPrefab = Entity.Null;
-            m_DepotPrefab = Entity.Null;
+            m_StopPrefab = Entity.Null;
             m_OffsetLogged = false;
-            m_EmptyTicks = 0;
             m_CleanupLeft = PerfScaleRules.CoachCleanupTicks;   // the save's coaches: seen by the job at least this often
-            m_Turns = 0;
             m_Spawns = 0;
-            m_Slots.Clear();
-            m_LodgeOf.Clear();
-            m_EndOf.Clear();
+            m_Rides = 0;
+            m_Lost = 0;
+            m_JamLines = m_RoadLines = 0;
+            m_Tick = 0;
+            m_FirstFrame = 0;
+            StopsKnown = false;
+            m_Stops.Clear();
+            m_Coaches.Clear();
+            Views.Clear();
+            m_Offers.Clear();
             m_CostTicks = 0;
             m_CostSumMs = 0;
             m_CostMaxMs = 0;
             m_CostLogged = false;
+            if (m_Armed)
+                DropCityDepotParts();
+        }
+
+        /// <summary>A save of a 1.2 test build holds stops that were also bus depots of the city. The prefab has no depot numbers any more, and the
+        /// game reads them unchecked for each building with a TransportDepot (TransportPathfindSetup, 1.7.0f1). So the two parts go before the
+        /// first tick. The buses such a stop sent out drive home and the game removes them. OwnedVehicle and Efficiency are the building's own.</summary>
+        private void DropCityDepotParts()
+        {
+            if (m_CityDepots.IsEmptyIgnoreFilter)
+                return;
+            Entity prefab = m_Catalog.EntityOf(SkiCatalog.Names.BusDepot);
+            int dropped = 0;
+            using (NativeArray<Entity> depots = m_CityDepots.ToEntityArray(Allocator.Temp))
+            {
+                for (int i = 0; i < depots.Length; i++)
+                {
+                    if (prefab == Entity.Null || EntityManager.GetComponentData<PrefabRef>(depots[i]).m_Prefab != prefab)
+                        continue;
+                    EntityManager.RemoveComponent<Game.Buildings.TransportDepot>(depots[i]);
+                    if (EntityManager.HasBuffer<ServiceDispatch>(depots[i]))
+                        EntityManager.RemoveComponent<ServiceDispatch>(depots[i]);
+                    dropped++;
+                }
+            }
+            if (dropped > 0)
+                Mod.Log.Info($"SkiBus [load] {dropped} Ski Bus Stop(s) of a test save were bus depots of the city; they supply no city buses any more");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -237,60 +419,157 @@ namespace SkiResortMod.Systems
         /// <summary>False when there was nothing to tend.</summary>
         private bool Tick()
         {
+            uint frame = m_SimulationSystem.frameIndex;
+            if (m_FirstFrame == 0)
+                m_FirstFrame = math.max(1u, frame);
+            m_PeopleRead = false;
             // Last tick's job: its wait on that tick's navigation ended long ago, so this does not wait.
-            bool haveDriving = m_JobInFlight;
+            bool haveRows = m_JobInFlight;
             if (m_JobInFlight)
             {
                 m_JobHandle.Complete();
                 m_JobInFlight = false;
-                HarvestJob();
+                ReadRows(frame);
             }
-
-            uint frame = m_SimulationSystem.frameIndex;
             if (!m_OffsetLogged)
             {
                 m_OffsetLogged = true;
                 SkiLog.Armed("Coach [armed]", $"Coach [armed] frame mod 16 = {frame & 15}, TransportCarAISystem's offset is 1");
             }
 
-            m_SkiDays.CopyDepots(m_Depots);
-            m_EmptyTicks = m_Depots.Count == 0 ? m_EmptyTicks + 1 : 0;
-            if (m_Depots.Count == 0 && m_EmptyTicks < EmptyViewTicks)
-                return false;
-
-            m_LodgeOf.Clear();
-            for (int i = 0; i < m_Depots.Count; i++)
+            int working = ReadStops(frame);
+            // m_VehicleQuery matches every bus of the city, so it never empties. The job runs while a stop works or a coach is known, and for
+            // CoachCleanupTicks ticks after (a load starts the count, so the save's coaches are seen, and a coach that stands is held from the
+            // first tick on). A city without a stop schedules nothing over its public transport.
+            if (!PerfScaleRules.CoachJobRuns(working, m_Coaches.Count, m_CleanupLeft, out m_CleanupLeft))
             {
-                SkiDaySystem.DepotView depot = m_Depots[i];
-                // The views date from the last ski-day pass: a building removed since then is gone already.
-                if (!SkiBusRules.IsBilled(depot.Verdict) || !Alive(depot.Depot))
-                    continue;
-                Entity end = EndOf(depot, frame);
-                if (end != Entity.Null)
-                    m_LodgeOf[depot.Depot] = end;
-            }
-            // m_VehicleQuery matches every bus of the city, so it never empties. The job runs while a depot has a route
-            // or a coach slot is known, and for CoachCleanupTicks ticks after (it deletes our coaches whose depot left; a load starts the
-            // count, so the save's coaches are seen). A city with no depot route schedules nothing over its public transport.
-            if (!PerfScaleRules.CoachJobRuns(m_LodgeOf.Count, m_Slots.Count, m_CleanupLeft, out m_CleanupLeft))
+                if (m_Stops.Count > 0)
+                {
+                    TendIdle();
+                    TellPeople(frame, SkiDayRules.HourOf(m_Time.normalizedTime));
+                }
                 return false;
+            }
 
-            // The spawns need last tick's list of coaches: without one, a coach loaded from the save would get a twin.
-            if (haveDriving)
-                TendSpawns(m_Barrier.CreateCommandBuffer(), frame);
+            m_JobOrders.Clear();
+            m_JobOut.Clear();
+            m_JobPast.Clear();
+            m_JobFresh.Clear();
+            m_JobPlaces.Clear();
+            m_JobCurbs.Clear();
+            TendIdle();
+            if (haveRows)
+            {
+                double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+                NewDay(hour);
+                m_Riders.BusLoads(m_Loads);
+                TendPlaces(frame);
+                GiveOrders(frame, hour);
+                // The spawns need last tick's list of coaches: without one, a stop would get a new coach beside those of the save.
+                TendSpawns(frame, hour);
+                TellPeople(frame, hour);
+                GivePlaces(frame);
+                GiveCurbs();
+                DropPlaces(all: false);
+                foreach (Coach coach in m_Coaches.Values)
+                    if (coach.Past)
+                        m_JobPast.Add(coach.Vehicle);
+            }
             ScheduleTendCoaches();
             return true;
         }
 
+        /// <summary>The stops of the last ski-day pass, with today's hours. Returns how many work.</summary>
+        private int ReadStops(uint frame)
+        {
+            foreach (Stop stop in m_Stops.Values)
+                stop.Working = false;
+            m_SkiDays.CopyDepots(m_Views);
+            if (m_Views.Count == 0)
+                return 0;
+            int working = 0;
+            Daylight today = m_Daylight.Today;
+            double dayClose = m_Daylight.DayClose, opens = dayClose > 0.0 ? DaylightRules.DayOpenHour(today) : SkiDayRules.LiftsOpenHour;
+            for (int i = 0; i < m_Views.Count; i++)
+            {
+                SkiDaySystem.DepotView view = m_Views[i];
+                // The views date from the last ski-day pass: a building removed since then is gone already.
+                if (!SkiBusRules.IsBilled(view.Verdict) || !Alive(view.Depot))
+                    continue;
+                if (!m_Stops.TryGetValue(view.Depot, out Stop stop))
+                    m_Stops[view.Depot] = stop = NewStop(view.Depot);
+                Entity end = EndOf(stop, view, frame);
+                if (end != stop.End && end != Entity.Null)
+                {
+                    float2 xz = Place(end).m_Position.xz;
+                    if (stop.End != Entity.Null && SkiDayRules.DistanceXZ(xz, stop.EndXz) > SameEndM)
+                        stop.Times = default;
+                    stop.EndXz = xz;
+                }
+                stop.End = end;
+                stop.Working = end != Entity.Null;
+                stop.Known = view.ScoreKnown;
+                stop.AreaOpen = view.AreaOpen;
+                stop.Sign = view.Sign;
+                stop.Closes = SkiDayRules.CloseHourOf(view.NightRunOpen, dayClose);
+                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach);
+                stop.TooFar = view.AreaOpen && !stop.Day.Runs && stop.Times.Known && dayClose > 0.0;
+                if (!stop.Working)
+                    continue;
+                working++;
+                SayState(stop, view.AreaOpen);
+            }
+            return working;
+        }
+
+        private Stop NewStop(Entity stop) => new Stop { Entity = stop, Buses = OwnedBy(EntityManager, stop), RanUp = SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiBusRideRules.MorningEnds };
+
+        private void TendIdle()
+        {
+            foreach (Stop stop in m_Stops.Values)
+                stop.Idle = stop.Working ? 0 : stop.Idle + 1;
+        }
+
+        /// <summary>At midnight. A stop whose rides are too long for a day goes back toward the road search's guess.</summary>
+        private void NewDay(double hour)
+        {
+            foreach (Stop stop in m_Stops.Values)
+            {
+                if (hour < stop.LastHour)
+                {
+                    stop.RanUp = false;
+                    if (stop.TooFar)
+                        stop.Times = SkiBusRideRules.Relax(stop.Times, stop.FirstTimes);
+                }
+                stop.LastHour = hour;
+            }
+        }
+
+        /// <summary>One line when a stop's day changes: it runs, or why not.</summary>
+        private static void SayState(Stop stop, bool areaOpen)
+        {
+            if (!stop.Known || !stop.Times.Known)
+                return;
+            string state = stop.Day.Runs ? "runs" : !areaOpen ? "no coach: no trail of its ski area is open"
+                : "no coach today: a first ride would not reach the hill 2 hours before the lifts close";
+            if (state == stop.State)
+                return;
+            stop.State = state;
+            Mod.Log.Info($"SkiBus [stop] {SkiLog.Ent(stop.Entity)} {state}; {PlanText(stop)}");
+        }
+
+        private static string PlanText(Stop stop)
+        {
+            SkiBusRideRules.RideTimes t = stop.Times;
+            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
+                   $"{SkiBusRideRules.Clock(stop.Day.LastBus)}; ride up {t.UpMorning:F1} h (later {t.UpLater:F1} h), down {t.DownMorning:F1} h (later {t.DownLater:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.HomeFrom)} home {t.Home:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.NightFrom)} {t.Night:F1} h)";
+        }
+
         private void ScheduleTendCoaches()
         {
-            m_JobLodgeOf.Clear();
-            foreach (KeyValuePair<Entity, Entity> pair in m_LodgeOf)
-                m_JobLodgeOf[pair.Key] = pair.Value;
-            m_JobDriving.Clear();
-            m_JobLastTargets.Clear();
-            m_JobTurns.Clear();
-
+            m_JobRows.Clear();
+            EntityManager.TryGetComponent(m_BusPrefab, out CarData car);
+            EntityManager.TryGetComponent(m_BusPrefab, out ObjectGeometryData body);
             NativeList<ArchetypeChunk> chunks = m_VehicleQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
             m_JobHandle = new TendCoachesJob
             {
@@ -304,13 +583,38 @@ namespace SkiResortMod.Systems
                 Lanes = GetComponentLookup<CarCurrentLane>(isReadOnly: false),
                 Paths = GetComponentLookup<PathOwner>(isReadOnly: false),
                 Targets = GetComponentLookup<Target>(isReadOnly: false),
-                LodgeOf = m_JobLodgeOf,
-                Driving = m_JobDriving,
-                LastTargets = m_JobLastTargets,
-                Turns = m_JobTurns,
+                Blockers = GetComponentLookup<Blocker>(isReadOnly: true),
+                Controllers = GetComponentLookup<Controller>(isReadOnly: true),
+                Odometers = GetComponentLookup<Odometer>(isReadOnly: true),
+                Curves = GetComponentLookup<Curve>(isReadOnly: true),
+                Transforms = GetComponentLookup<Transform>(isReadOnly: true),
+                Movings = GetComponentLookup<Moving>(isReadOnly: true),
+                CarLanes = GetComponentLookup<Game.Net.CarLane>(isReadOnly: true),
+                Accidents = GetComponentLookup<Game.Events.InvolvedInAccident>(isReadOnly: true),
+                Elements = GetBufferLookup<PathElement>(isReadOnly: true),
+                Ahead = GetBufferLookup<CarNavigationLane>(isReadOnly: false),
+                Blocked = GetBufferLookup<BlockedLane>(isReadOnly: true),
+                Orders = m_JobOrders,
+                Out = m_JobOut,
+                Past = m_JobPast,
+                Slaves = GetComponentLookup<SlaveLane>(isReadOnly: true),
+                Masters = GetComponentLookup<MasterLane>(isReadOnly: true),
+                SubLanes = GetBufferLookup<Game.Net.SubLane>(isReadOnly: true),
+                Fresh = m_JobFresh,
+                Places = m_JobPlaces,
+                Owners = GetComponentLookup<Owner>(isReadOnly: true),
+                Navigations = GetComponentLookup<CarNavigation>(isReadOnly: false),
+                Curbs = m_JobCurbs,
+                Overlaps = GetBufferLookup<LaneOverlap>(isReadOnly: true),
+                LaneObjects = GetBufferLookup<LaneObject>(isReadOnly: true),
+                Parked = GetComponentLookup<ParkedCar>(isReadOnly: true),
+                UnspawnedTags = GetComponentLookup<Unspawned>(isReadOnly: true),
+                Geometries = GetComponentLookup<ObjectGeometryData>(isReadOnly: true),
+                Bus = new BusBody { LengthM = math.max(1f, body.m_Bounds.max.z - body.m_Bounds.min.z), Acceleration = car.m_Acceleration, Braking = math.max(1f, car.m_Braking) },
+                Rows = m_JobRows,
                 Commands = m_Barrier.CreateCommandBuffer(),
                 BusPrefab = m_BusPrefab,
-                DepotPrefab = m_DepotPrefab,
+                StopPrefab = m_StopPrefab,
             }.Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle));
             chunks.Dispose(m_JobHandle);
             m_Barrier.AddJobHandleForProducer(m_JobHandle);
@@ -318,29 +622,10 @@ namespace SkiResortMod.Systems
             m_JobInFlight = true;
         }
 
-        private void HarvestJob()
-        {
-            using (NativeKeyValueArrays<Entity, Entity> last = m_JobLastTargets.GetKeyValueArrays(Allocator.Temp))
-            {
-                for (int i = 0; i < last.Length; i++)
-                {
-                    Slot slot = m_Slots.TryGetValue(last.Keys[i], out Slot known) ? known : default;
-                    slot.LastTarget = last.Values[i];
-                    m_Slots[last.Keys[i]] = slot;
-                }
-            }
-            for (int i = 0; i < m_JobTurns.Length; i++)
-            {
-                TurnRow row = m_JobTurns[i];
-                if (++m_Turns <= LoggedTurns)
-                    Mod.Log.Info($"Coach [turn] {SkiLog.Ent(row.Vehicle)} of depot {SkiLog.Ent(row.Depot)} now drives to {SkiLog.Ent(row.Target)}");
-            }
-        }
-
-        /// <summary>Removes coaches without a working depot, turns the others around at the end of their path. One worker, after the frame's navigation
-        /// and before the AI tick: the system's Dependency and the Lookups below put it there.</summary>
+        /// <summary>Holds each coach that stands, carries out the orders and writes down where every coach is. One worker, after the frame's
+        /// navigation and before the AI tick: the system's Dependency and the Lookups below put it there.</summary>
         [BurstCompile]
-        private struct TendCoachesJob : IJob
+        private partial struct TendCoachesJob : IJob
         {
             [ReadOnly] public NativeList<ArchetypeChunk> Chunks;
             [ReadOnly] public EntityTypeHandle EntityType;
@@ -352,15 +637,41 @@ namespace SkiResortMod.Systems
             public ComponentLookup<CarCurrentLane> Lanes;
             public ComponentLookup<PathOwner> Paths;
             public ComponentLookup<Target> Targets;
-            [ReadOnly] public NativeParallelHashMap<Entity, Entity> LodgeOf;
-            public NativeParallelHashSet<Entity> Driving;
-            public NativeParallelHashMap<Entity, Entity> LastTargets;
-            public NativeList<TurnRow> Turns;
+            [ReadOnly] public ComponentLookup<Blocker> Blockers;
+            [ReadOnly] public ComponentLookup<Controller> Controllers;
+            [ReadOnly] public ComponentLookup<Odometer> Odometers;
+            [ReadOnly] public ComponentLookup<Curve> Curves;
+            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Orders;
+            [ReadOnly] public NativeParallelHashSet<Entity> Out;
+            public NativeList<CoachRow> Rows;
+            [ReadOnly] public ComponentLookup<Transform> Transforms;
+            [ReadOnly] public ComponentLookup<Moving> Movings;
+            [ReadOnly] public ComponentLookup<Game.Net.CarLane> CarLanes;
+            [ReadOnly] public ComponentLookup<Game.Events.InvolvedInAccident> Accidents;
+            [ReadOnly] public BufferLookup<PathElement> Elements;
+            public BufferLookup<CarNavigationLane> Ahead;
+            [ReadOnly] public BufferLookup<BlockedLane> Blocked;
+            [ReadOnly] public NativeParallelHashSet<Entity> Past;
+            [ReadOnly] public ComponentLookup<SlaveLane> Slaves;
+            [ReadOnly] public ComponentLookup<MasterLane> Masters;
+            [ReadOnly] public BufferLookup<Game.Net.SubLane> SubLanes;
+            [ReadOnly] public NativeParallelHashSet<Entity> Fresh;
+            [ReadOnly] public NativeParallelHashMap<Entity, PlaceOrder> Places;
+            [ReadOnly] public ComponentLookup<Owner> Owners;
+            public ComponentLookup<CarNavigation> Navigations;
+            [ReadOnly] public NativeList<Curb> Curbs;
+            [ReadOnly] public BufferLookup<LaneOverlap> Overlaps;
+            [ReadOnly] public BufferLookup<LaneObject> LaneObjects;
+            [ReadOnly] public ComponentLookup<ParkedCar> Parked;
+            [ReadOnly] public ComponentLookup<Unspawned> UnspawnedTags;
+            [ReadOnly] public ComponentLookup<ObjectGeometryData> Geometries;
+            public BusBody Bus;
             public EntityCommandBuffer Commands;
-            public Entity BusPrefab, DepotPrefab;
+            public Entity BusPrefab, StopPrefab;
 
             public void Execute()
             {
+                TendCurbs();
                 for (int c = 0; c < Chunks.Length; c++)
                 {
                     ArchetypeChunk chunk = Chunks[c];
@@ -374,33 +685,622 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            private void TendOne(Entity vehicle, Entity depot)
+            private void TendOne(Entity vehicle, Entity stop)
             {
-                bool ownerGone = !PrefabRefs.HasComponent(depot) || DeletedTags.HasComponent(depot);
-                if (!ownerGone && !LodgeOf.ContainsKey(depot) && PrefabRefs[depot].m_Prefab != DepotPrefab)
+                bool stopGone = !PrefabRefs.HasComponent(stop) || DeletedTags.HasComponent(stop);
+                if (!stopGone && PrefabRefs[stop].m_Prefab != StopPrefab)
                     return;   // vanilla's traffic filler
-                if (ownerGone || !LodgeOf.TryGetValue(depot, out Entity lodge) || !Driving.Add(depot))
+                bool ordered = Orders.TryGetValue(vehicle, out Entity to);
+                if (stopGone || ordered && to == Entity.Null)
                 {
                     Commands.AddComponent<Deleted>(vehicle);
                     return;
                 }
 
+                if (Fresh.Contains(vehicle))
+                    TakeOver(vehicle);
                 Target target = Targets[vehicle];
                 CarCurrentLane lane = Lanes[vehicle];
                 PathOwner path = Paths[vehicle];
-                if ((lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.EndOfPath) != 0 && (path.m_State & (PathFlags.Pending | PathFlags.Obsolete)) == 0)
+                Places.TryGetValue(vehicle, out PlaceOrder place);
+                if (!ordered && !PrefabRefs.HasComponent(target.m_Target))
                 {
-                    // What SetupPathfind clears when the AI repaths in this same frame: without EndOfPath the delete at
-                    // TransportCarAISystem.cs:366-397 cannot fire, and RequireNewPath (:480) takes the new target.
-                    VehicleUtils.SetTarget(ref path, ref target, target.m_Target == depot ? lodge : depot);
+                    // Saved in the moment of a road search, with the marker as its target, or the marker went with its building. The AI removes a dummy
+                    // without a target. The main thread sends it on from the stop
+                    VehicleUtils.SetTarget(ref path, ref target, stop);
+                    Paths[vehicle] = path;
+                    Targets[vehicle] = target;
+                }
+                else if (IsMarker(target.m_Target))
+                {
+                    target.m_Target = Owners[target.m_Target].m_Owner;   // the road search has its end. All others see the building
+                    Targets[vehicle] = target;
+                }
+                if ((lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.TransformTarget) != 0 && lane.m_Lane != Entity.Null && !PrefabRefs.HasComponent(lane.m_Lane))
+                {
+                    // It stands at a building that is gone. The navigation finds the nearest lane and asks for a new path
+                    lane.m_LaneFlags |= Game.Vehicles.CarLaneFlags.Obsolete;
+                    Lanes[vehicle] = lane;
+                }
+                bool crashed = Accidents.TryGetComponent(vehicle, out Game.Events.InvolvedInAccident accident), noPath = (path.m_State & PathFlags.Failed) != 0;
+                if (noPath && !ordered)
+                {
+                    // The AI removes a dummy with this mark at once (TransportCarAISystem.cs:352-363). With Pending it stands and waits, as during any
+                    // search, for the road that TendRoad finds. A save turns Pending into a new search (PathOwner.Deserialize).
+                    path.m_State = path.m_State & ~(PathFlags.Failed | PathFlags.Obsolete) | PathFlags.Pending;
                     lane.m_LaneFlags &= ~Game.Vehicles.CarLaneFlags.EndOfPath;
+                    Paths[vehicle] = path;
+                    Lanes[vehicle] = lane;
+                }
+                else if (crashed && (path.m_State & PathFlags.Pending) != 0)
+                {
+                    // The hold above would outlast the accident: nobody searches. The AI leaves a coach out of control alone, and searches after it.
+                    path.m_State = path.m_State & ~PathFlags.Pending | PathFlags.Obsolete;
+                    Paths[vehicle] = path;
+                }
+                bool atWreck = !crashed && Past.Contains(vehicle) && WaitAtWreck(vehicle, ref lane);
+                if (atWreck)
+                    Lanes[vehicle] = lane;
+                if (place.Marker != Entity.Null && lane.m_Lane == place.Marker)
+                    lane.m_Lane = place.Building;   // see PullOver
+                if (!crashed && !ordered && place.Marker != Entity.Null && (lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.TransformTarget) != 0 && lane.m_Lane == place.Building)
+                    Pose(vehicle, place, ref lane);
+                bool arrived = !crashed && VehicleUtils.PathEndReached(lane) && (path.m_State & (PathFlags.Pending | PathFlags.Obsolete)) == 0;
+                const PathFlags NotYet = PathFlags.Pending | PathFlags.Obsolete | PathFlags.Failed | PathFlags.Updated;
+                if (!ordered && !crashed && (path.m_State & NotYet) == 0 && PullOver(vehicle, place, ref lane))
+                    Lanes[vehicle] = lane;
+                if (ordered)
+                {
+                    // What SetupPathfind clears when the AI looks for the new path in this same frame. EndReached goes too: with it, the coach would
+                    // count as arrived as soon as the last lane of the new path comes up.
+                    VehicleUtils.SetTarget(ref path, ref target, to);
+                    lane.m_LaneFlags &= ~(Game.Vehicles.CarLaneFlags.EndOfPath | Game.Vehicles.CarLaneFlags.EndReached);
+                    if (place.LeftMarker != Entity.Null && (lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.TransformTarget) != 0)
+                        lane.m_Lane = place.LeftMarker;   // its road starts in the lane beside it, not in front of the building
                     Paths[vehicle] = path;
                     Targets[vehicle] = target;
                     Lanes[vehicle] = lane;
-                    Turns.Add(new TurnRow { Vehicle = vehicle, Depot = depot, Target = target.m_Target });
+                    arrived = false;
                 }
-                LastTargets[depot] = target.m_Target;
+                else if (arrived)
+                {
+                    // The stand. The AI deletes a dummy whose path end is reached (TransportCarAISystem.cs:366-397). The navigation sets the
+                    // flag again on its next tick, as the path has no element left.
+                    lane.m_LaneFlags &= ~Game.Vehicles.CarLaneFlags.EndOfPath;
+                    Lanes[vehicle] = lane;
+                }
+                else if (Out.Contains(vehicle) && lane.m_Lane != Entity.Null && (lane.m_LaneFlags & NoRoadLane) == 0)
+                {
+                    // How the game lets a car onto a full road: with ResetSpeed the AI adds Unspawned in this frame, other cars drive on as if it
+                    // were not there, and the navigation ends it after 10 m of driving (CarNavigationSystem.UpdateNavigationTarget).
+                    lane.m_LaneFlags |= Game.Vehicles.CarLaneFlags.ResetSpeed;
+                    lane.m_Distance = 0f;
+                    lane.m_Duration = 0f;
+                    Lanes[vehicle] = lane;
+                }
+                var row = new CoachRow
+                {
+                    Vehicle = vehicle, Stop = stop, Target = target.m_Target, AtEnd = arrived,
+                    Stuck = (path.m_State & PathFlags.Stuck) != 0, NoPath = noPath && !ordered,
+                    Crashed = crashed, Slides = Movings.HasComponent(vehicle), AtWreck = atWreck, Accident = accident.m_Event, CrashFrame = accident.m_InvolvedFrame,
+                    RestM = crashed || lane.m_Lane == Entity.Null || (path.m_State & (PathFlags.Pending | PathFlags.Obsolete)) != 0 ? float.NaN : RestOf(vehicle, lane, path),
+                    Out = (lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.ResetSpeed) != 0,
+                    DrivenM = Odometers.TryGetComponent(vehicle, out Odometer odometer) ? odometer.m_Distance : 0f,
+                    At = Transforms.TryGetComponent(vehicle, out Transform at) ? at.m_Position : default, Lane = lane.m_Lane, LaneFlags = lane.m_LaneFlags,
+                };
+                if (row.Stuck)
+                {
+                    // The AI removes a dummy with this mark at once (TransportCarAISystem.cs:352-363). It stands in a queue: it waits.
+                    path.m_State &= ~PathFlags.Stuck;
+                    Paths[vehicle] = path;
+                }
+                if (place.Marker != Entity.Null && target.m_Target == place.Building && VehicleUtils.RequireNewPath(path))
+                    Targets[vehicle] = new Target(place.Marker);   // the AI searches in this frame: to the lane at the curb. See IsMarker above
+                if (!arrived && !row.Out)
+                    ReadQueue(vehicle, ref row);
+                Rows.Add(row);
             }
+
+            /// <summary>One of ours: the bus's prefab, but no vehicle.</summary>
+            private bool IsMarker(Entity entity) => PrefabRefs.TryGetComponent(entity, out PrefabRef its) && its.m_Prefab == BusPrefab && Owners.HasComponent(entity) && !Lanes.HasComponent(entity);
+
+            /// <summary>It stands before a wreck that closes the whole direction. The navigation would drop the path now (IsBlocked,
+            /// CarNavigationSystem.UpdateNavigationLanes), and no search finds one until the wreck is gone. Without the two flags the coach keeps its path
+            /// and waits like a car in a queue. With a free lane beside the wreck the navigation changes lanes, as for each car.</summary>
+            private bool WaitAtWreck(Entity vehicle, ref CarCurrentLane lane)
+            {
+                if ((lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.IsBlocked) == 0)
+                    return false;
+                bool closed = IsClosed(lane.m_Lane, lane.m_CurvePosition.xz);
+                if (!closed && Ahead.TryGetBuffer(vehicle, out DynamicBuffer<CarNavigationLane> ahead))
+                    for (int i = 0; i < ahead.Length && !closed; i++)
+                        closed = IsClosed(ahead[i].m_Lane, ahead[i].m_CurvePosition);
+                if (closed)
+                    lane.m_LaneFlags &= ~(Game.Vehicles.CarLaneFlags.IsBlocked | Game.Vehicles.CarLaneFlags.UpdateOptimalLane);
+                return closed;
+            }
+
+            /// <summary>CarNavigationSystem.IsBlockedLane: on a road with more lanes, only when all lanes of the direction are blocked.</summary>
+            private bool IsClosed(Entity lane, float2 part)
+            {
+                if (Slaves.TryGetComponent(lane, out SlaveLane slave))
+                {
+                    if (!Owners.TryGetComponent(lane, out Owner road) || !SubLanes.TryGetBuffer(road.m_Owner, out DynamicBuffer<Game.Net.SubLane> all) || slave.m_MasterIndex >= all.Length)
+                        return false;
+                    lane = all[slave.m_MasterIndex].m_SubLane;
+                    if (!Masters.HasComponent(lane))
+                        return false;
+                }
+                return CarLanes.TryGetComponent(lane, out Game.Net.CarLane car) && car.m_BlockageEnd >= car.m_BlockageStart &&
+                       math.cmin(part) <= car.blockageBounds.max && math.cmax(part) >= car.blockageBounds.min;
+            }
+
+            /// <summary>The meters to its target: the rest of its lane, the lanes the navigation has taken and the path after them.</summary>
+            private float RestOf(Entity vehicle, in CarCurrentLane lane, in PathOwner path)
+            {
+                float rest = LengthOf(lane.m_Lane, lane.m_CurvePosition.xz);
+                if (Ahead.TryGetBuffer(vehicle, out DynamicBuffer<CarNavigationLane> ahead))
+                    for (int i = 0; i < ahead.Length; i++)
+                        rest += LengthOf(ahead[i].m_Lane, ahead[i].m_CurvePosition);
+                if (Elements.TryGetBuffer(vehicle, out DynamicBuffer<PathElement> elements))
+                    for (int i = math.max(0, path.m_ElementIndex); i < elements.Length; i++)
+                        rest += LengthOf(elements[i].m_Target, elements[i].m_TargetDelta);
+                return rest;
+            }
+
+            private float LengthOf(Entity lane, float2 part) => Curves.TryGetComponent(lane, out Curve curve) ? curve.m_Length * math.abs(part.y - part.x) : 0f;
+
+            /// <summary>What the game does with an undamaged vehicle after an accident (AccidentVehicleSystem.StartVehicle and ClearAccident), for a
+            /// damaged one too. The navigation then finds the nearest lane and asks for a new path.</summary>
+            private void TakeOver(Entity vehicle)
+            {
+                Commands.RemoveComponent<Damaged>(vehicle);
+                Commands.RemoveComponent<Destroyed>(vehicle);
+                Commands.RemoveComponent<Game.Events.OnFire>(vehicle);
+                Commands.RemoveComponent<Game.Events.InvolvedInAccident>(vehicle);
+                Commands.RemoveComponent<OutOfControl>(vehicle);
+                Commands.RemoveComponent<Stopped>(vehicle);
+                Commands.AddBuffer<TransformFrame>(vehicle);
+                Commands.AddComponent(vehicle, default(Game.Rendering.InterpolatedTransform));
+                Commands.AddComponent(vehicle, default(Moving));
+                Commands.AddComponent(vehicle, default(Game.Rendering.Swaying));
+                Commands.AddComponent(vehicle, default(Updated));
+                Commands.AddComponent(vehicle, default(BatchesUpdated));
+                if (!Blocked.TryGetBuffer(vehicle, out DynamicBuffer<BlockedLane> blocked))
+                    return;
+                for (int i = 0; i < blocked.Length; i++)
+                    if (CarLanes.HasComponent(blocked[i].m_Lane))
+                        Commands.AddComponent(blocked[i].m_Lane, default(PathfindUpdated));
+            }
+
+            private const Game.Vehicles.CarLaneFlags NoRoadLane = Game.Vehicles.CarLaneFlags.Connection | Game.Vehicles.CarLaneFlags.TransformTarget |
+                                                                  Game.Vehicles.CarLaneFlags.ParkingSpace | Game.Vehicles.CarLaneFlags.Area;
+
+            /// <summary>Who the coach waits for, who that one waits for, and so on (StuckMovingObjectSystem.IsBlocked). A ring that the coach is not
+            /// part of is found with a mark that moves up at each power of two.</summary>
+            private void ReadQueue(Entity vehicle, ref CoachRow row)
+            {
+                Entity at = vehicle, mark = Entity.Null;
+                while (row.Chain < MaxChain && Blockers.TryGetComponent(at, out Blocker blocker) && blocker.m_Blocker != Entity.Null &&
+                       blocker.m_Type != BlockerType.Temporary && blocker.m_MaxSpeed < 6)
+                {
+                    at = Controllers.TryGetComponent(blocker.m_Blocker, out Controller controller) ? controller.m_Controller : blocker.m_Blocker;
+                    row.Ring = at == vehicle;
+                    row.RingAhead = at == mark;
+                    if (row.Ring || row.RingAhead)
+                        return;
+                    row.Chain++;
+                    if (math.ispow2(row.Chain))
+                        mark = at;
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- the coaches
+
+        /// <summary>The job's rows into m_Coaches: arrivals, and coaches that are gone without an order.</summary>
+        private void ReadRows(uint frame)
+        {
+            m_Tick++;
+            foreach (Stop stop in m_Stops.Values)
+                stop.HasCoach = false;
+            for (int i = 0; i < m_JobRows.Length; i++)
+            {
+                CoachRow row = m_JobRows[i];
+                if (!m_Stops.TryGetValue(row.Stop, out Stop stop) && Alive(row.Stop))
+                    m_Stops[row.Stop] = stop = NewStop(row.Stop);   // a coach of the save whose stop does not work now
+                if (!m_Coaches.TryGetValue(row.Vehicle, out Coach coach))
+                {
+                    m_Coaches[row.Vehicle] = coach = new Coach { Vehicle = row.Vehicle, Stop = row.Stop, Target = row.Target, Since = frame };
+                    if (stop != null && stop.Spawned)
+                    {
+                        stop.Spawned = false;
+                        coach.Since = stop.SpawnFrame;
+                        coach.LeftHour = stop.SpawnHour;
+                        coach.New = true;
+                    }
+                    else
+                        coach.AtEnd = row.AtEnd;   // a load: it came before that, no ride of this session
+                }
+                coach.Seen = m_Tick;
+                if (coach.Target != row.Target)
+                {
+                    coach.Target = row.Target;
+                    coach.AtEnd = false;
+                }
+                if (stop != null)
+                    stop.HasCoach = true;
+                if (coach.MissingSince != 0)
+                    SayMissing(coach, frame, "it drives again");
+                coach.MissingSince = 0;
+                if (coach.Crashed != row.Crashed)
+                    ReadAccident(coach, row);
+                ReadRoad(coach, row, frame);
+                ReadJam(coach, row, frame);
+                coach.Row = row;
+                if (row.AtEnd && !coach.AtEnd)
+                    Arrived(coach, stop, frame);
+            }
+
+            m_Gone.Clear();
+            foreach (Coach coach in m_Coaches.Values)
+                if (coach.Seen != m_Tick)
+                    m_Gone.Add(coach.Vehicle);
+            foreach (Entity vehicle in m_Gone)
+            {
+                Coach coach = m_Coaches[vehicle];
+                if (!coach.Removed && Alive(vehicle) && Alive(coach.Stop) && !IsMissingTooLong(coach, frame))
+                {
+                    if (m_Stops.TryGetValue(coach.Stop, out Stop its))
+                        its.HasCoach = true;
+                    continue;
+                }
+                m_Coaches.Remove(vehicle);
+                if (coach.Removed)
+                    continue;
+                if (!Alive(coach.Stop))
+                {
+                    Mod.Log.Info($"SkiBus [removed] bus {SkiLog.Ent(vehicle)}: its stop {SkiLog.Ent(coach.Stop)} is gone");
+                    continue;
+                }
+                double hours = (frame - coach.Since) / SkiDayRules.FramesPerHour;
+                m_Lost++;
+                if (m_Lost <= 8 || m_Lost % 50 == 0)
+                    Mod.Log.Warn($"SkiBus [lost] {Who(coach)}: gone {(coach.AtEnd ? "while it stood" : $"on the way {Way(coach)}")} without an order, {hours:F1} h after it {(coach.AtEnd ? "came" : "left")}; " +
+                                 $"last seen at {PlaceText(coach)}. Cause: {(coach.Crashed ? $"{coach.Accident}, the game removed the wreck" : coach.NoRoadSince != 0 ? "no road to its target" : coach.Row.Stuck ? "a jam" : "not known: no accident, no missing road and no jam; the bulldozer or another mod")}; " +
+                                 $"{m_Lost} since the load. The next ride that is due makes a new one");
+            }
+        }
+
+        private static string Who(Coach coach) => $"stop {SkiLog.Ent(coach.Stop)}, bus {SkiLog.Ent(coach.Vehicle)}";
+
+        private static string PlaceText(Coach coach) => $"({coach.Row.At.x:F0}, {coach.Row.At.z:F0})";
+
+        // ---------------------------------------------------------------- accidents, no road
+
+        /// <summary>The job reads only a coach with all the parts a car on the road has. One whose entity lives without them is not lost: its people
+        /// stay aboard and it goes on when the game gives the parts back. True after MostMissing: it is removed.</summary>
+        private bool IsMissingTooLong(Coach coach, uint frame)
+        {
+            if (coach.MissingSince == 0)
+            {
+                coach.MissingSince = math.max(1u, frame);
+                SayMissing(coach, frame, "it is there, but not a car on the road now; it stays");
+            }
+            if ((frame - coach.MissingSince) / SkiDayRules.FramesPerHour < SkiBusRideRules.MostMissing)
+                return false;
+            Mod.Log.Warn($"SkiBus [removed] {Who(coach)}: for {SkiBusRideRules.MostMissing:F1} h at {PlaceText(coach)} without the parts it drives with");
+            coach.Removed = true;
+            m_Barrier.CreateCommandBuffer().AddComponent<Deleted>(coach.Vehicle);
+            return true;
+        }
+
+        private void SayMissing(Coach coach, uint frame, string what)
+        {
+            Entity e = coach.Vehicle;
+            Mod.Log.Info($"SkiBus [stopped] {Who(coach)}: {NowText()}, at {PlaceText(coach)}: {what}{(EntityManager.HasComponent<ParkedCar>(e) ? " (the game parked it)" : "")}");
+        }
+
+        private string NowText() => SkiBusRideRules.Clock(SkiDayRules.HourOf(m_Time.normalizedTime));
+
+        /// <summary>Into an accident, or out of it: by our replacement or because the police let an undamaged coach go. The people are not in the
+        /// vehicle's own passenger list, so the game hurts nobody.</summary>
+        private void ReadAccident(Coach coach, in CoachRow row)
+        {
+            coach.Crashed = row.Crashed;
+            coach.Row = row;
+            ForgetRoad(coach);
+            if (row.Crashed)
+            {
+                coach.Stops++;
+                coach.Accident = $"an accident ({(EntityManager.TryGetComponent(row.Accident, out PrefabRef its) ? m_Prefabs.GetPrefabName(its.m_Prefab) : "unknown event")})";   // perf-sync-ok: once per accident
+            }
+            Mod.Log.Info($"SkiBus [accident] {Who(coach)}: {NowText()}, on the way {Way(coach)} at {PlaceText(coach)}: " +
+                         (row.Crashed ? $"{coach.Accident}; nobody aboard is hurt. A replacement takes over there after {SkiBusRideRules.AccidentStand:F1} h" : $"it drives on with {AboardText(coach)}"));
+        }
+
+        private string AboardText(Coach coach)
+        {
+            int people = m_Riders.BusLoad(coach.Vehicle);
+            return people == 0 ? "nobody aboard" : $"{people} people";
+        }
+
+        /// <summary>The replacement: a whole coach at the place of the wreck, on the same ride with the same people. The game knows it as the same
+        /// vehicle, so nobody changes seats and nothing can get lost in between.</summary>
+        private void TendAccident(Coach coach, uint frame)
+        {
+            if (coach.Row.Slides || (frame - coach.Row.CrashFrame) / SkiDayRules.FramesPerHour < SkiBusRideRules.AccidentStand)
+                return;
+            m_JobFresh.Add(coach.Vehicle);
+            IconCommandBuffer icons = m_Icons.CreateCommandBuffer();
+            icons.Remove(coach.Vehicle, IconPriority.Problem);
+            icons.Remove(coach.Vehicle, IconPriority.MajorProblem);
+            icons.Remove(coach.Vehicle, IconPriority.FatalProblem);
+            coach.StillSince = frame;
+        }
+
+        /// <summary>The pace, for the plans, its wait behind a wreck, and whether the game finds no road: then TendRoad looks for one.</summary>
+        private void ReadRoad(Coach coach, in CoachRow row, uint frame)
+        {
+            if (!float.IsNaN(row.RestM))
+                coach.RestM = row.RestM;
+            if (coach.PaceAt == 0 || !coach.CanDrive || row.AtEnd || (int)(coach.PaceAt - coach.Since) < 0)
+            {
+                coach.PaceM = coach.NextPaceM = row.DrivenM;
+                coach.PaceAt = coach.NextPaceAt = math.max(1u, frame);
+            }
+            else if ((frame - coach.NextPaceAt) / SkiDayRules.FramesPerHour >= SkiBusPlanRules.PaceWindow)
+            {
+                coach.PaceM = coach.NextPaceM;
+                coach.PaceAt = coach.NextPaceAt;
+                coach.NextPaceM = row.DrivenM;
+                coach.NextPaceAt = frame;
+            }
+            if (row.NoPath && coach.RoadAgain == 0)
+                coach.RoadAgain = math.max(1u, frame);
+            if (row.AtWreck && !row.AtEnd && coach.WreckSince == 0)
+            {
+                coach.WreckSince = math.max(1u, frame);
+                coach.StillFromM = row.DrivenM;
+                coach.Row = row;
+                SayRoad(coach, "it waits behind a wreck, all lanes are closed");
+            }
+            else if (coach.WreckSince != 0 && (row.AtEnd || !row.AtWreck && math.abs(row.DrivenM - coach.StillFromM) >= SkiBusRideRules.StillM))
+            {
+                SayRoad(coach, $"the road is free after {(frame - coach.WreckSince) / SkiDayRules.FramesPerHour:F1} h, it drives on");
+                coach.WreckSince = 0;
+            }
+        }
+
+        /// <summary>The game finds no road for this coach. For its cars a wreck closes the lane until it is cleared, over an hour (RuleFlags.HasBlockage), and
+        /// the hill often has one road. So the coach searches itself, past the wrecks, as the game does for its bus lines (RoutePathSystem). It
+        /// drives up to the wreck meanwhile, and waits there when it still stands (WaitAtWreck). Finds that nothing too, it stands on a lane that
+        /// leads nowhere: then the search starts from the road pieces around it. True: it is removed, no road for RoadGiveUp.</summary>
+        private bool TendRoad(Coach coach, uint frame)
+        {
+            if (coach.Probe == Entity.Null)
+            {
+                if (coach.NoRoadSince != 0 && (frame - coach.NoRoadSince) / SkiDayRules.FramesPerHour >= SkiBusRideRules.RoadGiveUp)
+                {
+                    Remove(coach, $"no road to {SkiLog.Ent(coach.Target)} from {PlaceText(coach)} for {SkiBusRideRules.RoadGiveUp:F0} h");
+                    return true;
+                }
+                if ((int)(frame - coach.RoadAgain) >= 0)
+                {
+                    Entity end = coach.Try == 0 ? SearchEndOf(coach.Target, frame) : coach.Target;
+                    coach.Probe = SearchRoad(coach.Try < FirstPieceTry ? coach.Vehicle : coach.Pieces[coach.Try - FirstPieceTry], end);
+                    coach.ProbeFrame = frame;
+                }
+                return false;
+            }
+            Search answer = ReadSearch(coach.Probe, coach.ProbeFrame, frame, out PathInformation info);
+            if (answer == Search.Runs)
+                return false;
+            if (answer == Search.Lost)
+            {
+                DropProbe(ref coach.Probe);   // a new search in the next tick
+                return false;
+            }
+            if (answer == Search.Found && coach.Try >= FirstPieceTry)
+            {
+                if (Seat(coach))
+                {
+                    ForgetRoad(coach);
+                    coach.Stops++;
+                    coach.Seated++;
+                    return false;
+                }
+            }
+            else if (answer == Search.Found)
+            {
+                EntityCommandBuffer commands = m_Barrier.CreateCommandBuffer();
+                PathUtils.CopyPath(EntityManager.GetBuffer<PathElement>(coach.Probe), default(PathOwner), 0, commands.SetBuffer<PathElement>(coach.Vehicle));
+                commands.SetComponent(coach.Vehicle, new PathOwner(0, PathFlags.Updated));
+                SayRoad(coach, "the game finds no road from here, a wreck closes it. " +
+                             $"The coach drives as far as it can, {info.m_Distance:F0} m to go{(coach.NoRoadSince == 0 ? "" : $", after {(frame - coach.NoRoadSince) / SkiDayRules.FramesPerHour:F1} h")}");
+                ForgetRoad(coach);
+                coach.Past = true;
+                coach.Stops++;
+                return false;
+            }
+            DropProbe(ref coach.Probe);
+            if (++coach.Try == FirstPieceTry)
+                coach.Pieces = RoadsAround(coach.Row.At.xz);
+            if (coach.Try < FirstPieceTry || coach.Seated < MostSeated && coach.Try - FirstPieceTry < coach.Pieces.Count)
+                return false;   // the next search in the next tick
+            coach.Try = 0;
+            coach.RoadAgain = math.max(1u, frame + (uint)(SkiBusRideRules.RoadAgain * SkiDayRules.FramesPerHour));
+            if (coach.NoRoadSince == 0)
+            {
+                coach.NoRoadSince = math.max(1u, frame);
+                Mod.Log.Info($"SkiBus [no road] {Who(coach)}: {NowText()}, on the way {Way(coach)} at {PlaceText(coach)}, {LaneText(coach)}: no road from here to {SkiLog.Ent(coach.Target)}, not even past wrecks, " +
+                             $"nor from {coach.Pieces.Count} road piece(s) around it. It waits and looks again every {SkiBusRideRules.RoadAgain:F2} h");
+            }
+            return false;
+        }
+
+        /// <summary>TendRoad's searches: 0 to the lane at the curb, 1 to either side of the street, from this one on from the road pieces nearby.</summary>
+        private const int FirstPieceTry = 2;
+
+        /// <summary>How often a ride may be put on another road piece, and how many pieces are tried each time. The game looks for a vehicle's lane within
+        /// SeatWithinM too (CarNavigationSystem.TryFindCurrentLane).</summary>
+        private const int MostSeated = 3, MostPieces = 6;
+        private const float SeatWithinM = 100f;
+
+        /// <summary>The coach goes on from the road piece that the search started at: at the start of the found road, in its direction. The navigation then
+        /// takes the lane there, and the game searches its road from it.</summary>
+        private bool Seat(Coach coach)
+        {
+            DynamicBuffer<PathElement> found = EntityManager.GetBuffer<PathElement>(coach.Probe, isReadOnly: true);
+            if (found.Length == 0 || !EntityManager.TryGetComponent(found[0].m_Target, out Curve curve))
+                return false;
+            Entity bus = coach.Vehicle;
+            float2 part = found[0].m_TargetDelta;
+            float3 ahead = MathUtils.Tangent(curve.m_Bezier, part.x) * (part.y < part.x ? -1f : 1f);
+            var at = new Transform(MathUtils.Position(curve.m_Bezier, part.x), quaternion.LookRotationSafe(ahead, math.up()));
+            SayRoad(coach, $"no road leads on from here, {LaneText(coach)}. It goes on from road {SkiLog.Ent(coach.Pieces[coach.Try - FirstPieceTry])} at ({at.m_Position.x:F0}, {at.m_Position.z:F0}), " +
+                         $"{math.distance(at.m_Position.xz, coach.Row.At.xz):F0} m away, with {AboardText(coach)}");
+            EntityCommandBuffer commands = m_Barrier.CreateCommandBuffer();
+            commands.SetComponent(bus, at);
+            if (EntityManager.HasComponent<Moving>(bus))
+                commands.SetComponent(bus, default(Moving));
+            if (EntityManager.HasComponent<CarNavigation>(bus))
+                commands.SetComponent(bus, new CarNavigation { m_TargetPosition = at.m_Position });
+            if (EntityManager.HasComponent<Game.Rendering.InterpolatedTransform>(bus))
+                commands.SetComponent(bus, new Game.Rendering.InterpolatedTransform(at));
+            if (EntityManager.HasBuffer<TransformFrame>(bus))
+            {
+                DynamicBuffer<TransformFrame> frames = commands.SetBuffer<TransformFrame>(bus);
+                for (int i = 0; i < 4; i++)
+                    frames.Add(new TransformFrame(at));
+            }
+            commands.SetComponent(bus, default(CarCurrentLane));
+            commands.SetBuffer<PathElement>(bus);
+            commands.SetComponent(bus, new PathOwner(0, PathFlags.Obsolete));
+            commands.AddComponent(bus, default(Updated));
+            commands.AddComponent(bus, default(BatchesUpdated));
+            return true;
+        }
+
+        /// <summary>Which lane it stands on, for the log.</summary>
+        private string LaneText(Coach coach)
+        {
+            Entity lane = coach.Row.Lane;
+            if (lane == Entity.Null)
+                return "on no lane";
+            Entity net = EntityManager.TryGetComponent(lane, out Owner its) ? its.m_Owner : Entity.Null;   // perf-sync-ok: once per missing road
+            return $"on lane {SkiLog.Ent(lane)} of {(EntityManager.TryGetComponent(net, out PrefabRef prefab) ? m_Prefabs.GetPrefabName(prefab.m_Prefab) : "nothing")} {SkiLog.Ent(net)} ({coach.Row.LaneFlags})";   // perf-sync-ok: once per missing road
+        }
+
+        /// <summary>The nearest road pieces a bus can take, nearest first.</summary>
+        private List<Entity> RoadsAround(float2 xz)
+        {
+            CollectRoads(new Bounds2(xz - SeatWithinM, xz + SeatWithinM));
+            var near = new List<KeyValuePair<float, Entity>>(m_RoadEdges.Count);
+            foreach (Entity edge in m_RoadEdges)
+            {
+                float d = EntityManager.TryGetComponent(edge, out Curve curve) ? MathUtils.Distance(curve.m_Bezier.xz, xz, out float _) : float.PositiveInfinity;
+                if (d <= SeatWithinM)
+                    near.Add(new KeyValuePair<float, Entity>(d, edge));
+            }
+            near.Sort((a, b) => a.Key.CompareTo(b.Key));
+            return near.ConvertAll(n => n.Value).GetRange(0, math.min(near.Count, MostPieces));
+        }
+
+        private void SayRoad(Coach coach, string what)
+        {
+            m_RoadLines++;
+            if (m_RoadLines <= 60 || m_RoadLines % 50 == 0)
+                Mod.Log.Info($"SkiBus [road] {Who(coach)}: {NowText()}, on the way {Way(coach)} at {PlaceText(coach)}: {what}");
+        }
+
+        /// <summary>The next road is the game's to find: a new target, an accident, or a road is found.</summary>
+        private void ForgetRoad(Coach coach)
+        {
+            DropProbe(ref coach.Probe);
+            coach.NoRoadSince = coach.RoadAgain = 0;
+            coach.Try = 0;
+            coach.Past = false;
+            coach.WreckSince = 0;
+        }
+
+        /// <summary>How long the coach stands and how long it has been part of a ring, and the lines of a jam: kept on the road, back on the road.</summary>
+        private void ReadJam(Coach coach, in CoachRow row, uint frame)
+        {
+            if (row.AtEnd || row.Crashed || row.AtWreck || coach.StillSince == 0 || math.abs(row.DrivenM - coach.StillFromM) >= SkiBusRideRules.StillM)
+            {
+                coach.StillFromM = row.DrivenM;
+                coach.StillSince = frame;
+            }
+            coach.RingSince = !row.Ring ? 0 : coach.RingSince == 0 ? frame : coach.RingSince;
+            if (coach.InJam && math.abs(row.DrivenM - coach.JamFromM) >= JamOverM)
+                coach.InJam = false;
+            if (coach.Leaving && row.Out)
+            {
+                coach.Leaving = false;
+                coach.Out = true;
+                SayJam(coach, $"it leaves the traffic until there is room to drive on, after {StillHours(coach, frame):F1} h without moving; {QueueText(coach.Row)}");
+            }
+            else if (coach.Out && !row.Out)
+            {
+                coach.Out = false;
+                coach.StillSince = frame;   // else it would leave again at once
+                coach.Row = row;
+                SayJam(coach, "back on the road");
+            }
+            if (!row.Stuck || coach.InJam || row.Out)
+                return;
+            coach.InJam = true;
+            coach.JamFromM = row.DrivenM;
+            coach.Jams++;
+            coach.Row = row;
+            SayJam(coach, $"the game wants to remove it from a queue, it stays; {QueueText(row)}");
+        }
+
+        private static string QueueText(in CoachRow row) => $"{row.Chain}{(row.Chain >= MaxChain ? " or more" : "")} blocked vehicles ahead, ring {(row.Ring ? "yes" : row.RingAhead ? "yes, ahead of it" : "no")}";
+
+        private void SayJam(Coach coach, string what)
+        {
+            m_JamLines++;
+            if (m_JamLines <= 40 || m_JamLines % 50 == 0)
+                Mod.Log.Info($"SkiBus [jam] {Who(coach)}: {SkiBusRideRules.Clock(SkiDayRules.HourOf(m_Time.normalizedTime))}, on the way {Way(coach)} at {PlaceText(coach)}: {what}");
+        }
+
+        /// <summary>A coach in a ring, or one that has not moved for an hour, leaves the traffic. It is the same coach on the same ride: it goes
+        /// on from there when there is room (the job's ResetSpeed).</summary>
+        private void TendJam(Coach coach, uint frame)
+        {
+            double ring = coach.RingSince == 0 ? 0.0 : (frame - coach.RingSince) / SkiDayRules.FramesPerHour;
+            coach.Leaving = !coach.Row.Out && SkiBusRideRules.LeavesTraffic(ring, StillHours(coach, frame));
+            if (coach.Leaving)
+                m_JobOut.Add(coach.Vehicle);
+        }
+
+        private static double StillHours(Coach coach, uint frame) => (frame - coach.StillSince) / SkiDayRules.FramesPerHour;
+
+        private static string Way(Coach coach) => coach.Target == coach.Stop ? "down" : "up";
+
+        /// <summary>One line per ride, and the ride teaches the timetable.</summary>
+        private void Arrived(Coach coach, Stop stop, uint frame)
+        {
+            coach.AtEnd = true;
+            coach.New = false;
+            double hours = (frame - coach.Since) / SkiDayRules.FramesPerHour, hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+            bool up = coach.Target != coach.Stop, known = !double.IsNaN(coach.LeftHour);
+            coach.Since = frame;
+            m_Rides++;
+            string expected = "";
+            if (known && stop != null && stop.Times.Known)
+            {
+                double was = up ? stop.Times.Up(coach.LeftHour) : stop.Times.Down(coach.LeftHour);
+                expected = $", expected {was:F1} h";
+                if (coach.Stops == 0)   // an accident is no lesson for the timetable
+                    stop.Times = SkiBusRideRules.Learn(stop.Times, up, coach.LeftHour, hours);
+            }
+            Mod.Log.Info($"SkiBus [run] stop {SkiLog.Ent(coach.Stop)}, bus {SkiLog.Ent(coach.Vehicle)}: {(up ? "up to" : "down from the hill to")} {SkiLog.Ent(coach.Target)}, " +
+                         (known ? $"left {SkiBusRideRules.Clock(coach.LeftHour)}, arrived {SkiBusRideRules.Clock(hour)}, {hours:F1} h{expected}" : $"left before the load, arrived {SkiBusRideRules.Clock(hour)}") +
+                         (coach.Jams > 0 ? $", {coach.Jams} jam(s)" : "") + (coach.Stops > 0 ? $", {coach.Stops} accident(s) or missing road(s), no lesson for the timetable" : "") + m_Riders.BusRunText(coach.Vehicle));
+            coach.Jams = coach.Stops = coach.Seated = 0;
         }
 
         private void RecordCost(double ms)
@@ -413,58 +1313,51 @@ namespace SkiResortMod.Systems
                 return;
             m_CostLogged = true;
             Mod.Log.Info($"Coach [cost] main thread per tick: mean {m_CostSumMs / m_CostTicks:F3} ms, max {m_CostMaxMs:F3} ms over {m_CostTicks} ticks; " +
-                         $"{m_LodgeOf.Count} working depot(s), {m_Spawns} spawn(s), {m_Turns} turnaround(s) since the load");
+                         $"{m_Stops.Count} stop(s), {m_Spawns} spawn(s), {m_Rides} ride(s) since the load");
         }
 
-        /// <summary>A working depot without a coach: a road probe first, the vehicle on its answer. Vanilla never makes the vehicle before the path.</summary>
-        private void TendSpawns(EntityCommandBuffer commands, uint frame)
+        // ---------------------------------------------------------------- a new coach
+
+        /// <summary>A working stop whose ride times are unknown, or that owns more coaches than are on the road at an hour that needs one: a road search first, the
+        /// vehicle on its answer. Vanilla never makes a vehicle before its path.</summary>
+        private void TendSpawns(uint frame, double hour)
         {
-            foreach (KeyValuePair<Entity, Entity> pair in m_LodgeOf)
+            m_Gone.Clear();
+            foreach (Stop stop in m_Stops.Values)
             {
-                Entity depot = pair.Key, lodge = pair.Value;
-                if (m_JobDriving.Contains(depot))
-                    continue;
-                Slot slot = m_Slots.TryGetValue(depot, out Slot known) ? known : default;
-                if (slot.Probe == Entity.Null)
+                if (!stop.Working)
                 {
-                    if (frame >= slot.RetryFrame)
-                        StartProbe(depot, lodge, frame, ref slot);
+                    DropProbe(ref stop.Probe);
+                    if (!Alive(stop.Entity))
+                        m_Gone.Add(stop.Entity);
+                    continue;
                 }
-                else
-                    FinishProbe(commands, depot, frame, ref slot);
-                m_Slots[depot] = slot;
+                if (stop.Probe != Entity.Null)
+                    FinishProbe(stop, frame, hour);
+                else if (frame >= stop.RetryFrame && (!stop.Times.Known || IsDue(stop, frame, hour)))
+                    StartProbe(stop, frame);
             }
-
-            // A depot that stopped working mid-probe.
-            if (m_Slots.Count == m_LodgeOf.Count)
-                return;
-            using NativeList<Entity> gone = new NativeList<Entity>(Allocator.Temp);
-            foreach (KeyValuePair<Entity, Slot> pair in m_Slots)
-                if (!m_LodgeOf.ContainsKey(pair.Key))
-                    gone.Add(pair.Key);
-            for (int i = 0; i < gone.Length; i++)
-            {
-                Slot slot = m_Slots[gone[i]];
-                if (slot.Probe != Entity.Null && EntityManager.Exists(slot.Probe))
-                    EntityManager.DestroyEntity(slot.Probe);
-                m_Slots.Remove(gone[i]);
-            }
+            foreach (Entity gone in m_Gone)
+                m_Stops.Remove(gone);
         }
 
-        private void StartProbe(Entity depot, Entity lodge, uint frame, ref Slot slot)
+        private void StartProbe(Stop stop, uint frame)
         {
-            // A coach that was removed at its target starts again from there, so a missed turnaround reads as a stop. A road end (an edge
-            // has no Transform for the spawn) starts at the depot.
-            bool fromLodge = slot.LastTarget == lodge && EntityManager.HasComponent<Transform>(lodge);
-            slot.From = fromLodge ? lodge : depot;
-            slot.To = fromLodge ? depot : lodge;
-            slot.ProbeFrame = frame;
+            stop.ProbeFrame = frame;
+            stop.ProbeEnd = stop.End;
+            stop.Probe = SearchRoad(stop.End, stop.AnySide ? stop.Entity : SearchEndOf(stop.Entity, frame));
+        }
+
+        /// <summary>A road search that no wreck stops. Its answer is on the entity (ReadSearch).</summary>
+        private Entity SearchRoad(Entity from, Entity to)
+        {
+            Entity probe;
             using (NativeArray<Entity> created = new NativeArray<Entity>(1, Allocator.Temp))
             {
                 EntityManager.CreateEntity(m_ProbeArchetype, created);   // the single-entity overload needs ReadOnlySpan, absent from this target
-                slot.Probe = created[0];
+                probe = created[0];
             }
-            EntityManager.SetComponentData(slot.Probe, new PathInformation { m_State = PathFlags.Pending });
+            EntityManager.SetComponentData(probe, new PathInformation { m_State = PathFlags.Pending });
 
             CarData car = EntityManager.GetComponentData<CarData>(m_BusPrefab);
             PathMethod methods = VehicleUtils.GetPathMethods(car);
@@ -474,96 +1367,134 @@ namespace SkiResortMod.Systems
                 m_WalkSpeed = 5.555556f,
                 m_Methods = methods,
                 m_Weights = new PathfindWeights(1f, 1f, 1f, 1f),
-                m_IgnoredRules = RuleFlags.ForbidPrivateTraffic | VehicleUtils.GetIgnoredPathfindRules(car),
+                m_IgnoredRules = RuleFlags.HasBlockage | RuleFlags.ForbidPrivateTraffic | VehicleUtils.GetIgnoredPathfindRules(car),
+                m_VehicleTypes = CarTypes.PublicTransport,
             };
-            SetupQueueTarget origin = new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = methods, m_RoadTypes = RoadTypes.Car, m_Entity = slot.From };
-            SetupQueueTarget destination = new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = methods, m_RoadTypes = RoadTypes.Car, m_Entity = slot.To };
-            m_PathfindSetup.GetQueue(this, 64).Enqueue(new SetupQueueItem(slot.Probe, parameters, origin, destination));
+            SetupQueueTarget origin = new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = methods, m_RoadTypes = RoadTypes.Car, m_Entity = from };
+            SetupQueueTarget destination = new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = methods, m_RoadTypes = RoadTypes.Car, m_Entity = to };
+            m_PathfindSetup.GetQueue(this, 64).Enqueue(new SetupQueueItem(probe, parameters, origin, destination));
+            return probe;
         }
 
-        private void FinishProbe(EntityCommandBuffer commands, Entity depot, uint frame, ref Slot slot)
+        private enum Search { Runs, Found, None, Lost }
+
+        /// <summary>Lost: no answer in time, or the entity is gone.</summary>
+        private Search ReadSearch(Entity probe, uint since, uint frame, out PathInformation info)
         {
-            if (!EntityManager.Exists(slot.Probe))
-            {
-                slot.Probe = Entity.Null;
-                return;
-            }
-            PathInformation info = EntityManager.GetComponentData<PathInformation>(slot.Probe);
+            info = default;
+            if (!EntityManager.Exists(probe))
+                return Search.Lost;
+            info = EntityManager.GetComponentData<PathInformation>(probe);
             if ((info.m_State & PathFlags.Pending) != 0)
+                return frame - since < ProbeTimeoutFrames ? Search.Runs : Search.Lost;
+            return info.m_Origin != Entity.Null ? Search.Found : Search.None;
+        }
+
+        private void FinishProbe(Stop stop, uint frame, double hour)
+        {
+            Search answer = ReadSearch(stop.Probe, stop.ProbeFrame, frame, out PathInformation info);
+            if (answer == Search.Runs)
+                return;
+            if (answer == Search.Lost)
             {
-                if (frame - slot.ProbeFrame < ProbeTimeoutFrames)
-                    return;
-                Mod.Log.Warn($"Coach [probe] depot {SkiLog.Ent(depot)}: no answer after {ProbeTimeoutFrames} frames, trying again");
+                Mod.Log.Warn($"Coach [probe] stop {SkiLog.Ent(stop.Entity)}: no answer after {ProbeTimeoutFrames} frames, trying again");
             }
-            else if (info.m_Origin != Entity.Null && EntityManager.Exists(slot.From) && EntityManager.Exists(slot.To))
+            else if (answer == Search.Found)
             {
-                Spawn(commands, depot, slot.From, slot.To, slot.Probe, info);
-                slot.RetryFrame = frame + 64;   // the barrier plays back at the end of this frame. The vehicle query sees it next tick
-                slot.NoRoadLogged = false;
+                stop.NoRoad = false;
+                stop.RoadM = info.m_Distance;
+                if (!stop.Times.Known)
+                {
+                    stop.Times = stop.FirstTimes = SkiBusRideRules.FromRoad(info.m_Duration);   // today's hours follow on the next tick, and the coach after them
+                    Mod.Log.Info($"SkiBus [road] stop {SkiLog.Ent(stop.Entity)}: {info.m_Distance:F0} m from the hill, {info.m_Duration:F0} s by the pathfinder; end {EndText(stop)}");
+                }
+                else if (stop.ProbeEnd == stop.End && IsDue(stop, frame, hour))
+                {
+                    Spawn(stop, frame, hour, info);
+                }
+            }
+            else if (!stop.AnySide && SearchEndOf(stop.Entity, frame) != stop.Entity)
+            {
+                stop.AnySide = true;   // a new search in the next tick
             }
             else
             {
-                slot.RetryFrame = frame + NoRoadRetryFrames;
-                if (!slot.NoRoadLogged)
-                    Mod.Log.Info($"Coach [no road] depot {SkiLog.Ent(depot)}: no road from {SkiLog.Ent(slot.From)} to {SkiLog.Ent(slot.To)}, no coach; retries every {NoRoadRetryFrames} frames");
-                slot.NoRoadLogged = true;
+                stop.AnySide = false;
+                stop.RetryFrame = frame + NoRoadRetryFrames;
+                if (!stop.NoRoad)
+                    Mod.Log.Info($"Coach [no road] stop {SkiLog.Ent(stop.Entity)}: no road from {SkiLog.Ent(stop.ProbeEnd)} to it, no coach; retries every {NoRoadRetryFrames} frames");
+                stop.NoRoad = true;
             }
-            EntityManager.DestroyEntity(slot.Probe);
-            slot.Probe = Entity.Null;
+            DropProbe(ref stop.Probe);
         }
 
-        /// <summary>Same result as TransportVehicleSelectData.cs:168-177 plus TrafficSpawnerAISystem.cs:368-397, for the one prefab instead of a random bus.</summary>
-        private void Spawn(EntityCommandBuffer commands, Entity depot, Entity from, Entity to, Entity probe, in PathInformation info)
+        /// <summary>Same result as TransportVehicleSelectData.cs:168-177 plus TrafficSpawnerAISystem.cs:368-397, for the one prefab instead of a
+        /// random bus. A lodge gives the start place through TripSource. A road edge has no Transform, so the coach keeps the one set here.</summary>
+        private void Spawn(Stop stop, uint frame, double hour, in PathInformation info)
         {
+            EntityCommandBuffer commands = m_Barrier.CreateCommandBuffer();
             Entity bus = commands.CreateEntity(EntityManager.GetComponentData<ObjectData>(m_BusPrefab).m_Archetype);
-            commands.SetComponent(bus, EntityManager.GetComponentData<Transform>(from));
+            commands.SetComponent(bus, Place(stop.End));
             commands.SetComponent(bus, new PrefabRef(m_BusPrefab));
             commands.SetComponent(bus, new PseudoRandomSeed(ref m_Random));
             commands.SetComponent(bus, new Game.Vehicles.PublicTransport { m_State = PublicTransportFlags.DummyTraffic });
-            commands.SetComponent(bus, new Target(to));
-            commands.AddComponent(bus, new Owner(depot));
-            commands.AddComponent(bus, new TripSource(from));
+            commands.SetComponent(bus, new Target(stop.Entity));
+            commands.AddComponent(bus, new Owner(stop.Entity));
+            commands.AddComponent(bus, new TripSource(stop.End));
             commands.AddComponent(bus, default(Unspawned));
             commands.AddComponent(bus, default(PassengerTransport));
             commands.AddComponent(bus, new Game.Routes.Color(CoachColor));
             DynamicBuffer<PathElement> path = commands.SetBuffer<PathElement>(bus);
-            PathUtils.CopyPath(EntityManager.GetBuffer<PathElement>(probe), default(PathOwner), 0, path);
+            PathUtils.CopyPath(EntityManager.GetBuffer<PathElement>(stop.Probe), default(PathOwner), 0, path);
             commands.SetComponent(bus, new PathOwner(0, PathFlags.Updated));
+            stop.RetryFrame = frame + SpawnGuardFrames;   // the barrier plays back at the end of this frame. The vehicle query sees it next tick
+            stop.Spawned = true;
+            stop.SpawnFrame = frame;
+            stop.SpawnHour = hour;
             m_Spawns++;
-            Mod.Log.Info($"Coach [spawn] depot {SkiLog.Ent(depot)}: {SkiLog.Ent(from)} -> {SkiLog.Ent(to)}, {info.m_Distance:F0} m, {info.m_Duration:F0} s by the pathfinder; " +
-                         $"end {EndText(depot)}; spawn {m_Spawns}, {m_Turns} turnaround(s) since the load");
+            Mod.Log.Info($"Coach [spawn] stop {SkiLog.Ent(stop.Entity)}: {SkiBusRideRules.Clock(hour)} from {SkiLog.Ent(stop.End)}, {info.m_Distance:F0} m, {info.m_Duration:F0} s by the pathfinder; " +
+                         $"{PlanText(stop)}; spawn {m_Spawns} since the load");
         }
 
-        // ---------------------------------------------------------------- the far end
-
-        /// <summary>The depot's far end (SkiBusRules.CoachEnd): the hill lodge with a road, else the road nearest it within CoachRoadRadiusM,
-        /// else the nearest billed lodge with a road (the view's CoachLodge), else Null. Cached per depot: searched again when the hill lodge,
-        /// its road or the fallback changes, when the road end is gone, and every RoadEndRefreshFrames. A change logs one Coach [end] line.</summary>
-        private Entity EndOf(in SkiDaySystem.DepotView depot, uint frame)
+        /// <summary>Where a coach starts at its hill end: the lodge, or the middle of the road edge.</summary>
+        private Transform Place(Entity end)
         {
-            Entity hill = depot.HillLodge != Entity.Null && Alive(depot.HillLodge) ? depot.HillLodge : Entity.Null;
-            Entity fallback = depot.CoachLodge != Entity.Null && Alive(depot.CoachLodge) ? depot.CoachLodge : Entity.Null;
+            m_TransformRO.Update(this);   // of a building: no simulation job writes it. The EntityManager would wait for those that move the vehicles
+            if (m_TransformRO.TryGetComponent(end, out Transform at))
+                return at;
+            return EntityManager.TryGetComponent(end, out Curve curve) ? VehicleUtils.CalculateTransform(curve, 0.5f) : new Transform(default, quaternion.identity);
+        }
+
+        // ---------------------------------------------------------------- the hill end
+
+        /// <summary>The stop's hill end (SkiBusRules.CoachEnd): the hill lodge with a road, else the road nearest it within CoachRoadRadiusM,
+        /// else the nearest billed lodge with a road (the view's CoachLodge), else Null. Cached per stop: searched again when the hill lodge,
+        /// its road or the fallback changes, when the road end is gone, and every RoadEndRefreshFrames. A change logs one Coach [end] line.</summary>
+        private Entity EndOf(Stop stop, in SkiDaySystem.DepotView view, uint frame)
+        {
+            Entity hill = view.HillLodge != Entity.Null && Alive(view.HillLodge) ? view.HillLodge : Entity.Null;
+            Entity fallback = view.CoachLodge != Entity.Null && Alive(view.CoachLodge) ? view.CoachLodge : Entity.Null;
             // our own lodge: its Building moves only when a road is built or removed (Modification4B), so the read-only lookup waits for no
-            // simulation job (every tick, per billed depot)
+            // simulation job (every tick, per working stop)
             m_BuildingRO.Update(this);
             bool hillRoad = hill != Entity.Null && m_BuildingRO.TryGetComponent(hill, out Building building) && building.m_RoadEdge != Entity.Null;
-            m_EndOf.TryGetValue(depot.Depot, out CoachEnd known);
+            HillEnd known = stop.HillEnd;
             bool fresh = known.Valid && known.Hill == hill && known.Fallback == fallback && known.HillRoad == hillRoad &&
                          frame - known.Frame < RoadEndRefreshFrames && (known.Kind != SkiBusRules.CoachEndKind.RoadNearHill || Alive(known.Edge));
             if (!fresh)
             {
                 float distance = float.PositiveInfinity;
-                Entity edge = hill != Entity.Null && !hillRoad ? NearestRoadEdge(hill, depot.Depot, out distance) : Entity.Null;
-                var next = new CoachEnd
+                Entity edge = hill != Entity.Null && !hillRoad ? NearestRoadEdge(hill, view.Depot, out distance) : Entity.Null;
+                var next = new HillEnd
                 {
                     Valid = true, HillRoad = hillRoad, Hill = hill, Fallback = fallback, DistanceM = distance, Frame = frame,
                     Kind = SkiBusRules.CoachEnd(hill != Entity.Null, hillRoad, distance, fallback != Entity.Null),
                 };
                 next.Edge = next.Kind == SkiBusRules.CoachEndKind.RoadNearHill ? edge : Entity.Null;
                 bool changed = !known.Valid || known.Kind != next.Kind || known.Edge != next.Edge || known.Hill != hill || known.Fallback != fallback;
-                m_EndOf[depot.Depot] = known = next;
+                stop.HillEnd = known = next;
                 if (changed)
-                    Mod.Log.Info($"Coach [end] depot {SkiLog.Ent(depot.Depot)}: {EndText(depot.Depot)}");
+                    Mod.Log.Info($"Coach [end] stop {SkiLog.Ent(view.Depot)}: {EndText(stop)}");
             }
             switch (known.Kind)
             {
@@ -574,10 +1505,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The Coach [end] / [spawn] wording of a depot's far end.</summary>
-        private string EndText(Entity depot)
+        /// <summary>The Coach [end] / SkiBus [road] wording of a stop's hill end.</summary>
+        private static string EndText(Stop stop)
         {
-            if (!m_EndOf.TryGetValue(depot, out CoachEnd end) || !end.Valid)
+            HillEnd end = stop.HillEnd;
+            if (!end.Valid)
                 return "unknown";
             string far = float.IsInfinity(end.DistanceM) ? "none" : $"{end.DistanceM:F0} m";
             switch (end.Kind)
@@ -593,20 +1525,30 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The public road edge whose middle is nearest the hill lodge within CoachRoadRadiusM: a road (not a building's own net, not
-        /// a tunnel) with a car lane the coach can take (car road type, its size class, not forbidden, not a highway). The depot's own road
-        /// edge is left out, so a hill lodge next to the depot never makes a coach that turns at its own door. The middle is where the
+        /// a tunnel) with a car lane the coach can take (car road type, its size class, not forbidden, not a highway). The stop's own road
+        /// edge is left out, so a hill lodge next to the stop never makes a coach that turns at its own door. The middle is where the
         /// pathfinder puts an edge target (PathfindTargetSeeker.AddSubLaneTargets, curve position 0.5). Main thread; the net search tree's
         /// writers are completed first (the SkiHazardSystem.Roads idiom). Null when none: <paramref name="distanceM"/> is then +inf.</summary>
-        private Entity NearestRoadEdge(Entity hill, Entity depot, out float distanceM)
+        private Entity NearestRoadEdge(Entity hill, Entity stop, out float distanceM)
         {
             distanceM = float.PositiveInfinity;
             if (!EntityManager.TryGetComponent(hill, out Transform at))
                 return Entity.Null;
-            Entity own = EntityManager.TryGetComponent(depot, out Building depotBuilding) ? depotBuilding.m_RoadEdge : Entity.Null;
-            Game.Vehicles.SizeClass size = EntityManager.TryGetComponent(m_BusPrefab, out CarData car) ? car.m_SizeClass : Game.Vehicles.SizeClass.Large;
+            Entity own = EntityManager.TryGetComponent(stop, out Building stopBuilding) ? stopBuilding.m_RoadEdge : Entity.Null;
             float r = SkiBusRules.CoachRoadRadiusM;
             var area = new Bounds2(at.m_Position.xz - r, at.m_Position.xz + r);
             m_RoadXz.Clear();
+            CollectRoads(area);
+            m_RoadEdges.Remove(own);
+            foreach (Entity edge in m_RoadEdges)
+                m_RoadXz.Add(MathUtils.Position(EntityManager.GetComponentData<Curve>(edge).m_Bezier, 0.5f).xz);
+            int best = SkiBusRules.NearestIndex(at.m_Position.xz, m_RoadXz, out distanceM);
+            return best >= 0 ? m_RoadEdges[best] : Entity.Null;
+        }
+
+        /// <summary>The drivable road edges in this box, into m_RoadEdges.</summary>
+        private void CollectRoads(Bounds2 area)
+        {
             m_RoadEdges.Clear();
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
             deps.Complete();
@@ -618,23 +1560,19 @@ namespace SkiResortMod.Systems
                 for (int k = 0; k < found.Length; k++)
                 {
                     Entity e = found[k];
-                    if (e == own || !Drivable(e, size) || !EntityManager.TryGetComponent(e, out Curve curve))
-                        continue;
-                    m_RoadXz.Add(MathUtils.Position(curve.m_Bezier, 0.5f).xz);
-                    m_RoadEdges.Add(e);
+                    if (Drivable(e) && EntityManager.HasComponent<Curve>(e))
+                        m_RoadEdges.Add(e);
                 }
             }
             finally
             {
                 found.Dispose();
             }
-            int best = SkiBusRules.NearestIndex(at.m_Position.xz, m_RoadXz, out distanceM);
-            return best >= 0 ? m_RoadEdges[best] : Entity.Null;
         }
 
         /// <summary>A public road edge with a car lane the coach can use (CarLaneData.m_MaxSize against the bus's size class, the RouteToolSystem
         /// check for a bus line, RouteToolSystem.cs:408).</summary>
-        private bool Drivable(Entity e, Game.Vehicles.SizeClass size)
+        private bool Drivable(Entity e)
         {
             if (!EntityManager.HasComponent<Game.Net.Edge>(e) || !EntityManager.HasComponent<Road>(e) || EntityManager.HasComponent<Owner>(e) ||
                 EntityManager.HasComponent<Temp>(e) || EntityManager.HasComponent<Deleted>(e))
@@ -644,32 +1582,32 @@ namespace SkiResortMod.Systems
             if (!EntityManager.TryGetBuffer(e, true, out DynamicBuffer<Game.Net.SubLane> lanes))
                 return false;
             for (int i = 0; i < lanes.Length; i++)
-            {
-                Entity lane = lanes[i].m_SubLane;
-                if (EntityManager.TryGetComponent(lane, out Game.Net.CarLane carLane) &&
-                    (carLane.m_Flags & (Game.Net.CarLaneFlags.Forbidden | Game.Net.CarLaneFlags.Highway)) == 0 &&
-                    EntityManager.TryGetComponent(lane, out PrefabRef lanePrefab) && EntityManager.TryGetComponent(lanePrefab.m_Prefab, out CarLaneData data) &&
-                    (data.m_RoadTypes & RoadTypes.Car) != 0 && (int)data.m_MaxSize >= (int)size)
+                if (CarryBus(lanes[i].m_SubLane))
                     return true;
-            }
             return false;
         }
 
-        /// <summary>The depot and the coach prefab from the prefab catalog's per-load cache (a PrefabID lookup, a name scan only when that
+        private bool CarryBus(Entity lane) =>
+            EntityManager.TryGetComponent(lane, out Game.Net.CarLane carLane) && (carLane.m_Flags & (Game.Net.CarLaneFlags.Forbidden | Game.Net.CarLaneFlags.Highway)) == 0 &&
+            EntityManager.TryGetComponent(lane, out PrefabRef its) && EntityManager.TryGetComponent(its.m_Prefab, out CarLaneData data) &&
+            (data.m_RoadTypes & RoadTypes.Car) != 0 && (int)data.m_MaxSize >= (int)(EntityManager.TryGetComponent(m_BusPrefab, out CarData car) ? car.m_SizeClass : Game.Vehicles.SizeClass.Large);
+
+        /// <summary>The stop's and the coach's prefab from the prefab catalog's per-load cache (a PrefabID lookup, a name scan only when that
         /// misses). A walk over every building and car prefab by name costs one managed name read per prefab, and a large asset playset
         /// has tens of thousands of them.</summary>
         private bool ResolvePrefabs()
         {
             if (m_BusPrefab != Entity.Null)
                 return true;
-            m_DepotPrefab = m_Catalog.EntityOf(SkiCatalog.Names.BusDepot);
+            m_StopPrefab = m_Catalog.EntityOf(SkiCatalog.Names.BusDepot);
             if (m_Catalog.TryGetPrefab(nameof(CarPrefab), BusPrefabName, out Entity bus, out PrefabBase _))
             {
                 m_BusPrefab = bus;
+                m_Seats = EntityManager.TryGetComponent(bus, out PublicTransportVehicleData seats) ? seats.m_PassengerCapacity : 0;
                 return true;
             }
             m_Disabled = true;
-            Mod.Log.Warn($"Coach [off] prefab {BusPrefabName} not found by the prefab catalog: no coach this session, the depots still work");
+            Mod.Log.Warn($"Coach [off] prefab {BusPrefabName} not found by the prefab catalog: no coach this session");
             return false;
         }
 

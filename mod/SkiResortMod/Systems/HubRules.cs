@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
         // Many guests of the last day ran out of time on the way, by any way to travel, or the way was too long for nearly all
         // (SkiDayRules.ManyTooLate, MostTooLong). It stands for the car row with the same cause.
         SkiDaysOutOfTime = 38,
-        // A bus depot with a road stands and no line serves a lodge of any ski area (SkiDepotRules.NoLineRow). One row per area with such a depot.
+        // Reserved: the row for a bus depot without a bus line. Nothing makes it any more.
         DepotNoLine = 39,
         // Guests do not ski after an error of the mod. Detail = SkiingOff (1 all, a new try comes; 2 all, until the next load; 3 / 4 the same for
         // the way down only: they ride and the top sends them home). One row per area, first of its severity 3.
@@ -95,6 +95,11 @@ namespace SkiResortMod.Systems
         LiftOut = 41,
         // A complete lift whose base or top station is a ruin (HubLiftStatus.Destroyed). It stands for the lift's LiftNoPower row.
         LiftRuin = 42,
+        // A Ski Bus Stop from which no bus drives (BusWhyNot LodgeNoRoad, NoWay, TooLong). Count, the first stop as the subject. A stop without a
+        // road of its own is DepotNoRoad.
+        BusLodgeNoRoad = 43,
+        BusNoWay = 44,
+        BusTooLong = 45,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -186,7 +191,7 @@ namespace SkiResortMod.Systems
         public int LodgesNoParking;  // ski-day lodges with 0 car spaces within 600 m
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations
         public int DepotsNoRoad;  // active bus depots without a road. A depot is never in a lodge count
-        public bool DepotNoLine;  // a bus depot with a road stands and no line serves a lodge of any ski area
+        public int BusLodgeNoRoad, BusNoWay, BusTooLong;   // open Ski Bus Stops without a bus, by their reason (SkiBusCard.Why)
         // The band showed the Efficiency row on this area's previous build (hysteresis state).
         public bool EfficiencyRowWasOn;
         // Active lodges whose row counts more when summit-served (MuSummit > Mu) and that no complete, powered lift top reaches
@@ -1398,8 +1403,15 @@ namespace SkiResortMod.Systems
             // 8b. The bus depots, on their own rows: never in the lodge rows above. No road stops the depot itself.
             if (input.DepotsNoRoad > 0)
                 output.Add(Row(HubProblemCode.DepotNoRoad, 2, count: input.DepotsNoRoad));
-            if (input.DepotNoLine)
-                output.Add(Row(HubProblemCode.DepotNoLine, 1));
+            if (!SkiDayRowsMuted(in input))
+            {
+                if (input.BusLodgeNoRoad > 0)
+                    output.Add(Row(HubProblemCode.BusLodgeNoRoad, 2, count: input.BusLodgeNoRoad));
+                if (input.BusNoWay > 0)
+                    output.Add(Row(HubProblemCode.BusNoWay, 2, count: input.BusNoWay));
+                if (input.BusTooLong > 0)
+                    output.Add(Row(HubProblemCode.BusTooLong, 2, count: input.BusTooLong));
+            }
 
             // 8c. Summit lodges no working lift top reaches (they count their summit-served summer share only within 300 m), counted up to
             // the area's lodges. The ski school without a counted green run (its +12 and its demand factor need one). Both dim (severity

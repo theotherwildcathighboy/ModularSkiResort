@@ -10,16 +10,15 @@ namespace EconomyModel
     internal sealed class Policy
     {
         public string Id = "shipped";
-        public bool UnitsRest = true;        // grooming sheds, pump houses and their bought units close off-season
+        public bool UnitsRest = true;        // grooming sheds, pump houses with their bought units and the ski bus stop close off-season
         public bool LiftTenth = true;        // a lift with no open trail pays LiftClosedShare; off = LiftReducedShare, as an unfinished one
-        public bool CoachBill;               // the bus depot runs a coach on a bill, at the upkeep of its prefab file; off = a bus depot of the city
         public bool WaitingHalf = true;      // in season with no open trail for 12 hours: lodges and school stay open on half staff
         public bool GroomDemand = true;      // guests answer to missed grooming
         public bool PatrolRests = true;      // the patrols close off-season
 
         /// <summary>None of them.</summary>
         public static Policy Before(string id) =>
-            new Policy { Id = id, UnitsRest = false, LiftTenth = false, CoachBill = true, WaitingHalf = false, GroomDemand = false, PatrolRests = false };
+            new Policy { Id = id, UnitsRest = false, LiftTenth = false, WaitingHalf = false, GroomDemand = false, PatrolRests = false };
     }
 
     /// <summary>The inputs the city decides, and the player's prices.</summary>
@@ -69,14 +68,6 @@ namespace EconomyModel
 
         private static LodgeDef Lodge(string id) => SkiCatalog.Lodges.First(d => d.Id == id);
 
-        private static double DepotUpkeep(Policy p)
-        {
-#if RULES_113
-            return SkiCatalog.Depots[0].Upkeep;
-#else
-            return p.CoachBill ? SkiCatalog.Depots[0].PrefabUpkeep : SkiCatalog.Depots[0].Upkeep;
-#endif
-        }
         private static LiftTypeDef Lift(string id) => SkiCatalog.Lifts.First(d => d.Id == id);
 
         private static double CloseHour(bool lit, in Daylight sun)
@@ -242,9 +233,9 @@ namespace EconomyModel
                     jobs += isOff ? 0 : r.Schools * OffSeasonRules.Target(SkiCatalog.Schools[0].Jobs, half, true);
                     upkeep += r.Patrols * SkiCatalog.Patrols[0].Upkeep * (patrolOff ? VanillaInactive : 1.0);
                     jobs += patrolOff ? 0 : r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
-                    upkeep += r.Depots * DepotUpkeep(p);
+                    upkeep += r.Depots * SkiCatalog.Depots[0].Upkeep * (p.UnitsRest && isOff && !intake ? VanillaInactive : 1.0);
                     // the coach does not drive while every lodge is closed (SkiDayRules.CheckDepot: no hill lodge)
-                    y.Bus[month] += !p.CoachBill || isOff && !intake ? 0.0 : part * r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0));
+                    y.Bus[month] += isOff && !intake ? 0.0 : part * r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0));
                     y.Buildings[month] += part * upkeep * c.Budget;
                     y.Wages[month] += part * jobs * c.Staffed * c.WagePerJob;
                     y.Ops[month] += part * OpsRate(groomers, pumps, shedOff, pumpOff);

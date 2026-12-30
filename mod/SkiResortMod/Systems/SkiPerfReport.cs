@@ -48,7 +48,15 @@ namespace SkiResortMod.Systems
 
         private static long s_FrameTicks;
 
-        public static long Begin() => Stopwatch.GetTimestamp();
+        // An update slower than this (1 ms) is asked whether a garbage collection fell into it.
+        private static readonly long s_AskTicks = Stopwatch.Frequency / 1000;
+        private static int s_Collections;
+
+        public static long Begin()
+        {
+            s_Collections = GC.CollectionCount(0);
+            return Stopwatch.GetTimestamp();
+        }
 
         private static long s_Excluded;
 
@@ -64,7 +72,7 @@ namespace SkiResortMod.Systems
             if (slot == 0)
                 slot = Window.Register(name) + 1;
             s_FrameTicks += ticks;
-            Window.AddSystem(slot - 1, ticks);
+            Window.AddSystem(slot - 1, ticks, ticks > s_AskTicks && GC.CollectionCount(0) != s_Collections);
         }
 
         public static void Pass(PerfPass pass, double ms) => Window.AddPass(pass, ms);
@@ -92,6 +100,8 @@ namespace SkiResortMod.Systems
         private readonly string[] m_Names;
         private int m_NameCount;
         private readonly long[] m_SysTicks, m_SysMaxTicks;
+        private int m_Stopped, m_StoppedSlot;   // updates with a garbage collection in them, and the longest one
+        private long m_StoppedTicks;
         private readonly int[] m_Hist = new int[Buckets];
         private readonly double[] m_PassMax = new double[(int)PerfPass.Count];
         private readonly int[] m_PassCount = new int[(int)PerfPass.Count];
@@ -143,6 +153,8 @@ namespace SkiResortMod.Systems
             Array.Clear(m_PassMax, 0, m_PassMax.Length);
             Array.Clear(m_PassCount, 0, m_PassCount.Length);
             Array.Clear(m_SpeedFrames, 0, m_SpeedFrames.Length);
+            m_Stopped = m_StoppedSlot = 0;
+            m_StoppedTicks = 0;
             Frames = 0;
             ModSumMs = ModMaxMs = FrameSumMs = WorstFrameMs = 0.0;
             WorstPaused = false;
@@ -150,11 +162,23 @@ namespace SkiResortMod.Systems
             WorstMonthKey = WorstMinute = -1;
         }
 
-        public void AddSystem(int slot, long ticks)
+        /// <summary>One update. <paramref name="collected"/>: the game's garbage collector stopped every thread in it. It strikes whoever runs at that moment,
+        /// so the time says nothing about the system and is told apart.</summary>
+        public void AddSystem(int slot, long ticks, bool collected = false)
         {
             if ((uint)slot >= (uint)m_SysTicks.Length)
                 return;
             m_SysTicks[slot] += ticks;
+            if (collected)
+            {
+                m_Stopped++;
+                if (ticks > m_StoppedTicks)
+                {
+                    m_StoppedTicks = ticks;
+                    m_StoppedSlot = slot;
+                }
+                return;
+            }
             if (ticks > m_SysMaxTicks[slot])
                 m_SysMaxTicks[slot] = ticks;
         }
@@ -272,6 +296,9 @@ namespace SkiResortMod.Systems
             AppendTopSystems(sb, byMax: false, inv);
             sb.Append(". Slowest single updates:");
             AppendTopSystems(sb, byMax: true, inv);
+            if (m_Stopped > 0)
+                sb.Append(". Updates with a garbage collection in them: ").Append(m_Stopped).Append(", the longest ").Append(m_Names[m_StoppedSlot]).Append(' ')
+                  .Append(SkiPerfMeter.TicksMs(m_StoppedTicks).ToString("F2", inv)).Append(" ms");
             sb.Append(". Periodic passes by max:");
             AppendTopPasses(sb, inv);
 

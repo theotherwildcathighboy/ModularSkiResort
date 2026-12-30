@@ -1,13 +1,11 @@
-// The coach bill of the Ski Bus Depots, only while depots take guests (SkiDepotRules.DepotTakesGuests). Every depot that SkiDaySystem reads as working (SkiBusRules.IsBilled) bills
-// SkiBusRules.MonthlyBill(straight-line distance to its area's nearest hill lodge) per month. The bill accrues on an AccrualMeter (the
-// lift charge's and the run upkeep's too) and is debited from PlayerMoney. Each depot's share is booked in the ledger under its ski area
-// (SkiResortLedger.AddBusCharge).
-// The bill stands for the coach that SkiCoachSystem shows. SkiCoachSystem reads the same SkiDaySystem.CopyDepots and adds no cost of its
-// own.
-// Phase: GameSimulation, UpdateAfter<SkiBusChargeSystem, SkiLiftChargeSystem> (Mod.cs). The anchor keeps the monthly debits together and is not
-// load-bearing. GetUpdateInterval 4 equals the lift charge's slot (UpdateSystem.cs:400-431). The real cadence is self-gated. Pause stops
-// the system. The Editor never bills.
-// Engine notes: EngineNotes/SkiBusChargeSystem.md
+// The coach bill of the Ski Bus Stops. Every stop that SkiDaySystem reads as working (SkiBusRules.IsBilled) bills
+// SkiBusRules.MonthlyBill(straight-line distance to its area's nearest hill lodge) per month for each bus it owns, on an AccrualMeter, from
+// PlayerMoney. A stop that is closed (off-season, or by the player) is not working: its buses cost nothing.
+// Each stop's share is booked in the ledger under its ski area (SkiResortLedger.AddBusCharge). SkiCoachSystem drives the coach and adds
+// no cost of its own.
+// Phase: GameSimulation, UpdateAfter<SkiBusChargeSystem, SkiLiftChargeSystem> (Mod.cs): keeps the monthly debits together, not
+// load-bearing. GetUpdateInterval 4 equals the lift charge's slot (UpdateSystem.cs:400-431). The real cadence is self-gated. The Editor
+// never bills. Engine notes: EngineNotes/SkiBusChargeSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -22,7 +20,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiBusChargeSystem : GameSystemBase
     {
-        private const string IdleNoDepot = "no working depot (none placed, none passes its claim check, or ski days off)";
+        private const string IdleNoDepot = "no working depot (none placed, none works, or ski days off)";
 
         private SimulationSystem m_SimulationSystem;
         private CitySystem m_CitySystem;
@@ -128,7 +126,7 @@ namespace SkiResortMod.Systems
             m_SkiDays.CopyDepots(m_Depots);
             m_RateBySign.Clear();
             float total = 0f;
-            int billed = 0;
+            int billed = 0, buses = 0;
             int dpy = m_TimeSystem.daysPerYear;
             SkiResortLedger ledger = m_Counter.Ledger;
             for (int i = 0; i < m_Depots.Count; i++)
@@ -136,9 +134,11 @@ namespace SkiResortMod.Systems
                 SkiDaySystem.DepotView depot = m_Depots[i];
                 if (!SkiBusRules.IsBilled(depot.Verdict))
                     continue;
-                float rate = SkiBusRules.MonthlyBill(depot.DistanceM);
+                int owned = SkiCoachSystem.OwnedBy(EntityManager, depot.Depot);
+                float rate = owned * SkiBusRules.MonthlyBill(depot.DistanceM);
                 total += rate;
                 billed++;
+                buses += owned;
                 m_RateBySign[depot.Sign] = MonthlyRateOf(depot.Sign) + rate;
                 ledger?.AddBusCharge(LiftCensusSystem.Ref(depot.Sign), SkiMoneyRules.AccruedShare(rate, elapsedFrames, dpy));
             }
@@ -152,9 +152,9 @@ namespace SkiResortMod.Systems
                 return;
             if (!m_Meter.Billed(total, out int rateBucket, out bool force))
                 return;   // the trailing fold is flushed by OnUpdate
-            string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = {billed} depot(s) billed " +
+            string body = $"-{debit} this pass (carry {m_Meter.Carry:F2}) — rate {rateBucket}/month = {buses} bus(es) of {billed} depot(s) billed " +
                           $"({SkiBusRules.BillFixedPerMonth:F0} + {SkiBusRules.BillPerKmPerMonth:F0} per straight-line km to the area's " +
-                          $"nearest hill lodge, per depot), {m_Depots.Count - billed} not working; " +
+                          $"nearest hill lodge, per bus), {m_Depots.Count - billed} not working; " +
                           $"balance before this debit {AccrualMeter.Balance(m_MoneyRW, m_CitySystem.City)}";
             m_Meter.Offer(body, force, debit, rateBucket);
         }

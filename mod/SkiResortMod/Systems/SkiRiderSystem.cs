@@ -166,6 +166,8 @@ namespace SkiResortMod.Systems
             public int GatePlace = -1;
             public bool WalkRetry;
             public int WalkRetryMember = -1, WalkTries;
+            public bool Riding;        // CustodyState.Bus: in the coach (Host is its stop either way)
+            public bool Home;          // CustodyState.Bus: his ski day is over, ReadyAt = since when. Memory only: a load reads it from the anchor
             public bool Through;       // it stays seated at the mid station ahead (SkiRiderSystem.Through.cs)
             public byte Leg;           // LegOnly, LegCounted, LegSecond
             public uint RunDownTo;     // = ReadyAt while its hidden way is a run down from the top (the skier card). Memory only
@@ -350,6 +352,7 @@ namespace SkiResortMod.Systems
         private void ForgetAll()
         {
             ForgetOutfits();
+            ForgetBus();   // (SkiRiderSystem.Bus.cs)
             m_AdoptWait.OnLoad();   // a later load of the session waits for the loops again ("0 lifts known")
             m_Riders.Clear();
             m_Load.Clear();
@@ -469,6 +472,7 @@ namespace SkiResortMod.Systems
                 OnCarriersDeleted();
             if (m_LunchSeats.Count > 0)
                 LunchHostCheck();   // a lodge removed this frame ends its lunches before the heal sees the seat (SkiRiderSystem.Lunch.cs)
+            BusHosts();   // a Ski Bus or its stop removed (SkiRiderSystem.Bus.cs)
             DownHostCheck();   // a top or base station removed this frame ends its top line the same way (SkiRiderSystem.Down.cs)
             m_Sections.Lap(SecDeleted);
             if (m_Riders.Count > 0 || m_Anchors.Count > 0)
@@ -479,9 +483,14 @@ namespace SkiResortMod.Systems
                     ShuffleStep();   // the skate up to the load gate (SkiRiderSystem.Gate.cs)
                 m_Sections.Lap(SecProximity);
                 if (m_Frame % SweepEvery == 0)
+                {
+                    SweepBus();
                     Sweep();
+                }
                 m_Sections.Lap(SecSweep);
             }
+            if (m_Frame % ProximityEvery == 0)
+                BusStep();   // the Ski Bus's guests (SkiRiderSystem.Bus.cs)
             DayUpdate();
             m_Sections.Lap(SecDay);
             RetireAnchors();
@@ -504,11 +513,12 @@ namespace SkiResortMod.Systems
             int released = 0, gone = 0, failed = 0;
             var failures = new HashSet<string>();   // each different failure once with its stack
             var all = new List<Rider>(m_Riders.Values);
+            all.AddRange(m_BusRiders.Values);
             foreach (Rider r in all)
             {
                 try
                 {
-                    if (!m_Riders.ContainsKey(r.Body))
+                    if (!TableOf(r).ContainsKey(r.Body))
                         continue;
                     if (!RiderLive(r))
                     {
@@ -522,9 +532,10 @@ namespace SkiResortMod.Systems
                 {
                     failed++;
                     failures.Add(ex.ToString());
-                    m_Riders.Remove(r.Body);   // the heal's pass releases it (its keep rule no longer holds our vehicles)
+                    TableOf(r).Remove(r.Body);   // the heal's pass releases it (its keep rule no longer holds our vehicles)
                 }
             }
+            ForgetBus();   // else the coach waits for guests whom nobody follows any more
             ForgetOccupied();   // no more counts this load: the lifts may stop and close (SkiRiderSystem.Down.cs)
             try
             {
@@ -955,12 +966,13 @@ namespace SkiResortMod.Systems
                             HeldSince = m_Simulation.frameIndex,
                             ReadyAt = m_Simulation.frameIndex,
                         };
-                        AdoptDay(r);
-                        NoteTopLine(r);   // its anchor stands at a top: on its way down (SkiRiderSystem.Down.cs)
                         QueueDress(c);   // a save from before the winter outfits (SkiRiderSystem.Outfits.cs)
+                        if (!AdoptsBus(r, host))
+                            AdoptDay(r);
+                        NoteTopLine(r);   // its anchor stands at a top: on its way down (SkiRiderSystem.Down.cs)
                         if (state == CustodyState.DeckSeat)
                             AdoptLunch(r);   // lunch over at a load; the first line pass takes it to a line or home
-                        m_Riders[c] = r;
+                        TableOf(r)[c] = r;
                         m_Load[v] = LoadOf(v) + 1;
                         slots[v] = (slots.TryGetValue(v, out int s) ? s : 0) + 1;
                         adopted++;
@@ -1036,6 +1048,7 @@ namespace SkiResortMod.Systems
             foreach (Rider r in m_Riders.Values)
                 if (m_DeletedScratch.Contains(r.Vehicle))
                     m_Scratch.Add(r);
+            // bus guests: BusHosts, in this frame, once their anchor is out of m_Anchors
             foreach (Entity v in m_DeletedScratch)
             {
                 if (m_Anchors.TryGetValue(v, out Anchor a))
@@ -1705,7 +1718,7 @@ namespace SkiResortMod.Systems
         private bool CanSeat(Entity c)
         {
             EntityManager em = EntityManager;
-            return Live(c) && em.HasComponent<Game.Creatures.Resident>(c) && !em.HasComponent<CurrentVehicle>(c) && !m_Riders.ContainsKey(c) &&
+            return Live(c) && em.HasComponent<Game.Creatures.Resident>(c) && !em.HasComponent<CurrentVehicle>(c) && !TryRider(c, out _) &&
                    !em.HasComponent<Temp>(c) && (!m_GroupGuard || !InWalkingGroup(em, c)) && !IsFaultGuest(c);
         }
 
@@ -1762,7 +1775,7 @@ namespace SkiResortMod.Systems
             if (r.Citizen != Entity.Null && em.Exists(r.Citizen) && !em.HasComponent<EngagedInActivity>(r.Citizen))
                 em.AddComponent<EngagedInActivity>(r.Citizen);
             r.Vehicle = vehicle;
-            m_Riders[c] = r;
+            TableOf(r)[c] = r;
             m_Load[vehicle] = LoadOf(vehicle) + 1;
             m_Seated_++;
         }
@@ -2226,8 +2239,11 @@ namespace SkiResortMod.Systems
 
         private void Forget(Rider r)
         {
-            if (m_Riders.Remove(r.Body))
-                Unload(r.Vehicle);
+            if (!TableOf(r).Remove(r.Body))
+                return;
+            Unload(r.Vehicle);
+            if (r.State == CustodyState.Bus)
+                m_BusAboard.Remove(r.Citizen);
         }
 
         private void Unload(Entity vehicle)
