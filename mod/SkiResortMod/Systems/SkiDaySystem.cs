@@ -216,6 +216,7 @@ namespace SkiResortMod.Systems
         private NativeList<float2> m_SiteRingPoints;
         private NativeList<float2> m_RoomTargets;   // RoomPass: TryCopyPresaleInputs' target positions (not read)
         private SkiRunCatalogSystem m_Catalog;
+        private SkiPrefabCatalogSystem m_PrefabCatalog;
         private NativeList<SkiDayRules.ClassTrack> m_Tracks;   // RW in ResolveJob, RO in ClaimJob
         private NativeList<ClaimOut> m_ClaimOut;
         private NativeList<ResolveOut> m_ResolveOut;           // areas + 1 (orphan row)
@@ -853,6 +854,7 @@ namespace SkiResortMod.Systems
             m_Stars = World.GetOrCreateSystemManaged<ResortStarSystem>();
             m_SeasonOpen = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_Ticket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
@@ -3768,6 +3770,8 @@ namespace SkiResortMod.Systems
             public SkiDayRules.LodgeReject Verdict;
             /// <summary>ScoreKnown: the area's score is known and released. AreaOpen: trails count this season. NightRunOpen: a lit one is open.</summary>
             public bool ScoreKnown, AreaOpen, NightRunOpen;
+            /// <summary>Station: a Ski Bus Station. DropOff: it stands at a hill lodge, so it owns no buses and the area's buses end there.</summary>
+            public bool Station, DropOff;
         }
 
         /// <summary>Every active Ski Bus Stop of the last applied pass, in area order. Clears <paramref name="into"/>. Returns the count.
@@ -3785,6 +3789,7 @@ namespace SkiResortMod.Systems
         private void PublishDepots()
         {
             m_DepotViews.Clear();
+            Entity stationPrefab = m_DumpLodges.Exists(l => l.IsDepot) ? m_PrefabCatalog.EntityOf(SkiCatalog.Names.BusStation) : Entity.Null;
             for (int di = 0; di < m_DumpLodges.Count; di++)
             {
                 DumpLodge depot = m_DumpLodges[di];
@@ -3814,6 +3819,8 @@ namespace SkiResortMod.Systems
                 float distance = float.PositiveInfinity;
                 int nearest = depot.HasPosition ? SkiBusRules.NearestIndex(depot.Xz, m_HillXzScratch, out distance) : -1;
                 AreaJob area = m_Areas[depot.Area];
+                bool station = stationPrefab != Entity.Null && EntityManager.HasComponent<PrefabRef>(depot.Lodge) &&
+                               EntityManager.GetComponentData<PrefabRef>(depot.Lodge).m_Prefab == stationPrefab;   // perf-sync-ok: no simulation job writes a PrefabRef, once per stop and pass
                 m_DepotViews.Add(new DepotView
                 {
                     Depot = depot.Lodge,
@@ -3826,6 +3833,8 @@ namespace SkiResortMod.Systems
                     ScoreKnown = area.ScoreKnown != 0 && area.WriteHeld == 0,
                     AreaOpen = area.RunsCounted > 0,
                     NightRunOpen = area.NightRunOpen != 0,
+                    Station = station,
+                    DropOff = station && SkiBusStationPlan.IsDropOff(nearest >= 0, distance) && SkiBusRules.IsBilled((SkiDayRules.LodgeReject)depot.Reject),
                 });
             }
         }

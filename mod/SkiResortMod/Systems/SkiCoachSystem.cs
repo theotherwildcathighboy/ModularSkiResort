@@ -77,11 +77,11 @@ namespace SkiResortMod.Systems
         /// <summary>The stop palette's oxblood.</summary>
         private static readonly UnityEngine.Color32 CoachColor = new UnityEngine.Color32(112, 38, 36, 255);
 
-        /// <summary>One stop's hill end, the inputs it was chosen from and when. Kind says which entity is the end.</summary>
+        /// <summary>One stop's hill end, the inputs it was chosen from and when. Kind says which entity is the end. With a Station, Hill is the lodge next to it.</summary>
         private struct HillEnd
         {
             public bool Valid, HillRoad;
-            public Entity Hill, Fallback, Edge;
+            public Entity Station, Hill, Fallback, Edge;
             public float DistanceM;
             public uint Frame;
             public SkiBusRules.CoachEndKind Kind;
@@ -93,6 +93,10 @@ namespace SkiResortMod.Systems
             public Entity Stop, Sign, Lodge;   // Lodge: where the guests of this stop ski
             public Entity UpCoach;     // at the stop: the one that people get on. Null: none
             public Entity HomeCoach;   // at the hill: the one that takes people home. Null: none
+            public Entity HomeStation; // the drop-off it stands at. Null: at the lodge, or it drives off at once
+            public bool HomeBoards;    // more people may set out from the lodge for it
+            public Entity DropOff;     // the station where the coaches of this stop end. Null: none
+            public double WalkH;       // from there to the lodge on foot, hours
             public float2 LodgeXz;
             public bool Open;          // a run up is still to come today, or loads now
             public bool Late;          // its coach is on the way, but not in time
@@ -193,7 +197,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_RoadEdges = new List<Entity>(32);
         private Game.Net.SearchSystem m_NetSearch;
         private SkiPrefabCatalogSystem m_Catalog;
-        private Entity m_BusPrefab, m_StopPrefab;
+        private Entity m_BusPrefab, m_StopPrefab, m_StationPrefab;   // StationPrefab Null: this game has none
         private bool m_Armed, m_Disabled, m_OffsetLogged, m_JobInFlight;
         private int m_Spawns, m_Rides, m_Lost, m_JamLines, m_RoadLines;
         private uint m_Tick, m_FirstFrame;
@@ -358,7 +362,7 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
             m_BusPrefab = Entity.Null;
-            m_StopPrefab = Entity.Null;
+            m_StopPrefab = m_StationPrefab = Entity.Null;
             m_OffsetLogged = false;
             m_CleanupLeft = PerfScaleRules.CoachCleanupTicks;   // the save's coaches: seen by the job at least this often
             m_Spawns = 0;
@@ -503,7 +507,7 @@ namespace SkiResortMod.Systems
             {
                 SkiDaySystem.DepotView view = m_Views[i];
                 // The views date from the last ski-day pass: a building removed since then is gone already.
-                if (!SkiBusRules.IsBilled(view.Verdict) || !Alive(view.Depot))
+                if (!SkiBusRules.IsBilled(view.Verdict) || view.DropOff || !Alive(view.Depot))
                     continue;
                 if (!m_Stops.TryGetValue(view.Depot, out Stop stop))
                     m_Stops[view.Depot] = stop = NewStop(view.Depot);
@@ -625,6 +629,7 @@ namespace SkiResortMod.Systems
                 Commands = m_Barrier.CreateCommandBuffer(),
                 BusPrefab = m_BusPrefab,
                 StopPrefab = m_StopPrefab,
+                StationPrefab = m_StationPrefab,
             }.Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle));
             chunks.Dispose(m_JobHandle);
             m_Barrier.AddJobHandleForProducer(m_JobHandle);
@@ -677,7 +682,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<ObjectGeometryData> Geometries;
             public BusBody Bus;
             public EntityCommandBuffer Commands;
-            public Entity BusPrefab, StopPrefab;
+            public Entity BusPrefab, StopPrefab, StationPrefab;
 
             public void Execute()
             {
@@ -698,7 +703,7 @@ namespace SkiResortMod.Systems
             private void TendOne(Entity vehicle, Entity stop)
             {
                 bool stopGone = !PrefabRefs.HasComponent(stop) || DeletedTags.HasComponent(stop);
-                if (!stopGone && PrefabRefs[stop].m_Prefab != StopPrefab)
+                if (!stopGone && PrefabRefs[stop].m_Prefab != StopPrefab && PrefabRefs[stop].m_Prefab != StationPrefab)
                     return;   // vanilla's traffic filler
                 bool ordered = Orders.TryGetValue(vehicle, out Entity to);
                 if (stopGone || ordered && to == Entity.Null)
@@ -1523,37 +1528,38 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- the hill end
 
-        /// <summary>The stop's hill end (SkiBusRules.CoachEnd): the hill lodge with a road, else the road nearest it within CoachRoadRadiusM,
-        /// else the nearest billed lodge with a road (the view's CoachLodge), else Null. Cached per stop: searched again when the hill lodge,
+        /// <summary>The stop's hill end (SkiBusRules.CoachEnd): the drop-off of its ski area, else the hill lodge with a road, else the road nearest it
+        /// within CoachRoadRadiusM, else the nearest billed lodge with a road (the view's CoachLodge), else Null. Cached per stop: searched again when the hill lodge,
         /// its road or the fallback changes, when the road end is gone, and every RoadEndRefreshFrames. A change logs one Coach [end] line.</summary>
         private Entity EndOf(Stop stop, in SkiDaySystem.DepotView view, uint frame)
         {
-            Entity hill = view.HillLodge != Entity.Null && Alive(view.HillLodge) ? view.HillLodge : Entity.Null;
             Entity fallback = view.CoachLodge != Entity.Null && Alive(view.CoachLodge) ? view.CoachLodge : Entity.Null;
             // our own lodge: its Building moves only when a road is built or removed (Modification4B), so the read-only lookup waits for no
             // simulation job (every tick, per working stop)
             m_BuildingRO.Update(this);
+            Entity station = DropOffFor(view, out Entity hill);
             bool hillRoad = hill != Entity.Null && m_BuildingRO.TryGetComponent(hill, out Building building) && building.m_RoadEdge != Entity.Null;
             HillEnd known = stop.HillEnd;
-            bool fresh = known.Valid && known.Hill == hill && known.Fallback == fallback && known.HillRoad == hillRoad &&
+            bool fresh = known.Valid && known.Station == station && known.Hill == hill && known.Fallback == fallback && known.HillRoad == hillRoad &&
                          frame - known.Frame < RoadEndRefreshFrames && (known.Kind != SkiBusRules.CoachEndKind.RoadNearHill || Alive(known.Edge));
             if (!fresh)
             {
                 float distance = float.PositiveInfinity;
-                Entity edge = hill != Entity.Null && !hillRoad ? NearestRoadEdge(hill, view.Depot, out distance) : Entity.Null;
+                Entity edge = station == Entity.Null && hill != Entity.Null && !hillRoad ? NearestRoadEdge(hill, view.Depot, out distance) : Entity.Null;
                 var next = new HillEnd
                 {
-                    Valid = true, HillRoad = hillRoad, Hill = hill, Fallback = fallback, DistanceM = distance, Frame = frame,
-                    Kind = SkiBusRules.CoachEnd(hill != Entity.Null, hillRoad, distance, fallback != Entity.Null),
+                    Valid = true, HillRoad = hillRoad, Station = station, Hill = hill, Fallback = fallback, DistanceM = distance, Frame = frame,
+                    Kind = SkiBusRules.CoachEnd(station != Entity.Null, hill != Entity.Null, hillRoad, distance, fallback != Entity.Null),
                 };
                 next.Edge = next.Kind == SkiBusRules.CoachEndKind.RoadNearHill ? edge : Entity.Null;
-                bool changed = !known.Valid || known.Kind != next.Kind || known.Edge != next.Edge || known.Hill != hill || known.Fallback != fallback;
+                bool changed = !known.Valid || known.Kind != next.Kind || known.Station != station || known.Edge != next.Edge || known.Hill != hill || known.Fallback != fallback;
                 stop.HillEnd = known = next;
                 if (changed)
                     Mod.Log.Info($"Coach [end] stop {SkiLog.Ent(view.Depot)}: {EndText(stop)}");
             }
             switch (known.Kind)
             {
+                case SkiBusRules.CoachEndKind.Station: return station;
                 case SkiBusRules.CoachEndKind.HillLodge: return hill;
                 case SkiBusRules.CoachEndKind.RoadNearHill: return known.Edge;
                 case SkiBusRules.CoachEndKind.OtherLodge: return fallback;
@@ -1561,8 +1567,29 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The drop-off where this stop's buses end, and the lodge next to it: the one at the stop's own hill lodge, else the nearest of the ski area. Null:
+        /// the area has none, and the lodge is the stop's own.</summary>
+        private Entity DropOffFor(in SkiDaySystem.DepotView view, out Entity lodge)
+        {
+            Entity station = Entity.Null;
+            lodge = view.HillLodge != Entity.Null && Alive(view.HillLodge) ? view.HillLodge : Entity.Null;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < m_Views.Count; i++)
+            {
+                SkiDaySystem.DepotView other = m_Views[i];
+                float far = other.HillLodge == view.HillLodge ? 0f : SkiDayRules.DistanceXZ(view.Xz, other.Xz);
+                if (!other.DropOff || other.Sign != view.Sign || !(far < best) || !Alive(other.Depot) || !Alive(other.HillLodge) ||
+                    !m_BuildingRO.TryGetComponent(other.Depot, out Building its) || its.m_RoadEdge == Entity.Null)
+                    continue;
+                best = far;
+                station = other.Depot;
+                lodge = other.HillLodge;
+            }
+            return station;
+        }
+
         /// <summary>The Coach [end] / SkiBus [road] wording of a stop's hill end.</summary>
-        private static string EndText(Stop stop)
+        private string EndText(Stop stop)
         {
             HillEnd end = stop.HillEnd;
             if (!end.Valid)
@@ -1570,6 +1597,7 @@ namespace SkiResortMod.Systems
             string far = float.IsInfinity(end.DistanceM) ? "none" : $"{end.DistanceM:F0} m";
             switch (end.Kind)
             {
+                case SkiBusRules.CoachEndKind.Station: return $"station {SkiLog.Ent(end.Station)} (a drop-off, {LodgeWalkM(stop):F0} m from lodge {SkiLog.Ent(end.Hill)})";
                 case SkiBusRules.CoachEndKind.HillLodge: return $"lodge {SkiLog.Ent(end.Hill)} (the hill lodge, it has a road)";
                 case SkiBusRules.CoachEndKind.RoadNearHill: return $"road {SkiLog.Ent(end.Edge)} near lodge {SkiLog.Ent(end.Hill)}, {end.DistanceM:F0} m from it (the hill lodge has no road)";
                 case SkiBusRules.CoachEndKind.OtherLodge:
@@ -1657,6 +1685,7 @@ namespace SkiResortMod.Systems
             if (m_BusPrefab != Entity.Null)
                 return true;
             m_StopPrefab = m_Catalog.EntityOf(SkiCatalog.Names.BusDepot);
+            m_StationPrefab = m_Catalog.EntityOf(SkiCatalog.Names.BusStation);
             if (m_Catalog.TryGetPrefab(nameof(CarPrefab), BusPrefabName, out Entity bus, out PrefabBase _))
             {
                 m_BusPrefab = bus;

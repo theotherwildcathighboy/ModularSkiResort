@@ -100,6 +100,7 @@ namespace ResortBatch
             SkiBusPlanTests.Run(Check);
             SkiBusFleetTests.Run(Check);
             SkiBusRouteTests.Run(Check);
+            SkiBusStationTests.Run(Check);
             LineStopTests.Run(Check);   // line stops near the lodges, the pick between depot and lodge (LS-1..LS-11)
             GroomerTests.Run(Check);
             DarkSignalTests.Run(Check);

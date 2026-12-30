@@ -242,6 +242,28 @@ In the second game test, three coaches went this way, each about 1.3 h after its
   The navigation then finds the nearest lane and asks for a new path. So no seat, anchor or save changes.
 - The accident site then has no car of ours. The game ends it, and a police car on its way turns back (`PoliceEmergencyDispatchSystem.ValidateSite`).
 
+## The Ski Bus Station
+
+The station (`SkiBusStation`, `SkiBusStationPlan`) is a stop with four bays on its own lanes. Its catalog name is pending, so the hub shows no tile until the
+prefab is there. Without the prefab `m_StationPrefab` is Null and nothing of this part runs. Not seen in the game yet.
+
+- **Bays.** `FindBays` looks through the lanes of the building's own nets (`SubNet`, `SubLane`). A bay's lane passes the point of the table within 0.5 m and
+  5 degrees. So the order of the nets in the prefab is free. A bay is a place like one at the curb, but with a lane of its own.
+  There is no pull-in, no curb and no parked car.
+- The game makes the lanes after the building. Until each bay has its lane, the buses use the street as at a stop. The system looks again after 512 frames. The
+  second look without a lane writes one line (`SkiBus [places]`).
+- **Two roles.** A station within 200 m of a hill lodge is the drop-off (`DepotView.DropOff`). It owns no buses, takes no guests and pays no bus bill. Every other
+  station is a stop in town with up to four buses. The role follows the lodges: a new lodge beside a station makes it a drop-off. Its buses then leave when
+  they are empty, and the saved number stays for the day when it is a stop again.
+- **The hill end.** A drop-off with a road comes before the hill lodge (`CoachEndKind.Station`). All stops of the ski area end there: at the one next to their own
+  hill lodge, else at the nearest one. With every bay taken, a bus goes to the curb of the lodge (`HillPlace`).
+- **Order.** In town bay 1 fills first, next to the street. At the hill bay 4 fills first, next to the way to the lodge.
+- **The walk.** The distance to the lodge counts in the plan, both ways (`Offer.Walk`). A guest who gets off walks to the lodge like any guest. For the way home, see
+  EngineNotes/SkiRiderSystem.md.
+- The upkeep of a station pays its first bus. The bus bill counts from the second one (`SkiBusStationPlan.Billed`).
+- For tests in the game: `node tools/make-bus-station-standin.js <folder>` writes a station with the real lot and lanes and the look of the small stop. It must
+  never ship.
+
 ## Routes (the rules only, no system uses them yet)
 
 `SkiBusRouteRules`: up to three more stops ride along with the buses of one stop, the home. The home's fleet and timetable stay as they are. A call at a stop

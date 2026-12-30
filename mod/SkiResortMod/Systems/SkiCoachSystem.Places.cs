@@ -2,6 +2,7 @@
 // The game knows one place at a building, the middle of the lot's front edge. That is the sidewalk, a vehicle stops there with the heading it
 // comes with, and all stand there one inside the other. So the last meters are ours: the job writes the CarNavigation that CarMoveSystem
 // carries out later in the frame, as the game does for a parallel parking space. CarCurrentLane stays on the building, so a save has nothing of it.
+// At a station the places are its bays, and a bus stands in the lane of its bay (FindBays): no curb, no parked cars.
 // A marker per place (Transform, AccessLane, LivePath: not saved) is what a road search starts from and ends at: the lane at the curb.
 // Parked cars: a LaneOverlap on the parking lane, as at a driveway. Main thread, but for the job's part. Engine notes: EngineNotes/SkiCoachSystem.md
 
@@ -28,6 +29,9 @@ namespace SkiResortMod.Systems
         /// <summary>Elapsed frames before the road piece of an end is measured again. A new road edge, a new lane or a moved building is seen at once.</summary>
         private const uint PlacesRefreshFrames = 16384;
 
+        /// <summary>A station whose lanes are not found is looked at again after this: the game makes them after the building.</summary>
+        private const uint BaysRetryFrames = 512;
+
         /// <summary>A bus this near to a place stands on it.</summary>
         private const float OnPlaceM = 4f;
 
@@ -41,7 +45,8 @@ namespace SkiResortMod.Systems
         private sealed class EndPlaces
         {
             public Entity Building, Edge;
-            public Entity Lane, SearchLane;   // the lane at the curb, and the one a road search knows it by. Null: the game's own place only
+            public bool Own, Bays;    // Own: places of ours, not the game's place only. Bays: those of a station, each in a lane of its own
+            public int NoBays;        // looks at a station that found no lanes, one after the other
             public float3 Front;
             public uint Frame, Seen;   // measured, looked at
             public int Count;
@@ -49,6 +54,8 @@ namespace SkiResortMod.Systems
             public readonly float3[] At = new float3[SkiBusFleetRules.MaxBuses];
             public readonly quaternion[] Along = new quaternion[SkiBusFleetRules.MaxBuses];
             public readonly float[] Curve = new float[SkiBusFleetRules.MaxBuses], PullInM = new float[SkiBusFleetRules.MaxBuses];
+            public readonly Entity[] Lane = new Entity[SkiBusFleetRules.MaxBuses], SearchLane = new Entity[SkiBusFleetRules.MaxBuses];   // the lane, and the one a road search knows it by
+            public readonly Entity[] LaneEdge = new Entity[SkiBusFleetRules.MaxBuses];   // the net piece of that lane
             public readonly Entity[] Marker = new Entity[SkiBusFleetRules.MaxBuses];
             public readonly AccessLane[] MarkerOn = new AccessLane[SkiBusFleetRules.MaxBuses];   // what the marker has now
             public readonly List<Curb> Curbs = new List<Curb>(SkiBusFleetRules.MaxBuses);
@@ -103,6 +110,7 @@ namespace SkiResortMod.Systems
             GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
             GetComponentLookup<CarNavigation>(isReadOnly: false);
             GetBufferLookup<SpawnLocationElement>(isReadOnly: true);
+            GetBufferLookup<Game.Net.SubNet>(isReadOnly: true);
             GetBufferLookup<Game.Net.SubLane>(isReadOnly: true);
             GetBufferLookup<LaneOverlap>(isReadOnly: true);
             GetBufferLookup<LaneObject>(isReadOnly: true);
@@ -129,26 +137,84 @@ namespace SkiResortMod.Systems
             places.Seen = frame;
             float3 front = EntityManager.TryGetComponent(building, out PrefabRef prefab) && EntityManager.TryGetComponent(prefab.m_Prefab, out BuildingData data)
                 ? BuildingUtils.CalculateFrontPosition(at, data.m_LotSize.y) : at.m_Position;
-            if (places.Count > 0 && places.Edge == edge && places.Front.Equals(front) && frame - places.Frame < PlacesRefreshFrames &&
-                (places.Lane == Entity.Null || Alive(places.Lane)))
+            bool station = m_StationPrefab != Entity.Null && prefab.m_Prefab == m_StationPrefab;
+            if (places.Count > 0 && places.Edge == edge && places.Front.Equals(front) && frame - places.Frame < (station && !places.Bays ? BaysRetryFrames : PlacesRefreshFrames) && LanesStand(places))
                 return places;
             int was = places.Count;
-            bool curb = places.Lane != Entity.Null;
+            bool own = places.Own, bays = places.Bays;
             FreeCurbs(places);
             places.Edge = edge;
             places.Frame = frame;
             places.Front = places.At[0] = front;
             places.Count = 1;
-            places.Lane = places.SearchLane = Entity.Null;
-            if (edge != Entity.Null && !HasRoadDoor(building))
+            places.Own = places.Bays = station && FindBays(places, at);
+            if (!places.Own && edge != Entity.Null && !HasRoadDoor(building))
                 Measure(places);
             for (int i = 0; i < SkiBusFleetRules.MaxBuses; i++)
-                if (places.Marker[i] != Entity.Null && !places.MarkerOn[i].Equals(i < places.Count && places.Lane != Entity.Null ? new AccessLane(places.SearchLane, places.Curve[i]) : default))
+                if (places.Marker[i] != Entity.Null && !places.MarkerOn[i].Equals(MarkerLane(places, i)))
                     SetMarker(places, i);
-            if (places.Count != was || curb != (places.Lane != Entity.Null))
+            if (places.Count != was || own != places.Own || bays != places.Bays)
                 Mod.Log.Info($"SkiBus [places] {SkiLog.Ent(building)}: room for {places.Count} bus(es), " +
-                             (places.Lane == Entity.Null ? "at the building's own place" : $"at the curb of road {SkiLog.Ent(edge)}, the first at ({places.At[0].x:F1}, {places.At[0].z:F1}), {places.Curbs.Count} piece(s) of parking lane"));
+                             (!places.Own ? "at the building's own place" : places.Bays ? "in the bays of the station" : $"at the curb of road {SkiLog.Ent(edge)}, the first at ({places.At[0].x:F1}, {places.At[0].z:F1}), {places.Curbs.Count} piece(s) of parking lane"));
             return places;
+        }
+
+        private bool LanesStand(EndPlaces places)
+        {
+            for (int i = 0; places.Own && i < places.Count; i++)
+                if (!Alive(places.Lane[i]))
+                    return false;
+            return true;
+        }
+
+        /// <summary>The bays of a station (SkiBusStationPlan.Bays): each is a place on the lane of the station's own nets that leads through it. False: a lane
+        /// is not there (yet), and the buses use the street as at a stop.</summary>
+        private bool FindBays(EndPlaces places, in Transform at)
+        {
+            if (!EntityManager.TryGetBuffer(places.Building, true, out DynamicBuffer<Game.Net.SubNet> nets) || !EntityManager.TryGetComponent(m_BusPrefab, out ObjectGeometryData bus))
+                return false;
+            var middle = new float3((bus.m_Bounds.max.x + bus.m_Bounds.min.x) * 0.5f, 0f, (bus.m_Bounds.max.z + bus.m_Bounds.min.z) * 0.5f);
+            for (int b = 0; b < SkiBusStationPlan.Bays.Length; b++)
+            {
+                SkiBusStationPlan.Bay bay = SkiBusStationPlan.Bays[b];
+                float3 on = at.m_Position + math.rotate(at.m_Rotation, new float3(bay.X, 0f, bay.Z));
+                float3 heading = math.rotate(at.m_Rotation, new float3(math.sin(math.radians(bay.Heading)), 0f, math.cos(math.radians(bay.Heading))));
+                float best = SkiBusStationPlan.LaneM;
+                places.Lane[b] = Entity.Null;
+                for (int n = 0; n < nets.Length; n++)
+                {
+                    if (!EntityManager.TryGetBuffer(nets[n].m_SubNet, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                        continue;
+                    for (int i = 0; i < lanes.Length; i++)
+                    {
+                        Entity lane = lanes[i].m_SubLane;
+                        if (EntityManager.HasComponent<MasterLane>(lane) || !CarryBus(lane) || !EntityManager.TryGetComponent(lane, out Curve its))
+                            continue;
+                        float d = MathUtils.Distance(its.m_Bezier.xz, on.xz, out float t);
+                        float3 ahead = math.normalizesafe(MathUtils.Tangent(its.m_Bezier, t));
+                        if (d > best || math.dot(math.normalizesafe(ahead.xz), math.normalizesafe(heading.xz)) < math.cos(math.radians(SkiBusStationPlan.LaneTurn)))
+                            continue;
+                        best = d;
+                        places.Lane[b] = lane;
+                        places.SearchLane[b] = EntityManager.TryGetComponent(lane, out SlaveLane slave) && slave.m_MasterIndex < lanes.Length ? lanes[slave.m_MasterIndex].m_SubLane : lane;
+                        places.LaneEdge[b] = nets[n].m_SubNet;
+                        places.Curve[b] = t;
+                        places.PullInM[b] = 0f;
+                        places.Along[b] = quaternion.LookRotationSafe(ahead, math.up());
+                        places.At[b] = MathUtils.Position(its.m_Bezier, t) - math.rotate(places.Along[b], middle);
+                    }
+                }
+                if (places.Lane[b] == Entity.Null)
+                {
+                    if (++places.NoBays == 2)
+                        Mod.Log.Info($"SkiBus [places] station {SkiLog.Ent(places.Building)}: no lane leads through bay {b + 1}, the buses use the street");
+                    places.At[0] = places.Front;
+                    return false;
+                }
+            }
+            places.Count = SkiBusStationPlan.Bays.Length;
+            places.NoBays = 0;
+            return true;
         }
 
         /// <summary>The lot has a car entrance of its own: the game leads a bus there, and not to the front edge (PathfindTargetSeeker, 1.7.0f1).</summary>
@@ -188,9 +254,10 @@ namespace SkiResortMod.Systems
             }
             if (!(best <= SkiBusPlaceRules.MostSideM) || !(curve.m_Length > 1f))
                 return;
-            places.Lane = places.SearchLane = nearest;
+            places.Own = true;
+            Entity search = nearest;
             if (EntityManager.TryGetComponent(nearest, out SlaveLane slave) && slave.m_MasterIndex < lanes.Length)
-                places.SearchLane = lanes[slave.m_MasterIndex].m_SubLane;   // a road search knows only this one (PathfindTargetSeeker.AddLaneTarget)
+                search = lanes[slave.m_MasterIndex].m_SubLane;   // a road search knows only this one (PathfindTargetSeeker.AddLaneTarget)
             float busM = bus.m_Bounds.max.z - bus.m_Bounds.min.z, widthM = bus.m_Bounds.max.x - bus.m_Bounds.min.x, laneM = curve.m_Length;
             m_BusM = busM;
             float side = math.dot(RightOf(curve, mid), places.Front.xz - MathUtils.Position(curve.m_Bezier, mid).xz) < 0f ? -1f : 1f;
@@ -216,6 +283,9 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 places.At[places.Count] = at;
+                places.Lane[places.Count] = nearest;
+                places.SearchLane[places.Count] = search;
+                places.LaneEdge[places.Count] = places.Edge;
                 places.Curve[places.Count] = t;
                 places.PullInM[places.Count] = math.min(SkiBusPlaceRules.PullInM, m_AlongM[i]);
                 places.Along[places.Count++] = along;
@@ -262,15 +332,18 @@ namespace SkiResortMod.Systems
 
         private static float2 RightOf(in Curve curve, float t) => MathUtils.Right(math.normalizesafe(MathUtils.Tangent(curve.m_Bezier, t).xz));
 
-        /// <summary>The lowest free place for <paramref name="bus"/> at this end. -1: none.</summary>
+        /// <summary>The first free place for <paramref name="bus"/> at this end: the lowest one, at a drop-off the highest (SkiBusStationPlan.PlaceAt). -1: none.</summary>
         private int FreePlace(Entity end, Coach bus, uint frame)
         {
             EndPlaces places = PlacesOf(end, frame);
             if (places == null)
                 return 0;
-            for (int i = 0; i < places.Count; i++)
+            for (int k = 0; k < places.Count; k++)
+            {
+                int i = SkiBusStationPlan.PlaceAt(k, places.Count, atHill: places.Bays && !m_Stops.ContainsKey(end));
                 if (IsFree(end, bus, i))
                     return i;
+            }
             return -1;
         }
 
@@ -294,7 +367,7 @@ namespace SkiResortMod.Systems
         }
 
         private bool AreOne(EndPlaces places, int place, EndPlaces others, int other) =>
-            places.Lane != Entity.Null && places.Lane == others.Lane && SkiBusPlaceRules.Overlap(math.distance(places.At[place].xz, others.At[other].xz), m_BusM);
+            places.Own && others.Own && places.Lane[place] == others.Lane[other] && SkiBusPlaceRules.Overlap(math.distance(places.At[place].xz, others.At[other].xz), m_BusM);
 
         /// <summary>The places at a stop that the buses of the other stops on the same curb leave to it.</summary>
         private int PlacesFor(Entity stop, uint frame)
@@ -331,7 +404,7 @@ namespace SkiResortMod.Systems
                     coach.Front = NoFront;
                     continue;
                 }
-                bool atCurb = places.Lane != Entity.Null, had = coach.Place >= 0 && !math.isnan(coach.Front.x);
+                bool atCurb = places.Own, had = coach.Place >= 0 && !math.isnan(coach.Front.x);
                 float far = !atCurb ? had ? math.distance(coach.Front.xz, places.Front.xz) : 0f
                     : coach.Place >= 0 && coach.Place < places.Count ? math.distance(coach.Row.At.xz, places.At[coach.Place].xz) : float.PositiveInfinity;
                 if (!had)
@@ -346,7 +419,7 @@ namespace SkiResortMod.Systems
             {
                 Coach coach = moved.Key;
                 EndPlaces places = PlacesOf(coach.Target, frame);
-                int near = places.Lane == Entity.Null ? -1 : NearestPlace(coach, places);
+                int near = !places.Own ? -1 : NearestPlace(coach, places);
                 if (near >= 0)
                 {
                     foreach (Coach other in m_Coaches.Values)
@@ -374,7 +447,7 @@ namespace SkiResortMod.Systems
                 EndPlaces places = PlacesOf(coach.Target, frame);
                 if (places == null)
                     coach.Place = 0;
-                else if ((coach.Place < 0 || coach.Place >= places.Count) && !(coach.AtEnd && places.Lane != Entity.Null))
+                else if ((coach.Place < 0 || coach.Place >= places.Count) && !(coach.AtEnd && places.Own))
                     coach.Place = FreePlace(coach.Target, coach, frame);
             }
         }
@@ -388,7 +461,7 @@ namespace SkiResortMod.Systems
         private int NearestPlace(Coach coach, EndPlaces places)
         {
             int near = -1;
-            float best = SkiBusPlaceRules.SlideM;
+            float best = places.Bays ? OnPlaceM : SkiBusPlaceRules.SlideM;   // between two bays there is a platform
             for (int i = 0; i < places.Count; i++)
             {
                 float d = math.distance(coach.Row.At.xz, places.At[i].xz);
@@ -413,7 +486,7 @@ namespace SkiResortMod.Systems
                 if (coach.Removed)
                     continue;
                 EndPlaces to = coach.Place >= 0 ? PlacesOf(coach.Target, frame) : null;
-                bool own = to != null && to.Lane != Entity.Null && coach.Place < to.Count, stays = coach.AtEnd && coach.Place < 0;
+                bool own = to != null && to.Own && coach.Place < to.Count, stays = coach.AtEnd && coach.Place < 0;
                 if (!own && !stays && coach.LeftMarker == Entity.Null)
                     continue;
                 var order = new PlaceOrder { LeftMarker = coach.LeftMarker, Stays = stays };
@@ -421,7 +494,7 @@ namespace SkiResortMod.Systems
                 {
                     order.Building = to.Building;
                     order.Marker = MarkerOf(to, coach.Place);
-                    order.Edge = to.Edge;
+                    order.Edge = to.LaneEdge[coach.Place];
                     order.At = to.At[coach.Place];
                     order.Along = to.Along[coach.Place];
                     order.PullInM = to.PullInM[coach.Place];
@@ -436,7 +509,7 @@ namespace SkiResortMod.Systems
         private Entity SearchEndOf(Entity building, uint frame)
         {
             EndPlaces places = PlacesOf(building, frame);
-            return places == null || places.Lane == Entity.Null ? building : MarkerOf(places, 0);
+            return places == null || !places.Own ? building : MarkerOf(places, 0);
         }
 
         private Entity MarkerOf(EndPlaces places, int place)
@@ -454,10 +527,13 @@ namespace SkiResortMod.Systems
             return places.Marker[place];
         }
 
+        /// <summary>What a road search finds at a marker. Nothing: it goes on to the Owner, the building.</summary>
+        private static AccessLane MarkerLane(EndPlaces places, int place) => places.Own && place < places.Count ? new AccessLane(places.SearchLane[place], places.Curve[place]) : default;
+
         private void SetMarker(EndPlaces places, int place)
         {
-            bool own = places.Lane != Entity.Null && place < places.Count;   // else a road search goes on to the Owner, the building
-            places.MarkerOn[place] = own ? new AccessLane(places.SearchLane, places.Curve[place]) : default;
+            places.MarkerOn[place] = MarkerLane(places, place);
+            bool own = places.MarkerOn[place].m_Lane != Entity.Null;
             EntityManager.SetComponentData(places.Marker[place], own ? new Transform(places.At[place], places.Along[place]) : new Transform(places.Front, quaternion.identity));
             EntityManager.SetComponentData(places.Marker[place], places.MarkerOn[place]);
         }

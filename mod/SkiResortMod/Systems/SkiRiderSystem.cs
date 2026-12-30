@@ -133,6 +133,9 @@ namespace SkiResortMod.Systems
             // DownHome: it was leaving for the day at the top. Memory only: a load reads Down back from the line anchor's host.
             public bool Down, DownHome;
             public uint ReadyAt, Deadline;
+            // a Ski Bus guest on the way from the lodge to the bus at the drop-off WalksTo, hidden, there at ThereAt. Memory only: after a load he sets out again
+            public Entity WalksTo;
+            public uint ThereAt;
             public uint BoardedAt;    // the frame it boarded its current lift carrier, 0 = unknown (adopted, or not on a carrier)
             public bool HomeWait;     // a family member going home: it stands in the corral until its party is complete, never boards
             // the lunch break (SkiRiderSystem.Lunch.cs): on a lodge's lunch seat (DeckSeat, Host = the lodge) from the decision to the end,

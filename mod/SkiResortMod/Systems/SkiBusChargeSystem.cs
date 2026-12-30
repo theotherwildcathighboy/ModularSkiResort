@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
                 SkiDaySystem.DepotView depot = m_Depots[i];
                 if (!SkiBusRules.IsBilled(depot.Verdict))
                     continue;
-                int owned = SkiCoachSystem.OwnedBy(EntityManager, depot.Depot);
+                int owned = SkiBusStationPlan.Billed(SkiCoachSystem.OwnedBy(EntityManager, depot.Depot), depot.Station, depot.DropOff);
                 float rate = owned * SkiBusRules.MonthlyBill(depot.DistanceM);
                 total += rate;
                 billed++;

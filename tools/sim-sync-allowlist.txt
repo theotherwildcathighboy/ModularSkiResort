@@ -92,6 +92,7 @@ SkiCoachSystem.cs CarryBus 2 | a coach spawn, a route change or the places of on
 SkiCoachSystem.Places.cs PlacesOf 1 | one building when its road piece changes, else every 16384 frames
 SkiCoachSystem.Places.cs HasRoadDoor 3 | one building, whenever PlacesOf measures it
 SkiCoachSystem.Places.cs Measure 3 | one building, whenever PlacesOf measures it
+SkiCoachSystem.Places.cs FindBays 4 | one station, whenever PlacesOf measures it
 SkiCoachSystem.Places.cs CurbOf 4 | one building, whenever PlacesOf measures it: its parking lanes
 SkiCoachSystem.Places.cs MarkerOf 3 | once per place and load
 SkiCoachSystem.Places.cs SetMarker 2 | once per place and load, and when its road piece changes
