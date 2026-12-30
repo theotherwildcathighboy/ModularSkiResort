@@ -596,6 +596,10 @@ Appended fields and bindings by contract:
 - 175 (regrade): `DrawRun` ends with `regradeTo` (the band the picked trail can be regraded to, 0 no offer), `regrade` (`RegradeStage`),
   `regradeEarth`, `regradeDepth`, `regradeCost` and `regradeWhy`. `pickedRefund` and a trail row's `refund` = what its delete gives back. `setDrawRun "regrade"` writes 1 = show the plan, 2 = build it, 0 = back.
 - 176 (delete a lift): the trigger `deleteLift` (lift, top): the whole line and its stations (`SkiLiftDeleteSystem`).
+- 177 (ski bus): the binding `busStops` (`BusStopRow`, one row per Ski Bus Stop with known data) and the trigger `busUnits` (stop, buy).
+  The numbers and the buy come from the bus system through `SkiBusDesk` (`SkiBusCard`): a number below 0 is not known and has no line.
+  `CARD_FACT` 41 to 49, `BUS_WHY_NOT`, `BUS_DAY`, problem codes 43 to 45. `RIDER_STATE.Bus`, `SKIER_PLACE.Stop` and `doing` 17 to 20 of the
+  skier card. `WalkM` of the rider plan is named in the build tile and while placing.
 - 174 (Keep to): `DrawRun` ends with `target`, the hardest band a new trail may get (`TrailStrokeToolSystem.TargetBand`: 0 any, 1 Green,
   2 Blue, 3 Black). `setDrawRun "target"` writes it. It is kept for the session and never saved.
 - 173 (trail rating): `RunRow` has `easier` after `steepestPct`. The band is easier than the ground of the steepest pitch
