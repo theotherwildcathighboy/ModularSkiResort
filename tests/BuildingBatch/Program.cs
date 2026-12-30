@@ -467,8 +467,13 @@ namespace BuildingBatch
         {
             const string sign = "SkiResortGate";
             var closed = new HashSet<string>();
-            foreach ((string prefab, bool _) in SkiCatalog.ParkViewBuildings())
+            var pending = new HashSet<string>();   // no prefab in the mirror yet
+            foreach ((string prefab, bool expected) in SkiCatalog.ParkViewBuildings())
+            {
                 closed.Add(prefab);
+                if (!expected)
+                    pending.Add(prefab);
+            }
             var parks = new HashSet<string>();
             foreach (string f in Directory.EnumerateFiles(Path.Combine("gamedata-mirror", "ImportedData"), "*.Prefab", SearchOption.AllDirectories))
             {
@@ -480,7 +485,7 @@ namespace BuildingBatch
             forgotten.RemoveAll(p => p == sign || closed.Contains(p));
             Check(parks.Count >= 10 && forgotten.Count == 0, "PV1", $"{parks.Count} shipped buildings carry Park; not in ParkViewBuildings: {(forgotten.Count == 0 ? "none" : string.Join(", ", forgotten))}");
             var without = new List<string>(closed);
-            without.RemoveAll(parks.Contains);
+            without.RemoveAll(p => parks.Contains(p) || pending.Contains(p));
             Check(closed.Contains("SkiBusDepot") && without.Count == 0, "PV2", $"{closed.Count} in the list, without Park: {(without.Count == 0 ? "none" : string.Join(", ", without))}");
         }
 
