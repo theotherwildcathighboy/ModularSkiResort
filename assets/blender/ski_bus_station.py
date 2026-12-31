@@ -1,6 +1,7 @@
 """
 ski_bus_station.py - the Ski Bus Station: four drive-through coach bays off the street, the big sister of the small Ski Bus
 Stop (ski_bus_depot.py). This file holds the plan, the parts and the LOD lists. ski_bus_station_bake.py makes the textures and the FBX files.
+The ground of the lot (asphalt, islands, curbs, paint) is an object of its own: ski_bus_station_ground.py. It takes the plan from here.
 
     blender --background --factory-startup --python-exit-code 1 --python assets/blender/ski_bus_station.py -- \
             --out <scratch folder>          # geometry, triangle budget, LOD chain and the report. No bake, no FBX
@@ -11,7 +12,7 @@ tools/make-bus-station-prefab.js reads (tests/test_bus_station.py compares the t
 What comes from where
 ---------------------
 - How it works: the vanilla BusStation02. One-way lanes, bays at 90 degrees to the side lanes, one stop marker per bay, a
-  platform at the right side of every bay. The lanes, the bay stops and the asphalt are sub-nets and areas, not mesh.
+  platform at the right side of every bay. The lanes and the bay stops are sub-nets, not mesh.
 - How it looks: the small stop. Its bars, hooks, materials, roof slope, cedar boards, LED pylon and corten boxes are imported
   from ski_bus_depot.py and are not copied, so a change of the family's palette reaches both.
 - Its own signature: four sheds with one slope in a row (the small stop, repeated), and one straight walk with three
@@ -64,12 +65,11 @@ SLAB = 0.15                                  # platform height over the lanes
 WALK_Y, WALK_W = 9.6, 2.0                    # the walk past the coach noses
 NOSE_Y = BUS_Y + 12.32 / 2                   # the front bumper of a coach at its stop
 STOP_LINE = (NOSE_Y + 0.25, NOSE_Y + 0.55)   # painted across each bay lane
-#: painted ground (the walk over the lanes, the bay numbers, the foot of a ramp) stands this high over the lot. The game keeps the
+#: the asphalt slab, the walk and the landing at the back stand this high over the lot (ski_bus_station_ground.py). The game keeps the
 #: terrain in steps of 4096 m / 65536 = 6.25 cm (TerrainSystem kDefaultHeightScaleOffset, R16_UNorm), so a leveled lot can stand up to
-#: 3.1 cm over the building's zero. A sheet 1 cm over zero vanishes in places. At 5 cm it never does
+#: 3.1 cm over the building's zero. A sheet 1 cm over zero vanishes in places. At 5 cm it never does (seen in the game)
 FLUSH = 0.05
-LIFT_Z = 0.06                                # top of the landing at the back edge
-OVER = 0.010                                 # a sheet on a slab: two faces in one plane flicker
+OVER = 0.010                                 # a sheet on a wall: two faces in one plane flicker
 
 PLAZA = [(-12.0, 0.25), (-12.9, 1.5), (-13.4, 4.0), (-13.8, 6.5), (-13.6, 8.5), (-12.7, 10.0), (-11.0, 10.9), (-8.4, 11.45),
          (-3.9, 12.025), (5.7, 12.025), (7.0, 11.7), (8.2, 11.1), (9.6, 10.0), (10.9, 8.7), (11.9, 7.0), (12.3, 5.0),
@@ -92,9 +92,8 @@ LIFT_PAD = [(7.9, 39.75), (7.9, 37.3), (11.6, 37.3), (11.6, 39.75)]             
 # ---- family numbers ----------------------------------------------------------------------------------------------
 SLOPE = D.SLOPE                              # one roof slope for the small stop and all sheds here
 CEIL_UP, ROOF_UP = 0.24, 0.30                # ceiling and roof top over the beam line
-#: the vanilla BusStation02: 7,712 / 2,524 / 497. The cap went from 7,900 to 8,000 with the letters and the painted ground in the mesh
-BUDGET = Budget(7900, 8000, 2500, 490, 500)
-GROUND = ("pad_",)
+#: the vanilla BusStation02: 7,712 / 2,524 / 497. This mesh and the ground (ski_bus_station_ground.py CAPS) stay under it together
+BUDGET = Budget(7250, 7300, 2280, 330, 340)
 
 LOCAL_MATS = {
     "pad_edge": K.BldgMat("Concrete034", (1.1, 0.55), (0.80, 0.79, 0.76), proj="inplane"),
@@ -107,8 +106,6 @@ LOCAL_MATS = {
     "ski_blue": K.BldgMat(None, None, (0.09, 0.30, 0.52), smooth=0.6),
     "ski_cream": K.BldgMat(None, None, (0.90, 0.88, 0.82), smooth=0.6),
     "led_red": K.BldgMat(None, None, (0.80, 0.06, 0.045), smooth=0.45),        # SKI BUS
-    "road_paint": K.BldgMat(None, None, (0.80, 0.80, 0.78), smooth=0.30),      # the bay numbers on the asphalt
-    "road_side": K.BldgMat(None, None, (0.215, 0.217, 0.225), smooth=0.14),    # the sides of all paint: asphalt
 }
 K.BLDG_MATERIALS.update(LOCAL_MATS)
 tp = D.texpass_config("v1")
@@ -163,16 +160,6 @@ def glyphs(body, font, w, h, bold=0.012, res=2):
     return [tuple(((x - (xa + xb) / 2) * k, (y - (ya + yb) / 2) * k) for x, y in t) for t in T], (k * (xb - xa), k * (yb - ya))
 
 
-def rim(tris):
-    """The outer edges of a flat triangle set, as pairs of points."""
-    r = lambda p: (round(p[0], 5), round(p[1], 5))
-    n = {}
-    for t in tris:
-        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
-            n.setdefault(frozenset((r(a), r(b))), []).append((a, b))
-    return [e[0] for e in n.values() if len(e) == 1]
-
-
 def placed(parts, m):
     for o, _k in parts:
         o.data.transform(m)
@@ -187,48 +174,6 @@ def box(name, lo, hi, mat, **kw):
     lo2 = tuple(min(a, b) for a, b in zip(lo, hi))
     hi2 = tuple(max(a, b) for a, b in zip(lo, hi))
     return K.box_part(name, lo2, hi2, mat, **kw)
-
-
-def slab(name, pts, z1, mat="pad_concrete", rim=0.30, open_=()):
-    """A platform: a walking face, a pale curb rim around it and the drop to the lane. pts = (y, d). open_ = the edges (as pairs of
-    points) where a ramp goes on: no rim, no drop."""
-    gone = [{(round(xd(d), 4), round(y, 4)) for y, d in e} for e in open_]
-    P = [Vector((xd(d), y)) for y, d in pts]
-    if sum(a.x * b.y - b.x * a.y for a, b in zip(P, P[1:] + P[:1])) < 0:
-        P.reverse()
-    n = len(P)
-    shut = [{(round(p.x, 4), round(p.y, 4)) for p in (P[i], P[(i + 1) % n])} not in gone for i in range(n)]
-    inner = []
-    for i in range(n):
-        a, b, c = P[i - 1], P[i], P[(i + 1) % n]
-        e0, e1 = (b - a).normalized(), (c - b).normalized()
-        n0, n1 = Vector((-e0.y, e0.x)), Vector((-e1.y, e1.x))
-        m = (n0 + n1).normalized()
-        if shut[i - 1] and shut[i]:
-            inner.append(b + m * (rim / max(m.dot(n0), 0.4)))
-        else:                                   # the rim ends on the ramp's edge
-            e, q = (e1, n0) if shut[i - 1] else (-e0, n1)
-            inner.append(b + e * (rim / max(abs(e.dot(q)), 0.4)) if shut[i - 1] or shut[i] else b)
-
-    def top(bm):
-        C.face(bm, [(p.x, p.y, z1) for p in inner], (0, 0, 1))
-
-    def edge(bm):
-        for i in range(n):
-            j = (i + 1) % n
-            if not shut[i]:
-                continue
-            C.face(bm, [(P[i].x, P[i].y, z1), (P[j].x, P[j].y, z1), (inner[j].x, inner[j].y, z1),
-                        (inner[i].x, inner[i].y, z1)], (0, 0, 1))
-            e = P[j] - P[i]
-            C.face(bm, [(P[i].x, P[i].y, 0.0), (P[j].x, P[j].y, 0.0), (P[j].x, P[j].y, z1), (P[i].x, P[i].y, z1)],
-                   (e.y, -e.x, 0))
-    return C.new_part(f"pad_top_{name}", top, mat) + C.new_part(f"pad_edge_{name}", edge, "pad_edge")
-
-
-def ramp(tag, faces, mat):
-    """Sloped ground faces. faces = lists of (y, d, z)."""
-    return C.quads_part(f"pad_ramp_{tag}", [([(xd(d), y, z) for y, d, z in q], (0, 0, 1)) for q in faces], mat)
 
 
 def post(tag, x, y, z1, s=0.18, z0=SLAB, plate=0.36):
@@ -644,68 +589,8 @@ def board_plates():
     return [p for n, q in plate_faces() for p in C.quads_part(f"ledface_l_{n}", [(q, (Vector(q[1]) - Vector(q[0])).cross(Vector(q[3]) - Vector(q[0])).normalized()[:])], FACE)]
 
 
-def painted(name, k, faces, mat):
-    """Paint on the asphalt: only the top has the color of the paint. Its 5 cm sides have the color of the asphalt, else a driver sees a
-    slab that lies on the road."""
-    side = [f for f in faces if abs(f[1][2]) < 0.5]
-    return C.quads_part(f"{name}_{k}", [f for f in faces if abs(f[1][2]) >= 0.5], mat) + C.quads_part(f"{name}_s{k}", side, "road_side")
-
-
-def walk():
-    """The red walk over the lanes: one strip, FLUSH over the asphalt, in pieces. A zebra is painted on the pieces in the bay lanes."""
-    w0, w1 = WALK_Y - WALK_W / 2, WALK_Y + WALK_W / 2
-    on = lambda y, p, q: p[1] + (q[1] - p[1]) * (y - p[0]) / (q[0] - p[0])
-    q, r, s = PLAZA[11:14]
-    P = []
-    for k in range(BAYS):
-        a, b = curb_d(k), curb_d(k + 1) - 3.0 if k < BAYS - 1 else LIFT_PAD[1][1]
-        start = [(w0, on(w0, q, r)), r, (w1, on(w1, r, s))] if not k else [(w0, a), (w1, a)]
-        ring = start + [(w1, b), (w0, b)]
-        F = [([(xd(d), y, FLUSH) for y, d in ring], (0, 0, 1))]
-        for (y, da), sy in ((start[-1], 1), (start[0], -1)):
-            F.append(([(xd(da), y, 0.0), (xd(b), y, 0.0), (xd(b), y, FLUSH), (xd(da), y, FLUSH)], (0, sy, 0)))
-        P += painted("pad_cross", k, F, "band_red")
-        if k:
-            c = curb_d(k)
-            P += painted("pad_walk", k, [([(xd(c - 3.0), w0, FLUSH), (xd(c - 3.0), w1, FLUSH), (xd(c), w1, FLUSH), (xd(c), w0, FLUSH)], (0, 0, 1)),
-                                         ([(xd(c - 3.0), w1, 0.0), (xd(c), w1, 0.0), (xd(c), w1, FLUSH), (xd(c - 3.0), w1, FLUSH)], (0, 1, 0))], "band_red")
-    return P
-
-
 NUM_SIZE = (1.35, 2.3)                       # a bay number on the asphalt, wide x long: stretched along the way, as road paint is
 NUM_AT = (-3.4, 2.1)                         # its middle: y so far in that a parked coach (tail at -5.2) hides it, depth from the bay's curb = half the 4.2 m gap
-
-
-def bay_numbers():
-    """The numbers on the asphalt inside the bays, at the end where a coach drives in. A coach drives toward +y, and its driver reads
-    them upright: the top of a digit points to +y, its right side to +x (the street)."""
-    wide = max(glyphs(str(k + 1), "digits", 9.0, 1.0, bold=0.02)[1][0] for k in range(BAYS))      # the widest digit at 1 m height
-    P = []
-    for k in range(BAYS):
-        T, _s = glyphs(str(k + 1), "digits", 9.0, 1.0, bold=0.02)
-        T = [tuple((u * NUM_SIZE[0] / wide, v * NUM_SIZE[1]) for u, v in t) for t in T]
-        at = lambda u, v, z: (xd(curb_d(k) + NUM_AT[1]) + u, NUM_AT[0] + v, z)
-        F = [([at(*p, FLUSH) for p in t], (0, 0, 1)) for t in T]
-        for a, b in rim(T):
-            e, c = Vector((b[0] - a[0], b[1] - a[1])), next(p for t in T if a in t and b in t for p in t if p not in (a, b))
-            n = Vector((e.y, -e.x))
-            n = -n if n.dot(Vector((c[0] - a[0], c[1] - a[1]))) > 0 else n
-            F.append(([at(*a, 0.0), at(*b, 0.0), at(*b, FLUSH), at(*a, FLUSH)], (n.x, n.y, 0)))
-        P += painted("pad_num", k, F, "road_paint")
-    return P
-
-
-def stop_lines():
-    """The white line across each bay lane where a coach stops, 0.3 x 3.1 m."""
-    P, (y0, y1) = [], STOP_LINE
-    for k in range(BAYS):
-        a, b = xd(curb_d(k) + 0.12), xd(curb_d(k) + 3.2)
-        ring = [(a, y0), (b, y0), (b, y1), (a, y1)] if a < b else [(b, y0), (a, y0), (a, y1), (b, y1)]
-        F = [([(*p, FLUSH) for p in ring], (0, 0, 1))]
-        for p, q in zip(ring, ring[1:] + ring[:1]):
-            F.append(([(*p, 0.0), (*q, 0.0), (*q, FLUSH), (*p, FLUSH)], (q[1] - p[1], p[0] - q[0], 0)))
-        P += painted("pad_stop", k, F, "road_paint")
-    return P
 
 
 def digit_fields(face):
@@ -750,38 +635,14 @@ def planter(tag, x0, y0, x1, y1, zt=0.62, zb=0.50):
 
 
 def build_parts():
-    P = slab("plaza", PLAZA_TOP, SLAB, open_=[(PLAZA[10], DROP_A), (DROP_A, DROP_B), (DROP_B, PLAZA[14])])
-    z, (a, b), (p, q, r, s, t) = SLAB, (DROP_A, DROP_B), PLAZA[10:15]
-    P += ramp("plaza", [[(*a, z), (*q, FLUSH), (*r, FLUSH)], [(*a, z), (*r, FLUSH), (*b, z)], [(*b, z), (*r, FLUSH), (*s, FLUSH)]], "band_red")
-    P += ramp("flare", [[(*p, z), (*q, FLUSH), (*a, z)], [(*b, z), (*s, FLUSH), (*t, z)]], "pad_edge")
-    P += C.quads_part("pad_ramp_foot", [([(xd(e[1]), e[0], 0.0), (xd(g[1]), g[0], 0.0), (xd(g[1]), g[0], ze), (xd(e[1]), e[0], zg)], (-(g[0] - e[0]), -(g[1] - e[1]), 0))
-                                        for e, g, zg, ze in ((p, q, z, FLUSH), (q, r, FLUSH, FLUSH), (r, s, FLUSH, FLUSH), (s, t, FLUSH, z))], "pad_edge")
-    w0, w1 = WALK_Y - WALK_W / 2, WALK_Y + WALK_W / 2
-    # one color along the whole walk
-    P += C.quads_part("pad_band_0", [([(xd(d), y, SLAB + OVER) for y, d in ((6.95, 0.27), (9.2, 0.27), (w1, 1.6), DROP_B, DROP_A, (w0, 2.4))], (0, 0, 1))], "band_red")
-    y0, y1 = RAMP_Y
-    at = lambda y: next(e0[1] + (e1[1] - e0[1]) * (y - e0[0]) / (e1[0] - e0[0]) for e0, e1 in zip(PLATFORM[5:], PLATFORM[6:]) if e0[0] <= y <= e1[0])
-    for k in range(1, BAYS):
-        c = curb_d(k)
-        top = PLATFORM[:7] + [(y0, at(y0)), (y0, -3.0)]
-        P += slab(f"p{k}", [(y, c + d) for y, d in top], SLAB, open_=[((y0, c + at(y0)), (y0, c - 3.0))])
-        P += ramp(f"p{k}", [[(y0, c + at(y0), SLAB), (y1, c + at(y1), FLUSH), (y1, c - 3.0, FLUSH), (y0, c - 3.0, SLAB)]], "pad_edge")
-        P += C.quads_part(f"pad_ramp_side{k}", [([(xd(da), y0, 0.0), (xd(db), y1, 0.0), (xd(db), y1, FLUSH), (xd(da), y0, SLAB)], (out, 0, 0))
-                                                for da, db, out in ((c + at(y0), c + at(y1), -1), (c - 3.0, c - 3.0, 1))], "pad_edge")
-    P += walk() + bay_numbers() + stop_lines()
-    P += slab("lift", LIFT_PAD, LIFT_Z)
-    P += C.quads_part("pad_band_1", [([(xd(d), y, LIFT_Z + OVER) for y, d in ((w0, 37.3), (w1, 37.3), (w1, 39.75), (w0, 39.75))], (0, 0, 1))], "band_red")
-    # the dark warning strip along every curb where a coach opens its doors
-    for k in range(BAYS):
-        c = curb_d(k)
-        a, b = xd(c - 0.36), xd(c - 0.72)
-        P += C.quads_part(f"pad_warn_{k}", [([(a, -3.7, SLAB + OVER), (b, -3.7, SLAB + OVER), (b, 5.6, SLAB + OVER), (a, 5.6, SLAB + OVER)], (0, 0, 1))], "pad_warn")
-    P += main_hall()
+    """What stands on the ground. The ground itself (islands, ramps, asphalt, paint) is an object of its own, because the game keeps one
+    snow value per object: the ground is plowed, the roofs are not. See ski_bus_station_ground.py."""
+    P = main_hall()
     for k in range(1, BAYS):
         P += platform_shed(k)
     for k in range(BAYS):
         P += bay_sign(k)
-    for tag, d, z in (("a", 3.2, SLAB), ("b", 6.3, SLAB), ("c", 38.5, LIFT_Z)):
+    for tag, d, z in (("a", 3.2, SLAB), ("b", 6.3, SLAB), ("c", 38.5, FLUSH)):
         P += gate(tag, d, z0=z)
     P += pylon() + board_plates()
     P += planter("0", xd(8.9), -12.6, xd(5.4), -8.4)
@@ -795,7 +656,7 @@ LAMP, STREET = "c987b53e24a01e744b4a00ee5b1f8a08", "6759a2660b0752d40bab880c0fc2
 BUSH = "f707ce3af416cb64ea63afcd977c197d"
 UPLIGHT, DOWNLIGHT = "c64a43bf7cd87ff4088882a2b2044ec1", "9941294ce11529c42a120ac622d61cbd"
 RACK, RACK_EMPTY = "CID:697285a4905f6972960bf5d91fe8307c", "CID:d1c6d5163d994ca395b4e92fcf8867b3"      # props of this mod
-TREE, ROCK = "f7955fd41c1617847b4a4138acabcbcb", "3f3008bdf841128428290d4f3678baa7"
+ROCK = "3f3008bdf841128428290d4f3678baa7"                                          # no trees: one grew to 20 m and hid the station
 
 
 def sub_objects():
@@ -816,8 +677,10 @@ def sub_objects():
          ("StreetlightSingle02", STREET, (-19.6, 28.0, 0.0), 90, "side lane in"),
          ("StreetlightSingle02", STREET, (19.6, 12.0, 0.0), -90, "side lane out"),
          ("StreetlightSingle02", STREET, (19.6, 30.0, 0.0), -90, "side lane out"),
-         ("TreeWildRandom01", TREE, (-11.5, 6.4, 0.5), 0, "planter"), ("TreeWildRandom01", TREE, (-9.6, 7.9, 0.5), 0, "planter"),
-         ("TreeWildRandom01", TREE, (18.3, 37.6, 0.0), 0, "back corner"), ("TreeWildRandom01", TREE, (-18.6, 39.0, 0.0), 0, "back corner"),
+         ("GreenBushCity01", BUSH, (-11.6, 6.4, 0.5), 60, "planter"), ("GreenBushCity01", BUSH, (-10.7, 7.9, 0.5), 200, "planter"),
+         ("GreenBushCity01", BUSH, (-9.3, 7.7, 0.5), 310, "planter"),
+         ("GreenBushCity01", BUSH, (18.5, 37.0, 0.0), 80, "back corner"), ("GreenBushCity01", BUSH, (18.3, 38.6, 0.0), 210, "back corner"),
+         ("GreenBushCity01", BUSH, (-18.7, 37.8, 0.0), 330, "back corner"), ("GreenBushCity01", BUSH, (-17.4, 38.9, 0.0), 120, "back corner"),
          ("GreenBushCity01", BUSH, (3.9, 1.45, 0.42), 20, "front planter"), ("GreenBushCity01", BUSH, (4.6, 1.4, 0.42), 130, "front planter"),
          ("GreenBushCity01", BUSH, (6.0, 1.5, 0.42), 250, "front planter"),
          ("RockRandom01", ROCK, (5.3, 1.45, 0.36), 0, "front planter"),
@@ -834,7 +697,7 @@ def sub_objects():
     return R
 
 
-#: areas of the prefab in (y, d). tools/make-bus-station-prefab.js adds the lanes, the lines and the arrows
+#: areas of the prefab in (y, d). tools/make-bus-station-prefab.js adds the lanes
 GRASS = [[(-20, 36.4), (-17.6, 36.4), (-15.5, 38.6), (-14, 40), (-20, 40)], [(20, 35.4), (17.2, 35.6), (15.2, 37.4), (14.2, 40), (20, 40)],
          [(0.6, 40), (0.6, 38.2), (1.6, 37.45), (7.3, 37.45), (7.3, 40)]]            # no asphalt here, the city's own ground shows
 STAND = [(-8.0, 2.2), (-8.0, 11.1), (-3.9, 11.6), (5.6, 11.6), (6.9, 11.3), (8.4, 10.3), (8.4, 2.2)]                  # where people wait: the plaza
@@ -853,21 +716,18 @@ def prefab_data(parts):
     a, b, c = GRASS
     lot = [(-20, 0), a[0], a[1], a[2], a[3], *c, b[3], b[2], b[1], b[0], (20, 0)]
     ring = lambda pts, z: [at(y, d, z) for y, d in pts]
-    return dict(lot=LOT, objects=obj, asphalt=ring(lot, 0.0),
+    return dict(lot=LOT, flush=FLUSH, objects=obj, asphalt=ring(lot, 0.0),
                 stand=[ring(STAND, SLAB)] + [ring([(y, curb_d(k) + d) for y, d in STAND_BAY], SLAB) for k in range(1, BAYS)],
-                walk=[at(WALK_Y, d, 0.0) for d in [4.0] + [curb_d(k) - 1.5 for k in range(1, BAYS)] + [39.5]],
+                walk=[at(WALK_Y, d, z) for d, z in [(4.0, SLAB), (8.2, SLAB), (10.6, FLUSH)] + [(curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)] + [(39.5, FLUSH)]],
                 spawn=[at(y, d, SLAB) for y, d in ((-3.0, 7.4), (1.4, 8.6), (4.4, 8.8))] + [at(2.4, curb_d(k) - 0.9, SLAB) for k in range(1, BAYS)],
-                access=[at(y, d, 0.0) for y, d in ((-4.0, 0.4), (1.6, 0.4), (9.6, 0.6), (9.6, 39.6))] + [at(WALK_Y, curb_d(k) - 1.5, 0.0) for k in range(1, BAYS)],
+                access=[at(y, d, 0.0) for y, d in ((-4.0, 0.4), (1.6, 0.4), (9.6, 0.6), (9.6, 39.6))] + [at(WALK_Y, curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)],
                 board=board_table())
 
 
-DELETE1 = ("plate_", "hook", "clip_", "pull", "kick_", "snowfoot_", "snowrail_", "wallcap_", "pad_warn",
+DELETE1 = ("plate_", "hook", "clip_", "pull", "kick_", "snowfoot_", "snowrail_", "wallcap_",
            "light_", "lightrail_", "pipe_", "skibind_", "skybar_", "block_", "towerrail_", "pfr_", "crossb_")
 DELETE2 = DELETE1 + ("pfs_", "strut_", "screenhang_", "screencase_", "planterbed_", "gutter_", *(f"plinth{c}_{k}" for c in ("", "cap") for k in range(5)), "beamf_", "slat_", "arm_", "ledcase_", "rafter_", "blade_",
-                     "ledface_n", "ledface_l_m", "ledface_l_1", "ledface_l_2", "ledface_l_3", "ltr_", "pad_num_", "pad_stop_", "skiwall_", "skyframe_", "pad_ramp_flare", "plank_1", "plank_2", "plank_3", "plank_e")
-
-
-PROTECT = ("pad_top", "pad_stop", "pad_cross", "pad_walk", "pad_num")          # the reduction leaves flat ground marks alone, else their feet lift off
+                     "ledface_n", "ledface_l_m", "ledface_l_1", "ledface_l_2", "ledface_l_3", "ltr_", "skiwall_", "skyframe_", "plank_1", "plank_2", "plank_3", "plank_e")
 
 
 def tris(o):
@@ -877,9 +737,9 @@ def tris(o):
 def lod_levels(obj, name, table):
     """LOD1 and LOD2. The reduction can press a thin part flat, so that two faces stand on the same corners. An importer that drops such
     a double leaves a hole and another triangle count than the manifest, so the second face gets corners of its own."""
-    like = types.SimpleNamespace(budget=BUDGET, ground_prefixes=GROUND)
-    goals, _plan = K.plan_lod_targets(obj, table, like, delete_lists=(DELETE1, DELETE2), protect_prefixes=PROTECT)
-    lods, _infos = K.lod_chain(obj, name, goals, (DELETE1, DELETE2), PROTECT)
+    like = types.SimpleNamespace(budget=BUDGET, ground_prefixes=())
+    goals, _plan = K.plan_lod_targets(obj, table, like, delete_lists=(DELETE1, DELETE2), protect_prefixes=())
+    lods, _infos = K.lod_chain(obj, name, goals, (DELETE1, DELETE2), ())
     for lod in lods:
         bm = bmesh.new()
         bm.from_mesh(lod.data)
@@ -892,18 +752,16 @@ def lod_levels(obj, name, table):
             bmesh.ops.split(bm, geom=twice)
             bm.to_mesh(lod.data)
         bm.free()
-        K.check_base_mode(lod, table, "engine", GROUND)
+        K.check_base_mode(lod, table, "plinth", ())
         print(f"[station] {lod.name}: {len(twice)} doubled faces got their own corners")
     return lods
 
 
 def solids(parts):
     """What a coach can touch, for the swept-path check: footprints as (name, z from, z to, [(y, d), ...])."""
-    out = [["slab_plaza", 0.0, SLAB, PLAZA], ["slab_lift", 0.0, SLAB, LIFT_PAD]]
+    out = [["slab_plaza", 0.0, SLAB, PLAZA], ["slab_lift", 0.0, FLUSH, LIFT_PAD]]
     out += [[f"slab_p{k}", 0.0, SLAB, [(y, curb_d(k) + d) for y, d in PLATFORM]] for k in range(1, BAYS)]
     for o, _k in parts:
-        if o.name.startswith("pad_"):
-            continue
         c = [v.co for v in o.data.vertices]
         x0, x1, y0, y1, z0, z1 = (g(p[i] for p in c) for i in range(3) for g in (min, max))
         out.append([o.name, z0, z1, [(y0, HALF - x1), (y1, HALF - x1), (y1, HALF - x0), (y0, HALF - x0)]])
@@ -961,7 +819,7 @@ def main():
     cs2_asset.orient_for_net(obj)
     glass = cs2_submesh.split_submesh(obj, table, ("glass_",), "Gls")
     n0, ng = K.assert_budget(obj, BUDGET, 0), tris(glass)
-    K.check_base_mode(obj, table, "engine", GROUND)
+    K.check_base_mode(obj, table, "plinth", ())
     lods = lod_levels(obj, NAME, table)
     t = [n0] + [tris(o) for o in lods]
     zs = [v.co for v in obj.data.vertices]

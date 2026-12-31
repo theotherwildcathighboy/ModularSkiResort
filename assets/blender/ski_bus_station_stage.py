@@ -29,6 +29,7 @@ import cs2_bake                      # noqa: E402
 import cs2_bldg as K                 # noqa: E402
 import cs2_signset                   # noqa: E402
 import ski_bus_station as S          # noqa: E402
+import ski_bus_station_ground as GR  # noqa: E402
 
 def _gear():
     """skier_gear without its last line: the file runs its own previews when it is imported."""
@@ -150,6 +151,8 @@ class Look:
     def kit(self, key, light):
         if key in self.m:
             return self.m[key]
+        if key == "asphalt":
+            return self.tiled(key, "Concrete034", (0.235, 0.237, 0.245), 0.86, noise=0.22, bump=0.15)
         if key == S.FACE:
             return self.plain(key, (0.02, 0.02, 0.022), 0.35)
         if key in (S.D.GLASS_KEY, "glass"):
@@ -194,7 +197,7 @@ def baked_station(folder, tiles, light, at=(0, 0)):
     if abs(-hi[0] - S_BOUNDS[0]) > 0.02 and abs(lo[0] - S_BOUNDS[0]) > 0.02:
         raise RuntimeError("the files have another frame than the picture")
     turn = Matrix.Identity(4) if abs(lo[0] - S_BOUNDS[0]) < 0.02 else Matrix.Rotation(math.pi, 4, "Z")
-    glow = 1.0 if light == "dusk" else 0.15                 # the prefab's intensity is 1. In sunlight the paint wins, as at the small stop
+    glow = 1.0 if light == "dusk" else 0.15
     for o in objs:
         o.matrix_world = Matrix.Translation((at[0], at[1], 0)) @ turn
         if o.get("glass"):
@@ -202,11 +205,11 @@ def baked_station(folder, tiles, light, at=(0, 0)):
             continue
         m = o.data.materials[0]
         next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = glow
-        g = m.copy()                                        # the ground keeps less snow than the roofs in the winter picture
-        o.data.materials.append(g)
-        for p in o.data.polygons:
-            p.material_index = int(max(o.data.vertices[i].co.z for i in p.vertices) < 0.2)
-        BAKED.update(roof=m, ground=g)
+        BAKED.update(roof=m)
+    ground = AV.built_objects(os.path.join(os.path.dirname(folder.rstrip("/\\")), GR.NAME), ((1, 1, 1),) * 3, 40.0)
+    for o in ground:                                        # plowed: it never gets snow
+        o.matrix_world = Matrix.Translation((at[0], at[1], 0)) @ turn
+    objs = objs + ground
     lib = {}
     for i, row in enumerate(S.board_table()):
         name = f"SkiNumTileT{6 if row['face'].startswith('pylon') else 7}N{'074541'[i % 6]}C"
@@ -222,11 +225,11 @@ def baked_station(folder, tiles, light, at=(0, 0)):
     return objs
 
 
-S_BOUNDS = (-13.8, 12.3)
+S_BOUNDS = (-12.6, 11.25)
 
 
 def station(look, light, at=(0, 0)):
-    parts = S.build()
+    parts = S.build() + [(o, "asphalt" if o.name == "pad_slab" else k) for o, k in GR.build_parts(1)]
     m = Matrix.Translation((at[0], at[1], 0)) @ Matrix(((0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
     out = []
     for o, key in parts:
@@ -350,7 +353,8 @@ def grounds(look, snow=False, at=(0, 0), street=(-70, 70), plan=False):
     edge = look.kit("pad_edge", "day")
     ox, oy = at
     f = oy - 20.0
-    O = [poly("lot", rect(ox - 20, f, ox + 20, f + 40), 0.012, asph)]
+    white = look.plain("lotsnow", (0.93, 0.94, 0.96), 0.8) if snow else None
+    O = [poly("lot", rect(ox - 20, f, ox + 20, f + 40), 0.012, white or asph)]      # the game's own surface under and around the slab
     a, b = street
     O.append(poly("street", rect(a, f - 13.0, b, f - 3.0), 0.010, asph))
     # near sidewalk with the two driveways left open, far sidewalk
@@ -373,18 +377,7 @@ def grounds(look, snow=False, at=(0, 0), street=(-70, 70), plan=False):
         while x < b:
             O.append(poly("dash", rect(x, f - 8.07, x + 2.0, f - 7.93), 0.02, yellow))
             x += 5.0
-    # the walk, the bay numbers and the stop lines are parts of the model
-    line = lambda x0, d0, x1, d1: O.append(poly("line", rect(ox + x0, oy + d0 - 20, ox + x1, oy + d1 - 20), 0.022, paint))
-    for x in (-19.52, 19.40):                           # edge lines of the two side lanes, dashes where the bays open
-        line(x, 1.0, x + 0.12, 35.0)
-    for x, d0, d1 in ((-15.2, 13.0, 36.0), (14.0, 10.5, 35.0)):
-        d = d0
-        while d < d1:
-            line(x, d, x + 0.12, d + 1.0)
-            d += 2.4
-    for px, py, up in ((-17.2, 4.0, 1), (-17.2, 24.0, 1), (16.3, 26.0, -1), (16.3, 6.0, -1)):
-        O.append(poly("arrow", [(ox + px + sx, oy + py - 20 + up * sy) for sx, sy in ((-.12, 0), (.12, 0), (.12, 1.6), (.42, 1.6), (0, 2.8), (-.42, 1.6), (-.12, 1.6))], 0.022, paint))
-    return O
+    return O                                            # all paint on the lot is in the ground's texture
 
 
 def lawn(look, pts, z=0.05, snow=False):
@@ -803,11 +796,8 @@ def snow_all(look):
     for k in ("steel_ox", "roof_metal", "corten", "bed_rock", "cedar", "cedar_dark", "skylight", "stone_rubble", "rock", "shrub"):
         if k in look.m:
             AV.add_snow(look.m[k], 1.0)
-    for k in ("pad_concrete", "pad_edge", "asphalt", "band_red"):
-        if k in look.m:
-            AV.add_snow(look.m[k], 0.35)
-    for k, m in BAKED.items():
-        AV.add_snow(m, 1.0 if k == "roof" else 0.35)
+    for m in BAKED.values():
+        AV.add_snow(m, 1.0)
 
 
 def around(look, snow, back=True):
@@ -1002,6 +992,8 @@ def job(a):
         mountains(True)
         snow_all(look)
         shoot(st, P("05-winter"), (-29, -39, 9.0), (0.5, -5, 1.6), 52)
+        shoot(st, P("05b-winter-from-above"), (-34, 30, 30), (0, 0, 0), 47)
+        shoot(st, P("05c-winter-driver"), (-12.6, 1.6, 2.25), (-3.0, 0.75, 0.0), 66)
     elif a.job == "plan":
         st, look, pr = scene(a, "day")
         full(look, pr, "day", people=False)

@@ -5,7 +5,8 @@
  *   ... --write                                               writes it. Old files go to --back <folder> (default: under CS2-mods-aside)
  *   ... --no-walk-path                                        leaves out the path of the game under the red walk (the 12 lanes stay as they are)
  *   ... --draft <folder outside the repo>                     before the import: the building alone, with the small stop's model in its place
- * What it writes: the building, the light and the levels of its mesh, 20 digits (SkiNumTileT6N0..9 for the pylon, SkiNumTileT7N0..9 for the
+ * What it writes: the building, its ground (SkiBusStationGround, an object of its own so that the lot can be plowed while the roofs keep
+ * their snow), the light and the levels of their meshes, 20 digits (SkiNumTileT6N0..9 for the pylon, SkiNumTileT7N0..9 for the
  * screens) and the two menu pictures. Places of benches, lamps, areas and marks come from assets/blender/ski_bus_station.data.json, which the
  * model's own script writes. Prefab ids are fixed. Every check runs before the first write, a second run changes nothing.
  * --data <ImportedData> and --imports <folder with the manifests> take other places than the game's and assets/import.
@@ -41,7 +42,7 @@ if (opt.write && /Cities Skylines II/i.test(fs.realpathSync(data)) && /Cities2\.
     die("Cities2 runs. Close the game first.");
 
 // ---- numbers ------------------------------------------------------------------------------------------------------------------------
-const NAME = "SkiBusStation", MODEL = "SkiBusStationA", DIGITS = "C";
+const NAME = "SkiBusStation", MODEL = "SkiBusStationA", GROUND = "SkiBusStationGround", GROUND_MODEL = "SkiBusStationGroundA", DIGITS = "C";
 const NUMBERS = { m_Upkeep: 6000, m_ConstructionCost: 100000, m_Priority: 16 };          // the rest stays as in the small stop
 const CELLS = 5, HALF = CELLS * 4, IN_X = 17.2, OUT_X = -16.3, STREET_Z = HALF - 4;       // the lanes of the block model, seen to work in the game
 const ID = "b05e57a7105d4000a000000000005a1d";                                            // the block model's: a test city keeps its station
@@ -49,14 +50,13 @@ const CULL = { T6: 300, T7: 80 };                                               
 const NET = { road: "81c9e0309f4803a4a954aff614f9e944", car: "54aa39404a85cc74cbe22cea747b59c6", walk: "934ebd9cc66c40041bc631f0c53821d0" };
 const AREA = { asphalt: "cd18afa90fdd2ed499af3dabde90708e", stand: "eb0c6cfabb61428468ef54336829d021" };
 const MARK = { spawn: "c30226ded1fc8d64abee5d0bd2554bc4", access: "d69b0d6310cb4f5469934fd93238e54b" };
-const LINE = { edge: "752b04030e2f29443a1261255f8d10af", dash: "f6371fe8d0d4cf94e99e80e301a2783b" };
-const ARROW = "49a2ca7d18677ae4189c3c28781aa560";
-const LINE_Y = 0.03;                                                                      // as in the game's BusStation02
-const LINES = [["edge", 19.46, 19, -15], ["edge", -19.46, 19, -15], ["dash", 15.2, 7, -16], ["dash", -14, 9.5, -15]];   // x, from z, to z
-const ARROWS = [[IN_X, 14.6, 180], [IN_X, -5.4, 180], [OUT_X, -4.6, 0], [OUT_X, 15.4, 0]];                               // x, z, yaw
+// Light purpose 34 is on day and night at one value. 1 made the red letters yellow in the game (2026-12-30): they were 16 times as bright as white
+const LIGHT = { model: 0.1, digits: 0.12 };
 
 const plan = JSON.parse(fs.readFileSync(path.join(repo, "assets", "blender", "ski_bus_station.data.json"), "utf8"));
 if (plan.lot.join() !== `${CELLS},${CELLS}`) die(`the model's lot is ${plan.lot}`);
+if (!(plan.flush > 0.031 && plan.flush < 0.1)) die(`the asphalt stands ${plan.flush} m over the lot`);
+const LANE_Y = plan.flush;                             // wheels stand on the asphalt slab of the ground object. The game adds this y to the lot's height
 const bays = [6.6, -0.6, -7.8, -15].map((z) => ({ x: -0.95, z }));
 const rules = path.join(repo, "mod", "SkiResortMod", "Systems", "SkiBusStationPlan.cs");
 if (fs.existsSync(rules)) {
@@ -89,8 +89,9 @@ const block = (type, o) => " ".repeat(12) + text(row(type, { name: type, active:
 // ---- the parts of the building ----------------------------------------------------------------------------------------------------------
 function subObjects() {
     const out = [], add = (id, p, yaw) => out.push(row("ObjectSubObjectInfo", { m_Object: ref(id), m_Position: v3(p), m_Rotation: turn(yaw), m_ParentMesh: p[1] > 0 ? 0 : -1, m_GroupIndex: 0, m_Probability: 100 }));
+    add("CID:" + fixedId(GROUND), [0, 0, 0], 0);
+    out[0].m_ParentMesh = 0;                           // fixed to the building, not to the terrain
     for (const o of plan.objects) add(o.ref, o.at, o.yaw);
-    for (const [x, z, yaw] of ARROWS) add(ARROW, [x, 0, z], yaw);
     for (const p of plan.spawn) add(MARK.spawn, p, 0);
     for (const p of plan.access) add(MARK.access, p, 0);
     return block("ObjectSubObjects", { m_SubObjects: list("Game.Prefabs.ObjectSubObjectInfo[], Game", out) });
@@ -103,18 +104,14 @@ function subAreas() {
     };
     return block("ObjectSubAreas", { m_SubAreas: list("Game.Prefabs.ObjectSubAreaInfo[], Game", [...plan.stand.map((p) => area(AREA.stand, p, true)), area(AREA.asphalt, plan.asphalt, false)]) });
 }
-function subLanes() {
-    return block("ObjectSubLanes", { m_SubLanes: list("Game.Prefabs.ObjectSubLaneInfo[], Game", LINES.map(([kind, x, from, to], i) =>
-        row("ObjectSubLaneInfo", { m_LanePrefab: ref(LINE[kind]), m_BezierCurve: curve([x, LINE_Y, from], [x, LINE_Y, to]), m_NodeIndex: int2(2 * i, 2 * i + 1), m_ParentMesh: int2(-1, -1) }))) });
-}
 /** Nodes: 0 in from the street, 1..4 the lane in at each bay, 5..8 the lane out at each bay, 9 out to the street, 10.. the red walk. */
 function subNets() {
     const out = [], add = (net, a, b, p, q) => out.push(row("ObjectSubNetInfo", { m_NetPrefab: ref(net), m_BezierCurve: curve(p, q), m_NodeIndex: int2(a, b), m_ParentMesh: int2(-1, -1), m_Upgrades: list("Game.Prefabs.NetPieceRequirements[], Game", []) }));
     bays.forEach((b, i) => {
         const near = i ? bays[i - 1].z : STREET_Z;
-        add(NET.road, i, i + 1, [IN_X, 0, near], [IN_X, 0, b.z]);
-        add(NET.car, i + 1, i + 5, [IN_X, 0, b.z], [OUT_X, 0, b.z]);
-        add(NET.road, i + 5, i ? i + 4 : 9, [OUT_X, 0, b.z], [OUT_X, 0, near]);
+        add(NET.road, i, i + 1, [IN_X, LANE_Y, near], [IN_X, LANE_Y, b.z]);
+        add(NET.car, i + 1, i + 5, [IN_X, LANE_Y, b.z], [OUT_X, LANE_Y, b.z]);
+        add(NET.road, i + 5, i ? i + 4 : 9, [OUT_X, LANE_Y, b.z], [OUT_X, LANE_Y, near]);
     });
     if (!opt.noWalk) for (let i = 0; i + 1 < plan.walk.length; i++) add(NET.walk, 10 + i, 11 + i, plan.walk[i], plan.walk[i + 1]);
     return block("ObjectSubNets", { m_InvertWhen: 0, m_SubNets: list("Game.Prefabs.ObjectSubNetInfo[], Game", out) });
@@ -162,10 +159,10 @@ function newPrefab(name, body, id) {
     put(own + ".cid", id);
 }
 const known = ["LodProperties", "ColorProperties", "EmissiveProperties"];
-const light = () => {                                  // purpose 34 at intensity 1: lit at all hours, like the sign of the small stop
+const light = (value) => {                             // the light block of the small stop with our own value
     const e = components(open(mesh("SkiBusDepotB").file)).get("EmissiveProperties");
     if (!e || !/"purpose": 34,/.test(e) || !/"intensity": 1,/.test(e)) die("the small stop's light has changed");
-    return e;
+    return field(e, "intensity", value, "SkiBusDepotB");
 };
 
 function building(meshId) {
@@ -182,18 +179,18 @@ function building(meshId) {
     else if (!opt.draft) die("missing " + pic);
     c.set("ObjectSubObjects", subObjects());
     c.set("ObjectSubAreas", subAreas());
-    c.set("ObjectSubLanes", subLanes());
     c.set("ObjectSubNets", subNets());
     setComponents(p, c);
     let t = rename(p.text, "SkiBusDepot", NAME);
     if (meshId) t = field(t, "m_Mesh", ref("CID:" + meshId), "SkiBusDepot");
     newPrefab(NAME, field(field(t, "m_LotWidth", CELLS, NAME), "m_LotDepth", CELLS, NAME), ID);
-    console.log(`${NAME}: lot ${CELLS} x ${CELLS}, 12 lanes${opt.noWalk ? "" : `, ${plan.walk.length - 1} pieces of path under the red walk`}, ${plan.objects.length + ARROWS.length} objects, ` +
-        `${plan.spawn.length} places to wait, ${plan.access.length} ways in, ${plan.stand.length + 1} areas, ${LINES.length} painted lines`);
+    console.log(`${NAME}: lot ${CELLS} x ${CELLS}, 12 lanes${opt.noWalk ? "" : `, ${plan.walk.length - 1} pieces of path under the red walk`}, ${plan.objects.length + 1} objects, ` +
+        `${plan.spawn.length} places to wait, ${plan.access.length} ways in, ${plan.stand.length + 1} areas`);
 }
-function model() {
-    const man = JSON.parse(fs.readFileSync(path.join(imports, "buildings", "A", MODEL, MODEL + ".manifest.json"), "utf8"));
-    const want = [man.tris.lod0 + man.tris.glass, man.tris.lod1 + man.tris.glass, man.tris.lod2];
+/** The imported mesh of the station or of its ground, checked against its export. light = the glow of its emissive map, 0 = none. */
+function model(MODEL, glow) {
+    const man = JSON.parse(fs.readFileSync(path.join(imports, "buildings", "A", MODEL, MODEL + ".manifest.json"), "utf8")), glass = man.tris.glass || 0;
+    const want = [man.tris.lod0 + glass, man.tris.lod1 + glass, man.tris.lod2];
     const levels = ["", "_LOD1", "_LOD2"].map((l) => mesh(MODEL, l));
     levels.forEach((m, k) => {
         const p = open(m.file), got = num(p.text, /"m_IndexCount": (\d+)/, "index count") / 3;
@@ -210,11 +207,18 @@ function model() {
     if (lods.join() !== levels.slice(1).map((m) => m.cid).join()) die(`${MODEL}: the import did not list its two lower levels in order`);
     const lod = c.get("LodProperties");
     c.clear();                                         // no recolor: the control mask is black, as at the small stop
-    c.set("EmissiveProperties", light());
+    if (glow) c.set("EmissiveProperties", light(glow));
     c.set("LodProperties", lod);
     setComponents(p, c);
     put(levels[0].rel, close(p));
     return levels[0].cid;
+}
+/** The ground: a plain static object, so the game gives it a snow value of its own, and the code holds that one at zero. */
+function ground(meshId) {
+    const like = open(at("SkiNumTileT5N0/SkiNumTileT5N0.Prefab"));
+    if (components(like).size) die("the trail sign's digit prefab has changed");
+    newPrefab(GROUND, field(rename(like.text, "SkiNumTileT5N0", GROUND), "m_Mesh", ref("CID:" + meshId), "SkiNumTileT5N0"), fixedId(GROUND));
+    console.log(`${GROUND}: ${fixedId(GROUND)}, ${LANE_Y} m over the lot`);
 }
 function digits() {
     const like = open(at("SkiNumTileT5N0/SkiNumTileT5N0.Prefab"));
@@ -228,7 +232,7 @@ function digits() {
         for (const k of c.keys()) if (!known.includes(k)) die(`${name}${DIGITS}: the import made ${k}, this script does not know it`);
         const bias = Math.round(20 * Math.log2(meshCull(fs.readFileSync(m.file, "utf8")).bias0Cull / CULL[cls])) / 20;
         c.clear();
-        c.set("EmissiveProperties", light());
+        c.set("EmissiveProperties", light(LIGHT.digits));
         c.set("LodProperties", field(near, "m_Bias", bias, "SkiNumTileT5N0B"));
         setComponents(p, c);
         put(m.rel, close(p));
@@ -254,7 +258,8 @@ if (opt.draft) {
     process.exit(0);
 }
 console.log(`library ${data}`);
-building(model());
+building(model(MODEL, LIGHT.model));
+ground(model(GROUND_MODEL, 0));
 digits();
 pictures();
 const changed = [...files].filter(([rel, b]) => !fs.existsSync(at(rel)) || !fs.readFileSync(at(rel)).equals(b));
