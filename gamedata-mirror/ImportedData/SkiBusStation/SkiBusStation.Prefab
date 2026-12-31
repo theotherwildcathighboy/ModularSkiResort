@@ -8,7 +8,7 @@
     "components": {
         "$id": 1,
         "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
-        "$rlength": 11,
+        "$rlength": 12,
         "$rcontent": [
             {
                 "$id": 2,
@@ -3086,17 +3086,67 @@
                         }
                     ]
                 }
+            },
+            {
+                "$id": 138,
+                "$type": "28|Game.Prefabs.BuildingTerraformOverride, Game",
+                "name": "BuildingTerraformOverride",
+                "active": true,
+                "m_LevelMinOffset": {
+                    "$type": "29|Unity.Mathematics.float2, Unity.Mathematics",
+                    "x": -8.75,
+                    "y": -0.53
+                },
+                "m_LevelMaxOffset": {
+                    "$type": 29,
+                    "x": 7.4,
+                    "y": 0.9
+                },
+                "m_LevelFrontLeft": {
+                    "$type": 29,
+                    "x": 0,
+                    "y": 0
+                },
+                "m_LevelFrontRight": {
+                    "$type": 29,
+                    "x": 0,
+                    "y": 0
+                },
+                "m_LevelBackLeft": {
+                    "$type": 29,
+                    "x": 0,
+                    "y": 0
+                },
+                "m_LevelBackRight": {
+                    "$type": 29,
+                    "x": 0,
+                    "y": 0
+                },
+                "m_SmoothMinOffset": {
+                    "$type": 29,
+                    "x": 0,
+                    "y": 0
+                },
+                "m_SmoothMaxOffset": {
+                    "$type": 29,
+                    "x": 0,
+                    "y": 0
+                },
+                "m_HeightOffset": 0,
+                "m_AdditionalSmoothAreas": null,
+                "m_DontRaise": false,
+                "m_DontLower": false
             }
         ]
     },
     "m_Meshes": {
-        "$id": 138,
-        "$type": "28|Game.Prefabs.ObjectMeshInfo[], Game",
+        "$id": 139,
+        "$type": "30|Game.Prefabs.ObjectMeshInfo[], Game",
         "$rlength": 1,
         "$rcontent": [
             {
-                "$id": 139,
-                "$type": "29|Game.Prefabs.ObjectMeshInfo, Game",
+                "$id": 140,
+                "$type": "31|Game.Prefabs.ObjectMeshInfo, Game",
                 "m_Mesh": $fstrref:"CID:ce9e2eb337d0d0a65373ae2e2abb5fa0",
                 "m_Position": {
                     "$type": 14,
