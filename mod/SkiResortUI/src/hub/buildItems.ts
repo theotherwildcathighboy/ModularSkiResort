@@ -84,7 +84,7 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   lodgeSummit: "assetdb://global/5788df57f9c120d48cd9b722f841ad41", // SkiLodgeSummitCard.png
   lodgeGrand: "assetdb://global/6bb60ccd3e6b85985840ca7a1e89d522", // SkiLodgeGrandCard.png
   busDepot: "assetdb://global/5744dbb5fcc1a9b5a062d5d33d7b988a", // SkiBusDepotCard.png
-  busStation: "assetdb://global/5744dbb5fcc1a9b5a062d5d33d7b988a", // the stop's card until the station has its own
+  busStation: "assetdb://global/05231d2b73024d407e72adbade4c04a9", // SkiBusStationCard.png
   school: "assetdb://global/67484b450f60a3b395c203af90404157", // SkiSchoolCard.png
   patrolHut: "assetdb://global/66e373cc6884cd6b423109da234c205a", // SkiPatrolHutCard.png
   patrolHQ: "assetdb://global/0b9ff4fc9e536390ca687590edcaa1f4", // SkiPatrolHQCard.png

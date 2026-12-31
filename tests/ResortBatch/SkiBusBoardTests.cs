@@ -75,18 +75,13 @@ namespace ResortBatch
             check(late == 0 && moved == 0, W, $"20,000 evenings: {late} times a leaving bus shows a later hour, {moved} times the hour moved forward");
         }
 
-        /// <summary>The table against the model's data file. SKI_BUS_BOARD: another file.</summary>
+        /// <summary>The table against the model's data file.</summary>
         private static void Places(Func<bool, string, string, bool> check)
         {
             check(Board.Faces.Length == 10 && Board.PrefabName(0, 0) == "SkiNumTileT6N0" && Board.PrefabName(1, 9) == "SkiNumTileT7N9", W, "ten faces, the names of the digit prefabs");
-            string file = Environment.GetEnvironmentVariable("SKI_BUS_BOARD");
-            if (string.IsNullOrEmpty(file))
-                file = Path.Combine("assets", "blender", "ski_bus_station.data.json");
-            if (!File.Exists(file))
-            {
-                check(!SkiCatalog.IsExpected(SkiCatalog.Names.BusStation), W, $"the catalog expects the station, and {file} is not there");
+            string file = Path.Combine("assets", "blender", "ski_bus_station.data.json");
+            if (!check(File.Exists(file), W, $"{file} is not there"))
                 return;
-            }
             string[] fields = { "hour 10", "hour 1", "minute 10", "minute 1", "seats 10", "seats 1" };
             int rows = 0, wrong = 0;
             foreach (Match m in Regex.Matches(File.ReadAllText(file), "\"face\": \"(\\w+)\", \"field\": \"([\\w ]+)\".*?\"at\": \\[([^\\]]+)\\], \"yaw\": (\\d+)"))

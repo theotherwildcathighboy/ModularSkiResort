@@ -280,8 +280,6 @@ stand in them and leave by the side lane.
 - **The walk.** The distance to the lodge counts in the plan, both ways (`Offer.Walk`). A guest who gets off walks to the lodge like any guest. For the way home, see
   EngineNotes/SkiRiderSystem.md.
 - The upkeep of a station pays its first bus. The bus bill counts from the second one (`SkiBusStationPlan.Billed`).
-- For tests in the game: `node tools/make-bus-station-standin.js <folder>` writes a station with the real lot and lanes and the look of the small stop. It must
-  never ship.
 
 ## Park and ride
 

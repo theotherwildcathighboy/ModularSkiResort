@@ -1274,8 +1274,7 @@ function run(srcDir) {
       if (!fs.existsSync(b)) return true;
       const same = fs.readFileSync(b).equals(fs.readFileSync(path.join(iconDir, c)));
       return KEEP_CARD.has(base) ? !same : same; });
-    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the twelve flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) + (fs.existsSync(path.join(iconDir, "SkiAvalancheCannonCard.png")) ? 0 : 1)
-        + (fs.existsSync(path.join(iconDir, "SkiBusStationCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
+    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the twelve flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) + (fs.existsSync(path.join(iconDir, "SkiAvalancheCannonCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
   }
   const blocksOf = (txt) => {
     const re = /"\$type": "\d+\|Game\.Prefabs\.(\w+), Game"/g; const at = []; let m;
