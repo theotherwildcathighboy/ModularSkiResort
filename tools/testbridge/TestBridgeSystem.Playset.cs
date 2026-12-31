@@ -1,33 +1,10 @@
-// T221 (round 2): playsets by the game's own Paradox SDK, so tools/world.ps1 can switch playsets without the owner clicking.
-//
-// The sanctioned path: PlatformManager -> PdxSdkPlatform (Colossal.PSI.PdxSdk) -> its IContext (private field m_SDKContext) -> Mods
-// (PDX.SDK IModsService : IPlaysetsService). The launcher and the in-game Paradox Mods screen use the same calls; the SDK writes
-// playset_config.json itself. Nothing here ever edits that file (decompile 1.6.4f1-pdxsdk: IPlaysetsService, PdxSdkPlatform.cs:1750).
-//
-// Safety rules, enforced here (T221: agents may create playsets named "SRM Test ...", reuse before create, never delete or edit the
-// owner's playsets):
-//   list / active / status   read only (ListAllPlaysets is called with includeOnline false: no network).
-//   activate                 switches the ACTIVE playset (any name): the one change world.ps1 needs. Restart the game afterwards: a
-//                            code mod's assembly loads once per run (the game re-reads the mod list at once, but treat the run as tainted).
-//   create / clone           only for a name that starts with "SRM Test ". An existing playset of that name is reused, nothing is created.
-//   enable                   enables or disables ONE mod (modId, enable) in the ACTIVE playset, only when its name starts with "SRM Test ".
-//   subscribe                adds and downloads ONE mod (modId) to the ACTIVE playset, only when its name starts with "SRM Test ".
-//   add                      puts ONE mod (modId) that is already on this disk into the ACTIVE playset, only in "SRM Test ..." playsets and in the
-//                            ones of kAddAllowed. A mod that is not on the disk is refused: add never starts a download on purpose.
-//   There is no delete, no rename and no update.
-//   activate, enable, subscribe and add are refused anywhere but the main menu.
-//
-// The calls are async: an op starts the job and returns {state:"running"}; {op:"playset",action:"status"} returns the job's result.
-// bridge-call.mjs users: tools/playset.ps1 wraps both calls.
-//
-//   {op:"playset", action:"list"}
-//   {op:"playset", action:"active"}
-//   {op:"playset", action:"activate", name:"Standard Mod Set"}          (or id:"...")
-//   {op:"playset", action:"clone", from:"Standard Mod Set", name:"SRM Test Asset"}
-//   {op:"playset", action:"create", name:"SRM Test Empty"}
-//   {op:"playset", action:"enable", modId:"167215", enable:false}     (or action:"subscribe", modId:"148970")
-//   {op:"playset", action:"add", modId:"91930"}
-//   {op:"playset", action:"status"}
+// Playsets through the game's own Paradox SDK (PlatformManager -> PdxSdkPlatform -> its IContext -> Mods), so tools/world.ps1 can switch them.
+// The SDK writes playset_config.json itself; nothing here edits that file. No delete, no rename, no update. list, active and status only read.
+// activate switches the active playset (any name; restart the game afterwards). create and clone need a name that starts with "SRM Test ".
+// enable and subscribe (it downloads) change ONE mod (modId) of the active "SRM Test ..." playset. add puts in ONE mod that is already on this
+// disk, also in the playsets of kAddAllowed. All that change something work only at the main menu.
+// The calls are async: an op returns {state:"running"}, {op:"playset", action:"status"} its result. tools/playset.ps1 wraps both.
+//   {op:"playset", action:"clone", from:"Standard Mod Set", name:"SRM Test Asset"}, {op:"playset", action:"enable", modId:"167215", enable:false}
 
 using System;
 using System.Collections.Generic;
