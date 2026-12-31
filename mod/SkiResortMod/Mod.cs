@@ -673,6 +673,9 @@ namespace SkiResortMod
             // Created tile into its tower's SubObject buffer (SystemOrder.cs:206). Writes nothing while the SkiNumTile prefabs are not loaded.
             updateSystem.UpdateAfter<TowerNumberTileSystem, LiftCensusSystem>(SystemUpdatePhase.Modification4B);
 
+            // The digits on the board of every Ski Bus Station. Before Modification5 for the same reason. ONE anchor only.
+            updateSystem.UpdateAfter<SkiBusBoardSystem, TowerNumberTileSystem>(SystemUpdatePhase.Modification4B);
+
             // Sheave train pitch (lift alignment Phase 2). AFTER the census at 4B so the rope lanes LaneSystem built at Modification4 are
             // this frame's. The phase must stay Modification4B or the anchor is skipped. The bone writer runs at Rendering right AFTER
             // InitializeBonesSystem, which (re)allocates skeletons at rest, and before ProceduralUploadSystem uploads them

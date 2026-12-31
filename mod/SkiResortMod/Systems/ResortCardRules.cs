@@ -82,6 +82,7 @@ namespace SkiResortMod.Systems
         NoBusWhy = 49,       // A: BusWhyNot, B: the month (0..11) the ski area opens in, -1 = not known
         BusShared = 50,      // another stop's buses serve this one
         BusRouteStops = 51,  // A: stops that ride along with its buses
+        BusFree = 52,        // A free seats on the next bus
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>

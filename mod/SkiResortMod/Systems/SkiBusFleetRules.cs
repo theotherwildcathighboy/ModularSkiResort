@@ -167,6 +167,24 @@ namespace SkiResortMod.Systems
             return h;
         }
 
+        /// <summary>The next bus home, for the board at the hill: by when it leaves, and its free seats. Hour -1: nobody is up. With no bus at the hill it is
+        /// the one that comes up next.</summary>
+        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader)
+        {
+            var next = new SkiBusBoard.Next { Seats = Math.Max(0, home.Seats - home.Waiting) };
+            if (loader >= 0)
+            {
+                next.Hour = SkiBusRideRules.HomeBy(day, times, hour, HomeOf(home, buses, loader, (Others(buses, loader, At.Hill) + Others(buses, loader, At.Up)) * home.Seats));
+                next.Seats = Math.Max(0, next.Seats - buses[loader].Home);
+                return next;
+            }
+            next.Hour = home.Any ? Math.Max(hour, day.LastBus) : -1.0;
+            for (int i = 0; home.Ready > 0 && i < buses.Count; i++)
+                if (buses[i].Where == At.Up && buses[i].Able)
+                    next.Hour = Math.Min(next.Hour, hour + Math.Max(0.0, times.Up(hour - buses[i].Stood) - buses[i].Stood) + SkiBusRideRules.MinStand);
+            return next;
+        }
+
         /// <summary>The guests of a stop end their day now: its last bus goes home with everybody.</summary>
         public static bool CallsAll(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader)
         {

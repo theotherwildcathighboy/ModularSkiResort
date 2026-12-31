@@ -306,6 +306,10 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   whose Leisure aims at a stop rides up. An empty bus goes home.
 - **People who only ask** count for the next call too (`NextUp`). Far from the home nobody sets out before the bus has left there. A bus that calls only where
   people wait would drive past them.
+- **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
+  digits are flat objects of the building, as on the lift towers. In town it is the same bus as on the hub's card. At a drop-off it is the first bus home of all
+  stops whose buses end there (`NextHome`). While people still ski, its hour is the latest one at which it leaves. New seats show every quarter of an hour. No bus:
+  no digits. The board has a 24-hour clock.
 - **On the map** (`SkiBusRoadOverlaySystem`). While a stop is selected, a turquoise line shows the lanes that the road searches found (`RoadOf`). A dot marks each stop,
   and the large dot is the home. A bus in traffic can take another road. The stops have no numbers: the game's overlay draws no text.
 - **A stop that is removed.** Who waits there walks home. Who rides, skis or waits for the way home gets off at the next stop of the bus (`HeirOf`). A guest on the way home in a save

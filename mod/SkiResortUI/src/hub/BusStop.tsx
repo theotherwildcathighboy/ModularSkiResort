@@ -152,6 +152,7 @@ export function BusStopFold({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t
       {s.routeStops > 0 && <InfoLine sub label={t(HUB_LOC.busRouteStops)} value={n(s.routeStops)} tip={t(HUB_LOC.busRouteStopsTip)} />}
       {s.rideMin >= 0 && <InfoLine sub label={t(HUB_LOC.busRide)} value={<LocText entry={HUB_FMT.liftRideMin} args={{ MIN: n(s.rideMin) }} />} tip={t(HUB_LOC.busRideTip)} />}
       {s.nextMin >= 0 && <InfoLine sub label={t(HUB_LOC.busNext)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={t(s.nextDay === BUS_DAY.Powder ? HUB_LOC.busPowderTip : HUB_LOC.busNextTip)} />}
+      {s.free >= 0 && <InfoLine sub label={t(HUB_LOC.busFree)} value={n(s.free)} tip={t(HUB_LOC.busFreeTip)} />}
       {s.lastMin >= 0 && <InfoLine sub label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(HUB_LOC.busLastTip)} />}
       {s.onBoard >= 0 && <InfoLine sub label={t(HUB_LOC.busOnBoard)} value={ofMax(s.onBoard, s.allSeats)} />}
       {s.brought >= 0 && <InfoLine sub label={t(HUB_LOC.busBrought)} value={n(s.brought)} tip={t(HUB_LOC.busBroughtTip)} />}

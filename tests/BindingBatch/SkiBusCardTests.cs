@@ -29,7 +29,7 @@ namespace BindingBatch
         private static SkiBusCard Bus() => new SkiBusCard
         {
             Known = true, Buses = 2, MaxBuses = 4, Seats = 80, BuyPrice = 45000, SellPrice = 22500, NextUpHour = 9.25, LastHomeHour = 18.0, OnBoard = 31, BroughtToday = 118,
-            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300, KeptBuses = -1, RouteStops = 0, RideHours = 1.52,
+            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300, KeptBuses = -1, RouteStops = 0, RideHours = 1.52, FreeSeats = 49,
             Choices = new List<BusChoice> { new BusChoice { Home = new EntityRef(446, 1), AddHours = 0.24, Can = BusJoin.Can }, new BusChoice { Home = new EntityRef(447, 1), AddHours = -1.0, Can = BusJoin.Unknown } },
         };
 
@@ -53,11 +53,11 @@ namespace BindingBatch
             SkiBusCard blank = SkiBusCard.Unknown;
             blank.Known = true;
             check(Lines(blank) == "", W, "a known stop without one known number: no line: " + Lines(blank));
-            check(Lines(Bus()) == "Now:BusCount(2,4) Now:BusNext(555,0) Now:BusLastHome(1080,0) Now:BusOnBoard(31,160) Now:BusBrought(118,0) Costs:BusMonthly(6600,0)", W, "two buses: " + Lines(Bus()));
+            check(Lines(Bus()) == "Now:BusCount(2,4) Now:BusNext(555,0) Now:BusFree(49,0) Now:BusLastHome(1080,0) Now:BusOnBoard(31,160) Now:BusBrought(118,0) Costs:BusMonthly(6600,0)", W, "two buses: " + Lines(Bus()));
 
             // a field that is not known takes its line and no other
             string all = Lines(Bus());
-            foreach ((string field, string line) in new[] { ("Buses", "BusCount"), ("NextUpHour", "BusNext"), ("LastHomeHour", "BusLastHome"), ("OnBoard", "BusOnBoard"), ("Seats", "BusOnBoard"),
+            foreach ((string field, string line) in new[] { ("Buses", "BusCount"), ("NextUpHour", "BusNext"), ("LastHomeHour", "BusLastHome"), ("FreeSeats", "BusFree"), ("OnBoard", "BusOnBoard"), ("Seats", "BusOnBoard"),
                          ("BroughtToday", "BusBrought"), ("BusesMonthly", "BusMonthly") })
             {
                 object boxed = Bus();
@@ -77,8 +77,8 @@ namespace BindingBatch
             check(Of(b, 20.0).NextDay == BusDay.Tomorrow && Of(b, 20.0).NextMin == 510, W, "tomorrow at 08:30");
             b.LastHomeHour = 24.25;
             check(Of(b, 20.0).LastMin == 15, W, "a last bus after midnight");
-            check(SkiBusCardRules.MinuteOf(8.99) == 540 && SkiBusCardRules.MinuteOf(23.99) == 0 && SkiBusCardRules.MinuteOf(0.0) == 0 && SkiBusCardRules.MinuteOf(-1.0) == -1 &&
-                  SkiBusCardRules.MinuteOf(double.PositiveInfinity) == -1, W, "times in steps of 5 minutes; midnight is known, -1 is not");
+            check(SkiBusBoard.MinuteOf(8.99) == 540 && SkiBusBoard.MinuteOf(23.99) == 0 && SkiBusBoard.MinuteOf(0.0) == 0 && SkiBusBoard.MinuteOf(-1.0) == -1 &&
+                  SkiBusBoard.MinuteOf(double.PositiveInfinity) == -1, W, "times in steps of 5 minutes; midnight is known, -1 is not");
 
             // people left behind
             b = Bus();
@@ -94,7 +94,7 @@ namespace BindingBatch
             b.Buses = b.MaxBuses = b.OnBoard = -1;
             b.KeptBuses = 2;
             b.BusesMonthly = 0;
-            check(Lines(b) == "Now:BusShared(0,0) Now:BusNext(555,0) Now:BusLastHome(1080,0) Now:BusBrought(118,0) Costs:BusMonthly(0,0)" && Of(b).Kept == 2 && !Of(b).CanBuy && !Of(b).CanSell, W, "it shares another stop's buses: " + Lines(b));
+            check(Lines(b) == "Now:BusShared(0,0) Now:BusNext(555,0) Now:BusFree(49,0) Now:BusLastHome(1080,0) Now:BusBrought(118,0) Costs:BusMonthly(0,0)" && Of(b).Kept == 2 && !Of(b).CanBuy && !Of(b).CanSell, W, "it shares another stop's buses: " + Lines(b));
             b.KeptBuses = 1;
             check(Of(b).Kept == -1, W, "the first bus is no bought one: nothing to say");
             b = Bus();

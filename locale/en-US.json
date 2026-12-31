@@ -1597,6 +1597,8 @@
   "SkiResort.Hub.BUS_STOP[Next]": "Next bus to the hill",
   "SkiResort.Hub.BUS_STOP[Now]": "Due now",
   "SkiResort.Hub.BUS_STOP[Last]": "Last bus home",
+  "SkiResort.Hub.BUS_STOP[Free]": "Free seats on the next bus",
+  "SkiResort.Hub.BUS_STOP_TIP[Free]": "Seats that nobody on the bus, at the stop or on the way there needs.",
   "SkiResort.Hub.BUS_STOP[OnBoard]": "On board now",
   "SkiResort.Hub.BUS_STOP[Brought]": "Skiers brought today",
   "SkiResort.Hub.BUS_STOP[NoSeat]": "No seat today",

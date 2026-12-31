@@ -280,6 +280,21 @@ namespace SkiResortMod.Systems
                    home.Longest >= (home.Covered || BackForLast(day, times, hour) ? HomeHold : MostHomeHold);
         }
 
+        /// <summary>The hour by which the bus at the hill leaves for home, for the board: at once when it can, the longest wait of the first guest, or the last
+        /// bus's hour while nobody is ready yet. -1: nobody is up.</summary>
+        public static double HomeBy(in Day day, in RideTimes times, double hour, in Home home)
+        {
+            if (!home.Any)
+                return -1.0;
+            double last = Math.Max(hour, day.LastBus);
+            if (home.Ready == 0)
+                return last;
+            if (GoesHome(day, times, hour, home))
+                return hour;
+            double hold = home.Covered || BackForLast(day, times, hour) ? HomeHold : Math.Min(MostHomeHold, CallAfter + CallHold);
+            return Math.Min(last, hour + Math.Max(0.0, hold - home.Longest));
+        }
+
         /// <summary>A ride home that starts now is back at the hill before the last coach's hour, and soon enough for a guest who is ready right after it left.</summary>
         private static bool BackForLast(in Day day, in RideTimes times, double hour)
         {
