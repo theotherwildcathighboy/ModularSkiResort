@@ -448,7 +448,8 @@ system removes a dummy bus whose owner no longer exists.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why
   the others did not go. Each person counts once, at the last test that person reached.
   It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
-- `SkiBus [cars]`: one per station and morning. How many drivers wanted to come, set out and arrived, and the parking spaces near the station.
+- `SkiBus [cars]`: one per station and morning. How many drivers wanted to come, set out and arrived, and the parking spaces near the station. Then how many people
+  each test stopped (`CarAnswer`). Each person counts once, at the last test that person reached. "Not looked at" means that no bus was still to come.
 - `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
 - `SkiBus [road]` with a bus: a wreck closes its road, it waits behind the wreck, or the road is free again.
 - `SkiBus [places]`: how many buses have room at a building. `SkiBus [buy]`, `[sell]`, `[refused]`: a change of the number of buses.

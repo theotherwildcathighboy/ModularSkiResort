@@ -1868,6 +1868,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeList<BusHome> BusHomes;
             [ReadOnly] public NativeParallelHashMap<Entity, Entity> BusHomeStop;
             public NativeParallelHashMap<Entity, BusSeen> BusSeen;
+            public NativeParallelHashMap<Entity, CarSeen> CarSeen;
             [ReadOnly] public BufferLookup<Renter> Renters;
             public int BusTurn;
             [ReadOnly] public ComponentLookup<LodgingSeeker> LodgingSeekers;
