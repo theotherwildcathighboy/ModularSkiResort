@@ -295,8 +295,9 @@ People who live too far away to walk to a stop drive to a station in town, park 
 
 - **Drivers to the hill.** Steps B and C of `ClaimJob` decide who skies today and how, as without a station. Only then `ParksAtStation` looks at the drivers. So the
   number of skiers stays the same. A driver parks at the station when all of these are true (`SkiBusParkRules.Judge`):
-  - He lives more than 4 km from his lodge (`FromLodgeM`), and not within the walk of a stop.
-  - The nearest station is less than half as far as the lodge (`OnWayShare`).
+  - He lives more than 3 km from his lodge (`FromLodgeM`), and not within the walk of a stop. With evenly spread homes that is 64 % of the drivers (from
+    `DistanceFactor`). With 4 km it was 41 %.
+  - The nearest station is less than half as far as the lodge (`OnWayShare`). This cuts more: 9 % of the drivers are left with a station 4 km from the lodge.
   - Nobody else of his household parks at a station today.
   - The car that he keeps, if he keeps one, stands within 500 m of where he is (`CarNear`). Else he would come to the station without it.
   - The bus gives him a seat and two hours of skiing, and brings him home in time.

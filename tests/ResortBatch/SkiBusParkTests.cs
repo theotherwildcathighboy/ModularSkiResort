@@ -97,7 +97,7 @@ namespace ResortBatch
             Is(With(d => { d.Roll = Park.ParkShare; return d; }), DriverAnswer.ToHill, "the others drive to the hill while its lots have room");
             Is(With(d => { d.Roll = 0.999; d.LotsFull = true; return d; }), DriverAnswer.Parks, "with full lots at the hill all of them park at the station");
             foreach (Func<Park.Driver, Park.Driver> no in new Func<Park.Driver, Park.Driver>[]
-                     { d => { d.LodgeM = 3000f; return d; }, d => { d.Seats = 0; return d; }, d => { d.Spaces = 0; return d; }, d => { d.OneGoes = true; return d; } })
+                     { d => { d.LodgeM = Park.FromLodgeM; return d; }, d => { d.Seats = 0; return d; }, d => { d.Spaces = 0; return d; }, d => { d.OneGoes = true; return d; } })
                 check(Park.Judge(With(d => { d.LotsFull = true; return no(d); })) != DriverAnswer.Parks, W, "full lots at the hill change no other test");
 
             check(Park.SeatsLeft(10, 0) == 10 && Park.SeatsLeft(10, 4) == 6 && Park.SeatsLeft(10, 10) == 0 && Park.SeatsLeft(10, 900) == 0, W, "people who walk to the stop get their seats first");

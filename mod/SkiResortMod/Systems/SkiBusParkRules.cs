@@ -55,7 +55,7 @@ namespace SkiResortMod.Systems
     public static class SkiBusParkRules
     {
         /// <summary>Drivers who live farther than this (m, straight line) from their lodge may park at a station. To be tuned.</summary>
-        public const float FromLodgeM = 4000f;
+        public const float FromLodgeM = 3000f;
 
         /// <summary>The way to the station is less than this part of the way to the lodge.</summary>
         public const float OnWayShare = 0.5f;
