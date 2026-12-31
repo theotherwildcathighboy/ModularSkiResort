@@ -49,7 +49,7 @@ SWATCHES = {        # name: (sRGB, smoothness, metal, emissive sRGB)
     "dark": ((0.075, 0.075, 0.08), 0.45, 0.0, None), "steel": ((0.365, 0.175, 0.105), 0.44, 0.0, None),
     "pull": ((0.62, 0.62, 0.61), 0.60, 0.4, None), "paint": ((0.80, 0.80, 0.78), 0.30, 0.0, None),
     "skired": ((0.70, 0.07, 0.06), 0.60, 0.0, None), "skiblue": ((0.09, 0.30, 0.52), 0.60, 0.0, None),
-    "cream": ((0.90, 0.88, 0.82), 0.60, 0.0, None),
+    "cream": ((0.90, 0.88, 0.82), 0.60, 0.0, None), "asphalt": ((0.215, 0.217, 0.225), 0.14, 0.0, None),
     # The light of a building mesh is on day and night. In sunlight the paint color wins, at night the light does
     "red": ((0.72, 0.024, 0.018), 0.38, 0.0, (0.98, 0.06, 0.035)),
     "warm": ((1.0, 0.86, 0.66), 0.50, 0.0, (1.0, 0.86, 0.66)),
@@ -57,7 +57,8 @@ SWATCHES = {        # name: (sRGB, smoothness, metal, emissive sRGB)
 }
 BAND_PX_1024.update({n: (224 + 32 * i, 8, 248 + 32 * i, 32) for i, n in enumerate(SWATCHES)})
 FLAT_KEY = {"hook_yellow": "yellow", "hook_black": "black", "case_dark": "dark", "pull_steel": "pull", "light_warm": "warm",
-            "skylight": "sky", "ski_red": "skired", "ski_blue": "skiblue", "ski_cream": "cream", "led_red": "red", "road_paint": "paint"}
+            "skylight": "sky", "ski_red": "skired", "ski_blue": "skiblue", "ski_cream": "cream", "led_red": "red", "road_paint": "paint",
+            "road_side": "asphalt"}
 FLAT_PART = ("clip_", "snowfoot_", "snowrail_", "skybar_", "kick_")          # small steel: a mip margin each would cost more than it shows
 PLATE_RGB = (0.040, 0.041, 0.046)            # the board: black, but not the zero that draws as a hole
 ICON_RGB, ICON_GLOW = (0.90, 0.90, 0.88), 0.62

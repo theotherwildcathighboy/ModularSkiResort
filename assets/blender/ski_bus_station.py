@@ -108,6 +108,7 @@ LOCAL_MATS = {
     "ski_cream": K.BldgMat(None, None, (0.90, 0.88, 0.82), smooth=0.6),
     "led_red": K.BldgMat(None, None, (0.80, 0.06, 0.045), smooth=0.45),        # SKI BUS
     "road_paint": K.BldgMat(None, None, (0.80, 0.80, 0.78), smooth=0.30),      # the bay numbers on the asphalt
+    "road_side": K.BldgMat(None, None, (0.215, 0.217, 0.225), smooth=0.14),    # the sides of all paint: asphalt
 }
 K.BLDG_MATERIALS.update(LOCAL_MATS)
 tp = D.texpass_config("v1")
@@ -643,6 +644,13 @@ def board_plates():
     return [p for n, q in plate_faces() for p in C.quads_part(f"ledface_l_{n}", [(q, (Vector(q[1]) - Vector(q[0])).cross(Vector(q[3]) - Vector(q[0])).normalized()[:])], FACE)]
 
 
+def painted(name, k, faces, mat):
+    """Paint on the asphalt: only the top has the color of the paint. Its 5 cm sides have the color of the asphalt, else a driver sees a
+    slab that lies on the road."""
+    side = [f for f in faces if abs(f[1][2]) < 0.5]
+    return C.quads_part(f"{name}_{k}", [f for f in faces if abs(f[1][2]) >= 0.5], mat) + C.quads_part(f"{name}_s{k}", side, "road_side")
+
+
 def walk():
     """The red walk over the lanes: one strip, FLUSH over the asphalt, in pieces. A zebra is painted on the pieces in the bay lanes."""
     w0, w1 = WALK_Y - WALK_W / 2, WALK_Y + WALK_W / 2
@@ -656,30 +664,34 @@ def walk():
         F = [([(xd(d), y, FLUSH) for y, d in ring], (0, 0, 1))]
         for (y, da), sy in ((start[-1], 1), (start[0], -1)):
             F.append(([(xd(da), y, 0.0), (xd(b), y, 0.0), (xd(b), y, FLUSH), (xd(da), y, FLUSH)], (0, sy, 0)))
-        P += C.quads_part(f"pad_cross_{k}", F, "band_red")
+        P += painted("pad_cross", k, F, "band_red")
         if k:
             c = curb_d(k)
-            P += C.quads_part(f"pad_walk_{k}", [([(xd(c - 3.0), w0, FLUSH), (xd(c - 3.0), w1, FLUSH), (xd(c), w1, FLUSH), (xd(c), w0, FLUSH)], (0, 0, 1)),
-                                                ([(xd(c - 3.0), w1, 0.0), (xd(c), w1, 0.0), (xd(c), w1, FLUSH), (xd(c - 3.0), w1, FLUSH)], (0, 1, 0))], "band_red")
+            P += painted("pad_walk", k, [([(xd(c - 3.0), w0, FLUSH), (xd(c - 3.0), w1, FLUSH), (xd(c), w1, FLUSH), (xd(c), w0, FLUSH)], (0, 0, 1)),
+                                         ([(xd(c - 3.0), w1, 0.0), (xd(c), w1, 0.0), (xd(c), w1, FLUSH), (xd(c - 3.0), w1, FLUSH)], (0, 1, 0))], "band_red")
     return P
 
 
-NUM_AT = (-9.2, 0.2)                         # y of a bay number on the asphalt, and its depth past the bay's middle
+NUM_SIZE = (1.35, 2.3)                       # a bay number on the asphalt, wide x long: stretched along the way, as road paint is
+NUM_AT = (-3.4, 2.1)                         # its middle: y so far in that a parked coach (tail at -5.2) hides it, depth from the bay's curb = half the 4.2 m gap
 
 
 def bay_numbers():
-    """2.7 m numbers on the asphalt where a coach turns into its bay, upright from the street and from above."""
+    """The numbers on the asphalt inside the bays, at the end where a coach drives in. A coach drives toward +y, and its driver reads
+    them upright: the top of a digit points to +y, its right side to +x (the street)."""
+    wide = max(glyphs(str(k + 1), "digits", 9.0, 1.0, bold=0.02)[1][0] for k in range(BAYS))      # the widest digit at 1 m height
     P = []
     for k in range(BAYS):
-        T, _s = glyphs(str(k + 1), "digits", 3.0, 2.7, bold=0.02)
-        at = lambda u, v, z: (xd(BAY1_D + PITCH * k + NUM_AT[1] + v), NUM_AT[0] + u, z)
+        T, _s = glyphs(str(k + 1), "digits", 9.0, 1.0, bold=0.02)
+        T = [tuple((u * NUM_SIZE[0] / wide, v * NUM_SIZE[1]) for u, v in t) for t in T]
+        at = lambda u, v, z: (xd(curb_d(k) + NUM_AT[1]) + u, NUM_AT[0] + v, z)
         F = [([at(*p, FLUSH) for p in t], (0, 0, 1)) for t in T]
         for a, b in rim(T):
             e, c = Vector((b[0] - a[0], b[1] - a[1])), next(p for t in T if a in t and b in t for p in t if p not in (a, b))
             n = Vector((e.y, -e.x))
             n = -n if n.dot(Vector((c[0] - a[0], c[1] - a[1]))) > 0 else n
-            F.append(([at(*a, 0.0), at(*b, 0.0), at(*b, FLUSH), at(*a, FLUSH)], (-n.y, n.x, 0)))
-        P += C.quads_part(f"pad_num_{k}", F, "road_paint")
+            F.append(([at(*a, 0.0), at(*b, 0.0), at(*b, FLUSH), at(*a, FLUSH)], (n.x, n.y, 0)))
+        P += painted("pad_num", k, F, "road_paint")
     return P
 
 
@@ -688,7 +700,11 @@ def stop_lines():
     P, (y0, y1) = [], STOP_LINE
     for k in range(BAYS):
         a, b = xd(curb_d(k) + 0.12), xd(curb_d(k) + 3.2)
-        P += box(f"pad_stop_{k}", (a, y0, 0.0), (b, y1, FLUSH), "road_paint", drop=("-Z",))
+        ring = [(a, y0), (b, y0), (b, y1), (a, y1)] if a < b else [(b, y0), (a, y0), (a, y1), (b, y1)]
+        F = [([(*p, FLUSH) for p in ring], (0, 0, 1))]
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            F.append(([(*p, 0.0), (*q, 0.0), (*q, FLUSH), (*p, FLUSH)], (q[1] - p[1], p[0] - q[0], 0)))
+        P += painted("pad_stop", k, F, "road_paint")
     return P
 
 
