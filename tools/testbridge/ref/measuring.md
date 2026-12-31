@@ -89,6 +89,11 @@ moments of its own at fixed steps (one half costs 42 ms per step where its neigh
 reads as cost or gain of the mod. The k-th pairs of the two games count as one, their mean, so it cancels. The limit stays the one of the plain
 pairs. With an odd number of sittings (`-Order in`) every pair counts for itself.
 
+**A start with the path workers behind.** Some starts of the game (2 of 8 recorded) have the path workers behind from the first pair to the last, with
+the mod on and off alike; the cause is not known. Such a start gives no valid pair. After five pairs without a valid one the run starts the game again
+for the same sitting (`-Restarts`, 2 by default) and keeps the five pairs in `result.json` under `behindStarts`. Only the steps per frame decide this,
+never the cost. A mod that is behind in every start still ends in NO MEASUREMENT.
+
 **The bias of a short switch.** Two effects, both reported in the log:
 - After a switch the mod does what it missed (a pass that is due, changed entities). Most of its systems run again within 256 steps,
   so this falls in the guard. What leaks past it reads as cost, so it can cause a FAIL but not a PASS. "first minus second part of a half"

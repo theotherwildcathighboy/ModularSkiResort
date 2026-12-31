@@ -24,6 +24,7 @@ param(
     [int]$WindowSec = 120,               # launch
     [int]$Retakes = 2,                   # launch: extra tries per window
     [double]$MinN = 5.9,                 # steps per frame, 6 at speed 3 with the preference pinned; a pair under it is dropped as a whole
+    [int]$Restarts = 2,                  # toggle: new starts of the game per sitting when the path workers are behind from the beginning
     [int]$PollSec = 20,
     [string]$Camera = '{"op":"camera","wx":-4583,"wz":5498,"zoom":300,"yaw":123.8,"tilt":35}',
     [string]$Note = '',                  # free text for result.json; the build is named by deploy-check (stamp, commit)
@@ -483,6 +484,7 @@ function Measure-Alternation([string]$tag, [int]$index) {
                 }
             }
         }
+        if (Test-Behind $rows) { $script:behind = @($rows); $failed = 'the path workers are behind since the start of the game (no valid pair in the first 5)'; break }
         if ($r.finished -or @($rows | Where-Object { -not $_.offSpeed -and -not $_.lowN }).Count -ge $Pairs) { break }
         if (-not $r.running) { $failed = 'the alternation stopped by itself'; break }
         if (((Get-Date) - $lastNew).TotalSeconds -gt 300) { $failed = 'no half ended in 5 minutes'; break }
@@ -497,6 +499,13 @@ function Measure-Alternation([string]$tag, [int]$index) {
     if (-not $failed -and (-not $stop.ok -or -not $stop.on -or [int]$sys.enabled -ne [int]$start.enabled)) { $failed = "$($sys.enabled) mod systems on at the end, $($start.enabled) at the start" }
     if ($failed) { Write-Log "$tag : $failed; sitting abandoned"; return $null }
     return , $rows
+}
+
+# Whether a start of the game is one with the path workers behind: none of its first 5 pairs is valid, for the steps per frame. Such a start stays
+# behind to its end, on both sides, and a good start has valid pairs at once; the cost of the pairs plays no part in this.
+function Test-Behind($rows) {
+    $first = @($rows | Select-Object -First 5)
+    return $first.Count -eq 5 -and @($first | Where-Object { $_.offSpeed -or -not $_.lowN }).Count -eq 0
 }
 
 # What the pairs say beside the cost: the catch-up of the mod after a switch, steps per frame on each side, and a mean without the outermost pairs.
@@ -751,6 +760,10 @@ if ($SelfTest) {
     Test-Case 'pairs: the catch-up after a switch is in the guard, not in the cost' ($rows[0].guardMs -eq 346 -and $rows[0].early -eq 1.0 -and $rows[0].late -eq 1.0)
     $a = (Get-AbPairs @((New-Half 0 $true 33 5.7), (New-Half 1 $false 31 6.0)))[0]; $b = (Get-AbPairs @((New-Half 0 $true 31 6.0), (New-Half 1 $false 33 5.7)))[0]
     Test-Case 'pairs: few steps per frame drop the pair, the same on either side' ($a.lowN -and $b.lowN -and $a.n -eq $b.n -and $a.minLead -eq 30)
+    Test-Case 'behind: five pairs, none valid' (Test-Behind (New-Pairs 5 0.13 2.6 5.5 5.6))
+    Test-Case 'behind: not before the fifth pair' (-not (Test-Behind (New-Pairs 4 0.13 2.6 5.5 5.6)))
+    Test-Case 'behind: a good start whose later pairs drop goes on' (-not (Test-Behind (@(New-Pairs 5 0.13 2.6) + @(New-Pairs 20 0.13 2.6 5.5 5.5))))
+    Test-Case 'behind: a high cost does not count, only the steps per frame' (-not (Test-Behind (New-Pairs 5 9.0 2.6)))
     $paused = New-Half 1 $false 30.0; $paused.offSpeed = $true
     Test-Case 'pairs: a pause drops the pair' ((Get-AbPairs @((New-Half 0 $true 31.0), $paused))[0].offSpeed)
     # Recorded launch runs of the 2.0 ms gate (in minus out per pair): none can carry a verdict alone, pooled they do
@@ -873,13 +886,20 @@ $result = [ordered]@{
     affinity = ('0x{0:X}' -f $Affinity); world = $w.line; playsetBefore = $originalPlayset
 }
 try {
-    $ins = @(); $outs = @(); $pairRows = @(); $all = $true
+    $ins = @(); $outs = @(); $pairRows = @(); $behindStarts = @(); $all = $true
     for ($i = 0; $i -lt $sittings.Count -and $all; $i++) {
         $modIn = $sittings[$i] -eq 'in'
         $k = if ($modIn) { $ins.Count + 1 } else { $outs.Count + 1 }
         $tag = "$($sittings[$i])$k"
-        $win = Measure-Sitting $tag $modIn $i
-        Stop-Game $tag
+        $win = $null
+        for ($try = 0; $try -le $Restarts; $try++) {
+            if ($try) { $tag = "$($sittings[$i])$k-start$($try + 1)"; Write-Log "$tag : the sitting begins again with a new start of the game" }
+            $script:behind = $null
+            $win = Measure-Sitting $tag $modIn $i
+            Stop-Game $tag
+            if (-not $script:behind -or $script:foreignGame -or $script:refusal) { break }
+            $behindStarts += [pscustomobject]@{ sitting = $tag; pairs = $script:behind }
+        }
         if ($script:foreignGame -or -not $win) { $all = $false; break }
         if ($Method -eq 'toggle') {
             $pairRows += @($win | ForEach-Object { $_ | Add-Member -NotePropertyName sitting -NotePropertyValue $tag -PassThru })
@@ -891,6 +911,7 @@ try {
         $entry = [pscustomobject]@{ sitting = $tag; msPerStep = [math]::Round(($win | Measure-Object -Property msPerStep -Average).Average, 3); windows = $win }
         if ($modIn) { $ins += $entry } else { $outs += $entry }
     }
+    if ($behindStarts.Count) { $result.behindStarts = $behindStarts; Write-Log "starts of the game left out, path workers behind: $(@($behindStarts | ForEach-Object { $_.sitting }) -join ', ')" }
     if ($script:foreignGame) {
         $exit = 3
         $result.foreignGame = $true
