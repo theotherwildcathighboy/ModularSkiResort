@@ -26,6 +26,11 @@ namespace SkiResortMod.Systems
         /// <summary>The coach runs, and is paid, while the stop works: whether a ski day may start there now does not matter.</summary>
         public static bool IsBilled(SkiDayRules.LodgeReject verdict) => verdict == SkiDayRules.LodgeReject.None || verdict == SkiDayRules.LodgeReject.NoBusRun;
 
+        /// <summary>The hill lodge of a stop: the nearest one where a ski day can begin (<paramref name="takesArrivals"/>). Only an area without one uses the nearest of
+        /// the others, a merged building or a lodge up the mountain: nobody starts a day there on his own, and it is often farther from the lifts.</summary>
+        public static bool IsBetterHill(bool takesArrivals, float distanceM, bool bestTakes, float bestM) =>
+            distanceM < float.PositiveInfinity && (takesArrivals == bestTakes ? distanceM < bestM : takesArrivals);
+
         /// <summary>A hill lodge without a road (a Mountain Hut, a Swanky Summit Lodge up the hill) gets its coach end at the nearest road
         /// within this straight distance (m) of it. Farther, the coach takes the fallback end: the nearest billed lodge with a road.</summary>
         public const float CoachRoadRadiusM = 400f;

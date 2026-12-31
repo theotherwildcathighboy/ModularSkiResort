@@ -109,6 +109,7 @@
     <Compile Include="SkiBusBoardTests.cs" />
     <Compile Include="SkiBusPreviewTests.cs" />
     <Compile Include="SkiBusParkTests.cs" />
+    <Compile Include="SkiBusSeedTests.cs" />
     <Compile Include="LineStopTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DeleteAllRules.cs" Link="DeleteAllRules.cs" />
   </ItemGroup>
@@ -257,6 +258,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusRouteRules.cs" Link="SkiBusRouteRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusPlaceRules.cs" Link="SkiBusPlaceRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusStationPlan.cs" Link="SkiBusStationPlan.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusSeedRules.cs" Link="SkiBusSeedRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTiming.cs" Link="SkiDayTiming.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
   </ItemGroup>

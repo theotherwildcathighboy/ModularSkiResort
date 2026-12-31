@@ -2514,6 +2514,7 @@ namespace SkiResortMod.Systems
                 }
                 if (bestA < active.Length)
                     active[bestA]++;   // in-job countdown: one pass cannot overshoot
+                FoundAWay(e);
                 Claims.Add(parks ? byBus : new SkiDayClaim
                 {
                     Citizen = e,

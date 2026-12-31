@@ -42,6 +42,23 @@ namespace SkiResortMod.Systems
         /// <summary>Two places on one lane, of two buildings, with this distance between their middles: only one of them can have a bus.</summary>
         public static bool Overlap(float distanceM, float busM) => distanceM <= busM + 0.5f;
 
+        /// <summary>A vehicle seen from above: its middle, its direction (a unit vector), and half its length and width.</summary>
+        public struct Body
+        {
+            public float X, Y, Z, AheadX, AheadZ, HalfM, HalfWideM;
+        }
+
+        /// <summary>Two vehicles stand one inside the other, or nearer than TouchM. Not when one is on a bridge above the other.</summary>
+        public static bool Touch(in Body a, in Body b) =>
+            Math.Abs(a.Y - b.Y) <= 4f && !Apart(a, b, a.AheadX, a.AheadZ) && !Apart(a, b, a.AheadZ, -a.AheadX) && !Apart(a, b, b.AheadX, b.AheadZ) && !Apart(a, b, b.AheadZ, -b.AheadX);
+
+        public const float TouchM = 0.2f;
+
+        /// <summary>Along this direction there is a gap between them.</summary>
+        private static bool Apart(in Body a, in Body b, float x, float z) => Math.Abs((b.X - a.X) * x + (b.Z - a.Z) * z) > Reach(a, x, z) + Reach(b, x, z) + TouchM;
+
+        private static float Reach(in Body a, float x, float z) => a.HalfM * Math.Abs(a.AheadX * x + a.AheadZ * z) + a.HalfWideM * Math.Abs(a.AheadZ * x - a.AheadX * z);
+
         /// <summary>A bus whose place has moved goes over to the nearest one along the curb, when that is not farther than this. Else it drives there. MostPullM: a
         /// bus that has left its lane for its place is never farther from it.</summary>
         public const float SlideM = 20f, MostPullM = 40f;

@@ -1,4 +1,4 @@
-// The Ski Bus's timetable: when a coach is made at the hill, how long it stands at each end, when it drives and when it goes.
+// The Ski Bus's timetable: when a coach starts at the hill, how long it stands at each end, when it drives and when it goes.
 // A coach has no saved state. Where it stands, where it drives to and the hour on the clock decide, so it goes on after every load.
 // - RideTimes: the hours of a ride per stop, up, down and home, by the time of day. The road search gives the first guess, real rides
 //   teach the rest. Memory only.
@@ -158,6 +158,16 @@ namespace SkiResortMod.Systems
             times.Night = Next(times.Night, first.Night);
             return times;
         }
+
+        /// <summary>A ride that lasts this much longer than its learned time, and at least this many hours more, is a jam that the player hears about.</summary>
+        private const double StuckFactor = 1.5, StuckHours = 1.0;
+
+        public static bool IsStuck(double rode, double learned) => rode >= Math.Max(learned * StuckFactor, learned + StuckHours);
+
+        /// <summary>A jam has cost the first run of today: by day it has not left, none is offered any more, and a bus is on the road longer than its ride takes. Once
+        /// <paramref name="lost"/>, it stays so until a run is offered again or the day ends (the bus comes too late).</summary>
+        public static bool LosesDay(in Day day, double hour, bool ranUp, bool offered, bool late, bool lost) =>
+            day.Runs && !ranUp && !offered && (lost || late && !IsNight(day, hour));
 
         private static double Ride(double hours) => hours > MinRide ? Math.Min(hours, MaxRide) : MinRide;   // NaN reads MinRide
 

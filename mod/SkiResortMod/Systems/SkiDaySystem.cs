@@ -3793,26 +3793,28 @@ namespace SkiResortMod.Systems
         {
             public Entity Sign, Lodge;
             public float2 Xz;
-            public bool HasRoad;
+            public bool HasRoad, TakesArrivals;   // TakesArrivals: a ski day can begin there. Not at a merged building or a mountain lodge off the road
         }
 
         /// <summary>A pass has listed the hill lodges since the load.</summary>
         internal bool HillsKnown { get; private set; }
 
-        /// <summary>The nearest hill lodge of this ski area in a straight line, for a stop at <paramref name="xz"/>. Null: none. <paramref name="withRoad"/>: the
-        /// nearest one with a road.</summary>
+        /// <summary>The hill lodge of this ski area for a stop at <paramref name="xz"/> (SkiBusRules.IsBetterHill). Null: none. <paramref name="withRoad"/>: the nearest one with
+        /// a road. Distances are straight lines.</summary>
         internal Entity HillFor(Entity sign, float2 xz, out Entity withRoad, out float distanceM)
         {
-            Entity nearest = withRoad = Entity.Null;
+            Entity best = withRoad = Entity.Null;
             float roadM = distanceM = float.PositiveInfinity;
+            bool takes = false;
             for (int i = 0; i < m_Hills.Count; i++)
             {
                 HillView hill = m_Hills[i];
                 float d = hill.Sign == sign ? math.distance(xz, hill.Xz) : float.PositiveInfinity;
-                if (d < distanceM)
+                if (SkiBusRules.IsBetterHill(hill.TakesArrivals, d, takes, distanceM))
                 {
                     distanceM = d;
-                    nearest = hill.Lodge;
+                    takes = hill.TakesArrivals;
+                    best = hill.Lodge;
                 }
                 if (hill.HasRoad && d < roadM)
                 {
@@ -3820,6 +3822,20 @@ namespace SkiResortMod.Systems
                     withRoad = hill.Lodge;
                 }
             }
+            return best;
+        }
+
+        /// <summary>The hill lodge of any kind nearest to a station: what makes it a drop-off (SkiBusStationPlan.IsDropOff).</summary>
+        private Entity NearestHill(Entity sign, float2 xz, out float distanceM)
+        {
+            Entity nearest = Entity.Null;
+            distanceM = float.PositiveInfinity;
+            foreach (HillView hill in m_Hills)
+                if (hill.Sign == sign && math.distance(xz, hill.Xz) is float d && d < distanceM)
+                {
+                    distanceM = d;
+                    nearest = hill.Lodge;
+                }
             return nearest;
         }
 
@@ -3833,7 +3849,7 @@ namespace SkiResortMod.Systems
                 if (!hill.IsDepot && hill.HasPosition && hill.Reject == (byte)SkiDayRules.LodgeReject.None && hill.Area >= 0 && hill.Area < m_Areas.Length)
                     m_Hills.Add(new HillView
                     {
-                        Sign = m_Areas[hill.Area].Sign, Lodge = hill.Lodge, Xz = hill.Xz,
+                        Sign = m_Areas[hill.Area].Sign, Lodge = hill.Lodge, Xz = hill.Xz, TakesArrivals = !hill.NoRoadNeeded,
                         HasRoad = EntityManager.HasComponent<Game.Buildings.Building>(hill.Lodge) && EntityManager.GetComponentData<Game.Buildings.Building>(hill.Lodge).m_RoadEdge != Entity.Null,
                     });
             }
@@ -3857,6 +3873,17 @@ namespace SkiResortMod.Systems
                 AreaJob area = m_Areas[depot.Area];
                 bool station = stationPrefab != Entity.Null && EntityManager.HasComponent<PrefabRef>(depot.Lodge) &&
                                EntityManager.GetComponentData<PrefabRef>(depot.Lodge).m_Prefab == stationPrefab;   // perf-sync-ok: no simulation job writes a PrefabRef, once per stop and pass
+                bool dropOff = station && depot.HasPosition && SkiBusRules.IsBilled((SkiDayRules.LodgeReject)depot.Reject);
+                if (dropOff && !SkiBusStationPlan.IsDropOff(hillLodge != Entity.Null, distance))
+                {
+                    Entity beside = NearestHill(area.Sign, depot.Xz, out float besideM);
+                    dropOff = SkiBusStationPlan.IsDropOff(beside != Entity.Null, besideM);
+                    if (dropOff)
+                    {
+                        hillLodge = beside;
+                        distance = besideM;
+                    }
+                }
                 m_DepotViews.Add(new DepotView
                 {
                     Depot = depot.Lodge,
@@ -3871,7 +3898,7 @@ namespace SkiResortMod.Systems
                     NightRunOpen = area.NightRunOpen != 0,
                     Powder = SkiDayRules.PowderMark(area.Powder) && SkiResortSettings.PowderRushOn,
                     Station = station,
-                    DropOff = station && SkiBusStationPlan.IsDropOff(hillLodge != Entity.Null, distance) && SkiBusRules.IsBilled((SkiDayRules.LodgeReject)depot.Reject),
+                    DropOff = dropOff,
                 });
             }
             m_Parking?.SetStations(m_DepotViews);

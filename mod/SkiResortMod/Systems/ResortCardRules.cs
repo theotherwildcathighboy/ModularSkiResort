@@ -89,6 +89,7 @@ namespace SkiResortMod.Systems
         BusOneTrip = 56,      // the way is so long that the stop's only bus makes one trip a day
         BusNextHome = 57,    // as BusNext, at a drop-off: the next bus home
         BusFromStops = 58,   // A: the stops that send their buses to this drop-off
+        BusStuck = 59,       // A of its B buses are in a traffic jam. B -1: another stop's buses, all of them
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>

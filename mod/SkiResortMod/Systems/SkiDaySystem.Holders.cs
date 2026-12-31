@@ -564,6 +564,7 @@ namespace SkiResortMod.Systems
                     Promise(promised, hh);
                 active[bestA]++;
                 HolderSent.Add(e);
+                FoundAWay(e);
                 if (parks)
                 {
                     byBus.Planned = 1;

@@ -489,20 +489,22 @@ namespace SkiResortMod.Systems
                 bool own = to != null && to.Own && coach.Place < to.Count, stays = coach.AtEnd && coach.Place < 0;
                 if (!own && !stays && coach.LeftMarker == Entity.Null)
                     continue;
-                var order = new PlaceOrder { LeftMarker = coach.LeftMarker, Stays = stays };
-                if (own)
-                {
-                    order.Building = to.Building;
-                    order.Marker = MarkerOf(to, coach.Place);
-                    order.Edge = to.LaneEdge[coach.Place];
-                    order.At = to.At[coach.Place];
-                    order.Along = to.Along[coach.Place];
-                    order.PullInM = to.PullInM[coach.Place];
-                    order.ToCurb = MathUtils.Right(math.normalizesafe(math.forward(order.Along).xz));
-                    order.ToCurb *= math.dot(order.ToCurb, to.Front.xz - order.At.xz) < 0f ? -1f : 1f;
-                }
+                PlaceOrder order = own ? OrderOf(to, coach.Place) : default;
+                order.LeftMarker = coach.LeftMarker;
+                order.Stays = stays;
                 m_JobPlaces.Add(coach.Vehicle, order);
             }
+            GiveNewPlaces(frame);
+        }
+
+        private PlaceOrder OrderOf(EndPlaces places, int place)
+        {
+            float2 toCurb = MathUtils.Right(math.normalizesafe(math.forward(places.Along[place]).xz));
+            return new PlaceOrder
+            {
+                Building = places.Building, Marker = MarkerOf(places, place), Edge = places.LaneEdge[place], At = places.At[place], Along = places.Along[place], PullInM = places.PullInM[place],
+                ToCurb = toCurb * (math.dot(toCurb, places.Front.xz - places.At[place].xz) < 0f ? -1f : 1f),
+            };
         }
 
         /// <summary>Where a road search to this building ends: the lane at its curb, so that a bus comes on the building's side of the road.</summary>

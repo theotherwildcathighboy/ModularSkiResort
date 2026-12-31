@@ -1028,6 +1028,13 @@ namespace SkiResortMod.Systems
                 TakeSeats(stop.Home, planned);
             }
 
+            /// <summary>He found no seat on a bus and goes by other ways today: "No seat today" counts those who stayed at home.</summary>
+            private void FoundAWay(Entity citizen)
+            {
+                if (BusSeen.TryGetValue(citizen, out BusSeen seen) && seen.Answer == BusAnswer.NoSeat)
+                    BusSeen.Remove(citizen);
+            }
+
             private void TakeSeats(Entity home, int people)
             {
                 for (int k = 0; k < BusStops.Length && people > 0; k++)

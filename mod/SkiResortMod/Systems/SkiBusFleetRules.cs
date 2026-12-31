@@ -82,8 +82,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>A bus that is not on the road starts for the stop, at any hour of a season's day, when the buses at the hill and on the way up have seats
         /// for every guest who is there.</summary>
-        private static bool GoesToSleep(in Day day, in Home home, IReadOnlyList<Bus> buses) =>
-            day.Runs && day.NightAtStop && home.Ready + home.Skiing + PeopleUp(buses, At.Hill) <= (Others(buses, -1, At.Hill) + Others(buses, -1, At.Up)) * home.Seats && !JustLeft(buses);
+        private static bool GoesToSleep(in Day day, in Home home, IReadOnlyList<Bus> buses) => IsSpare(day, home, buses) && !JustLeft(buses);
+
+        private static bool IsSpare(in Day day, in Home home, IReadOnlyList<Bus> buses) =>
+            day.Runs && day.NightAtStop && home.Ready + home.Skiing + PeopleUp(buses, At.Hill) <= (Others(buses, -1, At.Hill) + Others(buses, -1, At.Up)) * home.Seats;
 
         /// <summary>A bus has just started for the stop.</summary>
         private static bool JustLeft(IReadOnlyList<Bus> buses)
@@ -271,7 +273,7 @@ namespace SkiResortMod.Systems
             all.Covered = buses.Count > 1;
             all.CoverIn = double.PositiveInfinity;
             next.Hour = SkiBusRideRules.HomeBy(day, times, hour, 0.0, all);
-            double there = buses.Count == 0 ? 0.0 : double.PositiveInfinity;   // a new one starts at the hill
+            double there = buses.Count == 0 ? 0.0 : double.PositiveInfinity;   // one is made at the hill for them (StartNow)
             for (int i = 0; i < buses.Count; i++)
                 if (buses[i].Able)
                     there = Math.Min(there, ThereIn(times, hour, home.Ready > 0 ? 0.0 : home.FirstIn, buses[i]) + SkiBusRideRules.MinStand);
@@ -343,7 +345,25 @@ namespace SkiResortMod.Systems
             return SkiBusRideRules.CallsAll(day, times, hour, h);
         }
 
-        /// <summary>A stop that owns more buses than are on the road gets one now, at the hill. <paramref name="freePlace"/>: at the stop.</summary>
+        /// <summary>Where a bus is made now.</summary>
+        public enum Start : byte { None = 0, Stop = 1, Hill = 2 }
+
+        /// <summary>A stop that owns more buses than are on the road. One that waits in the lodge (<paramref name="inLodge"/>) starts there, when it is due. A new one stands at
+        /// the stop as soon as the season's day allows it: a ride down would cost its first day. For guests who wait at the hill now it comes from the hill.</summary>
+        /// <param name="ownPlace">A place at the stop is free where it can begin: in a bay or at the curb.</param>
+        public static Start StartNow(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, int inLodge, bool freePlace, bool ownPlace)
+        {
+            bool due = Due(day, times, hour, ranUp, people, home, buses, freePlace);
+            if (inLodge > 0 || !ownPlace)
+                return due ? Start.Hill : Start.None;
+            if (IsSpare(day, home, buses))
+                return Start.Stop;
+            if (Due(day, times, hour, true, people, home, buses, freePlace: false))
+                return Start.Hill;
+            return due ? Start.Stop : Start.None;
+        }
+
+        /// <summary>A stop that owns more buses than are on the road needs one that starts at the hill now. <paramref name="freePlace"/>: at the stop.</summary>
         public static bool Due(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, bool freePlace)
         {
             if (freePlace && GoesToSleep(day, home, buses))

@@ -76,6 +76,8 @@ namespace SkiResortMod.Systems
             card.Station = view.Station;
             card.FreeSpaces = m_SkiDays.BusSpaces(stop);
             card.CarsToday = card.FreeSpaces >= 0 ? byCar : -1;
+            if (its != null)
+                card.StuckBuses = !shares ? its.Stuck : its.Home.Stuck >= its.Home.Buses ? its.Home.Stuck : 0;
             if (view.HillLodge != Entity.Null)
             {
                 float one = SkiBusRules.MonthlyBill(view.DistanceM);
@@ -204,7 +206,9 @@ namespace SkiResortMod.Systems
                 return BusWhyNot.AreaClosed;
             if (view.ScoreKnown && !view.AreaOpen)
                 return BusWhyNot.NoOpenTrail;
-            return its != null && its.TooFar ? BusWhyNot.TooLong : BusWhyNot.None;
+            if (its == null)
+                return BusWhyNot.None;
+            return its.TooFar ? BusWhyNot.TooLong : (its.Home ?? its).LostDay ? BusWhyNot.Traffic : BusWhyNot.None;
         }
 
         private int MostBuses(Entity stop, int owned) => SkiBusFleetRules.MostOwned(PlacesFor(stop, m_SimulationSystem.frameIndex), owned);
