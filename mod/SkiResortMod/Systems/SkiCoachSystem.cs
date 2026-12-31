@@ -142,6 +142,7 @@ namespace SkiResortMod.Systems
             public Route Route;      // the stops that ride along with it. Null: none
             public double DirectH;   // the way between it and the hill without a call, by the road search. 0: not known
             public float DirectM;
+            public readonly List<PathElement> Road = new List<PathElement>();   // of the last search between it and the hill, for the map
             public double WayH;      // the way with the calls that Times are for, by the road search
             public uint LegsAsked;   // a card asked what sharing costs, 0 = none did
             public uint Undecided;   // a new stop, since then without a route
@@ -1517,6 +1518,7 @@ namespace SkiResortMod.Systems
             {
                 stop.NoRoad = false;
                 stop.RoadM = info.m_Distance;
+                KeepRoad(stop.Probe, stop.Road);
                 if (!stop.Times.Known)
                 {
                     stop.Times = stop.FirstTimes = SkiBusRideRules.FromRoad(info.m_Duration);   // today's hours follow on the next tick, and the coach after them

@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using Colossal.Entities;
 using Game.Pathfind;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Routes = SkiResortMod.Systems.SkiBusRouteRules;
@@ -56,6 +57,7 @@ namespace SkiResortMod.Systems
             public double Hours;     // infinite: no road
             public float M;
             public uint Frame;
+            public readonly List<PathElement> Road = new List<PathElement>();   // for the map
         }
 
         /// <summary>The people aboard who go home, by the stop where they get off.</summary>
@@ -156,6 +158,7 @@ namespace SkiResortMod.Systems
                 if (wasRider)
                     LeaveRoute(home);
                 home.Route = null;
+                RoadRevision++;
                 foreach (Stop stop in m_Others)
                 {
                     stop.Home = home;
@@ -271,6 +274,8 @@ namespace SkiResortMod.Systems
                 Search answer = Alive(m_LegSearched.From) && Alive(m_LegSearched.To) ? ReadSearch(m_LegProbe, m_LegFrame, frame, out PathInformation info) : ReadSearch(Entity.Null, 0, frame, out info);
                 if (answer == Search.Runs)
                     return;
+                if (answer == Search.Found)
+                    KeepRoad(m_LegProbe, m_LegSearched.Road);
                 DropProbe(ref m_LegProbe);
                 Leg leg = m_LegSearched;
                 m_LegSearched = null;
@@ -331,6 +336,42 @@ namespace SkiResortMod.Systems
                 return LegOf(a, b) is Leg leg && leg.Known && !double.IsInfinity(leg.Hours) ? leg.Hours : double.NaN;
             double direct = first ? from.DirectH : second ? to.DirectH : 0.0;
             return direct > 0.0 ? direct : double.NaN;
+        }
+
+        /// <summary>Changes when RoadOf has a new answer.</summary>
+        internal int RoadRevision { get; private set; }
+
+        /// <summary>The road that a search found, lane by lane, for the map.</summary>
+        private void KeepRoad(Entity probe, List<PathElement> road)
+        {
+            road.Clear();
+            DynamicBuffer<PathElement> found = EntityManager.GetBuffer<PathElement>(probe, isReadOnly: true);   // perf-sync-ok: once per search
+            for (int i = 0; i < found.Length; i++)
+                road.Add(found[i]);
+            RoadRevision++;
+        }
+
+        /// <summary>The way of the buses that serve this stop: its lanes from the home to the hill, and the stops, the home first. False: not known.</summary>
+        internal bool RoadOf(Entity stop, NativeList<PathElement> road, NativeList<float2> stops)
+        {
+            road.Clear();
+            stops.Clear();
+            if (!m_Stops.TryGetValue(stop, out Stop home) || !home.Working || IsDropOff(stop))
+                return false;
+            home = home.Home ?? home;
+            Route route = home.Route;
+            int calls = route?.Calls.Count ?? 1;
+            for (int i = 0; i < calls; i++)
+            {
+                Stop at = i == 0 ? home : route.Calls[i];
+                if (!Alive(at.Entity))
+                    continue;
+                stops.Add(Place(at.Entity).m_Position.xz);
+                List<PathElement> next = i + 1 == calls ? at.Road : LegOf(at.Entity, route.Calls[i + 1].Entity)?.Road;
+                for (int k = 0; next != null && k < next.Count; k++)
+                    road.Add(next[k]);
+            }
+            return road.Length > 0;
         }
 
         private bool IsDropOff(Entity station) => m_Views.Exists(v => v.Depot == station && v.DropOff);

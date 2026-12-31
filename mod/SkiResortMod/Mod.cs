@@ -879,6 +879,9 @@ namespace SkiResortMod
             // under them). ONE anchor only. Game mode only. Writes nothing.
             updateSystem.UpdateBefore<SkiCoverageOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
+            // The road of a selected Ski Bus Stop's buses. Before OverlayRenderSystem (same reason). ONE anchor only. Game mode only. Writes nothing.
+            updateSystem.UpdateBefore<SkiBusRoadOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+
             // The avalanche paths of the whole map (option, off by default): scans in jobs, draws while the game's Disaster Control view is open.
             // Before OverlayRenderSystem (same reason). Its own system, so the layout guard can switch it off alone. ONE anchor only.
             updateSystem.UpdateBefore<SkiAvalancheMapSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
