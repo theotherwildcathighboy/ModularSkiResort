@@ -24,11 +24,12 @@ namespace SkiResortMod.Systems
         public static double Quarter(double hour) => Math.Ceiling(hour * 4.0 - 1e-6) / 4.0;
 
         /// <summary>The hour that the board in town shows for a bus. Until its time comes that is <paramref name="ready"/>, as on the hub's card, which says "Due now" after
-        /// that. Then it is <paramref name="latest"/>, by when it leaves. <paramref name="parks"/>: it stands there and leaves with the next guest.</summary>
-        public static double LeavesAt(double ready, double latest, double hour, bool parks) => parks ? Quarter(ready) : hour < ready ? ready : Math.Max(hour, latest);
+        /// that. Then it is <paramref name="latest"/>, by when it leaves, also while it waits a little longer for the last guest (SkiBusRideRules.WaitsForLast).
+        /// <paramref name="parks"/>: it stands there and leaves with the next guest.</summary>
+        public static double LeavesAt(double ready, double latest, double hour, bool parks) => parks ? Quarter(ready) : hour < ready ? ready : latest;
 
-        /// <summary>The full StepMin at or before an hour. The board at the hill must not name an hour after that of the bus.</summary>
-        public static double NoLater(double hour) => hour < 0.0 ? hour : Math.Floor(hour * 60.0 / StepMin + 0.01) * StepMin / 60.0;
+        /// <summary>The full StepMin at or after an hour. The board at the hill names no hour before the one at which the bus can leave.</summary>
+        public static double NoSooner(double hour) => Math.Ceiling(hour * 60.0 / StepMin - 0.01) * StepMin / 60.0;
 
         /// <summary>The tile prefabs: SkiNumTile, the size, N and the digit.</summary>
         public static readonly string[] Sizes = { "T6", "T7" };
@@ -91,28 +92,57 @@ namespace SkiResortMod.Systems
             into[5] = free % 10;
         }
 
-        /// <summary>What the bus system says about one station. Hour as in SkiBusCard.NextUpHour, below 0: no bus.</summary>
+        /// <summary>What the bus system says about one station. Hour as in SkiBusCard.NextUpHour, below 0: no bus, or nobody can tell.</summary>
         public struct Next
         {
             public double Hour;
             public int Seats;
-            public bool Guess;   // the way home: none of its guests is at the hill or on the way there
-            public bool Due;     // the way home: the hour has come, and the bus still stands there
         }
 
-        /// <summary>The hour that the board of a drop-off has named for the next bus home. No bus leaves before it with a free seat.</summary>
+        /// <summary>The hour that the board of a drop-off has named for the bus that stands there. It stays until the bus has left, or goes to an earlier one. Before it the
+        /// bus leaves only when it is full or when all its guests are ready (SkiBusRideRules.GoesHome).</summary>
         public struct Kept
         {
-            private double m_Hour, m_At;
+            /// <summary>An earlier hour is at least this far away: a guest who has read the later one can still walk to the bus.</summary>
+            public const double Notice = 0.5;
+            /// <summary>With no bus there the hour is a guess. A smaller change does not show.</summary>
+            public const double Drift = 0.25;
 
-            public void Say(in Next next, double hour)
+            private double m_Hour, m_At;
+            private int m_Bus;
+            private bool m_Set;
+
+            /// <summary>The hour to show. <paramref name="bus"/>: which one stands there and takes people, 0 = none. <paramref name="ready"/>: a guest is ready for it.
+            /// The hour of a bus without one passes, and nothing is named.</summary>
+            public Next Say(Next next, double hour, int bus, bool ready)
             {
-                m_Hour = next.Guess ? 0.0 : next.Hour;
+                if (m_Set && m_At - hour > 12.0)
+                    m_Hour -= 24.0;   // midnight
                 m_At = hour;
+                if (m_Set && bus == m_Bus && (m_Hour > hour || bus != 0 && ready))
+                {
+                    if (bus != 0)
+                        next.Hour = next.Hour < 0.0 ? m_Hour : Math.Min(m_Hour, Math.Max(next.Hour, NoSooner(hour + Notice)));
+                    else if (next.Hour >= 0.0 && Math.Abs(next.Hour - m_Hour) < Drift)
+                        next.Hour = m_Hour;
+                    m_Set = bus != 0 || next.Hour >= 0.0;
+                }
+                else
+                    m_Set = next.Hour >= 0.0;
+                m_Hour = next.Hour;
+                m_Bus = bus;
+                if (m_Set && next.Hour < 0.0)
+                    next.Hour += 24.0;   // named before midnight
+                return next;
             }
 
-            /// <summary>The hours until then. 0 on the next day.</summary>
-            public double Left(double hour) => hour >= m_At ? Math.Max(0.0, m_Hour - hour) : 0.0;
+            /// <summary>The hours until this bus leaves as named. 0: the hour has come (<paramref name="due"/>), or there is none.</summary>
+            public double Left(double hour, int bus, out bool due)
+            {
+                double left = m_Set && bus != 0 && bus == m_Bus ? m_Hour - (m_At - hour > 12.0 ? 24.0 : 0.0) - hour : double.PositiveInfinity;
+                due = left <= 0.0;
+                return due || double.IsInfinity(left) ? 0.0 : left;
+            }
         }
 
         /// <summary>What a board shows now.</summary>
@@ -120,9 +150,6 @@ namespace SkiResortMod.Systems
         {
             /// <summary>The same bus gets a new number of free seats this often, hours on the clock.</summary>
             public const double SeatsEvery = 0.25;
-
-            /// <summary>The hour of a bus that is due stays for so many minutes, then the board shows the clock.</summary>
-            public const int DueEvery = 15;
 
             public int Minute, Seats;
             private double m_SeatsAt;
@@ -132,8 +159,6 @@ namespace SkiResortMod.Systems
             public bool Take(in Next next, double hour)
             {
                 int minute = MinuteOf(next.Hour), seats = minute < 0 ? 0 : Math.Max(0, Math.Min(99, next.Seats));
-                if (next.Due && m_Set && Minute >= 0 && (minute - Minute + 1440) % 1440 < DueEvery)
-                    minute = Minute;
                 bool wait = hour >= m_SeatsAt && hour - m_SeatsAt < SeatsEvery;
                 if (m_Set && minute == Minute && (seats == Seats || wait && seats > 0))
                     return false;

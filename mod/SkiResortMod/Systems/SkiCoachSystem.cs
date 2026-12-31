@@ -108,7 +108,7 @@ namespace SkiResortMod.Systems
             public bool Closed;        // no skiing: the area is closed, or the stop has not worked for a while
             public bool Settled;       // Closed and Closes are known (not yet after a load)
             public double Closes;      // the lifts, hours on the clock
-            public int Seats, UpSeats; // UpSeats: of UpCoach, less those for people at the stops ahead of it
+            public int Seats, UpSeats; // UpSeats: of UpCoach, less those for people at the stops ahead of it (SkiBusFleetRules.SeatsHere)
         }
 
         /// <summary>What this session knows of one stop. Memory only: a load starts with the road search's guess again.</summary>
@@ -152,7 +152,7 @@ namespace SkiResortMod.Systems
             public SkiBusPlanRules.Offer Loads; // the run of the bus that stands at the stop and takes people, with its own free seats. For the board
             public bool Parks;      // that bus stands there until the next guest comes
             public SkiBusBoard.Next NextHome;   // for the board of its drop-off
-            public SkiBusBoard.Kept Kept;       // the hour that this board has named. Not saved
+            public SkiBusBoard.Kept Kept;       // the hour that this board has named for the bus there. Not saved
         }
 
         /// <summary>One coach as the job last saw it.</summary>

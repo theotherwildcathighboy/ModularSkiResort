@@ -51,21 +51,30 @@ namespace SkiResortMod.Systems
             public Entity Where;                  // with Way: the building he is in then
             public bool BayAsked;                 // the search for a way to the bay of his bus was made (BusBay.cs)
             public uint BayLookAt;
+            public float RestM;                   // up, on foot: straight to the stop at the last look
+            public uint RestAt;                   // that look, 0: he is in a car, in a building or not out of the door yet
+
+            /// <summary>Up: the hours until he is at the stop. Infinite: nobody can tell.</summary>
+            public double ComesIn(uint now) => RestAt == 0 ? double.PositiveInfinity : math.max(0.0, SkiBusPlanRules.WalkHours(RestM) - (now - RestAt) / SkiDayRules.FramesPerHour);
         }
 
         /// <summary>A stop's people, for its coach.</summary>
         internal struct BusCount
         {
             public int Waiting, Coming, Aboard;                         // up: at the stop, on the way there, in the coach
+            public List<double> Comes;                                  // of Coming: the hours until each is there, until the next count. Null: nobody comes
             public int Skiing, HomeWaiting, HomeLoaded, HomeRiding;     // home: still busy at the hill, at the lodge, in the coach there, on the road
             public int HomeComing;                                      // of HomeWaiting: on the way to the coach at the drop-off
             public double Longest;                                      // hours the first of HomeWaiting and HomeLoaded has been ready
-            public double FirstIn, LastIn;                              // hours until the first and the last of Skiing can end their day as planned, 0 = overdue
+            public List<double> Ends;                                   // of Skiing: the hours until each day ends as planned, until the next count. Null: nobody skis
+            public double FirstIn, LastIn;                              // hours until the first and the last of Skiing can end their day as planned (SkiBusRideRules.Home)
         }
 
         private readonly Dictionary<Entity, Rider> m_BusRiders = new Dictionary<Entity, Rider>();
         private readonly HashSet<Entity> m_BusAboard = new HashSet<Entity>();   // the citizens of m_BusRiders
         private readonly List<BusWalker> m_BusWalkers = new List<BusWalker>();
+        private readonly Dictionary<Entity, List<double>> m_BusComes = new Dictionary<Entity, List<double>>();   // stop -> BusCount.Comes
+        private readonly Dictionary<Entity, List<double>> m_BusEnds = new Dictionary<Entity, List<double>>();    // stop -> BusCount.Ends
         private readonly Dictionary<Entity, Entity> m_BusGoing = new Dictionary<Entity, Entity>();   // citizen -> its stop
         private readonly Dictionary<Entity, float2[]> m_StopDoors = new Dictionary<Entity, float2[]>();
         private readonly Dictionary<Entity, double> m_BusWaited = new Dictionary<Entity, double>();   // coach -> the longest wait of its people, hours
@@ -96,6 +105,8 @@ namespace SkiResortMod.Systems
             m_BusRiders.Clear();
             m_BusAboard.Clear();
             m_BusWalkers.Clear();
+            m_BusComes.Clear();
+            m_BusEnds.Clear();
             m_BusGoing.Clear();
             m_StopDoors.Clear();
             m_BusWaited.Clear();
@@ -138,10 +149,17 @@ namespace SkiResortMod.Systems
                     count.Longest = math.max(count.Longest, (now - r.ReadyAt) / SkiDayRules.FramesPerHour);
                 into[r.Host] = count;
             }
+            foreach (List<double> comes in m_BusComes.Values)
+                comes.Clear();
+            foreach (List<double> ends in m_BusEnds.Values)
+                ends.Clear();
             foreach (BusWalker w in m_BusWalkers)
             {
                 into.TryGetValue(w.Stop, out BusCount count);
                 count.Coming++;
+                if (count.Comes == null && !m_BusComes.TryGetValue(w.Stop, out count.Comes))
+                    m_BusComes[w.Stop] = count.Comes = new List<double>();
+                count.Comes.Add(w.ComesIn(now));
                 into[w.Stop] = count;
             }
             foreach (BusWalker w in m_BusUp.Values)
@@ -149,8 +167,12 @@ namespace SkiResortMod.Systems
                 if (HoursInside(w, now) >= SkiBusRideRules.InsideHold || w.CalledAt != 0 && (now - w.CalledAt) / SkiDayRules.FramesPerHour >= SkiBusRideRules.CallHold)
                     continue;   // the buses no longer wait for him
                 into.TryGetValue(w.Stop, out BusCount count);
-                double left = w.CalledAt != 0 ? 0.0 : math.max(0.0, (int)(w.Until - now) / SkiDayRules.FramesPerHour - DayEndsWithin);
-                count.FirstIn = count.Skiing == 0 ? left : math.min(count.FirstIn, left);
+                double left = w.CalledAt != 0 ? SkiBusRideRules.CallHold - (now - w.CalledAt) / SkiDayRules.FramesPerHour : (int)(w.Until - now) / SkiDayRules.FramesPerHour;
+                left = math.max(0.0, left - SkiBusRideRules.EndsWithin);
+                if (count.Ends == null && !m_BusEnds.TryGetValue(w.Stop, out count.Ends))
+                    m_BusEnds[w.Stop] = count.Ends = new List<double>();
+                count.Ends.Add(left);
+                count.FirstIn = SkiBusRideRules.Sooner(count.FirstIn, left);
                 count.LastIn = math.max(count.LastIn, left);
                 count.Skiing++;
                 into[w.Stop] = count;
@@ -476,10 +498,13 @@ namespace SkiResortMod.Systems
                 !em.HasComponent<Transform>(c))
             {
                 w.LookAt = now + BusLookFrames;
+                w.RestAt = 0;
                 return false;
             }
             float2 at = em.GetComponentData<Transform>(c).m_Position.xz;
             float toStop = math.distance(at, em.GetComponentData<Transform>(w.Stop).m_Position.xz);
+            w.RestM = toStop;
+            w.RestAt = math.max(1u, now);
             if (toStop > SkiLiftDayRules.InterceptRadiusM)
             {
                 w.SeenAt = 0;
@@ -553,7 +578,11 @@ namespace SkiResortMod.Systems
             BusView view = ViewOf(w.Stop);
             Entity place = w.Home ? view.Lodge : w.Stop;
             if (!WantsBus(c, w) || !(w.Home ? view.Drives : view.Open) || !Live(place))
+            {
+                if (!w.Home && view.Stop == w.Stop && !view.Open && WantsBus(c, w))
+                    m_SkiDays.BusMissed(w.Stop, w.Citizen);
                 return true;
+            }
             m_SplitSkiers.Clear();
             if (!InWalkingGroup(em, c))
                 m_SplitSkiers.Add(c);

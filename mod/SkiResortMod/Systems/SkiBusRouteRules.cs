@@ -187,9 +187,38 @@ namespace SkiResortMod.Systems
         {
             public int Next, Free;
             public double ToNext;   // hours, 0 when it stands there
+            public double Leaves;   // hours until it has left Next
+            public double Ride;     // hours of its whole ride up
         }
 
-        /// <summary>The people at the other stops, by call (0 = the home, not read), for whom no bus on the way up has a seat.</summary>
+        /// <summary>The hours until this bus has left a call that is still ahead of it (People.Part).</summary>
+        private static double LeavesIn(IReadOnlyList<People> byCall, in OnRoad bus, int call)
+        {
+            int next = Math.Max(bus.Next, 1);
+            return next == call ? bus.Leaves : bus.ToNext + Math.Max(0.0, byCall[next].Part - byCall[call].Part) * bus.Ride + CallStand;
+        }
+
+        /// <summary>The people of a stop who can sit in a bus on the way up: those who are there before it leaves. Who comes after the first bus can only have a
+        /// seat in a later one.</summary>
+        private static int CanCatch(IReadOnlyList<People> byCall, IReadOnlyList<OnRoad> up, int call)
+        {
+            People here = byCall[call];
+            int most = here.Waiting + here.Coming;
+            for (int k = 0; k < up.Count && here.Comes != null; k++)
+            {
+                if (up[k].Next > call || up[k].Free <= 0)
+                    continue;
+                double leaves = LeavesIn(byCall, up[k], call);
+                int later = 0;
+                for (int j = 0; j < up.Count; j++)
+                    later += up[j].Next <= call && up[j].Free > 0 && LeavesIn(byCall, up[j], call) > leaves ? up[j].Free : 0;
+                most = Math.Min(most, here.Waiting + here.ComesWithin(leaves) + later);
+            }
+            return most;
+        }
+
+        /// <summary>The people at the other stops, by call (0 = the home, not read), for whom no bus on the way up has a seat that they can reach. They need a bus
+        /// that is still at the home. Who misses a bus on the road must not turn up here only when it has left: his seat would be sold by then.</summary>
         public static int Uncovered(IReadOnlyList<People> byCall, IReadOnlyList<OnRoad> up)
         {
             int left = 0, free = 0;
@@ -197,7 +226,7 @@ namespace SkiResortMod.Systems
             {
                 for (int k = 0; k < up.Count; k++)
                     free += Math.Max(up[k].Next, 1) == i ? Math.Max(0, up[k].Free) : 0;
-                int people = byCall[i].Waiting + byCall[i].Coming, taken = Math.Min(free, people);
+                int people = byCall[i].Waiting + byCall[i].Coming, taken = Math.Min(free, CanCatch(byCall, up, i));
                 free -= taken;
                 left += people - taken;
             }
@@ -247,8 +276,15 @@ namespace SkiResortMod.Systems
             Home all = byCall[0];
             for (int i = 1; i < byCall.Count; i++)
             {
-                if (byCall[i].Skiing > 0)
-                    all.FirstIn = all.Skiing == 0 ? byCall[i].FirstIn : Math.Min(all.FirstIn, byCall[i].FirstIn);
+                all.FirstIn = SkiBusRideRules.Sooner(all.FirstIn, byCall[i].FirstIn);
+                if (all.Ends == null || byCall[i].Ends == null)
+                    all.Ends = all.Ends ?? byCall[i].Ends;
+                else
+                {
+                    var ends = new List<double>(all.Ends);
+                    ends.AddRange(byCall[i].Ends);
+                    all.Ends = ends;
+                }
                 all.LastIn = Math.Max(all.LastIn, byCall[i].LastIn);
                 all.Ready += byCall[i].Ready;
                 all.Waiting += byCall[i].Waiting;

@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>What the board of every Ski Bus Station shows: in town the next bus to the hill, at a drop-off the first bus home of all stops whose buses end
-        /// there. A stop with guests at the hill or on the way comes before one without.</summary>
+        /// there.</summary>
         internal void Boards(Dictionary<Entity, SkiBusBoard.Next> into)
         {
             into.Clear();
@@ -131,7 +131,7 @@ namespace SkiResortMod.Systems
                 else
                     foreach (Stop stop in m_Stops.Values)
                         if (stop.Home == null && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && stop.HillEnd.Station == view.Depot && stop.NextHome.Hour >= 0.0 &&
-                            (next.Hour < 0.0 || (stop.NextHome.Guess == next.Guess ? stop.NextHome.Hour < next.Hour : next.Guess)))
+                            (next.Hour < 0.0 || stop.NextHome.Hour < next.Hour))
                             next = stop.NextHome;
                 into[view.Depot] = next;
             }
