@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 m_Coaches.EndPreview();
-                m_Error.Fail(nameof(SkiBusRidePreviewSystem), " — no line says what a new Ski Bus Stop does to the ride until the next game load", e);
+                m_Error.Fail(nameof(SkiBusRidePreviewSystem), ", no line says what a new Ski Bus Stop does to the ride until the next game load", e);
             }
         }
     }

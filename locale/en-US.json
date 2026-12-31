@@ -3475,7 +3475,7 @@
   "SkiResort.Tooltip.DEPOT_RIDE_WAITS": "The ride to the hill is not known yet. It is measured while the game runs.",
   "SkiResort.Tooltip.DEPOT_RIDE_SHARES": "This stop will share the buses of the route on the map. Their ride takes about {N} minutes longer.",
   "SkiResort.Tooltip.DEPOT_RIDE_OWN": "This stop will have its own bus. The ride to the hill takes about {N} minutes.",
-  "SkiResort.Tooltip.DEPOT_RIDE_TOO_LONG": "The ride to the hill takes about {N} minutes. That leaves no time to ski, so no bus will run.",
+  "SkiResort.Tooltip.DEPOT_RIDE_TOO_LONG": "The ride to the hill takes about {N} minutes. That leaves no time to ski, so no ski bus comes to this stop.",
   "SkiResort.Tooltip.DEPOT_RIDE_NO_ROAD": "No road leads from here to the hill, so no ski bus comes to this stop.",
   "SkiResort.Tooltip.DEPOT_RUNS": "Each bus will then reach the hill at most {N} times a day, not {WAS} times.",
   "SkiResort.Tooltip.DEPOT_RUNS_ONE": "Each bus will then reach the hill only once a day, not {WAS} times.",
