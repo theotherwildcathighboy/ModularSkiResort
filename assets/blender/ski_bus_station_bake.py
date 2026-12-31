@@ -575,6 +575,9 @@ def run(a):
         print(f"PASS ski_bus_station_bake: DRY PACK {n0} tris, tex {A}, w=1 {pack['w1_px_per_m']} px/m, fill {pack['fill']}, shared {sum(shared.values())}")
         return
     hashes["lod0_shipped"] = D.mesh_hash(obj)
+    c = np.array([v.co[:] for o in (obj, glass) for v in o.data.vertices])
+    lo, hi = c.min(0), c.max(0)
+    box = {k: [round(float(v), 3) for v in q] for k, q in (("min", (-hi[0], lo[2], -hi[1])), ("max", (-lo[0], hi[2], -lo[1])))}
     cs2_asset.export_fbx(obj, os.path.join(folder, f"{name}.fbx"))
     cs2_submesh.export_submeshes(glass, name, "Gls", folder, lods=(1,))
     like = types.SimpleNamespace(budget=S.BUDGET, ground_prefixes=S.GROUND)
@@ -607,7 +610,7 @@ def run(a):
     cs2_validate.write_manifest(folder, name, dict(
         generator="ski_bus_station_bake.py", prefab=PREFAB, lot=list(S.LOT), args=dict(tex=A, ao_samples=a.ao_samples), tris=tris,
         budget=dict(lod0_cap=S.BUDGET.lod0_cap, lod1=S.BUDGET.lod1, lod2_cap=S.BUDGET.lod2_cap, vanilla_bus_station_02=[7712, 2524, 497]),
-        hashes=hashes, engine_base=base, pack=pack, ppm_by_material=dens["material"], ppm_by_prefix=dens["prefix"],
+        bounds_game_m=box, hashes=hashes, engine_base=base, pack=pack, ppm_by_material=dens["material"], ppm_by_prefix=dens["prefix"],
         ppm_columns=["p50 px/m", "min px/m", "area m2", "tris"], share=shared,
         texture=dict(size=A, maps=maps, lods_share_lod0_maps=True, memory_mb_bc7_with_mips=round(len(maps) * A * A * 4 / 3 / 1048576, 1)),
         validate=dict(errors=[f[1:] for f in bad if f[0] == "ERROR"], warnings=[f[1:] for f in bad if f[0] == "WARN"])))

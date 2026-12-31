@@ -685,15 +685,18 @@ def digit_fields(face):
 
 
 def board_table():
-    """The digit tiles in prefab meters (x, y up, z to the street): center, width, height."""
+    """The digit tiles in prefab meters (x, y up, z to the street): the field on the plate (center, width, height), and the place of
+    the tile (at, yaw in degrees). A tile looks along its own +Z, its strokes lie 3 mm behind its origin."""
     T = []
     for name, q in live_faces():
         P = [Vector((-y, z, x)) for x, y, z in q]
         ex, ey = P[1] - P[0], P[3] - P[0]
+        n = ey.cross(ex).normalized()                    # the prefab frame is left-handed
         for what, u, v, w, h in digit_fields(name):
             if w and what != "colon":
                 c = P[0] + ex * u + ey * v
-                T.append(dict(face=name, field=what, center=[round(t, 3) for t in c], width=round(ex.length * w, 3), height=round(ey.length * h, 3)))
+                T.append(dict(face=name, field=what, center=[round(t, 3) for t in c], width=round(ex.length * w, 3), height=round(ey.length * h, 3),
+                              at=[round(t, 3) + 0.0 for t in c + n * (OVER + 0.003)], yaw=round(math.degrees(math.atan2(n.x, n.z))) % 360))
     return T
 
 

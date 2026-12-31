@@ -181,6 +181,49 @@ def meter_uv(o, tile):
             lay.data[li].uv = (c.dot(u) / tile[0], c.dot(v) / tile[1])
 
 
+BAKED = {}
+
+
+def baked_station(folder, tiles, light, at=(0, 0)):
+    """The exported files with their maps, and the digit tiles at the places of the board table. The board shows a sample: 07:45, 41 seats."""
+    objs = AV.built_objects(folder, (1, 1, 1), 40.0)
+    c = np.array([v.co[:] for o in objs for v in o.data.vertices])
+    lo, hi = c.min(0), c.max(0)
+    print("[baked] bounds", lo.round(2), hi.round(2), "tris", [o["tris"] for o in objs])
+    if abs(-hi[0] - S_BOUNDS[0]) > 0.02 and abs(lo[0] - S_BOUNDS[0]) > 0.02:
+        raise RuntimeError("the files have another frame than the picture")
+    turn = Matrix.Identity(4) if abs(lo[0] - S_BOUNDS[0]) < 0.02 else Matrix.Rotation(math.pi, 4, "Z")
+    glow = {"day": 1.0, "snow": 1.0, "dusk": 3.0}[light]
+    for o in objs:
+        o.matrix_world = Matrix.Translation((at[0], at[1], 0)) @ turn
+        if o.get("glass"):
+            next(n for n in o.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.24
+            continue
+        m = o.data.materials[0]
+        next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = glow
+        g = m.copy()                                        # the ground keeps less snow than the roofs in the winter picture
+        o.data.materials.append(g)
+        for p in o.data.polygons:
+            p.material_index = int(max(o.data.vertices[i].co.z for i in p.vertices) < 0.2)
+        BAKED.update(roof=m, ground=g)
+    lib = {}
+    for i, row in enumerate(S.board_table()):
+        name = f"SkiNumTileT{6 if row['face'].startswith('pylon') else 7}N{'074541'[i % 6]}C"
+        if name not in lib:
+            lib[name] = AV.built_objects(os.path.join(tiles, name), (1, 1, 1), 0.5)[0]
+            lib[name].hide_render = True
+            next(n for n in lib[name].data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = glow
+        q = lib[name].copy()
+        q.hide_render = False
+        bpy.context.scene.collection.objects.link(q)
+        x, y, z = row["at"]                                 # prefab to picture: (-x, -z, y), a turn about the vertical changes its sign twice
+        q.matrix_world = Matrix.Translation((at[0] - x, at[1] - z, y)) @ Matrix.Rotation(math.radians(-row["yaw"]), 4, "Z") @ turn
+    return objs
+
+
+S_BOUNDS = (-13.8, 12.3)
+
+
 def station(look, light, at=(0, 0)):
     parts = S.build()
     m = Matrix.Translation((at[0], at[1], 0)) @ Matrix(((0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
@@ -248,26 +291,12 @@ def icon(q, kind, mat, u, v, h, off=(0, 0)):
 
 
 def boards(look, light, at=(0, 0)):
-    """SKI BUS, bay numbers and the departure board. The board text is a sample: free seats and minutes are live in the game."""
+    """The departure board of the block model. SKI BUS and the black plates are parts of the model. The text is a sample: it is live in the game."""
     p = 1.1 if light == "dusk" else 1.5
-    red = look.plain("led_red", (0.72, 0.022, 0.016), 0.5, emit=LED_RED, power=0.55 if light == "dusk" else 0.12)
     amb = look.plain("led_amber", (0.9, 0.6, 0.2), 0.5, emit=AMBER, power=p)
     wht = look.plain("led_white", (0.9, 0.9, 0.88), 0.5, emit=(0.9, 0.92, 1.0), power=p * 0.6)
     num = look.plain("num_white", (0.93, 0.92, 0.88), 0.5, emit=(1, 1, 1), power=0.5 if light == "dusk" else 0.05)
-    blk = look.plain("board_black", (0.012, 0.013, 0.016), 0.35)
-    for s in (1, -1):
-        x = S.xd(S.PY_D) + s * S.PY_T / 2
-        a, b = S.PY_Y[0] + S.PY_POST, S.PY_Y[1] - S.PY_POST
-        a, b = (a, b) if s > 0 else (b, a)
-        zm = 0.5 * sum(S.PY_LED)
-        for w, z0, z1 in (("SKI", zm, S.PY_LED[1]), ("BUS", S.PY_LED[0], zm)):
-            on_face([(x, a, z0), (x, b, z0), (x, b, z1), (x, a, z1)], w, red, w=0.86, h=0.76, off=at, font="letters")
     for name, q in S.live_faces():
-        P = [Vector((y + at[0], -x + at[1], z)) for x, y, z in q]
-        me = bpy.data.meshes.new("live")
-        me.from_pydata([p[:] for p in P], [], [(0, 1, 2, 3)])
-        me.materials.append(blk)
-        bpy.context.scene.collection.objects.link(bpy.data.objects.new("live", me))
         show = iter("07:4541")                              # a sample: the game writes the digits
         for what, u, v, w, h in S.digit_fields(name):
             if w:
@@ -343,19 +372,8 @@ def grounds(look, snow=False, at=(0, 0), street=(-70, 70), plan=False):
         while x < b:
             O.append(poly("dash", rect(x, f - 8.07, x + 2.0, f - 7.93), 0.02, yellow))
             x += 5.0
-    # the walk: one color from the plaza to the back edge, a zebra on it in each bay lane, a stop line before it
-    band = look.kit("band_red", "day")
-    w0, w1 = S.WALK_Y - S.WALK_W / 2, S.WALK_Y + S.WALK_W / 2
-    O.append(poly("band", rect(ox + w0, oy + 9.0 - 20, ox + w1, oy + 37.4 - 20), 0.018, band))
+    # the walk, the bay numbers and the stop lines are parts of the model
     line = lambda x0, d0, x1, d1: O.append(poly("line", rect(ox + x0, oy + d0 - 20, ox + x1, oy + d1 - 20), 0.022, paint))
-    for k in range(4):
-        d0, d1 = S.curb_d(k) + (0.05 if k else 0.1), (S.curb_d(k + 1) - 3.05) if k < 3 else 37.25
-        d = d0 + 0.35
-        while d + 0.45 < d1:
-            line(w0, d, w1, d + 0.5)
-            d += 1.0
-        line(S.STOP_LINE[0], S.curb_d(k) + 0.12, S.STOP_LINE[1], S.curb_d(k) + 3.2)
-        O.append(text(str(k + 1), (ox - 9.2, oy + S.BAY1_D + S.PITCH * k - 20 + 0.2, 0.026), 3.0, 2.7, paint, bold=0.02, font="digits"))
     for x in (-19.52, 19.40):                           # edge lines of the two side lanes, dashes where the bays open
         line(x, 1.0, x + 0.12, 35.0)
     for x, d0, d1 in ((-15.2, 13.0, 36.0), (14.0, 10.5, 35.0)):
@@ -669,12 +687,13 @@ def uplight(x, y, z, light):
 
 
 def ceiling_lights(at=(0, 0)):
-    """An area lamp under every light strip of the sheds and gates."""
-    for o in list(bpy.data.objects):
-        if o.name.startswith("light_") and o.type == "MESH":
-            c = sum((o.matrix_world @ v.co for v in o.data.vertices), Vector()) / len(o.data.vertices)
+    """An area lamp under every light strip of the sheds and gates: the places of the vanilla ceiling lamps in the prefab."""
+    data = json.load(open(os.path.join(HERE, "ski_bus_station.data.json"), encoding="utf-8"))
+    for o in data["objects"]:
+        if o["prop"] == "RoofLight03":
+            c = Vector((at[0] - o["at"][0], at[1] - o["at"][2], o["at"][1]))
             ld = bpy.data.lights.new("A", "AREA")
-            ld.shape, ld.size, ld.size_y, ld.energy, ld.color = "RECTANGLE", 1.1, 0.25, 60.0 if "light_g" in o.name else 110.0, (1.0, 0.70, 0.40)
+            ld.shape, ld.size, ld.size_y, ld.energy, ld.color = "RECTANGLE", 1.1, 0.25, 60.0 if "light_g" in o["note"] else 110.0, (1.0, 0.70, 0.40)
             q = bpy.data.objects.new("A", ld)
             q.location = c - Vector((0, 0, 0.04))
             bpy.context.scene.collection.objects.link(q)
@@ -786,6 +805,8 @@ def snow_all(look):
     for k in ("pad_concrete", "pad_edge", "asphalt", "band_red"):
         if k in look.m:
             AV.add_snow(look.m[k], 0.35)
+    for k, m in BAKED.items():
+        AV.add_snow(m, 1.0 if k == "roof" else 0.35)
 
 
 def around(look, snow, back=True):
@@ -800,8 +821,11 @@ def around(look, snow, back=True):
 
 def full(look, pr, light, snow=False, coaches=(0, 1, 2, 3), people=True):
     grounds(look, snow)
-    station(look, light)
-    boards(look, light)
+    if pr.a.baked:
+        baked_station(pr.a.baked, pr.a.tiles, light)
+    else:
+        station(look, light)
+        boards(look, light)
     dressing(look, pr, light, snow=snow)
     lawn(look, [W(-20, 36.4)[:2], W(-17.6, 36.4)[:2], W(-15.5, 38.6)[:2], W(-14, 40)[:2], W(-20, 40)[:2]], snow=snow)
     lawn(look, [W(20, 35.4)[:2], W(17.2, 35.6)[:2], W(15.2, 37.4)[:2], W(14.2, 40)[:2], W(20, 40)[:2]], snow=snow)
@@ -1002,6 +1026,8 @@ def main():
     ap = argparse.ArgumentParser()
     for k in ("data", "scripts", "cache", "textures", "route", "out", "job"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--baked", help="a folder with the exported files: the pictures show them in place of the block model")
+    ap.add_argument("--tiles", default=os.path.join(HERE, "..", "import", "numtiles", "C"), help="the digit tiles for --baked")
     ap.add_argument("--samples", type=int, default=48)
     ap.add_argument("--sun", type=float, default=52.0)
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
