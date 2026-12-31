@@ -178,6 +178,23 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>A grooming shed stands in this ski area, as HasPumpHouse.</summary>
+        internal bool HasShed(Entity gate) => gate != Entity.Null && m_Game && !m_Disabled && m_Units.Exists(u => u.Shed && u.Gate == gate);
+
+        /// <summary>The night that ends at this <paramref name="hour"/>: the trails whose turn it was and those groomed in full. True only in the hour from
+        /// GroomCountHour on, and only while grooming needs a shed here and snowcats work.</summary>
+        internal bool TryNightEnd(Entity gate, double hour, out int night, out int due, out int groomed)
+        {
+            night = due = groomed = 0;
+            if (!(hour >= OperationsRules.GroomCountHour && hour < OperationsRules.GroomCountHour + 1.0) || !InForceFor(gate) || !m_Rated || !GroomsTonight(gate) ||
+                !TryArea(gate, out AreaAnswer a))
+                return false;
+            night = Tonight();
+            groomed = a.TonightTrails;
+            due = a.TonightTrails + a.TonightMissed;
+            return true;
+        }
+
         /// <summary>What the pump houses of a ski area can feed. The player's question before he pays for snow guns.</summary>
         internal struct PumpFeed
         {

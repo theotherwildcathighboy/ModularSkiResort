@@ -46,6 +46,7 @@ namespace SkiResortMod.Systems
         {
             public StarRecord Record;
             public List<StarMonthLook> Newest;   // MonthsShown of them, oldest first
+            public int BusGuests, BusPct;   // SpecialtyRules.BusMonth
             public int History, Month;   // the revision and the month it was made in
         }
 
@@ -298,14 +299,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>What the hub shows, also while the game is paused: the stars (with those the next check saves) and what the next one needs, none at
         /// five and none while old runs wait (<paramref name="waits"/>). False while the area has no score.</summary>
-        internal bool View(Entity sign, List<StarNeed> needs, out int stars, out bool waits)
+        internal bool View(Entity sign, List<StarNeed> needs, out int stars, out bool waits) => View(sign, needs, out stars, out waits, out _);
+
+        internal bool View(Entity sign, List<StarNeed> needs, out int stars, out bool waits, out StarFacts facts)
         {
+            facts = default;
             needs.Clear();
             stars = StarsOf(sign);
             waits = Waits(sign);
             if (waits)
                 return true;
-            if (!Facts(sign, false, out StarFacts facts))
+            if (!Facts(sign, false, out facts))
                 return false;
             stars = Math.Max(stars, ResortStarRules.Earned(facts, needs));
             ResortStarRules.Needs(stars + 1, facts, needs);
@@ -368,6 +372,10 @@ namespace SkiResortMod.Systems
             f.Attraction = v.BuiltResult.Attraction;
             f.Pump = m_Operations.HasPumpHouse(sign);
             f.Patrols = m_Attractiveness.PatrolsBuilt(sign);
+            f.Shed = m_Operations.HasShed(sign);
+            f.GroomCounts = m_Operations.InForceFor(sign);
+            f.BusStops = m_Attractiveness.BusStopsBuilt(sign);
+            f.AvalancheTrails = SkiHazardSystem.TrailsWithZone(sign);
             m_Attractiveness.CopyLiftViews(m_LiftViews);
             foreach (SkiResortAttractivenessSystem.LiftScoreView lift in m_LiftViews)
                 f.Lifts += lift.Sign == sign && lift.Complete && lift.LengthM >= ResortStarRules.CountFromM ? 1 : 0;
@@ -429,6 +437,9 @@ namespace SkiResortMod.Systems
             f = default;
             if (!Stock(sign, out GoalFacts g))
                 return false;
+            RecordRow row = RowOf(sign);
+            g.BusGuests = row.BusGuests;
+            g.BusPct = row.BusPct;
             f.Lifts = g.Lifts;
             f.Lodges = g.Lodges;
             f.Trails = g.Trails;
@@ -442,7 +453,7 @@ namespace SkiResortMod.Systems
             f.Bands = (g.Green > 0 ? SkiResortScore.VarietyGreen : 0) | (g.Blue > 0 ? SkiResortScore.VarietyBlue : 0) | (g.Black > 0 ? SkiResortScore.VarietyBlack : 0);
             f.Hotels = m_Hotels.Totals(sign, out int hotels, out _, out _, out _) ? hotels : 0;
             f.BestMonth = GuestsNow(sign);
-            f.Record = RecordOf(sign);
+            f.Record = row.Record;
             return true;
         }
 
@@ -466,11 +477,13 @@ namespace SkiResortMod.Systems
                 }
         }
 
-        private StarRecord RecordOf(Entity sign)
+        private StarRecord RecordOf(Entity sign) => RowOf(sign).Record;
+
+        private RecordRow RowOf(Entity sign)
         {
             int month = m_Counter.Ledger.MonthKey;
             if (m_Records.TryGetValue(sign, out RecordRow row) && row.History == m_History.Revision && row.Month == month)
-                return row.Record;
+                return row;
             StoredMonths(EntityManager, sign, m_Months);
             m_SeasonReport.CopyMonths(sign, Entity.Null, m_Watched);
             m_Watched.RemoveAll(m => m.Key == month);   // a part of its hours only: it counts when it is over
@@ -479,8 +492,13 @@ namespace SkiResortMod.Systems
             StarRecord before = ResortStarRules.Unpack(EntityManager.TryGetSetting(sign, SkiSetting.StarsGood, out int good) ? good : 0,
                                                        EntityManager.TryGetSetting(sign, SkiSetting.StarsBest, out int best) ? best : 0);
             StarRecord record = ResortStarRules.Record(m_Months, m_Watched, SkiClimateCalendar.SeasonFirstMonth(m_Climate, m_Prefabs), before);
-            m_Records[sign] = new RecordRow { Record = record, Newest = ResortStarRules.Newest(m_Months, m_Watched, MonthsShown), History = m_History.Revision, Month = month };
-            return record;
+            SpecialtyRules.BusMonth(m_Months, m_Watched, month, out int busGuests, out int busPct);
+            row = new RecordRow
+            {
+                Record = record, Newest = ResortStarRules.Newest(m_Months, m_Watched, MonthsShown), BusGuests = busGuests, BusPct = busPct, History = m_History.Revision, Month = month,
+            };
+            m_Records[sign] = row;
+            return row;
         }
     }
 }

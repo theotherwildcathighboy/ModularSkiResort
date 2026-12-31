@@ -93,6 +93,12 @@ namespace BindingBatch
             ResortCardRules.AddCapacity(shed, 24.3, 24, 0, false, CardFact.NeedsGroomer);
             check(Facts(shed) == "Now:HaInUse(243,243)", W, "never more in use than there is: " + Facts(shed));
 
+            // what the building does for the next star
+            ResortCard starLodge = Card(CardKind.Own), starNone = Card(CardKind.Own);
+            ResortCardRules.AddStarNeed(starLodge, 3, 2, 1, 2);
+            ResortCardRules.AddStarNeed(starNone, 6, 0, 0, 0);
+            check(Facts(starLodge) == "Helps:StarNeed(302,1)" && starLodge.Lines[0].C == 2 && Facts(starNone) == "" && (int)CardFact.StarNeed == 60, W, "one of the two lodges for star 3; no line when the star asks for none: " + Facts(starLodge) + " | " + Facts(starNone));
+
             // an avalanche cannon
             ResortCard works = Card(CardKind.Own), off = Card(CardKind.Own), bare = Card(CardKind.Own), alone = Card(CardKind.Own), unknown = Card(CardKind.Own), low = Card(CardKind.Own), taken = Card(CardKind.Own);
             ResortCardRules.AddCannon(works, true, 2, CannonIdle.None, 6, 150, 150);

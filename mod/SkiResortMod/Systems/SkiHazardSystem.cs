@@ -77,6 +77,31 @@ namespace SkiResortMod.Systems
             return s.m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
         }
 
+        /// <summary>The ski areas with a trail that avalanche danger or a slide's snow keeps shut now. The morning control does not count: it is over soon after
+        /// the lifts open. A trail that the player keeps closed does not count either. Clears <paramref name="into"/>.</summary>
+        internal static void ShutAreas(HashSet<Entity> into)
+        {
+            into.Clear();
+            SkiHazardSystem s = Current;
+            if (s == null || !s.m_SeenOn)
+                return;
+            foreach (KeyValuePair<Entity, HazardReason> kv in s.m_Reason)
+                if ((kv.Value == HazardReason.Danger || kv.Value == HazardReason.Debris) && s.m_Memo.TryGetValue(kv.Key, out TrailMemo m) && !s.PlayerClosedTrail(kv.Key))
+                    into.Add(m.Gate);
+        }
+
+        /// <summary>The trails of this ski area with an avalanche start zone. 0 on a flat map and with the hazards or the avalanches off.</summary>
+        internal static int TrailsWithZone(Entity sign)
+        {
+            SkiHazardSystem s = Current;
+            if (s == null || !s.m_SeenOn || !SkiResortSettings.AvalanchesOn)
+                return 0;
+            int n = 0;
+            foreach (TrailMemo m in s.m_Memo.Values)
+                n += m.Gate == sign && CanSlide(m) ? 1 : 0;
+            return n;
+        }
+
         private struct TrailMemo
         {
             public Entity Gate;

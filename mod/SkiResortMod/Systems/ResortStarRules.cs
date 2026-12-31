@@ -8,6 +8,20 @@ using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>What a player can build for a star. The numbers go to the hub (bindings.ts STAR_PART): append only.</summary>
+    internal enum StarPart : byte
+    {
+        None = 0,
+        Lift = 1,
+        Trail = 2,
+        Lodge = 3,
+        RoadFreeLodge = 4,   // a lodge that can stand without a road
+        School = 5,
+        Patrol = 6,
+        Park = 7,
+        Lights = 8,          // on one more trail
+    }
+
     /// <summary>One thing a star needs. The numbers go to the hub (bindings.ts STAR_NEED): append only.</summary>
     internal enum StarNeedKind : byte
     {
@@ -235,6 +249,36 @@ namespace SkiResortMod.Systems
             }
             else
                 Count(into, StarNeedKind.Hotel, f.Hotels, 1);
+        }
+
+        public const StarPart LastPart = StarPart.Lights;
+
+        /// <summary>The open need of the next star (<paramref name="needs"/>) that one more <paramref name="part"/> brings nearer. Kind None = it helps no need now:
+        /// the need is met, the star does not ask for it, or there is no next star.</summary>
+        public static StarNeed UseOf(StarPart part, List<StarNeed> needs, in StarFacts f)
+        {
+            switch (part)
+            {
+                case StarPart.Lift: return Open(needs, StarNeedKind.Lift);
+                case StarPart.Trail: return Open(needs, StarNeedKind.Trail, StarNeedKind.Green, StarNeedKind.Blue, StarNeedKind.Black);
+                case StarPart.Lodge: return Open(needs, StarNeedKind.Lodge);
+                case StarPart.RoadFreeLodge: return Open(needs, StarNeedKind.MountainLodge, StarNeedKind.Lodge);
+                case StarPart.School: return Open(needs, StarNeedKind.School);
+                case StarPart.Patrol: return Open(needs, StarNeedKind.Patrol);
+                case StarPart.Park: return f.Parks > 0 ? default : Open(needs, StarNeedKind.Black, StarNeedKind.Extra);
+                case StarPart.Lights: return f.Lit >= LitGoal || SpecialtyRules.Has(f.Specialties, Specialty.Night) ? default : Open(needs, StarNeedKind.Extra);
+                default: return default;
+            }
+        }
+
+        /// <summary>The first of these kinds that is not met.</summary>
+        private static StarNeed Open(List<StarNeed> needs, params StarNeedKind[] kinds)
+        {
+            foreach (StarNeedKind kind in kinds)
+                foreach (StarNeed n in needs)
+                    if (n.Kind == kind && !n.Done)
+                        return n;
+            return default;
         }
 
         /// <summary>The stars the facts are worth, 0..5.</summary>

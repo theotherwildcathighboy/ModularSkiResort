@@ -21,12 +21,17 @@ namespace SkiResortMod.Systems
         /// <summary>SkiMoneyRules.MonthKey.</summary>
         public int m_MonthKey;
 
-        /// <summary>Bits 0 to 2, an area: the SkiDayLimit that set its room when it was full last (0 = never, or not known). The other bits: reserved, 0, keep as
-        /// read.</summary>
+        /// <summary>Of an area. Bits 0 to 2: the SkiDayLimit that set its room when it was full last (0 = never, or not known). Bit 3: an avalanche or its danger kept
+        /// a trail shut in the lift hours. Bit 4: m_GroomDue and m_Groomed hold trails. Bits 8 to 27: the guests that the Ski Bus brought. The other bits: reserved, 0,
+        /// keep as read.</summary>
         public int m_Flags;
 
-        private const int FullByMask = 7;
+        private const int FullByMask = 7, AvalancheBit = 1 << 3, GroomBit = 1 << 4, BusShift = 8;
+        internal const int BusMost = (1 << 20) - 1;
         internal SkiDayLimit FullBy => (SkiDayLimit)(m_Flags & FullByMask);
+        internal bool Avalanche => (m_Flags & AvalancheBit) != 0;
+        internal bool GroomKnown => (m_Flags & GroomBit) != 0;
+        internal int BusGuests => m_Flags >> BusShift & BusMost;
 
         /// <summary>Simulated frames in the lift hours while the area's season dates are open.</summary>
         public int m_DayFrames;
@@ -44,11 +49,12 @@ namespace SkiResortMod.Systems
         /// (SkiDayRules.AreaState.Full), measured in the hours with open unlit trails (DaylightRules.FullWeight).</summary>
         public int m_FullFrames;
 
-        /// <summary>Not used: 0 since the Ski Bus Stop is no bus depot any more. A saved layout only grows.</summary>
-        public int m_DepotFrames;
+        /// <summary>An area, with GroomBit: the trails whose turn it was, each night of the open season counted at its end. Without the bit it means nothing: a test
+        /// save from before 1.2.0 can have the time of a bus depot here.</summary>
+        public int m_GroomDue;
 
-        /// <summary>Not used, as m_DepotFrames.</summary>
-        public int m_DepotCents;
+        /// <summary>Of m_GroomDue, the trails groomed in full.</summary>
+        public int m_Groomed;
 
         /// <summary>A lift: riders it carried, also those who came on their seat from the lift below. An area: the boardings at its lifts.</summary>
         public int m_Rides;
@@ -77,8 +83,16 @@ namespace SkiResortMod.Systems
             m.m_FullFrames = Sum(m_FullFrames, add.Full);
             if (add.FullBy != SkiDayLimit.None)
                 m.m_Flags = m_Flags & ~FullByMask | (int)add.FullBy & FullByMask;
-            m.m_DepotFrames = Sum(m_DepotFrames, add.Depot);
-            m.m_DepotCents = Sum(m_DepotCents, add.DepotCents);
+            if (add.Avalanche)
+                m.m_Flags |= AvalancheBit;
+            if (add.BusGuests > 0)
+                m.m_Flags = m.m_Flags & ~(BusMost << BusShift) | System.Math.Min(BusMost, Sum(BusGuests, add.BusGuests)) << BusShift;
+            if (add.GroomDue > 0)
+            {
+                m.m_GroomDue = Sum(GroomKnown ? m_GroomDue : 0, add.GroomDue);
+                m.m_Groomed = Sum(GroomKnown ? m_Groomed : 0, add.Groomed);
+                m.m_Flags |= GroomBit;
+            }
             m.m_Rides = Sum(m_Rides, add.Rides);
             return m;
         }
@@ -97,8 +111,8 @@ namespace SkiResortMod.Systems
             writer.Write(m_StormFrames);
             writer.Write(m_OffFrames);
             writer.Write(m_FullFrames);
-            writer.Write(m_DepotFrames);
-            writer.Write(m_DepotCents);
+            writer.Write(m_GroomDue);
+            writer.Write(m_Groomed);
             writer.Write(m_Rides);
             writer.Write(m_Area);     // remapped on load
             writer.Write(m_ClosedFrames);
@@ -114,8 +128,8 @@ namespace SkiResortMod.Systems
             reader.Read(out m_StormFrames);
             reader.Read(out m_OffFrames);
             reader.Read(out m_FullFrames);
-            reader.Read(out m_DepotFrames);
-            reader.Read(out m_DepotCents);
+            reader.Read(out m_GroomDue);
+            reader.Read(out m_Groomed);
             reader.Read(out m_Rides);
             reader.Read(out m_Area);  // -1 / out of range -> Entity.Null
             reader.Read(out m_ClosedFrames);

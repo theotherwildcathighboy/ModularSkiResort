@@ -14,8 +14,8 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
-import { NULL_ENTITY, buildings$, city$, convert$, liftRiders$, lifts$, resortLive$, news$, resorts$, selectedResort$ } from "../bindings";
-import type { ResortLive, ResortRow } from "../bindings";
+import { NULL_ENTITY, STAR_PART, buildings$, city$, convert$, liftRiders$, lifts$, resortLive$, resortStars$, news$, resorts$, selectedResort$ } from "../bindings";
+import type { ResortLive, ResortRow, ResortStarsArea } from "../bindings";
 import { buildingsOf, buildingsTileShown } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -27,6 +27,8 @@ import { freshNews } from "./newsRules";
 import { monthKnown } from "./overviewRules";
 import { LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
+import { starTip } from "./StarLine";
+import { starsOf } from "./starRules";
 import styles from "./hub.module.scss";
 
 const CAPTION: Readonly<Record<HubView, LocEntry>> = {
@@ -105,7 +107,7 @@ function tileMark(v: HubView, l: ResortLive | null, unlinked: boolean): "≈" | 
 }
 
 function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, month: number, t: Translate, noRiders: number,
-  bt: BuildingsTile | null, off: boolean): JSX.Element {
+  bt: BuildingsTile | null, off: boolean, stars: ResortStarsArea | null): JSX.Element {
   const opens = off && !unlinked ? seasonOpenMonth(l) : -1;
   const offSeason = opens >= 0 ? <LocText key="os" entry={HUB_FMT.tileTipOffSeason} args={{ MONTH: monthName(opens, t) }} /> : off && !unlinked && t(HUB_LOC.tileTipOffSeasonPlain);
   switch (v) {
@@ -122,7 +124,8 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         !unlinked && l && trailsBySnow(l).partly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(trailsBySnow(l).partly, Unit.Integer) }} />,
         !unlinked && l && trailsBySnow(l).closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(trailsBySnow(l).closed, Unit.Integer) }} />,
         !unlinked && areaShut(row, l) && (runsTile(row, l)?.open ?? 0) > 0 &&
-          <LocText key="r" entry={HUB_FMT.tileTipReady} args={{ N: numArg(runsTile(row, l)?.open ?? 0, Unit.Integer) }} />]} />;
+          <LocText key="r" entry={HUB_FMT.tileTipReady} args={{ N: numArg(runsTile(row, l)?.open ?? 0, Unit.Integer) }} />,
+        starTip(stars, STAR_PART.Trail)]} />;
     case "lifts": {
       // hubRules.unfinishedLifts is 0 unless the live row knows the complete count.
       const n = unlinked ? 0 : unfinishedLifts(row, l);
@@ -136,7 +139,8 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipLiftsOff} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
         // an open lift no skier reaches stays open (it runs) and is named here, as the Today card and the band name it
         noRiders > 0 && <LocText key="r" entry={HUB_FMT.tileTipLiftsNoRiders} args={{ N: numArg(noRiders, Unit.Integer) }} />,
-        powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />]} />;
+        powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />,
+        starTip(stars, STAR_PART.Lift)]} />;
     }
     case "buildings":
       // the value already reads open / all; the rest is not one word (closed, deactivated, not counted), so the row words say it
@@ -168,6 +172,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const view = useValue(view$);
   const city = useValue(city$);
   const buildingRows = useValue(buildings$);
+  const starRows = useValue(resortStars$);
   const allLifts = useValue(lifts$);
   const riders = useValue(liftRiders$);
   const unread = freshNews(useValue(news$), resorts);
@@ -178,6 +183,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const l = row ? liveOf(live, unlinked ? null : row.sign) : null;
   const bt = buildingsTileShown(buildingRows, buildingsOf(buildingRows, row && !unlinked ? row.sign : NULL_ENTITY));
   const off = !unlinked && tilesOffSeason(l, waiting);
+  const stars = starsOf(starRows, row && !unlinked ? row.sign : null);
   const ltNow = row && !unlinked ? liftsTile(row, l) : null;
   const noRiders = row && !unlinked && ltNow ? liftsOpenNoRiders(allLifts, riders, row.sign, ltNow.open) : 0;
   return (
@@ -187,7 +193,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
         const on = v === view || (v === "overview" && (view === "attraction" || view === "season" || view === "history" || view === "news"));
         const mark = tileMark(v, l, unlinked);
         return (
-          <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders, bt, off) : undefined}>
+          <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders, bt, off, stars) : undefined}>
             <Button
               focusKey={FOCUS_DISABLED}
               theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide) }}

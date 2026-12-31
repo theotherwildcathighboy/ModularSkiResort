@@ -33,6 +33,9 @@ namespace SkiResortMod.Systems
         Lodges = 17,
         MountainLodge = 18,
         Patrol = 19,
+        BusGuests = 20,    // of the season, brought by the Ski Bus
+        Groomed = 21,      // percent of the trails whose turn it was that were groomed in full, over all nights
+        Avalanches = 22,   // at most so many months with a trail shut for avalanches
     }
 
     internal struct SeasonGoal
@@ -52,6 +55,10 @@ namespace SkiResortMod.Systems
         public int Lodges;                     // SpecialtyRules reads this and VerticalM too
         public double VerticalM;
         public int Trails, MountainLodges, Patrols, Attraction;   // ResortStarRules
+        public bool Shed, GroomCounts;         // a grooming shed stands; grooming needs one here now (OperationsRules.InForceFor)
+        public int BusStops;                   // Ski Bus Stops and Stations where people get on
+        public int AvalancheTrails;            // trails with an avalanche start zone, 0 on a flat map
+        public int BusGuests, BusPct;          // SpecialtyRules.BusMonth
     }
 
     /// <summary>One season year of an area's record.</summary>
@@ -67,6 +74,9 @@ namespace SkiResortMod.Systems
         /// <summary>The ski months between the first and the last one so far, and those of them with a loss. The season opens and closes in the edge months, and
         /// summer guests are no skiers: a loss there is no fault. The newest ski month becomes a full one when a later one begins.</summary>
         public int FullMonths, LossMonths;
+        public int BusGuests;
+        public int GroomPct;                   // -1 = no night with a trail to groom on record
+        public int AvalancheMonths;            // with a trail shut for avalanches in the lift hours
     }
 
     /// <summary>The goals of an area as they are saved.</summary>
@@ -91,6 +101,9 @@ namespace SkiResortMod.Systems
         /// <summary>One season's goal asks for at most so many more trails, however many the next star misses.</summary>
         public const int TrailsStep = 3;
         public const int NumberMax = (1 << 25) - 1;
+        public const int FirstBusGuests = 100;
+        /// <summary>The grooming goal: 80 % for a hill without a record, else 10 more than last season, from 50 to 90.</summary>
+        public const int FirstGroomPct = 80, GroomStep = 10, LeastGroomPct = 50, MaxGroomPct = 90;
 
         // ---- Saved rows
 
@@ -111,7 +124,7 @@ namespace SkiResortMod.Systems
         /// <summary>A day as the crowd's row keeps it, 1 to 1,023.</summary>
         public static int DayMark(int dayKey) => (dayKey % 1023 + 1023) % 1023 + 1;
 
-        private static bool Known(SeasonGoalKind k) => k > SeasonGoalKind.None && k <= SeasonGoalKind.Patrol;
+        private static bool Known(SeasonGoalKind k) => k > SeasonGoalKind.None && k <= SeasonGoalKind.Avalanches;
         private static int Clamp(long n) => (int)Math.Max(0L, Math.Min(NumberMax, n));
 
         // ---- The record
@@ -120,7 +133,7 @@ namespace SkiResortMod.Systems
         /// progress, <paramref name="watched"/> = its watched months in service (SeasonReportRules.InService), both oldest first.</summary>
         public static GoalSeason Season(int firstKey, List<StarMonth> months, List<SkiSeasonMonthRow> watched)
         {
-            var s = new GoalSeason { Rides = -1, LiftPct = -1, NetKnown = true };
+            var s = new GoalSeason { Rides = -1, LiftPct = -1, GroomPct = -1, NetKnown = true };
             int firstGuest = int.MaxValue, ski = 0;
             bool newestLoses = false;
             foreach (StarMonth m in months)
@@ -146,7 +159,7 @@ namespace SkiResortMod.Systems
                 newestLoses = m.Net < 0;
             }
             s.NetKnown &= s.Months > 0;
-            long day = 0, shut = 0, rides = 0;
+            long day = 0, shut = 0, rides = 0, bus = 0, due = 0, groomed = 0;
             bool fromFirst = false;
             foreach (SkiSeasonMonthRow w in watched)
             {
@@ -154,6 +167,10 @@ namespace SkiResortMod.Systems
                 if (w.Key < firstKey || w.Key >= firstKey + SeasonMonths)
                     continue;
                 rides += w.Rides;
+                bus += w.BusGuests;
+                due += w.GroomDue;
+                groomed += w.Groomed;
+                s.AvalancheMonths += w.Avalanche ? 1 : 0;
                 if (w.Day <= 0)
                     continue;
                 s.WatchMonths++;
@@ -164,6 +181,9 @@ namespace SkiResortMod.Systems
                 s.LiftPct = (int)(100L * Math.Max(0L, day - shut) / day);
             if (s.GuestMonths > 0 && fromFirst)
                 s.Rides = Clamp(rides);
+            s.BusGuests = Clamp(bus);
+            if (due > 0)
+                s.GroomPct = (int)(100L * Math.Min(groomed, due) / due);
             return s;
         }
 
@@ -204,8 +224,8 @@ namespace SkiResortMod.Systems
                 next.LastRun = Settle(g.Run, f, ended, true);
             }
             next.Build = BuildGoal(f, next.LastBuild.Kind, star);
-            next.Guests = GuestGoal(last, now, bestMonth, next.LastGuests.Kind);
-            next.Run = RunGoal(last, next.LastRun.Kind);
+            next.Guests = GuestGoal(last, now, bestMonth, next.LastGuests.Kind, f.BusStops);
+            next.Run = RunGoal(last, next.LastRun.Kind, f, now);
             return next;
         }
 
@@ -225,7 +245,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A goal that a later month can undo: it counts when the season year is over.</summary>
-        public static bool AtTheEnd(SeasonGoalKind k) => k >= SeasonGoalKind.Profit && k <= SeasonGoalKind.Net;
+        public static bool AtTheEnd(SeasonGoalKind k) =>
+            (k >= SeasonGoalKind.Profit && k <= SeasonGoalKind.Net) || k == SeasonGoalKind.Groomed || k == SeasonGoalKind.Avalanches;
 
         /// <summary>It is reached as things stand. For AtTheEnd kinds: so far.</summary>
         public static bool Holds(in SeasonGoal g, in GoalFacts f, in GoalSeason s)
@@ -237,6 +258,8 @@ namespace SkiResortMod.Systems
                 case SeasonGoalKind.NoLoss: return s.NetKnown && s.FullMonths > 0 && s.LossMonths == 0;
                 case SeasonGoalKind.LiftHours: return s.WatchMonths >= ResortStarRules.WatchMonthsNeeded && s.LiftPct >= g.Number;
                 case SeasonGoalKind.Net: return s.NetKnown && s.Net >= g.Number;
+                case SeasonGoalKind.Groomed: return s.WatchMonths >= ResortStarRules.WatchMonthsNeeded && s.GroomPct >= g.Number;
+                case SeasonGoalKind.Avalanches: return s.WatchMonths >= ResortStarRules.WatchMonthsNeeded && s.GuestMonths > 0 && s.AvalancheMonths <= g.Number;
                 default: return Now(g.Kind, f, s) >= g.Number;
             }
         }
@@ -263,6 +286,9 @@ namespace SkiResortMod.Systems
                 case SeasonGoalKind.Rides: return s.GuestMonths > 0 ? s.Rides : 0;
                 case SeasonGoalKind.NoLoss: return s.LossMonths;
                 case SeasonGoalKind.LiftHours: return s.LiftPct;
+                case SeasonGoalKind.BusGuests: return s.BusGuests;
+                case SeasonGoalKind.Groomed: return s.GroomPct;
+                case SeasonGoalKind.Avalanches: return s.AvalancheMonths;
                 default: return s.Net;
             }
         }
@@ -311,35 +337,72 @@ namespace SkiResortMod.Systems
             return g;
         }
 
-        /// <summary>The three lines take turns, so the lift rides come up too.</summary>
-        public static SeasonGoal GuestGoal(in GoalSeason last, in GoalSeason now, int bestMonth, SeasonGoalKind before)
+        private static readonly SeasonGoalKind[] GuestRing = { SeasonGoalKind.Guests, SeasonGoalKind.BusGuests, SeasonGoalKind.MonthGuests, SeasonGoalKind.Rides };
+        private static readonly SeasonGoalKind[] RunRing =
+            { SeasonGoalKind.Profit, SeasonGoalKind.LiftHours, SeasonGoalKind.NoLoss, SeasonGoalKind.Groomed, SeasonGoalKind.Net, SeasonGoalKind.Avalanches };   // money every other time
+
+        /// <summary>The lines take turns, so each one that fits comes up. <paramref name="busStops"/> = GoalFacts.BusStops: without one nobody can come by Ski Bus.</summary>
+        public static SeasonGoal GuestGoal(in GoalSeason last, in GoalSeason now, int bestMonth, SeasonGoalKind before, int busStops = 0)
         {
-            int from = before == SeasonGoalKind.Guests ? 1 : before == SeasonGoalKind.MonthGuests ? 2 : 0;
-            for (int i = 0; i < Slots; i++)
-                switch ((from + i) % Slots)
+            int from = Array.IndexOf(GuestRing, before) + 1;
+            for (int i = 0; i < GuestRing.Length; i++)
+                switch (GuestRing[(from + i) % GuestRing.Length])
                 {
-                    case 1 when bestMonth > 0:
+                    case SeasonGoalKind.BusGuests when busStops > 0:
+                        return new SeasonGoal { Kind = SeasonGoalKind.BusGuests, Number = Math.Max(FirstBusGuests, Raise(Math.Max(last.BusGuests, now.BusGuests), 1000, 10)) };
+                    case SeasonGoalKind.MonthGuests when bestMonth > 0:
                         return new SeasonGoal { Kind = SeasonGoalKind.MonthGuests, Number = Raise(bestMonth, 750, 10) };
-                    case 2 when last.Rides > 0:
+                    case SeasonGoalKind.Rides when last.Rides > 0:
                         return new SeasonGoal { Kind = SeasonGoalKind.Rides, Number = Raise(Math.Max(last.Rides, now.Rides), int.MaxValue, 100) };
-                    case 0:
+                    case SeasonGoalKind.Guests:
                         return new SeasonGoal { Kind = SeasonGoalKind.Guests, Number = Math.Max(FirstGuests, Raise(Math.Max(last.Guests, now.Guests), 3000, 50)) };
                 }
             return default;
         }
 
-        public static SeasonGoal RunGoal(in GoalSeason last, SeasonGoalKind before)
+        /// <summary>The lines take turns here too, and money never comes twice in a row while something else fits.</summary>
+        public static SeasonGoal RunGoal(in GoalSeason last, SeasonGoalKind before, in GoalFacts f = default, in GoalSeason now = default)
         {
-            var g = default(SeasonGoal);
-            bool profit = last.NetKnown && last.Net > 0;
-            Take(ref g, before, SeasonGoalKind.Profit, !profit, 0);
-            Take(ref g, before, SeasonGoalKind.NoLoss, last.LossMonths > 0, 0);
-            Take(ref g, before, SeasonGoalKind.LiftHours, last.WatchMonths >= ResortStarRules.WatchMonthsNeeded && last.LiftPct < MaxLiftPct,
-                 Math.Min(MaxLiftPct, last.LiftPct + LiftPctStep));
-            Take(ref g, before, SeasonGoalKind.Net, profit, (last.Net / 1000 + 1) * 1000);
+            int from = Array.IndexOf(RunRing, before) + 1;
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < RunRing.Length; i++)
+                {
+                    SeasonGoalKind kind = RunRing[(from + i) % RunRing.Length];
+                    if (kind != before && !(pass == 0 && IsMoney(kind) && IsMoney(before)) && RunFits(kind, last, now, f, out long number))
+                        return new SeasonGoal { Kind = kind, Number = Clamp(number) };
+                }
             // Nothing else fits: the same line again
-            Take(ref g, SeasonGoalKind.None, profit ? SeasonGoalKind.Net : SeasonGoalKind.Profit, true, profit ? (last.Net / 1000 + 1) * 1000 : 0);
-            return g;
+            SeasonGoalKind same = last.NetKnown && last.Net > 0 ? SeasonGoalKind.Net : SeasonGoalKind.Profit;
+            RunFits(same, last, now, f, out long again);
+            return new SeasonGoal { Kind = same, Number = Clamp(again) };
+        }
+
+        private static bool IsMoney(SeasonGoalKind k) => k == SeasonGoalKind.Profit || k == SeasonGoalKind.NoLoss || k == SeasonGoalKind.Net;
+
+        /// <summary>Never a goal that is out of reach on the day it is set.</summary>
+        private static bool RunFits(SeasonGoalKind kind, in GoalSeason last, in GoalSeason now, in GoalFacts f, out long number)
+        {
+            bool profit = last.NetKnown && last.Net > 0;
+            number = 0;
+            switch (kind)
+            {
+                case SeasonGoalKind.Profit: return !profit;
+                case SeasonGoalKind.NoLoss: return last.LossMonths > 0;
+                case SeasonGoalKind.LiftHours:
+                    number = Math.Min(MaxLiftPct, last.LiftPct + LiftPctStep);
+                    return last.WatchMonths >= ResortStarRules.WatchMonthsNeeded && last.LiftPct < MaxLiftPct;
+                case SeasonGoalKind.Groomed:
+                    bool record = last.WatchMonths > 0 && last.GroomPct >= 0;
+                    number = record ? Math.Max(LeastGroomPct, Math.Min(MaxGroomPct, last.GroomPct + GroomStep)) : FirstGroomPct;
+                    return f.GroomCounts && (record ? last.GroomPct < MaxGroomPct : f.Shed);
+                case SeasonGoalKind.Net:
+                    number = (last.Net / 1000 + 1) * 1000;
+                    return profit;
+                case SeasonGoalKind.Avalanches:
+                    number = last.AvalancheMonths / 2;
+                    return f.AvalancheTrails > 0 && last.AvalancheMonths > 0 && now.AvalancheMonths <= number;
+                default: return false;
+            }
         }
 
         /// <summary>10 % more, 5 % from <paramref name="large"/> on, up to the next whole <paramref name="step"/>.</summary>

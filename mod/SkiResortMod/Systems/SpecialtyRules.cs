@@ -1,9 +1,10 @@
-// The pure rules of what a ski area is known for: at most two specialties, the strongest, each from what stands there (with everything open).
+// The pure rules of what a ski area is known for: at most two specialties, the strongest, each from what stands there (with everything open), the Ski Bus also from its best month.
 // Its own guests come MorePct more often, nobody comes less. Nothing is saved: ResortStarSystem works it out at every check, and a new answer has to
 // hold for a day (Hold).
-// The groups are ones the ski day knows already: the age, the rating a skier starts at, the hour, resident or tourist. Tests: ResortBatch SP-*.
+// The groups are ones the ski day knows already: the age, the rating a skier starts at, the hour, resident or tourist, a car or none. Tests: ResortBatch SP-*.
 
 using System;
+using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
@@ -19,14 +20,17 @@ namespace SkiResortMod.Systems
         Lunches = 6,       // guests who decide around midday
         SmallHill = 7,     // skiers who start at green
         Apres = 8,         // adults from early afternoon on
+        ByBus = 9,         // guests without a car: the bus is how they get there
     }
 
     internal static class SpecialtyRules
     {
         public const int MorePct = 15, AtMost = 2;
-        public const Specialty Last = Specialty.Apres;
+        public const Specialty Last = Specialty.ByBus;
         public const int FamilyGreens = 2, FamilyLodges = 2, ExpertBlacks = 2, ExpertPart = 3, NightLit = 3, NightPart = 2, BigLifts = 8;
         public const int ParkParks = 2, LunchLodges = 5, LunchNoRoad = 2, ApresByRoad = 4, SmallTrails = 10, SmallLifts = 3;
+        /// <summary>One month with so many guests by Ski Bus, and at least this part of its guests, %. It counts for BusMonths months, so a summer takes no name.</summary>
+        public const int BusPeople = 100, BusPart = 25, BusMonths = 12;
         public const double ExpertVerticalM = 400.0, BigVerticalM = 600.0, SmallVerticalM = 200.0, LunchFromHour = 11.0, ApresFromHour = 13.0, NightFromHour = 15.0;
 
         /// <summary>How far an area is past what the specialty needs: 1 = just there, below 1 = not known for it.</summary>
@@ -44,7 +48,30 @@ namespace SkiResortMod.Systems
                 case Specialty.Lunches: return Math.Min(f.Lodges / (double)LunchLodges, f.MountainLodges / (double)LunchNoRoad);
                 case Specialty.SmallHill: return f.VerticalM > 0.0 && f.VerticalM <= SmallVerticalM ? Math.Min(trails / (double)SmallTrails, f.Lifts / (double)SmallLifts) : 0.0;
                 case Specialty.Apres: return (f.Lodges - f.MountainLodges) / (double)ApresByRoad;
+                case Specialty.ByBus: return f.BusStops > 0 ? BusStrength(f.BusGuests, f.BusPct) : 0.0;
                 default: return 0.0;
+            }
+        }
+
+        private static double BusStrength(int guests, int pct) => Math.Min(guests / (double)BusPeople, pct / (double)BusPart);
+
+        /// <summary>The month of the last BusMonths closed ones in which the Ski Bus did most for the area: its guests by bus, and their part of all who came to
+        /// ski. A month whose ski days are not on record does not count.</summary>
+        public static void BusMonth(List<StarMonth> months, List<SkiSeasonMonthRow> watched, int nowKey, out int guests, out int pct)
+        {
+            guests = pct = 0;
+            foreach (SkiSeasonMonthRow w in watched)
+            {
+                if (w.BusGuests <= 0 || w.Key >= nowKey || w.Key < nowKey - BusMonths)
+                    continue;
+                int at = months.FindIndex(m => m.Key == w.Key);
+                if (at < 0 || months[at].SkiDays <= 0)
+                    continue;
+                int part = (int)Math.Min(100L, 100L * w.BusGuests / months[at].SkiDays);
+                if (BusStrength(w.BusGuests, part) <= BusStrength(guests, pct))
+                    continue;
+                guests = w.BusGuests;
+                pct = part;
             }
         }
 
@@ -114,12 +141,15 @@ namespace SkiResortMod.Systems
         public static bool Has(int mask, Specialty s) => (mask & 1 << (int)s) != 0;
 
         /// <summary>The factor on this guest's chance of a ski day here: MorePct more when one of the specialties is his. Two of them count once.</summary>
-        public static double Factor(int mask, bool tourist, bool young, bool expert, bool beginner, bool boarder, double hour) =>
+        public static double Factor(int mask, bool tourist, bool young, bool expert, bool beginner, bool boarder, double hour, bool noCar = false) =>
             (Has(mask, Specialty.Families) && young) || (Has(mask, Specialty.Experts) && expert) || (Has(mask, Specialty.Night) && !tourist && hour >= NightFromHour) ||
             (Has(mask, Specialty.BigMountain) && tourist) || (Has(mask, Specialty.Parks) && boarder) ||
             (Has(mask, Specialty.Lunches) && hour >= LunchFromHour && hour < NightFromHour) || (Has(mask, Specialty.SmallHill) && beginner) ||
-            (Has(mask, Specialty.Apres) && !young && hour >= ApresFromHour)
+            (Has(mask, Specialty.Apres) && !young && hour >= ApresFromHour) || (Has(mask, Specialty.ByBus) && noCar)
                 ? 1.0 + MorePct / 100.0
                 : 1.0;
+
+        /// <summary>The factor for a household that thinks about the Ski Bus.</summary>
+        public static double BusFactor(int mask, bool noCar) => Has(mask, Specialty.ByBus) && noCar ? 1.0 + MorePct / 100.0 : 1.0;
     }
 }

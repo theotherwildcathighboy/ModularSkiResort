@@ -1458,7 +1458,7 @@ function run(srcDir) {
   }
   eq("T32.4 the first row of a trail and of a road is one function: strokes that wait show Create and Cancel, else the shapes; a picked trail takes the whole dock",
     [(dockSrc.match(/\.\.\.headCells\(draw, t, buildKey\),/g) ?? []).length, dockSrc.includes("return draw.pending && !draw.direct ? pendingCells(draw, buildKey, t) : [shapeCell(draw, t)];"),
-      dockSrc.includes("&& !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t);")], [2, true, true]);
+      dockSrc.includes("&& !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t, d ? d.stars : null);")], [2, true, true]);
   eq("T32.6 a built trail's Ground row sends setTrailGround with TRAIL_GROUND and shows what a road costs; its Undo shows only for its own last step; a refused grade has its note",
     [(propRowsSrc.match(/set\(TRAIL_GROUND\.(AsIs|Graded|DigOnly)\)/g) ?? []).length, propRowsSrc.includes("hubTriggers.setTrailGround(row.entity, g)"),
       propRowsSrc.includes("cost(row.roadCost)") && propRowsSrc.includes("cost(row.digCost)"), propRowsSrc.includes("{row.undo && <Act"),
@@ -4092,7 +4092,7 @@ function run(srcDir) {
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; snow load: 168; snow of an avalanche: 169; skier of a record: 172; trail rating: 173; Keep to: 174; regrade: 176; ski bus stop: 177; ski bus routes: 178; drop-off card: 181)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 181, true]);
+      [true, 183, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -5301,6 +5301,12 @@ function run(srcDir) {
     eq("T-star.6 the nearest condition comes first, one thing to build is near, a loss is far; what is there goes to the tip",
       [ST.missingNeeds(long).map((n) => n.kind), ST.doneNeeds(long).map((n) => n.kind), [need(N.Hotel, 0, 1), need(N.GoodMonths, 3, 4), need(N.YearProfit, 0, 0, { months: 3, monthsNeeded: 12 })].map(ST.isOneThing)],
       [[N.MonthGuests, N.MountainLodge, N.Hotel, N.GoodMonths, N.Attraction, N.Lift, N.YearProfit], [N.Trail], [true, false, false]]);
+    const P = BIND.STAR_PART, uses = { sign: A, stars: 2, needs: [need(N.Lift, 2, 3), need(N.Trail, 12, 10, { done: true })], uses: [{ part: P.Lift, need: N.Lift }, { part: P.Trail, need: N.Trail }, { part: P.Park, need: 77 }] };
+    const use = (area, part) => { const u = ST.starUse(area, part); return u && [u.need.kind, u.need.now, u.need.goal, u.star]; };
+    eq("T-star.11 what one more of a part does for the next star: its need and that star; nothing for a need that is met or not known, at five stars or without an area",
+      [use(uses, P.Lift), use(uses, P.Trail), use(uses, P.Park), use(uses, P.School), use(Object.assign({}, uses, { stars: 5 }), P.Lift), use(null, P.Lift)], [[N.Lift, 2, 3, 3], null, null, null, null, null]);
+    const partCs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/ResortStarRules.cs"), "utf8");
+    eq("T-star.12 the parts are the C# ones", Object.entries(P), [...partCs.slice(partCs.indexOf("enum StarPart"), partCs.indexOf("enum StarNeedKind")).matchAll(/^\s+(\w+) = (\d+),/gm)].filter((x) => x[1] !== "None").map((x) => [x[1], Number(x[2])]));
     const m = (guests, open, full, good, fullBy) => ({ month: 0, guests, open, full, fullBy: fullBy || 0, good: !!good });
     eq("T-star.7 a month names what made it fall short: guests first, then the lifts, then the room; nobody watched it: its guests",
       [ST.monthWhy(m(900, 90, 9, true), 5), ST.monthWhy(m(700, 60, 50), 5), ST.monthWhy(m(700, 60, 50), 4), ST.monthWhy(m(900, 90, 50), 5), ST.monthWhy(m(200, -1, 0), 4)], ["good", "guests", "lifts", "full", "guests"]);
@@ -5309,9 +5315,9 @@ function run(srcDir) {
       ["fullTrails", "fullLodges", "full", "fullLifts", "full", "guests", "good"]);
     const starCs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/ResortStarRules.cs"), "utf8"), walkCs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SkiDayRules.cs"), "utf8");
     const starKinds = [...starCs.slice(starCs.indexOf("enum StarNeedKind"), starCs.indexOf("internal struct StarNeed")).matchAll(/^\s+(\w+) = (\d+),/gm)].filter((x) => x[1] !== "None").map((x) => [x[1], Number(x[2])]);
-    const starTsx = fs.readFileSync(path.join(srcDir, "hub", "ResortStars.tsx"), "utf8"), starNum = (n) => Number(starCs.match(new RegExp("\\b" + n + " = ([\\d.]+)f?;"))[1]);
+    const starTsx = fs.readFileSync(path.join(srcDir, "hub", "StarLine.tsx"), "utf8"), starNum = (n) => Number(starCs.match(new RegExp("\\b" + n + " = ([\\d.]+)f?;"))[1]);
     eq("T-star.8 the kinds and the numbers in the tips are the C# ones, and every kind has a name",
-      [Object.entries(N), starKinds.filter(([n]) => !starTsx.includes("[STAR_NEED." + n + "]: [HUB_LOC.")), ST.COUNT_FROM_M, ST.LIFT_OPEN_PCT, ST.FULL_MAX_PCT, [0, 0, 0, 0, ...ST.GOOD_GUESTS], ST.HOTEL_WALK_M],
+      [Object.entries(N), starKinds.filter(([n]) => !starTsx.includes("[STAR_NEED." + n + "]: HUB_LOC.")), ST.COUNT_FROM_M, ST.LIFT_OPEN_PCT, ST.FULL_MAX_PCT, [0, 0, 0, 0, ...ST.GOOD_GUESTS], ST.HOTEL_WALK_M],
       [starKinds, [], starNum("CountFromM"), starNum("LiftOpenPct"), starNum("FullMaxPct"), starCs.match(/GoodMonthGuests = \{ ([\d, ]+) \}/)[1].split(",").map(Number), Number(walkCs.match(/WalkMaxM = ([\d.]+);/)[1])]);
     const starText = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), night = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SpecialtyRules.cs"), "utf8").match(/NightLit = (\d+)/)[1];
     eq("T-star.9 the tips name the lit trails and the months of a season that count", [starText.includes(`A terrain park, ${night} lit trails`), starText.includes(`At most ${starNum("GoodMonthsASeason")} good months count per ski season`)], [true, true]);
@@ -5383,7 +5389,8 @@ function run(srcDir) {
       [[[true, false, true], 6, false], [[true, false, false], 3, true], null, null, null]);
     eq("T-goal.4 the line counts what is reached for good; a kind this build does not know draws nothing", [GO.reachedCount(area.goals), GO.knownGoals([g(77, 1, 1), g(K.Park, 0, 1)]).map((x) => x.kind), GO.goalsOf([area], A) === area, GO.goalsOf([area], null)], [1, [K.Park], true, null]);
     eq("T-goal.6 before its season a goal to build counts already, the guests, the rides, the hours and the money do not", Object.entries(K).filter(([, k]) => !GO.buildsNow(g(k, 0, 1))).map(([n]) => n),
-      ["Guests", "MonthGuests", "Rides", "Profit", "NoLoss", "LiftHours", "Net"]);
+      ["Guests", "MonthGuests", "Rides", "Profit", "NoLoss", "LiftHours", "Net", "BusGuests", "Groomed", "Avalanches"]);
+    eq("T-goal.7 the bus fills its bar, grooming too; months with avalanches are few enough or not", [g(K.BusGuests, 60, 240), g(K.Groomed, 40, 80), g(K.Groomed, -1, 80), g(K.Avalanches, 1, 2), g(K.Avalanches, 1, 2, { holds: true })].map(GO.goalShare), [0.25, 0.5, 0, 0, 1]);
     HR.setSeasonFirstMonth0(6);
     const first = 2027 * 12 + 6, w = (key, dayMin, snowMin) => ({ key, dayMin, snowMin, stormMin: 0, offMin: 0, rides: 0 });
     eq("T-goal.5 the first month of the season with half of its lift hours or more without snow", [GO.snowShortMonth([w(first - 7, 100, 100), w(first + 5, 100, 50), w(first + 6, 100, 80)], 2027), GO.snowShortMonth([w(first + 5, 100, 49), w(first + 6, 0, 0)], 2027)], [first + 5, -1]);

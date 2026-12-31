@@ -12,8 +12,8 @@ import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { BAND, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, REGRADE, TRAIL_GROUND, TRAIL_KIND, TRAIL_OP, clampGladeLevel, hubTriggers, sameEntity, NULL_ENTITY } from "../bindings";
-import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState, SignToolState } from "../bindings";
+import { BAND, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, REGRADE, STAR_PART, TRAIL_GROUND, TRAIL_KIND, TRAIL_OP, clampGladeLevel, hubTriggers, sameEntity, NULL_ENTITY } from "../bindings";
+import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState, ResortStarsArea, SignToolState } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
@@ -24,6 +24,7 @@ import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, REGRADE_WHY, bandEn
 import { BandMarker, CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg, useUnits, volumeArg } from "./parts";
 import type { TipLine } from "./parts";
 import { IconText } from "./iconText";
+import { starTip } from "./StarLine";
 import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH, TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PumpFeedLine } from "./Operations";
@@ -65,6 +66,8 @@ export interface DockInfo {
   mergeOverlay: MergeOverlayState | null;
   /** The Signs dock (the Safety family's Signs tile). */
   signs: SignToolState;
+  /** The stars of the shown ski area: what the lights and a park do for the next one. */
+  stars: ResortStarsArea | null;
 }
 
 /* ---- controls ------------------------------------------------------------------------------------------------------------------ */
@@ -202,7 +205,7 @@ function regradeCells(draw: DrawRun, t: Translate): DockCell[] {
 }
 
 /** The picked trail: its name and what can be done to it. It takes the whole dock until a click on the ground. */
-function pickedCells(draw: DrawRun, t: Translate): DockCell[] {
+function pickedCells(draw: DrawRun, t: Translate, stars: ResortStarsArea | null): DockCell[] {
   if (draw.regrade === REGRADE.Open) return regradeCells(draw, t);
   const bowl = draw.pickedKind === TRAIL_KIND.Bowl;
   // no tooltip: the lit act says beside the cursor what to click
@@ -221,7 +224,7 @@ function pickedCells(draw: DrawRun, t: Translate): DockCell[] {
         op("split", HUB_LOC.dockSplit, TRAIL_OP.Split),
         op("cut", HUB_LOC.dockCut, TRAIL_OP.Cut),
         op("point", HUB_LOC.dockPoint, TRAIL_OP.Point),
-        { key: "park", label: t(HUB_LOC.dockPark), on: false, tip: t(HUB_LOC.dockParkTip), disabled: draw.pickedKind !== TRAIL_KIND.Groomed,
+        { key: "park", label: t(HUB_LOC.dockPark), on: false, tip: <TipLines lines={[t(HUB_LOC.dockParkTip), starTip(stars, STAR_PART.Park)]} />, disabled: draw.pickedKind !== TRAIL_KIND.Groomed,
           onSelect: () => hubTriggers.setDrawRun("park", 1) },
         { key: "trees", label: t(HUB_LOC.sectionTrees), on: false, tip: t(HUB_LOC.treesApplyTo), onSelect: () => hubTriggers.gladeToggle() },
       ]} />
@@ -320,9 +323,9 @@ function gunsLines(draw: DrawRun, t: Translate): TipLine[] {
 
 /** A trail: its shape, its hardest rating, grooming and snowmaking; the rest is behind the fold. Two options share a cell, or the dock's
  *  two pages would not hold them all. */
-function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null, eu: boolean): DockCell[] {
+function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null, eu: boolean, stars: ResortStarsArea | null): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
-  const tip = (what: "guns" | "lights"): JSX.Element => <TipLines lines={[...featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
+  const tip = (what: "guns" | "lights"): JSX.Element => <TipLines lines={[...featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [starTip(stars, STAR_PART.Lights)])]} />;
   const toggle = (key: "lights" | "signs", text: LocEntry, on: boolean, tipOf: ReactNode, disabled?: boolean) =>
     ({ key, label: t(text), on, tip: tipOf, disabled, onSelect: () => hubTriggers.setDrawRun(key, on ? 0 : 1) });
   // the signs of the trail list's toggles: two words would not fit beside Keep to
@@ -554,9 +557,9 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
  *  the shed widths, or a lift item's role in each complete lift type (the lift tool without a lit tile: the line of each type). */
 export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBuildItem | null, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   const draw = d && (tool === "trail" || tool === "catTrack") ? d.draw : null;
-  if (draw && !(draw.pending && !draw.direct) && !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t);
+  if (draw && !(draw.pending && !draw.direct) && !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t, d ? d.stars : null);
   switch (tool) {
-    case "trail": return d ? trailCells(d.draw, t, d.keys.build, active, d.eu) : [];
+    case "trail": return d ? trailCells(d.draw, t, d.keys.build, active, d.eu, d.stars) : [];
     case "bowl": return d ? bowlCells(d.draw, t) : [];
     case "park": return d ? parkCells(d.draw, t) : [];
     case "catTrack": return d ? roadCells(d.draw, t, d.keys.build) : [];

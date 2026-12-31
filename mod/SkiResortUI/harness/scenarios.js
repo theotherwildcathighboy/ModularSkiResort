@@ -528,7 +528,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 181, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, busStops: [], skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 183, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, busStops: [], skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "", midStation: "", typeFree: true }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -660,6 +660,8 @@
     // Our own buildings: item = the build item, areas in tenths of a hectare.
     "Ash Flat, building card, lodge": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 4, 1080], [1, 21, 420, 420], [1, 22, 1240], [1, 23, 38], [2, 20, 62500], [3, 25]], { item: "lodgeGrand" }) }),
     "Ash Flat, building card, lodge without parking": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 0, 200], [1, 21, 14, 60], [1, 22, 0], [2, 20, 5000], [3, 24]], { item: "lodge" }) }),
+    "Ash Flat, building card, lodge for the next star": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 2, 720], [1, 21, 88, 240], [1, 22, 310], [2, 20, 30000], [3, 25], [3, 60, 302, 1, 2]], { item: "lodgeMid" }) }),
+    "Ash Flat, building card, use as lodge for the next star": Object.assign({}, base, { buildingCard: cardOf(2, [[0, 7, 1, 200], [0, 8], [0, 9, 61, 66], [2, 12, 50000], [2, 13, 1500], [3, 60, 402, 2, 3]], { action: 1 }) }),
     "Ash Flat, building card, school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 26, 12840], [2, 20, 6000]], { item: "school" }) }),
     "Ash Flat, building card, patrol": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 238, 240], [1, 33, 12], [2, 20, 9000], [3, 28]], { item: "patrolHQ" }) }),
     "Ash Flat, building card, grooming shed": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 1184, 1200], [1, 33, 4], [2, 20, 48000], [3, 29]], { item: "groomingShed" }) }),
@@ -1853,7 +1855,10 @@
         resorts: one.resorts.map((r, i) => (i < 2 ? Object.assign({}, r, { name: "Garmisch-Partenkirchener Zugspitzgebiet " + (i + 1), customName: true }) : r)) });
       // The resort stars and the season card: a season that is over, with and without a record
       const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
-      const starred = (stars, needs, specialties, o) => ({ resortStars: [Object.assign({ sign: SIGN, stars, waits: false, needs, months: [], specialties: specialties || [] }, o)] });
+      // C# ResortStarRules.UseOf without the parks and the lit trails that stand
+      const USE_OF = [[1, [1]], [2, [3, 16, 17, 18]], [3, [2]], [4, [10, 2]], [5, [11]], [6, [12]], [7, [18, 13]], [8, [13]]];
+      const usesOf = (needs) => USE_OF.map(([part, kinds]) => ({ part, need: kinds.find((k) => needs.some((n) => n.kind === k && !n.done)) })).filter((u) => u.need !== undefined);
+      const starred = (stars, needs, specialties, o) => ({ resortStars: [Object.assign({ sign: SIGN, stars, waits: false, needs, months: [], specialties: specialties || [], uses: usesOf(needs) }, o)] });
       const has = { done: true }, starMonth = (month, guests, open, full, good, fullBy) => ({ month, guests, open, full, fullBy: fullBy || 0, good: !!good });
       S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(3, 18, 18, has), need(1, 5, 5, has), need(2, 3, 3, has), need(13, 1, 1, has), need(15, 4, 4, has), need(10, 1, 1, has), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
       S["Overview, four stars, a loss"] = day(starred(4, [need(5, 188, 200), need(6, 1133, 1000, has), need(3, 26, 30), need(1, 8, 8, has), need(2, 5, 5, has), need(13, 1, 2), need(15, 3, 8), need(14, 0, 1)], [2, 4],
@@ -1865,17 +1870,20 @@
       S["Overview, stars, two good months left"] = day(starred(3, [need(5, 208, 150, has), need(15, 2, 4), need(13, 0, 1)], [], { months: [starMonth(11, 320, -1, 0, true), starMonth(0, 410, 83, 38, true), starMonth(1, 380, 64, 12, false)] }));
       S["Overview, stars wait for old runs"] = day(starred(0, [], [], { waits: true }));
       S["Overview, five stars"] = day(starred(5, []));
-      const manyStars = { resortStars: [[SIGN, 3, [1, 3]], [SIGN2, 5, [2, 4]], [SIGN3, 1, []]].map(([sign, stars, specialties]) => ({ sign, stars, waits: false, needs: [], months: [], specialties })) };
+      const manyStars = { resortStars: [[SIGN, 3, [1, 3]], [SIGN2, 5, [2, 4]], [SIGN3, 1, []]].map(([sign, stars, specialties]) => ({ sign, stars, waits: false, needs: [], months: [], specialties, uses: [] })) };
       S["Overview, three areas with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars);
       S["Overview, long name with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars, { selectedResort: SIGN2 });
       // The season goals: a new season, a season nearly there with last season's reward, and the card with and without its last season
-      const goal = (kind, now, goal, o) => Object.assign({ kind, goal, now, holds: false, reached: false, atEnd: kind >= 12 && kind <= 15 }, o), got = { holds: true, reached: true };
+      const goal = (kind, now, goal, o) => Object.assign({ kind, goal, now, holds: false, reached: false, atEnd: (kind >= 12 && kind <= 15) || kind >= 21 }, o), got = { holds: true, reached: true };
       const goalsRow = (season, goals, last, crowdDue, from) => ({ seasonGoals: [{ sign: SIGN, season, from: from === undefined ? -1 : from, goals, last, crowdDue: !!crowdDue }] });
       const thisSeason = one.seasonReport[0].season;
       S["Overview, new season goals"] = day(Object.assign(starred(3, [need(5, 122, 150), need(6, 410, 500)]), goalsRow(thisSeason, [goal(1, 2, 5), goal(9, 310, 800), goal(12, -42000, 0)], [])));
       S["Overview, goals, a full month at a loss"] = day(Object.assign(starred(3, [need(5, 122, 150)]), goalsRow(thisSeason, [goal(1, 2, 5), goal(9, 310, 800), goal(13, 1, 0)], [])));
       S["Overview, goals for next season"] = day(Object.assign(starred(2, [need(3, 7, 10), need(17, 1, 1, has)]), goalsRow(thisSeason + 1, [goal(16, 7, 10), goal(9, 0, 1050), goal(12, 0, 0)], [], false, 6)));
       S["Overview, season goals nearly there"] = day(Object.assign(starred(5, [], [2, 4]), goalsRow(thisSeason, [goal(8, 7, 7, got), goal(10, 921, 970), goal(15, 1312000, 1501000)], [goal(1, 0, 9, got), goal(9, 0, 6750, got), goal(14, 0, 85, got)], true)));
+      S["Overview, goals of the bus, grooming and avalanches"] = day(Object.assign(starred(4, [need(5, 188, 200), need(3, 26, 30), need(1, 7, 8), need(2, 4, 5), need(13, 1, 2), need(14, 0, 1)], [4, 9]),
+        goalsRow(thisSeason, [goal(8, 7, 8), goal(20, 412, 770), goal(21, 64, 80)], [goal(1, 0, 9, got), goal(20, 0, 700, got), goal(22, 0, 1)])));
+      S["Overview, goal of the avalanches"] = day(Object.assign(starred(2, [need(3, 9, 10), need(1, 2, 3), need(2, 1, 2), need(11, 0, 1), need(12, 0, 1)], [9]), goalsRow(thisSeason, [goal(16, 9, 10), goal(20, 0, 100), goal(22, 2, 1)], [])));
       // The news: three seasons with every kind, the first row of a new city, areas with a long name, a lift and a trail that are gone, a kind of a later build
       const newsNow = one.history[0].firstMonthKey + one.history[0].flags.length - 1;
       const entry = (kind, back, key, o) => Object.assign({ kind, fresh: false, month: newsNow - back, sign: SIGN, subject: NULL, count: 0, total: 0, key }, o);

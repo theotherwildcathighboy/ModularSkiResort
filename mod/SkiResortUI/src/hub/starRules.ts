@@ -24,6 +24,13 @@ export function starsOf(rows: readonly ResortStarsArea[], sign: Entity | null): 
   return (sign && rows.find((r) => r && sameEntity(r.sign, sign))) || null;
 }
 
+/** What one more `part` (STAR_PART) does for the next star, and which star that is. null = nothing: no line about it. */
+export function starUse(area: ResortStarsArea | null, part: number): { need: StarNeed; star: number } | null {
+  const use = area && area.stars < MAX_STARS ? area.uses.find((u) => u.part === part) : undefined;
+  const need = use && known(area).find((n) => n.kind === use.need && !n.done);
+  return area && need ? { need, star: area.stars + 1 } : null;
+}
+
 /** Five marks, true = earned. */
 export function starMarks(stars: number): boolean[] {
   const n = Number.isFinite(stars) ? stars : 0;

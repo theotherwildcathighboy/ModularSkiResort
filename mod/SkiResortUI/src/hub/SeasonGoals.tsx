@@ -38,12 +38,23 @@ const GOAL_TEXT: Readonly<Record<number, LocEntry>> = {
   [SEASON_GOAL.Lodges]: HUB_LOC.starLodge,
   [SEASON_GOAL.MountainLodge]: HUB_LOC.starMountain,
   [SEASON_GOAL.Patrol]: HUB_LOC.starPatrol,
+  [SEASON_GOAL.BusGuests]: HUB_LOC.goalBus,
+  [SEASON_GOAL.Groomed]: HUB_LOC.goalGroomed,
+  [SEASON_GOAL.Avalanches]: HUB_LOC.goalAvalanches,
+};
+
+/** What a goal counts, where its name does not say it. */
+const GOAL_TIP: Readonly<Record<number, LocEntry>> = {
+  [SEASON_GOAL.NoLoss]: HUB_LOC.goalTipFullMonth,
+  [SEASON_GOAL.Groomed]: HUB_LOC.goalTipGroomed,
+  [SEASON_GOAL.Avalanches]: HUB_LOC.goalTipAvalanches,
 };
 
 function goalValue(g: SeasonGoalRow): ReactNode {
   if (g.kind === SEASON_GOAL.Profit) return <SignedNum value={g.now} unit={Unit.Money} />;
   if (g.kind === SEASON_GOAL.NoLoss) return <LocText entry={HUB_FMT.goalLosses} args={{ N: numArg(g.now, Unit.Integer) }} />;
-  const unit = g.kind === SEASON_GOAL.LiftHours ? Unit.Percentage : g.kind === SEASON_GOAL.Net ? Unit.Money : Unit.Integer;
+  if (g.kind === SEASON_GOAL.Avalanches) return <LocText entry={HUB_FMT.goalMost} args={{ N: numArg(Math.max(0, g.now), Unit.Integer), GOAL: numArg(g.goal, Unit.Integer) }} />;
+  const unit = g.kind === SEASON_GOAL.LiftHours || g.kind === SEASON_GOAL.Groomed ? Unit.Percentage : g.kind === SEASON_GOAL.Net ? Unit.Money : Unit.Integer;
   return <LocText entry={HUB_FMT.starNow} args={{ N: numArg(Math.max(0, g.now), unit), GOAL: numArg(g.goal, unit) }} />;
 }
 
@@ -53,7 +64,8 @@ function GoalLine({ g, from, season, t }: { g: SeasonGoalRow; from: number; seas
   const long = g.kind === SEASON_GOAL.Trails || g.kind === SEASON_GOAL.Lifts;
   const next = seasonFirstKey(season + 1);   // C# settles the goals when the next season year's first month begins
   const end = g.atEnd && <LocText key="e" entry={HUB_FMT.goalTipEnd} args={{ MONTH: monthName(monthOfKey(next), t), YEAR: String(yearOfKey(next)) }} />;
-  const open = g.kind === SEASON_GOAL.NoLoss ? <TipLines lines={[t(HUB_LOC.goalTipFullMonth), end]} /> : long ? <LengthTip lift={g.kind === SEASON_GOAL.Lifts} /> : end;
+  const what = GOAL_TIP[g.kind];
+  const open = what ? <TipLines lines={[t(what), end]} /> : long ? <LengthTip lift={g.kind === SEASON_GOAL.Lifts} /> : end;
   return (
     <Tip tip={g.reached ? t(HUB_LOC.goalReached) : open}>
       <div className={styles.starNeed}>
@@ -96,7 +108,7 @@ export function SeasonGoals({ sign, t }: { sign: Entity; t: Translate }): JSX.El
 export function CardGoals({ sign, season, watch, t }: { sign: Entity; season: number; watch: readonly SeasonWatchMonth[]; t: Translate }): JSX.Element {
   const r = cardGoals(useGoals(sign), season);
   if (!r) return <></>;
-  const missedGuests = r.goals.some((g, i) => !r.done[i] && (g.kind === SEASON_GOAL.Guests || g.kind === SEASON_GOAL.MonthGuests || g.kind === SEASON_GOAL.Rides));
+  const missedGuests = r.goals.some((g, i) => !r.done[i] && (g.kind === SEASON_GOAL.Guests || g.kind === SEASON_GOAL.MonthGuests || g.kind === SEASON_GOAL.Rides || g.kind === SEASON_GOAL.BusGuests));
   const short = missedGuests ? snowShortMonth(watch, season) : -1;
   return (
     <div className={cx(styles.cardPart, styles.cardGoals)}>

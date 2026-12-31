@@ -249,6 +249,16 @@ namespace SkiResortMod.Systems
                                                                        (operations ? OperationsPrices.UnitUpkeep(own.Kind == BuildingKind.GroomingShed, units, on) : 0f)));
             if (busRow)
                 SkiBusCardRules.AddLines(card, bus);
+            StarLine(card, sign, own.Kind == BuildingKind.Lodge ? StarPart.Lodge : own.Kind == BuildingKind.School ? StarPart.School : own.Kind == BuildingKind.Patrol ? StarPart.Patrol : StarPart.None);
+        }
+
+        private void StarLine(ResortCard card, Entity sign, StarPart part)
+        {
+            m_StarSystem ??= World.GetOrCreateSystemManaged<ResortStarSystem>();
+            if (part == StarPart.None || sign == Entity.Null || !m_StarSystem.View(sign, m_StarNeeds, out int stars, out _, out StarFacts facts))
+                return;
+            StarNeed n = ResortStarRules.UseOf(part, m_StarNeeds, facts);
+            ResortCardRules.AddStarNeed(card, stars + 1, (int)n.Kind, n.Now, n.Goal);
         }
 
         /// <summary>The upkeep at the city's service budget, as the game's own panel counts it (UpkeepSection.cs CalculateServiceUpkeepDatas, 1.7.0f1). Its
@@ -290,6 +300,8 @@ namespace SkiResortMod.Systems
             int again = MergeSystem.CanUse(b, out _, out int lotTier, out _) ? lotTier : -1;
             ResortCardRules.AddUsed(card, m_CardIsHotel, tag.m_Tier, CapacityOfTier(tag.m_Tier), state, (tag.m_Flags & SkiMergedLodge.FlagTierLowered) != 0,
                                     MergeSystem.MonthlyFeeOf(b, tag.m_Tier), MergeSystem.ChargeFor(b, again), again);
+            if (state == MergeRules.State.Counted)
+                StarLine(card, view.Sign, StarPart.Lodge);
             if (hotel)
                 ResortCardRules.AddHotel(card, h.WalkM, h.Rented, h.Rooms, h.Skiing, h.People, (int)HotelWalkRules.WalkM);
         }
@@ -313,6 +325,7 @@ namespace SkiResortMod.Systems
                 bool preview = m_Attractiveness.TryPreviewLodge(sign, tier, out int now, out int then);
                 ResortCardRules.AddOffer(card, m_CardIsHotel, tier, CapacityOfTier(tier), preview, now, then, once, MergeSystem.MonthlyFeeOf(b, tier),
                                          ResortCardRules.Payable(once, MergeSystem.CityMoney()));
+                StarLine(card, sign, StarPart.Lodge);
                 return;
             }
             if (hotel)

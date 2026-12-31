@@ -5,7 +5,9 @@ namespace SkiResortMod.Systems
 {
     internal struct SkiSeasonMonthRow
     {
-        public int Key, Day, Snow, Storm, Off, Closed, Full, Depot, DepotCents, Rides;
+        public int Key, Day, Snow, Storm, Off, Closed, Full, Rides;
+        public int GroomDue, Groomed, BusGuests;   // an area: the trails whose turn it was, those groomed in full, the guests the Ski Bus brought
+        public bool Avalanche;       // an area: an avalanche or its danger kept a trail shut in the lift hours
         public SkiDayLimit FullBy;   // an area: what set its room when it was full last, None = never or not known
     }
 }

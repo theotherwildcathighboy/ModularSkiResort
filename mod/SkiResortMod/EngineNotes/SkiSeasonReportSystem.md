@@ -25,7 +25,12 @@ sign. The resort stars read all of them. A month that fell out of a full record 
   - The month has one number for its lift hours. A full daylight frame thus counts lift hours / daylight hours times. Example: 13 lift hours, 6.5 of
     them in daylight, full for 1.3 hours: 2.6 hours are booked, 20 %.
   - `m_Flags` bits 0 to 2 say what set the room at the last full pass: trails, lodges or lifts. Parking never does: it holds back only guests who drive.
-- **Depot (area):** two numbers of the saved row that nothing writes any more. Their place in the layout stays.
+- **Guests by Ski Bus (area):** `m_Flags` bits 8 to 27, up to 1,048,575 a month. `SkiDaySystem` reports them with each area pass (`NoteBusGuests`).
+- **Avalanches (area):** `m_Flags` bit 3. An avalanche danger or debris kept a trail shut in the lift hours of the month (`SkiHazardSystem.ShutAreas`). The
+  morning control and a trail that the player keeps closed do not count.
+- **Groomed trails (area):** `m_GroomDue` and `m_Groomed`, valid with `m_Flags` bit 4. One look per night of the open season, in the hour from 5:00
+  (`SkiOperationsSystem.TryNightEnd`): the trails whose turn it was, and those groomed in full. A load in that hour can count the night twice.
+  - No release wrote the two fields before 1.2.0. A test save can have a bus depot's time there: without the bit they mean nothing.
 - **Ski area (lift):** the Welcome Sign the lift belonged to. A lift that changes its area starts a second row in that month. The season page of an area
   reads only the rows with its sign. The reference is remapped on load, like `SkiMapLift.m_Lift`, and is empty when the sign was gone at the save.
 - **Riders:** everyone who boarded.

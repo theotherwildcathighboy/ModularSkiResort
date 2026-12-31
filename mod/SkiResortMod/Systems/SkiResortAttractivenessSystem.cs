@@ -146,6 +146,8 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> PatrolEntities = new List<Entity>(2);
             public readonly List<Entity> DepotActive = new List<Entity>(1);   // bus depots: never in Active / ActiveInfo, no score, no capacity
             public readonly List<bool> DepotRoad = new List<bool>(1);   // per entry of DepotActive: it has a road
+            public readonly List<Entity> DepotRest = new List<Entity>(1);   // with a road, but closed for the season or switched off
+            public readonly List<Entity> BusStations = new List<Entity>(1);   // the Ski Bus Stations of both lists
             public readonly List<float2> PatrolXz = new List<float2>(2);
             public readonly List<int> ServeLifts = new List<int>(8);
             public bool SchoolActive;
@@ -206,6 +208,8 @@ namespace SkiResortMod.Systems
                 PatrolEntities.Clear();
                 DepotActive.Clear();
                 DepotRoad.Clear();
+                DepotRest.Clear();
+                BusStations.Clear();
                 PatrolXz.Clear();
                 ServeLifts.Clear();
                 SchoolActive = false;
@@ -939,6 +943,34 @@ namespace SkiResortMod.Systems
                 }
             }
             return into.Count;
+        }
+
+        /// <summary>The Ski Bus Stops and Stations of <paramref name="sign"/> with a road, the ones closed for the season or switched off too. A station
+        /// at a lodge on the hill is none: nobody gets on there in the morning (SkiBusStationPlan.IsDropOff). Main thread.</summary>
+        internal int BusStopsBuilt(Entity sign)
+        {
+            if (!m_Cur.TryGetSlot(sign, out AreaSlot slot))
+                return 0;
+            int n = 0;
+            for (int i = 0; i < slot.DepotActive.Count; i++)
+                n += slot.DepotRoad[i] && !AtHill(slot, slot.DepotActive[i]) ? 1 : 0;
+            foreach (Entity rests in slot.DepotRest)
+                n += AtHill(slot, rests) ? 0 : 1;
+            return n;
+        }
+
+        private bool AtHill(AreaSlot slot, Entity depot)
+        {
+            if (!slot.BusStations.Contains(depot) || !m_TopXz.TryGetValue(depot, out float2 at))
+                return false;
+            bool Near(List<LodgeInfo> lodges)
+            {
+                foreach (LodgeInfo lodge in lodges)
+                    if (!lodge.Merged && m_TopXz.TryGetValue(lodge.Lodge, out float2 hill) && SkiBusStationPlan.IsDropOff(true, math.distance(hill, at)))
+                        return true;
+                return false;
+            }
+            return Near(slot.ActiveInfo) || Near(slot.InactiveInfo);
         }
 
         /// <summary>Site inputs for SkiDaySystem's SiteJob. Clears both. runs = slot.RunEntities
@@ -2085,11 +2117,15 @@ namespace SkiResortMod.Systems
                 }
                 else if (kind == SchoolLinkRules.KindDepot)
                 {
+                    if (live && m_PrefabRO.TryGetComponent(building, out PrefabRef depotRef) && depotRef.m_Prefab == m_PrefabCatalog.EntityOf(SkiCatalog.Names.BusStation))
+                        slot.BusStations.Add(building);
                     if (active)
                     {
                         slot.DepotActive.Add(building);
                         slot.DepotRoad.Add(hasRoad);
                     }
+                    else if (live && !destroyed && hasRoad)
+                        slot.DepotRest.Add(building);
                 }
                 else if (merged)
                 {
