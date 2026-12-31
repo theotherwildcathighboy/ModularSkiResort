@@ -431,7 +431,7 @@ namespace SkiResortMod.Systems
                     Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes, OnM = OnM(stop.Entity, frame),
                 });
             }
-            stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader) : new SkiBusBoard.Next { Hour = -1.0 };
+            stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader, stop.NextUp.Hour) : new SkiBusBoard.Next { Hour = -1.0 };
             if (stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station)
                 stop.NextHome = stop.Kept.Say(stop.NextHome, hour, IdOf(m_HillLoader), home.Ready > 0);
             else

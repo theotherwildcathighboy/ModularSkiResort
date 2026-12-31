@@ -253,7 +253,8 @@ namespace SkiResortMod.Systems
         /// <summary>The next bus home, for the board at the hill: the hour at which it plans to leave, and its free seats. SkiBusBoard.Kept makes this a promise while the bus
         /// stands there. With no bus at the hill it is the one that can be there first. Hour -1, the board is dark: no guest has a plan that is still to come, the
         /// buses are late, or none drives.</summary>
-        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader)
+        /// <param name="up">The hour on the board in town (NextUp), below 0: none. That bus is at the hill sooner than one that is sent for a guest of the afternoon.</param>
+        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader, double up = -1.0)
         {
             var next = new SkiBusBoard.Next { Seats = Math.Max(0, home.Seats - home.Waiting - (loader >= 0 ? buses[loader].Home : 0)) };
             if (loader >= 0)
@@ -274,6 +275,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < buses.Count; i++)
                 if (buses[i].Able)
                     there = Math.Min(there, ThereIn(times, hour, home.Ready > 0 ? 0.0 : home.FirstIn, buses[i]) + SkiBusRideRules.MinStand);
+            if (up >= hour && up < 24.0)
+                there = Math.Min(there, up - hour + times.Up(up) + SkiBusRideRules.MinStand);
             next.Hour = next.Hour < 0.0 || double.IsInfinity(there) ? -1.0 : Math.Max(next.Hour, SkiBusBoard.NoSooner(hour + there));
             return next;
         }
