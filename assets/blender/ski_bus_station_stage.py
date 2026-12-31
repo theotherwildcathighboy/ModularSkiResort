@@ -4,7 +4,7 @@ small stop and lodge. Preview only: nothing here is exported.
 
     blender --background --factory-startup --python-exit-code 1 --python assets/blender/ski_bus_station_stage.py -- \
             --data <copy of shipped meshes> --scripts <vanilla-detail-benchmark.data/scripts> --cache <vlib cache> \
-            --textures <assets/textures of the main checkout> --route <sweep.json> --out <folder> --job day|close|sides|sidesnight|pair|night|snow|plan|sweep|hill
+            --textures <assets/textures of the main checkout> --route <sweep.json> --out <folder> --job day|close|sides|sidesnight|icon|pair|night|snow|plan|sweep|hill
 
 World: X = right seen from the street, Y = depth into the lot (street edge at -20), Z up. A plan point (y, d) of the build
 script is the world point (y, d - 20). Preview stand-ins: trees, people, snow heaps, text of the boards, tiled textures.
@@ -16,6 +16,7 @@ import os
 import random
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -938,6 +939,31 @@ def job(a):
         if not dark:
             shoot(st, P("13g-roof-back"), (-6, 13, 11), (0, -11, 3.2), 56)
             shoot(st, P("13h-pylon-back"), (-14.5, -4.5, 6.5), (-9.5, -17, 4.2), 56)
+    elif a.job == "icon":                                   # the scene of the menu pictures (ski_icons_3d.py): the front half, two coaches
+        st, look, pr = scene(a, "day")
+        baked_station(a.baked, a.tiles, "dusk")
+        for k in (0, 1):
+            bay_coach(look, pr, k)
+        back = S.BAY1_D + S.PITCH + 2.2 - 20                # behind bay 2
+        poly("asphalt", rect(-14.4, -19.9, 12.9, back), 0.0, look.tiled("asphalt", "Concrete034", (0.235, 0.237, 0.245), 0.86, noise=0.22, bump=0.15))
+        bpy.data.objects.remove(st.ground, do_unlink=True)
+        bpy.context.view_layer.update()
+        for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+            y = [(o.matrix_world @ Vector(c)).y for c in o.bound_box]
+            if max(y) <= back + 0.01:
+                continue
+            if min(y) >= back - 0.4:
+                bpy.data.objects.remove(o, do_unlink=True)
+                continue
+            o.data = o.data.copy()
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            inv = o.matrix_world.inverted()
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=inv @ Vector((0, back, 0)),
+                                   plane_no=o.matrix_world.to_3x3().transposed() @ Vector((0, 1, 0)), clear_outer=True)
+            bm.to_mesh(o.data)
+            bm.free()
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.abspath(a.out), "icon-scene.blend"))
     elif a.job == "pair":
         st, look, pr = scene(a, "day")
         full(look, pr, "day")
