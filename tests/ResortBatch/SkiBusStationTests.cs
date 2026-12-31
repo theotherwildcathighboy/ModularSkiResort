@@ -57,19 +57,13 @@ namespace ResortBatch
             Lanes(check);
         }
 
-        /// <summary>The prefab has a lane through each bay of the table. SKI_BUS_STATION: another file, for a stand-in (tools/make-bus-station-standin.js). With the
-        /// catalog row still pending there may be none.</summary>
+        /// <summary>The prefab has a lane through each bay of the table.</summary>
         private static void Lanes(Func<bool, string, string, bool> check)
         {
             const string w = "bus station lanes";
-            string file = Environment.GetEnvironmentVariable("SKI_BUS_STATION");
-            if (string.IsNullOrEmpty(file))
-                file = Path.Combine("gamedata-mirror", "ImportedData", SkiCatalog.Names.BusStation, SkiCatalog.Names.BusStation + ".Prefab");
-            if (!File.Exists(file))
-            {
-                check(!SkiCatalog.IsExpected(SkiCatalog.Names.BusStation), w, $"the catalog expects the station, and {file} is not there");
+            string file = Path.Combine("gamedata-mirror", "ImportedData", SkiCatalog.Names.BusStation, SkiCatalog.Names.BusStation + ".Prefab");
+            if (!check(File.Exists(file), w, $"{file} is not there"))
                 return;
-            }
             List<double[]> curves = Curves(File.ReadAllText(file));
             for (int b = 0; b < Station.Bays.Length; b++)
             {

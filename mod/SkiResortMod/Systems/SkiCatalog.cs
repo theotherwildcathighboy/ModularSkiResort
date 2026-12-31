@@ -727,7 +727,7 @@ namespace SkiResortMod.Systems
             public const string LodgeSummit = "SkiLodgeSummit"; // BuildingPrefab, item lodgeSummit
             public const string LodgeGrand = "SkiLodgeGrand"; // BuildingPrefab, item lodgeGrand
             public const string BusDepot = "SkiBusDepot"; // BuildingPrefab, item busDepot
-            public const string BusStation = "SkiBusStation"; // BuildingPrefab, item busStation, pending
+            public const string BusStation = "SkiBusStation"; // BuildingPrefab, item busStation
             public const string School = "SkiSchool"; // BuildingPrefab, item school
             public const string PatrolHut = "SkiPatrolHut"; // BuildingPrefab, item patrolHut
             public const string PatrolHQ = "SkiPatrolHQ"; // BuildingPrefab, item patrolHQ
@@ -1191,11 +1191,11 @@ namespace SkiResortMod.Systems
                 };
 
                 // The Ski Bus Stop = SkiBusDepot.Prefab: a Base road row, jobs 0, upkeep 2,000, a 2 x 1 lot on mesh SkiBusDepotA.
-                // The Ski Bus Station: a 5 x 5 lot. Its upkeep pays its first bus (SkiBusStationPlan.Billed). Pending: no tile until the prefab is there.
+                // The Ski Bus Station: a 5 x 5 lot. Its upkeep pays its first bus (SkiBusStationPlan.Billed).
                 depots = new[]
                 {
                     new DepotDef(Names.BusDepot, "busDepot", buildCost: 60000, upkeep: 2000, roadRule: LodgeRoadRule.Base, expected: true),
-                    new DepotDef(Names.BusStation, "busStation", buildCost: 100000, upkeep: 6000, roadRule: LodgeRoadRule.Base, expected: false),
+                    new DepotDef(Names.BusStation, "busStation", buildCost: 100000, upkeep: 6000, roadRule: LodgeRoadRule.Base, expected: true),
                 };
 
                 // School and patrol (the school is a Base road row, patrol huts stay roadless and are not written)

@@ -118,7 +118,7 @@ namespace LiftBatch
             new NameOracle("SkiLodgeSummit", B, CatalogKind.Lodge, "lodgeSummit", true),
             new NameOracle("SkiLodgeGrand", B, CatalogKind.Lodge, "lodgeGrand", true),
             new NameOracle("SkiBusDepot", B, CatalogKind.Depot, "busDepot", true),
-            new NameOracle("SkiBusStation", B, CatalogKind.Depot, "busStation", false),  // pending: its model is not approved yet
+            new NameOracle("SkiBusStation", B, CatalogKind.Depot, "busStation", true),
             new NameOracle("SkiSchool", B, CatalogKind.School, "school", true),
             new NameOracle("SkiPatrolHut", B, CatalogKind.Patrol, "patrolHut", true),
             new NameOracle("SkiPatrolHQ", B, CatalogKind.Patrol, "patrolHQ", true),
@@ -217,10 +217,10 @@ namespace LiftBatch
                     expected++;
             }
             Eq(39, withItem, W, "names with a build item id (the 39 strip items: 25 + runCatTrack + safetyFence + ropeLine + busDepot + busStation + 3 sheds + 2 operations + 3 T-bar + the cannon)");
-            Eq(49, expected, W, "expected names");
-            Eq(1, all.Count - expected, W, "pending names (SkiBusStation)");
-            Eq(49, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
-            Eq(1, SkiCatalog.PendingNameCount, W, "PendingNameCount");
+            Eq(50, expected, W, "expected names");
+            Eq(0, all.Count - expected, W, "pending names");
+            Eq(50, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
+            Eq(0, SkiCatalog.PendingNameCount, W, "PendingNameCount");
             // The four type constants are the Game type names (the system asserts nameof() at OnCreate. They are literal here).
             Eq("PowerLinePrefab", SkiCatalog.TypeLine, W, "TypeLine");
             Eq("StaticObjectPrefab", SkiCatalog.TypeCarrier, W, "TypeCarrier");
@@ -683,7 +683,7 @@ namespace LiftBatch
             if (SkiCatalog.Depots.Count > 1)
             {
                 DepotDef station = SkiCatalog.Depots[1];
-                Check(station.Prefab == "SkiBusStation" && station.BuildItemId == "busStation" && station.RoadRule == LodgeRoadRule.Base && !station.Expected, W, "the bus station's row");
+                Check(station.Prefab == "SkiBusStation" && station.BuildItemId == "busStation" && station.RoadRule == LodgeRoadRule.Base && station.Expected, W, "the bus station's row");
                 Eq(100000, station.BuildCost, W, "station BuildCost");
                 Eq(6000, station.Upkeep, W, "station Upkeep (its first bus included)");
             }
@@ -1648,7 +1648,7 @@ namespace LiftBatch
                     Check(n.Pending == !entry.Expected, W, "'" + n.Name + "': NAMES token " + (n.Pending ? "pending" : "(none)") +
                           " but its row flag says Expected = " + entry.Expected + " (flip both in one edit)");
             }
-            Eq(1, pending, W, "pending tokens in the NAMES block (a type that is not imported yet has them)");
+            Eq(0, pending, W, "pending tokens in the NAMES block (a type that is not imported yet has them)");
             // Each row's Expected is derived from its names.
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
             {

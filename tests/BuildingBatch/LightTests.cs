@@ -42,7 +42,7 @@ namespace BuildingBatch
             bool othersNone = true;
             foreach (StationDef s in SkiCatalog.Stations)
                 othersNone &= R.KindOf(s.Prefab) == BuildingLightKind.None;
-            foreach (string n in new[] { "SkiBusDepot", "SkiResortGate", "SkiResortGateAngled", "CommercialHigh01", "ParkingLot01", "FireStation01",
+            foreach (string n in new[] { "SkiBusDepot", "SkiBusStation", "SkiResortGate", "SkiResortGateAngled", "CommercialHigh01", "ParkingLot01", "FireStation01",
                                          "EU_ResidentialLowHouse01", "", null })
                 othersNone &= R.KindOf(n) == BuildingLightKind.None;
             check(othersNone, "BL1e", "stations (lit by their own census pass, BL9), the depot, the gate and vanilla buildings: None by name");

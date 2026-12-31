@@ -65,7 +65,7 @@ namespace BuildingBatch
             check(share > 0f && share < 0.25f, "LW4", $"the walk is {share:P0} of the area");
             check(LodgeWalkRules.LodgeName == SkiCatalog.Names.LodgeGrand, "LW5", "the shipped lodge name");
 
-            foreach (string name in new[] { "SkiAFrameDayLodge", "SkiLodgeMid", "SkiLodgeGrand", "SkiSchool", "SkiBusDepot" })
+            foreach (string name in new[] { "SkiAFrameDayLodge", "SkiLodgeMid", "SkiLodgeGrand", "SkiSchool", "SkiBusDepot", "SkiBusStation" })
             {
                 float best = Nearest(name, out string detail);
                 check(best <= LodgeWalkRules.LinkRangeM - kSlopeRoomM, "LW6", $"{name}: nearest front marker to guest area {best:0.0} m{detail}");
