@@ -183,6 +183,13 @@ namespace SkiResortMod.Systems
             card.Why = planned ? why == BusWhyNot.NoOpenTrail ? BusWhyNot.None : why : why == BusWhyNot.None && hill.Stops == 0 ? BusWhyNot.NoStop : why;
         }
 
+        /// <summary>Does a traffic jam hold up this stop, for the hub's Problems list? -1: no. 0: no bus runs today. Else all its buses are stuck, and this is
+        /// their number. A stop that shares the buses of another one is not asked: that one has the row.</summary>
+        public static int HeldUp(in SkiBusCard card) =>
+            !card.Known || card.DropOff || !card.Home.IsNull ? -1
+            : card.Why == BusWhyNot.Traffic ? 0
+            : card.Why == BusWhyNot.None && card.Buses > 0 && card.StuckBuses >= card.Buses ? card.Buses : -1;
+
         /// <summary>What shows of a stop that is switched on. False: nothing is known.
         /// - With a reason no next bus shows. The last bus home, the people aboard and the people brought stay while the day had riders (the trails can
         ///   close at noon). A run that a traffic jam has cost today leaves tomorrow's on the card.

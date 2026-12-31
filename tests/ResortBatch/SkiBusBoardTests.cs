@@ -83,6 +83,28 @@ namespace ResortBatch
             check(Is(Up(by - 0.55, false, Coming(0.3)), by) && Is(Up(by - 0.2, false, new Rides.People { Coming = 1, Comes = new[] { 1.0 } }, 1), by) && loads.Latest < by + 0.1, W, "a first guest who comes late does not move the hour");
             check(Fleet.NextUp(default, t, 6.0, false, default, All(), -1, 0, -1, ref loads, ref loads, ref kept).Hour < 0.0, W, "no bus today: dark");
 
+            // the only bus comes home in a traffic jam from 23:00 on. Its pace swings between a free road and a standstill, the rest of the road barely changes
+            int NightChanges(double rest, double until, out double last)
+            {
+                kept = default;
+                int changes = -1;
+                last = -99.0;
+                for (int i = 0; i < 60 * until; i++)
+                {
+                    double hour = i / 60.0, pace = i % 7 < 3 ? 0.0 : i % 7 < 5 ? 6.0 : 40.0, left = rest + 0.1 * Math.Sin(i);
+                    Plan.Offer offer = Plan.OfferOf(d, t, hour, Plan.At.Down, hour - 6.0, left, pace, 80), none = default;
+                    var bus = new Fleet.Bus { Where = Plan.At.Down, Able = true, Rest = left, Stood = 6.0 };
+                    double shows = Fleet.NextUp(d, t, hour, false, new Rides.People { Seats = 80 }, All(bus), -1, 0, 0, ref offer, ref none, ref kept).Hour;
+                    check(shows < 0.0 || shows + Board.StepMin / 60.0 + 1e-6 >= hour, W, $"{Rides.Clock(hour)}: the board has no hour that is over: {Rides.Clock(shows)}");
+                    changes += Board.MinuteOf(shows) != Board.MinuteOf(last) ? 1 : 0;
+                    last = shows;
+                }
+                return changes;
+            }
+            int near = NightChanges(1.0, 4.0, out double atFour), far = NightChanges(3.5, 5.0, out double atFive);
+            check(near == 0 && Is(atFour, by), W, $"a bus in a traffic jam at night, an hour from home: the board keeps {Rides.Clock(by)} ({near} changes)");
+            check(far <= 4 && atFive >= 5.0 + 3.0, W, $"it is too far away for the hour of the plan: the board follows in steps of half an hour ({far} changes, {Rides.Clock(atFive)} at 05:00)");
+
             // a stop that works has the verdict NoBusRun, never None: a board that asks for None stays dark
             string file = Path.Combine("mod", "SkiResortMod", "Systems", "SkiCoachSystem.Desk.cs");
             check(File.Exists(file) && !File.ReadAllText(file).Contains("LodgeReject.None"), W, "the board and the card do not ask for a verdict that a bus stop never has");

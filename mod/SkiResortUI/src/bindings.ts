@@ -172,6 +172,7 @@ export const PROBLEM = {
   BusLodgeNoRoad: 43,  // the hill lodge has no road
   BusNoWay: 44,  // no road leads from the stop to it
   BusTooLong: 45,  // the ride leaves no ski day
+  BusTraffic: 46,  // a traffic jam. `detail` 0 = no bus runs at `subject` today, else all its buses are stuck, and this is their number
   LiftOut: 41,  // a lift takes no guests until the next load after an error of its own (sev 2). `subject` = its base station
 } as const;
 

@@ -927,14 +927,16 @@ namespace ResortBatch
             buses.BusLodgeNoRoad = 1;
             buses.BusNoWay = 2;
             buses.BusTooLong = 3;
+            buses.BusTraffic = 4;
+            buses.BusTrafficStuck = 2;
             var after = new List<HubProblem>();
             HubProblems.Build(in buses, after);
-            List<HubProblem> added = after.FindAll(r => r.Code >= HubProblemCode.BusLodgeNoRoad && r.Code <= HubProblemCode.BusTooLong);
-            Check(after.Count == before.Count + 3 && added.Count == 3 && added.TrueForAll(r => r.Severity == 2 && r.Count == (int)r.Code - 42), "hub C",
-                  "a ski bus row per reason: severity 2 and its count");
+            List<HubProblem> added = after.FindAll(r => r.Code >= HubProblemCode.BusLodgeNoRoad && r.Code <= HubProblemCode.BusTraffic);
+            Check(after.Count == before.Count + 4 && added.Count == 4 && added.TrueForAll(r => r.Severity == 2 && r.Count == (int)r.Code - 42) && added[3].Detail == 2, "hub C",
+                  "a ski bus row per reason: severity 2 and its count, for a traffic jam also the stuck buses");
             buses.OffSeason = true;
             HubProblems.Build(in buses, after);
-            Check(!after.Exists(r => r.Code >= HubProblemCode.BusLodgeNoRoad && r.Code <= HubProblemCode.BusTooLong), "hub C", "no ski bus row off-season");
+            Check(!after.Exists(r => r.Code >= HubProblemCode.BusLodgeNoRoad && r.Code <= HubProblemCode.BusTraffic), "hub C", "no ski bus row off-season");
             // A bus depot without a road has its own row and moves no lodge row: the rows without depots, plus this one.
             HubProblemInput noDepot = In(2, 2, 100, 1, 3);
             noDepot.LodgesNotSlopeside = 1;
@@ -1412,14 +1414,15 @@ namespace ResortBatch
             Eq((int)HubProblemCode.TrailLooseEnd, 37, w, "HubProblemCode.TrailLooseEnd");
             Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "HubProblemCode.SkiDaysOutOfTime");
             Eq((int)SkiDayRules.ReachCause.OutOfTime, 4, w, "the cause that HubProblems knows by number");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 46, w, "HubProblemCode has 46 values, 0 to 45 (append only)");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 47, w, "HubProblemCode has 47 values, 0 to 46 (append only)");
             Eq((int)HubProblemCode.DepotNoLine, 39, w, "HubProblemCode.DepotNoLine");
             Eq((int)HubProblemCode.SkiingOff, 40, w, "HubProblemCode.SkiingOff");
             Eq((int)HubProblemCode.LiftOut, 41, w, "HubProblemCode.LiftOut");
             Eq((int)HubProblemCode.LiftRuin, 42, w, "HubProblemCode.LiftRuin");
             Eq((int)HubProblemCode.BusLodgeNoRoad, 43, w, "HubProblemCode.BusLodgeNoRoad");
             Eq((int)HubProblemCode.BusNoWay, 44, w, "HubProblemCode.BusNoWay");
-            Eq((int)HubProblemCode.BusTooLong, 45, w, "BusTooLong is the last one");
+            Eq((int)HubProblemCode.BusTooLong, 45, w, "HubProblemCode.BusTooLong");
+            Eq((int)HubProblemCode.BusTraffic, 46, w, "BusTraffic is the last one");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");

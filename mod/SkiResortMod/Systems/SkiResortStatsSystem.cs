@@ -2214,11 +2214,22 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Ski Bus Stops without a bus for one reason, and the lowest entity of them.</summary>
+        /// <summary>Ski Bus Stops without a bus for one reason, and the lowest entity of them. Stuck, for a traffic jam: SkiBusCardRules.HeldUp of that one. A stop without a bus today
+        /// comes first.</summary>
         private struct StopsWithoutBus
         {
-            public int Count;
+            public int Count, Stuck;
             public Entity First;
+
+            public void Add(Entity stop, int stuck)
+            {
+                Count++;
+                bool worse = (stuck == 0) != (Stuck == 0) ? stuck == 0 : Lower(stop, First);
+                if (First != Entity.Null && !worse)
+                    return;
+                First = stop;
+                Stuck = stuck;
+            }
 
             public void Add(Entity stop)
             {
@@ -2230,9 +2241,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>The open Ski Bus Stops of <paramref name="sign"/> from which no bus drives, for the reasons that have a problem row (SkiBusDesk).
         /// Nothing without a bus system, and nothing about a stop it does not know.</summary>
-        private void BusFacts(Entity sign, bool asked, out StopsWithoutBus lodgeNoRoad, out StopsWithoutBus noWay, out StopsWithoutBus tooLong)
+        private void BusFacts(Entity sign, bool asked, out StopsWithoutBus lodgeNoRoad, out StopsWithoutBus noWay, out StopsWithoutBus tooLong,
+                              out StopsWithoutBus traffic)
         {
-            lodgeNoRoad = noWay = tooLong = default;
+            lodgeNoRoad = noWay = tooLong = traffic = default;
             if (!asked || SkiBusDesk.Current == null)
                 return;
             HashSet<Entity> stops = m_PrefabCatalog.DepotPrefabSet;
@@ -2251,6 +2263,8 @@ namespace SkiResortMod.Systems
                     noWay.Add(stop);
                 else if (card.Why == BusWhyNot.TooLong)
                     tooLong.Add(stop);
+                else if (SkiBusCardRules.HeldUp(card) is int stuck && stuck >= 0)
+                    traffic.Add(stop, stuck);
             }
         }
 
@@ -4155,7 +4169,7 @@ namespace SkiResortMod.Systems
                 // the rows' subjects.
                 SchoolFacts(notLinked ? Entity.Null : sign, out int schoolsHere, out Entity firstSchool,
                             out int schoolsNoRoad, out Entity firstSchoolNoRoad);
-                BusFacts(sign, skiDayRows, out StopsWithoutBus lodgeNoRoad, out StopsWithoutBus noWay, out StopsWithoutBus tooLong);
+                BusFacts(sign, skiDayRows, out StopsWithoutBus lodgeNoRoad, out StopsWithoutBus noWay, out StopsWithoutBus tooLong, out StopsWithoutBus traffic);
                 // the area's trail ends short of another trail (TrailSystem.Joins.cs); none on the Not linked entry
                 int looseEnds = m_FrozenTrails.LooseEndsOfGate(notLinked ? Entity.Null : sign, out TrailSystem.LooseEndRow loose);
                 var input = new HubProblemInput
@@ -4197,6 +4211,7 @@ namespace SkiResortMod.Systems
                     LodgesNotSlopeside = skiDayRows ? d.LodgesNotSlopeside : 0,
                     DepotsNoRoad = skiDayRows ? d.DepotsNoRoad : 0,
                     BusLodgeNoRoad = lodgeNoRoad.Count, BusNoWay = noWay.Count, BusTooLong = tooLong.Count,
+                    BusTraffic = traffic.Count, BusTrafficStuck = traffic.Stuck,
                     // Did the band show the Efficiency row on this area's previous build?
                     EfficiencyRowWasOn = !notLinked && m_EffRowOn.Contains(sign),
                     // Rows 24 and 25. School: active, runs count, none of them a counted green or cat track. Closed: such a run
@@ -4243,6 +4258,8 @@ namespace SkiResortMod.Systems
                         subject = noWay.First;
                     else if (p.Code == HubProblemCode.BusTooLong)
                         subject = tooLong.First;
+                    else if (p.Code == HubProblemCode.BusTraffic)
+                        subject = traffic.First;
                     else if (p.Code == HubProblemCode.SummitLodgeNotLiftServed)
                         subject = work.SummitNotServedLodge; // the lowest such lodge
                     else if (p.Code == HubProblemCode.SchoolNoGreenRun)

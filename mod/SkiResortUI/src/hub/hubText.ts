@@ -213,6 +213,10 @@ export const HUB_LOC = {
   problemTipBusNoWay: ["SkiResort.Hub.PROBLEM_TIP[BusNoWay]", "No road connects the Ski Bus Stop with the hill lodge."],
   problemBusTooLong: ["SkiResort.Hub.PROBLEM[BusTooLong]", "Ski Bus Stop: ride too long"],
   problemTipBusTooLong: ["SkiResort.Hub.PROBLEM_TIP[BusTooLong]", "The ski bus cannot reach the hill early enough for a ski day. To shorten the ride, build a faster road."],
+  problemBusTraffic: ["SkiResort.Hub.PROBLEM[BusTraffic]", "Ski Bus Stop: no bus today because of a traffic jam"],
+  problemBusTrafficStuck: ["SkiResort.Hub.PROBLEM[BusTraffic.Stuck]", "Ski Bus Stop: the bus is stuck in traffic"],
+  problemBusTrafficAllStuck: ["SkiResort.Hub.PROBLEM[BusTraffic.AllStuck]", "Ski Bus Stop: all buses are stuck in traffic"],
+  problemTipBusTraffic: ["SkiResort.Hub.PROBLEM_TIP[BusTraffic]", "A traffic jam holds up the ski bus. Fewer cars on that road or a stop nearer the main road would help."],
   problemTipLodgeNoRoad: ["SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a lodge or Ski Bus Stop with a road."],
   /* the row shows only while the sign carries jobs (MountainJobsRules.SignNoRoadRow): no active road lodge in the area */
   problemTipSignNoRoad: ["SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge has a road, so staff of the lifts, the patrol and lodges without a road have to drive to the Welcome Sign."],
@@ -1085,6 +1089,7 @@ export const HUB_LOC = {
   lookDepotRoad: ["SkiResort.Hub.LOOK[DepotRoad]", "The ski bus cannot reach the stop."],
   lookBusRoad: ["SkiResort.Hub.LOOK[BusRoad]", "The ski bus cannot reach the hill lodge."],
   lookBusLong: ["SkiResort.Hub.LOOK[BusLong]", "The ski bus arrives too late for a ski day."],
+  lookBusTraffic: ["SkiResort.Hub.LOOK[BusTraffic]", "The ski bus brings few or no guests today."],
   lookDanger: ["SkiResort.Hub.LOOK[Danger]", "The danger closes trails that no ski patrol covers."],
   // the avalanche morning (MorningRow.tsx)
   mornBlast: ["SkiResort.Hub.MORNING[Blast]", "Send the patrol to blast"],

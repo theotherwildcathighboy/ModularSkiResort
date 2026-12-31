@@ -636,6 +636,8 @@ function run(srcDir) {
   eq("T13.4 priceFullWith", [R.priceFullWith(40), R.priceFullWith(20), R.priceFullWith(0), R.priceFullWith(-5)], [80, 60, 40, 40]);
 
   // T14 band rows 23-25, ids, lift types, receipt and money helpers.
+  eq("T14.0 code 46, a traffic jam: a warning with the card's words, the click goes to the stop", [[0, 1, 3].map((detail) => R.problemVariant(P(A, BIND.PROBLEM.BusTraffic, 2, { detail }))),
+    R.problemClick(P(A, 46, 2)), R.problemIcon(P(A, 46, 2)).tone], [["busTraffic", "busTrafficStuck", "busTrafficAllStuck"], "sign", "warn"]);
   eq("T14.1 codes 23-25 variants", [23, 24, 25].map((c) => R.problemVariant(P(A, c, c === 23 ? 2 : 1))), ["mixedLiftTypes", "summitLodgeNotLiftServed", "schoolNoGreenRun"]);
   eq("T14.2 codes 23-25 clicks", [23, 24, 25].map((c) => R.problemClick(P(A, c, 1))), ["lift", "sign", "sign"]);
   eq("T14.3 kept in the band, C# order; the mixed row's line item is the dot",

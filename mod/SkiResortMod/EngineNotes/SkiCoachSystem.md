@@ -416,6 +416,9 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
     the hour moved in three ways. It went from the first possible hour to the latest one. Without a guest it moved by a quarter of an hour, and on the road by 5 minutes.
   - **No run is planned** when nobody waits, comes or is aboard, except for the first run of the day. The parked bus leaves with its first guest, so no hour would be true. The
     board is dark, and the card says "When guests come". A bus that has just come keeps the hour that the board had for it. When nobody has come by then, the board is dark.
+  - **The night before the first run** (r484). A bus came home in a traffic jam, and the board changed its hour about 40 times in two hours. The cause was `Offer.Sure`: the hour
+    jumped between the plan (07:05) and the pace of the bus (09:50). Until the first run's latest hour the board now ignores the pace. It has the hour of the plan while the rest of
+    the road leaves time for it. A change of less than half an hour does not show (`NightDrift`). The people are still told the offer with the pace.
   - **A bus on the road** has an estimate. It moves only when it is a quarter of an hour wrong (`Kept.Drift`). A stop on the way (`SkiBusRouteRules.NextAt`) has the hour of the first stop
     and the ride between them. The promise holds there only while the bus stands at that stop.
   - **It costs no rides.** `TownBoards` runs the same weeks with and without the board: 27 kinds of city, 6 to 450 skiers. The number of people brought is the same within 1 %. A bus

@@ -939,10 +939,10 @@
     problems: [
       { sign: SIGN, code: 29, severity: 2, subject: E(445), subjectTop: NULL, name: "", count: 1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
     ] });
-  // Codes 43 to 45: open Ski Bus Stops from which no bus drives
+  // Codes 43 to 46: open Ski Bus Stops from which no bus drives, 46 with each of its texts
   window.SkiScenarios["Ash Flat (runs, lifts, problems), ski bus problems"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }), liftRiders,
-    problems: [43, 44, 45].map((code) => ({ sign: SIGN, code, severity: 2, subject: E(445), subjectTop: NULL, name: "", count: 1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" })) });
+    problems: [[43, 0], [44, 0], [45, 0], [46, 0], [46, 1], [46, 2]].map(([code, detail]) => ({ sign: SIGN, code, severity: 2, subject: E(445), subjectTop: NULL, name: "", count: 1, pct: -1, factor: "", more: 0, detail, ifFixed: -1, buildItem: "" })) });
   // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). r122: no band
   // row (a geometry fact); Meadow Quad's row tooltip in the Lifts view lists it. subject = the span's net edge, no top (focusLift flies to the low point).
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a low span"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],

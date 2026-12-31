@@ -597,7 +597,7 @@ Appended fields and bindings by contract:
   `regradeEarth`, `regradeDepth`, `regradeCost` and `regradeWhy`. `pickedRefund` and a trail row's `refund` = what its delete gives back. `setDrawRun "regrade"` writes 1 = show the plan, 2 = build it, 0 = back.
 - 176 (delete a lift): the trigger `deleteLift` (lift, top): the whole line and its stations (`SkiLiftDeleteSystem`).
 - 177 (ski bus): the binding `busStops` (`BusStopRow`, one row per Ski Bus Stop with known data) and the trigger `busUnits` (stop, buy).
-- 182 (ski bus in a traffic jam): `BusStopRow` gains `stuck` and `slowHome`. New: the card facts `BusStuck` and `BusSlowHome`, and the reason `BUS_WHY_NOT.Traffic`, the only one with which the next bus still shows (tomorrow's).
+- 182 (ski bus in a traffic jam): `BusStopRow` gains `stuck` and `slowHome`. New: the card facts `BusStuck` and `BusSlowHome`, and the reason `BUS_WHY_NOT.Traffic`, the only one with which the next bus still shows (tomorrow's). `PROBLEM.BusTraffic` (46) is one row per area, for a stop without a bus today or with all its buses stuck (`SkiBusCardRules.HeldUp`). `detail` 0 = no bus today, else the number of stuck buses.
 - 181 (drop-off card): `BusStopRow` gains `dropOff` and `fromStops`. New: the card facts `BusNextHome` and `BusFromStops`, and the reason `BUS_WHY_NOT.NoStop`.
 - 180 (park and ride): `BusStopRow` gains `cars`, `spaces` and `station`. New card facts: `BusCars`, `BusSpaces`, `NeedsBusParking` and `BusOneTrip`.
 - 179 (ski bus board): `BusStopRow` gains `free`, the free seats on the next bus, and the card fact `BusFree` shows it.

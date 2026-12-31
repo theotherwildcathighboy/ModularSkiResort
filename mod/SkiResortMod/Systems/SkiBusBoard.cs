@@ -142,8 +142,9 @@ namespace SkiResortMod.Systems
 
             /// <summary>The hour to show. <paramref name="bus"/>: which one stands there and takes people, 0 = none. <paramref name="ready"/>: a guest is ready for it.
             /// The hour of a bus without one passes, and nothing is named. <paramref name="can"/>: from this hour on the bus can leave. A bus that has just come keeps the
-            /// hour that was shown for it then, unless that was more than Drift too early. <paramref name="past"/>: as Past, longer where a bus may wait longer.</summary>
-            public Next Say(Next next, double hour, int bus, bool ready, double can = double.PositiveInfinity, double past = Past)
+            /// hour that was shown for it then, unless that was more than Drift too early. <paramref name="past"/>: as Past, longer where a bus may wait longer.
+            /// <paramref name="drift"/>: as Drift, for a guess.</summary>
+            public Next Say(Next next, double hour, int bus, bool ready, double can = double.PositiveInfinity, double past = Past, double drift = Drift)
             {
                 if (m_Set && m_At - hour > 12.0)
                     m_Hour -= 24.0;   // midnight
@@ -154,7 +155,7 @@ namespace SkiResortMod.Systems
                 {
                     if (bus != 0)
                         next.Hour = next.Hour < 0.0 ? m_Hour : Math.Min(m_Hour, Math.Max(next.Hour, NoSooner(hour + Notice)));
-                    else if (next.Hour >= 0.0 && Math.Abs(next.Hour - m_Hour) < Drift)
+                    else if (next.Hour >= 0.0 && Math.Abs(next.Hour - m_Hour) < drift)
                         next.Hour = m_Hour;
                     m_Set = bus != 0 || next.Hour >= 0.0;
                 }

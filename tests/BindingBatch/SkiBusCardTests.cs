@@ -186,6 +186,13 @@ namespace BindingBatch
             b.Why = BusWhyNot.AreaClosed;
             check(!Lines(b).Contains("BusStuck") && !Lines(b).Contains("BusSlowHome") && Of(b).Stuck == -1 && Of(b).SlowHome == -1, W, "one reason is enough: " + Lines(b));
 
+            // the row of the Problems list: a day without a bus, or all buses stuck. Not for a part of them, and only at the stop that owns them
+            int HeldUp(BusWhyNot why, int stuck, int buses, int home = 0, bool known = true) =>
+                SkiBusCardRules.HeldUp(new SkiBusCard { Known = known, Why = why, StuckBuses = stuck, Buses = buses, Home = home == 0 ? default : new EntityRef(home, 1) });
+            check(HeldUp(BusWhyNot.Traffic, 0, 3) == 0 && HeldUp(BusWhyNot.Traffic, 3, 3) == 0 && HeldUp(BusWhyNot.None, 1, 1) == 1 && HeldUp(BusWhyNot.None, 3, 3) == 3, W, "the Problems list names the jam");
+            check(HeldUp(BusWhyNot.None, 1, 3) == -1 && HeldUp(BusWhyNot.None, 0, 0) == -1 && HeldUp(BusWhyNot.AreaClosed, 2, 2) == -1 &&
+                  HeldUp(BusWhyNot.Traffic, 1, 1, 7) == -1 && HeldUp(BusWhyNot.Traffic, 1, 1, 0, false) == -1, W, "no row in the Problems list: 1 of 3 stuck, another reason, a stop that shares buses");
+
             // money
             b = Bus();
             b.Buses = 4;

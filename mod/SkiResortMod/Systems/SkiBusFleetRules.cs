@@ -286,6 +286,9 @@ namespace SkiResortMod.Systems
         /// <summary>In town a bus can stand for LastWait after its hour. The hour stays a little longer than that, so the bus leaves first.</summary>
         private const double TownPast = SkiBusRideRules.LastWait + 0.1;
 
+        /// <summary>Before the first run a guess on the board changes only when it is this far off.</summary>
+        private const double NightDrift = 0.5;
+
         /// <summary>The next bus to the hill, for the board in town and the hub's card: the hour by which it leaves, and its free seats. <paramref name="kept"/> makes this a
         /// promise while the bus <paramref name="loader"/> stands there, and its runs <paramref name="loads"/> and <paramref name="offer"/>, which the people are told, keep it.
         /// Hour -1: no run is planned. A bus that waits for its first guest leaves with him, at an hour that nobody knows yet. Over 24: tomorrow.</summary>
@@ -314,7 +317,11 @@ namespace SkiResortMod.Systems
             }
             else
                 next.Hour = 24.0 + SkiBusRideRules.LatestLeave(day, times, day.FirstLeave);
-            next = kept.Say(next, hour, stands ? id : 0, stays, stands ? run.Ready : double.PositiveInfinity, TownPast);
+            // A bus that comes home at night in a traffic jam: its pace changes all the time. The board has the hour of the plan while the rest of the road leaves time for it.
+            bool night = !stands && !ranUp && hour < SkiBusRideRules.LatestLeave(day, times, day.FirstLeave);
+            if (night && next.Hour >= 0.0 && run.Runs && lead >= 0 && buses[lead].Where == At.Down)
+                next.Hour = SkiBusRideRules.LatestLeave(day, times, Math.Max(day.FirstLeave, hour + buses[lead].Rest + SkiBusRideRules.MinStand));
+            next = kept.Say(next, hour, stands ? id : 0, stays, stands ? run.Ready : double.PositiveInfinity, TownPast, night ? NightDrift : SkiBusBoard.Kept.Drift);
             next.Hour = next.Hour < 0.0 ? -1.0 : SkiBusBoard.NoLater(next.Hour);   // it leaves up to StepMin after the hour on the board, never before
             double named = kept.For(hour, id);
             if (named <= 0.0)

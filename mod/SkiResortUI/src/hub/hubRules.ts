@@ -87,7 +87,7 @@ export type ProblemVariant =
   | "signNoRoad" | "lodgeNoRoad"
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
-  | "depotNoRoad" | "busLodgeNoRoad" | "busNoWay" | "busTooLong" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "trailLooseEnd" | "hazardClosed" | "hazardDebris"
+  | "depotNoRoad" | "busLodgeNoRoad" | "busNoWay" | "busTooLong" | "busTraffic" | "busTrafficStuck" | "busTrafficAllStuck" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "trailLooseEnd" | "hazardClosed" | "hazardDebris"
   | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut" | "liftRuin"
   | "skiingOffForNow" | "skiingOff" | "trailsOffForNow" | "trailsOff";
 
@@ -131,6 +131,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.BusLodgeNoRoad: return "busLodgeNoRoad";
     case PROBLEM.BusNoWay: return "busNoWay";
     case PROBLEM.BusTooLong: return "busTooLong";
+    case PROBLEM.BusTraffic: return p.detail > 1 ? "busTrafficAllStuck" : p.detail === 1 ? "busTrafficStuck" : "busTraffic";
     case PROBLEM.LiftBend: return "liftBend";
     case PROBLEM.LiftTrainLimit: return "liftTrainLimit";
     case PROBLEM.LiftLowSpan: return "liftLowSpan";
@@ -207,7 +208,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.SkiDaysCannotReach: case PROBLEM.NoParkingNearLodge: case PROBLEM.LodgeNotSlopeside:
     case PROBLEM.SummitLodgeNotLiftServed: case PROBLEM.SchoolNoGreenRun: case PROBLEM.SchoolsNotLinked:
     case PROBLEM.SkiDaysNoGuestsNear: case PROBLEM.SkiDaysOutOfTime: case PROBLEM.DepotNoRoad:
-    case PROBLEM.BusLodgeNoRoad: case PROBLEM.BusNoWay: case PROBLEM.BusTooLong:
+    case PROBLEM.BusLodgeNoRoad: case PROBLEM.BusNoWay: case PROBLEM.BusTooLong: case PROBLEM.BusTraffic:
       return "sign";
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
