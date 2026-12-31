@@ -85,6 +85,18 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   - The station goes away while he walks: its lanes go too. The game looks for a new way or sends him home, as on every other walk.
   - At most 2 searches start and 2 new ways are handed over in one step, and at most 16 searches run. The others ask again after 64 frames, while they still walk.
   - The log line is `SkiBus [bay]`, at most one an hour. It counts each reason why a guest does not walk on (`BayEnd`).
+- **Off the bus at a station** (`BesideBus`), in town and at the drop-off. In r474 all came out at one point. It was the walk lane nearest to the station's middle, on the
+  crossing where the buses drive out. One guest without a trip stood there for 16 game minutes. Now they stand on the platform of the bay where their own bus stands
+  (`SkiCoachSystem.StandsInBay`, not `UpBay`).
+  - `SkiBusStationPlan.StepOff` has 25 places on each platform, in two rows between the bus and the benches. `WaitAt` itself is no place to stand: there is a bench on the platforms of bay 2 and 4.
+  - The place lies in a triangle of the area, at the height of that triangle. An end of a lane for people is in the same triangle. So the area is 0 m away, and the
+    game takes that lane (`HumanNavigationHelpers.FindLaneIterator`, 1.7.0f1).
+  - The game can start a way on such a lane (`PathfindTargetSeeker.AddPedestrianLaneTargets`). Area lanes and access marks go both ways
+    (`PathUtils.GetSpecification`, `GetSpawnLocationSpecification`), so the way out is the way in.
+  - Until he has a way, the game does not set the place to walk to on an area lane (`HumanNavigationSystem.MoveAreaTarget`). A new `HumanNavigation` has zero there, the
+    middle of the map. `Game.Creatures.InitializeSystem` writes his own place there, but only in `Modification5`, perhaps after a simulation step. So the release writes it at once.
+  - Without a trip and without a home he stays in the area, not on the crossing.
+  - Everything else stays as it was: no bus in a bay, no platform, no lane, the small stop and a lodge. The same for a guest who is sent home while he waits.
 - Waiting: on a holding anchor whose host is the stop, or the lodge on the way home. Riding: on a holding anchor whose host is the coach. `Rider.Host` is
   the stop in every state. `Rider.Home` says that the ski day is over, and `ReadyAt` says since when.
 - `m_BusUp` holds the guests who got off at the hill, until their day ends. There are two ways into the wait at the lodge:

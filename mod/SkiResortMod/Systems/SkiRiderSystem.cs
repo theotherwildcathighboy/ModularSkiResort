@@ -1816,7 +1816,8 @@ namespace SkiResortMod.Systems
         /// widened ladder) stays the fallback either way.</param>
         /// <param name="endVisit">The day is over: the citizen's Leisure at its lodge ends (vanilla's removal, CitizenBehaviorSystem.cs:783
         /// / :849 1.7.0f1), so the visit does not pause on the hill.</param>
-        private void ReleaseRider(Rider r, string why, Entity spotStation = default, Entity spotHost = default, bool endVisit = false)
+        /// <param name="stand">A place in an area with a walk lane (BesideBus), taken as it is. Null = the rules above.</param>
+        private void ReleaseRider(Rider r, string why, Entity spotStation = default, Entity spotHost = default, bool endVisit = false, float3? stand = null)
         {
             EntityManager em = EntityManager;
             Entity c = r.Body;
@@ -1835,7 +1836,8 @@ namespace SkiResortMod.Systems
                 host = spotHost;
                 world.m_Position = em.GetComponentData<Transform>(spotHost).m_Position;
             }
-            SkiCustodyRules.ReleaseSpot spot = PickSpot(host, baseOf, world.m_Position, out float3 point);
+            float3 point = stand.GetValueOrDefault();
+            SkiCustodyRules.ReleaseSpot spot = stand.HasValue ? SkiCustodyRules.ReleaseSpot.StationLane : PickSpot(host, baseOf, world.m_Position, out point);
             if (spot == SkiCustodyRules.ReleaseSpot.Composed)
             {
                 TerrainHeightData heights = m_Terrain.GetHeightData();
@@ -1861,6 +1863,9 @@ namespace SkiResortMod.Systems
                 m_VisitsEnded++;
             if (m_ResetPathOnRelease)
                 m_PathResets++;
+            // on an area's lane the game keeps the old place to walk to until he has a way (HumanNavigationSystem.MoveAreaTarget :1434-1437): his own place, not zero
+            if (stand.HasValue && em.HasComponent<HumanNavigation>(c))
+                em.SetComponentData(c, new HumanNavigation { m_TargetPosition = point, m_TargetDirection = math.normalizesafe(math.forward(world.m_Rotation).xz) });
             SkiWaitProbe.StructMs += SkiFrameCost.Ms(x0);
             SkiWaitProbe.ReleaseMs += SkiFrameCost.Ms(r0);
             SkiWaitProbe.Releases++;

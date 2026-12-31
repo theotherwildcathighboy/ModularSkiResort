@@ -58,6 +58,7 @@ namespace ResortBatch
             Lanes(check);
             WaysIn(check);
             Ends(check);
+            StepsOff(check);
             Ground(check);
         }
 
@@ -177,6 +178,53 @@ namespace ResortBatch
                     check(near >= People * 85 / 100 && street <= People * 15 / 100, w, $"bay {bay + 1}, from x {from:F0}: {near} of {People} stand beside their bus, {street} in front of the shelter");
                 }
             }
+        }
+
+        /// <summary>Who gets off stands in the area of his bay, clear of the bus lane, the shelter, the things on the platform and the others.</summary>
+        private static void StepsOff(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station getting off";
+            const double Body = 0.3, BusHalf = 1.275;
+            string plan = File.ReadAllText(Path.Combine("assets", "blender", "ski_bus_station.data.json")), model = File.ReadAllText(Path.Combine("assets", "blender", "ski_bus_station.py"));
+            List<List<double[]>> stands = Stands(plan);
+            var things = new List<double[]>();
+            foreach (Match thing in Regex.Matches(plan, "\"at\": \\[\\s*(-?[0-9.]+),\\s*0\\.15,\\s*(-?[0-9.]+)\\s*\\]"))
+                things.Add(new[] { double.Parse(thing.Groups[1].Value, CultureInfo.InvariantCulture), double.Parse(thing.Groups[2].Value, CultureInfo.InvariantCulture) });
+            check(things.Count >= 16, w, $"{things.Count} benches, bins, racks and lamps are read from the model's data");
+            Match hall = Regex.Match(model, @"xs, xp = xd\([0-9.]+\), xd\(([0-9.]+)\)"), shed = Regex.Match(model, @"x = xd\(c - ([0-9.]+)\)"), curb = Regex.Match(model, @"CURB_OFF = 2\.55 / 2 \+ ([0-9.]+)");
+            if (!check(hall.Success && shed.Success && curb.Success, w, "the lines of the shelter walls are read from the model"))
+                return;
+            double hallZ = 20.0 - double.Parse(hall.Groups[1].Value, CultureInfo.InvariantCulture), curbM = BusHalf + double.Parse(curb.Groups[1].Value, CultureInfo.InvariantCulture),
+                   shedM = double.Parse(shed.Groups[1].Value, CultureInfo.InvariantCulture);
+            for (int bay = 0; bay < Station.Bays.Length; bay++)
+            {
+                double wall = bay == 0 ? hallZ : Station.Bays[bay].Z + curbM + shedM, near = double.PositiveInfinity, edge = near, toThing = near, next = near;
+                int wrong = 0;
+                var at = new List<double[]>();
+                for (int n = 0; n < Station.StepOffPlaces; n++)
+                {
+                    Station.StepOff(bay, n, out float x, out float z);
+                    double[] p = { x, z };
+                    wrong += stands.FindIndex(s => Inside(s, x, z)) != bay || stands.FindAll(s => Inside(s, x, z)).Count != 1 ? 1 : 0;
+                    wrong += z - Body < Station.Bays[bay].Z + curbM || z + Body > wall - 0.13 ? 1 : 0;
+                    for (int i = 0, k = stands[bay].Count - 1; i < stands[bay].Count; k = i++)
+                        edge = Math.Min(edge, ToLine(p, stands[bay][k], stands[bay][i]));
+                    foreach (double[] t in things)
+                        toThing = Math.Min(toThing, Math.Sqrt((t[0] - x) * (t[0] - x) + (t[1] - z) * (t[1] - z)));
+                    foreach (double[] o in at)
+                        near = Math.Min(near, Math.Sqrt((o[0] - x) * (o[0] - x) + (o[1] - z) * (o[1] - z)));
+                    if (at.Count > 0)
+                        next = Math.Min(next, Math.Sqrt((at[n - 1][0] - x) * (at[n - 1][0] - x) + (at[n - 1][1] - z) * (at[n - 1][1] - z)));
+                    at.Add(p);
+                }
+                check(wrong == 0 && edge >= 0.2, w, $"bay {bay + 1}: {wrong} places outside the area, over the curb or in the shelter, the nearest to an edge {edge:F2} m");
+                check(toThing >= 0.65, w, $"bay {bay + 1}: a place {toThing:F2} m from the middle of a bench, a bin or a lamp");
+                check(near >= 0.55 && next >= 1.0, w, $"bay {bay + 1}: two places {near:F2} m apart, two in a row {next:F2} m");
+            }
+            Station.StepOff(1, 3, out float ax, out float az);
+            Station.StepOff(1, 3 + Station.StepOffPlaces, out float bx, out float bz);
+            Station.StepOff(1, 3 - Station.StepOffPlaces, out float cx, out float cz);
+            check(ax == bx && az == bz && ax == cx && az == cz, w, "after the last place the first one again");
         }
 
         private static bool Inside(List<double[]> ring, double x, double z)
