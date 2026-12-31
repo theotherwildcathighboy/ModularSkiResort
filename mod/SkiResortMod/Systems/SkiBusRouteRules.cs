@@ -392,6 +392,7 @@ namespace SkiResortMod.Systems
                 return offer;
             offer.Ready = Math.Max(hour, home.Ready) + home.Up * (1.0 - share.Up);
             offer.Latest = offer.Ready;
+            offer.Waits = CallStand;
             offer.Up = home.Up * share.Up;
             offer.Home = home.Home * share.Home;
             offer.Night = home.Night * share.Home;

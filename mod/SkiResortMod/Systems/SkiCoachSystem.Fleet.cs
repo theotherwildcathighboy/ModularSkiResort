@@ -428,7 +428,7 @@ namespace SkiResortMod.Systems
                 open = stop.Offer.Runs || stop.Loads.Runs || SkiBusFleetRules.WaitsForLast(stop.Day, stop.Times, hour, people, m_Fleet, m_StopLoader);
                 m_Offers.Add(new SkiDaySystem.BusStop
                 {
-                    Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes,
+                    Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes, OnM = OnM(stop.Entity, frame),
                 });
             }
             stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader) : new SkiBusBoard.Next { Hour = -1.0 };
@@ -491,7 +491,7 @@ namespace SkiResortMod.Systems
                 }
                 m_Offers.Add(new SkiDaySystem.BusStop
                 {
-                    Stop = stop.Entity, Home = home.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = home.EndXz, Offer = run, Passing = passing, Closes = home.Closes,
+                    Stop = stop.Entity, Home = home.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = home.EndXz, Offer = run, Passing = passing, Closes = home.Closes, OnM = OnM(stop.Entity, frame),
                 });
                 stop.Offer = passing.Runs ? passing : run;
                 if (home.Day.Runs)
@@ -517,6 +517,9 @@ namespace SkiResortMod.Systems
             EndPlaces places = PlacesOf(station, frame);
             return places != null && places.Bays ? bus.Place : 0;
         }
+
+        /// <summary>At a station, from the street on to its farthest bay (SkiBusStationPlan.OnM).</summary>
+        private float OnM(Entity stop, uint frame) => PlacesOf(stop, frame) is EndPlaces places && places.Bays ? SkiBusStationPlan.OnM(places.Count - 1) : 0f;
 
         private Entity LodgeOf(Stop stop)
         {

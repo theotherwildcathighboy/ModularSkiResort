@@ -93,6 +93,7 @@ namespace SkiResortMod.Systems
             public bool Sure;       // the coach is at the stop, or near enough to be there in time. Only then people set out
             public double Ready;    // the coach can leave the stop
             public double Latest;   // it leaves by then
+            public double Waits;    // hours after that in which it can still wait for a guest who is nearly there
             public double Up;       // the ride
             public double Home, Night;   // the way home a plan allows for, before and after SkiBusRideRules.NightFrom
             public bool NightRide;       // the last coach leaves the hill at night
@@ -139,6 +140,7 @@ namespace SkiResortMod.Systems
             offer.Ready = offer.Sure ? sure : offer.Ready;
             offer.Latest = SkiBusRideRules.LatestLeave(day, times, offer.Ready);
             offer.Up = times.Up(offer.Latest);
+            offer.Waits = SkiBusRideRules.MostWait(day, times, offer.Latest);
             offer.Runs = offer.Ready + times.Up(offer.Ready) <= day.LastArrive && hour <= offer.Latest;
             offer.NightRide = day.LastBus >= SkiBusRideRules.NightFrom;
             offer.Home = HomeOf(times, SkiBusRideRules.RideTimes.HomeBit);
@@ -152,6 +154,7 @@ namespace SkiResortMod.Systems
             offer.Ready = Math.Min(offer.Ready, named);
             offer.Latest = Math.Min(offer.Latest, named);
             offer.Up = times.Up(offer.Latest);
+            offer.Waits = SkiBusRideRules.MostWait(day, times, offer.Latest);
             offer.Runs = day.Runs && hour <= offer.Latest && offer.Ready + times.Up(offer.Ready) <= day.LastArrive;
             return offer;
         }
@@ -165,8 +168,9 @@ namespace SkiResortMod.Systems
         public static double WalkHours(double meters) => Math.Max(0.0, meters) * Detour / WalkMPerHour;
 
         /// <summary>The hours until somebody on foot is at the stop, <paramref name="ago"/> hours after he was seen so far from it. Who is farther away than the walk of a stop is on the way
-        /// to his car: infinite, nobody can tell.</summary>
-        public static double ComesIn(double meters, double ago) => meters > WalkM ? double.PositiveInfinity : Math.Max(0.0, WalkHours(meters) - ago);
+        /// to his car: infinite, nobody can tell. <paramref name="onM"/>: SkiBusStationPlan.OnM.</summary>
+        public static double ComesIn(double meters, double ago, double onM = 0.0) =>
+            meters > WalkM ? double.PositiveInfinity : Math.Max(0.0, WalkHours(meters + onM) - ago);
 
         /// <summary>The hour at which a guest must stop skiing to be home by <paramref name="homeBy"/> (hours, over 24 after midnight). A ride at night
         /// is shorter, so a guest who can wait for it skis longer.</summary>
@@ -176,10 +180,11 @@ namespace SkiResortMod.Systems
             return offer.NightRide && night >= SkiBusRideRules.NightFrom ? night : Math.Min(SkiBusRideRules.NightFrom, homeBy - walkHours - offer.Walk - offer.Home);
         }
 
-        /// <summary>One person at home and free: can he take this run, ski long enough and be home in time? <paramref name="closes"/>: the lifts.</summary>
-        public static BusAnswer Judge(in Offer offer, double hour, double walkHours, double homeBy, double closes)
+        /// <summary>One person at home and free: can he take this run, ski long enough and be home in time? <paramref name="closes"/>: the lifts.
+        /// <paramref name="onHours"/>: the last part of his walk, from the street on to the farthest bay of a station. For this part the bus waits when it can.</summary>
+        public static BusAnswer Judge(in Offer offer, double hour, double walkHours, double homeBy, double closes, double onHours = 0.0)
         {
-            if (!offer.Runs || hour + walkHours > offer.Latest)
+            if (!offer.Runs || hour + walkHours - Math.Min(onHours, offer.Waits) > offer.Latest)
                 return BusAnswer.NoTimeUp;
             double there = Arrives(offer, hour, walkHours), until = SkiUntil(offer, walkHours, homeBy);
             // No coach leaves the hill for home before HomeFrom.

@@ -350,7 +350,20 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 - **Full with the people further on.** The bus at the home still waits for its own guests who can be there by its latest hour, the one on the board (`AtStop`). Before,
   it left 15 minutes early, and 18 guests walked to an empty bay. When no other bus takes them, they have the first right to its seats (`SkiBusFleetRules.SeatsHere`).
   With another bus at the stop, or one that is down in time, the full bus leaves at once.
-- **The last minutes.** After its latest hour the last bus waits up to a quarter of an hour (`LastStand`) for a guest who is nearly there. That is a walk of 60 m.
+- **The last minutes.** After its latest hour the last bus waits for a guest who is nearly there: 80 m on foot (`LastStand`, 20 minutes). That is 60 m to a station and 20 m
+  on to its farthest bay. It waits up to half an hour (`LastWait`), but never so long that it comes too late to the hill (`MostWait`). The board keeps its hour.
+  - In r475 the limit was a quarter of an hour. The last bus, named 06:55, left at 07:10 while three guests were on the walk to its bay, and a fourth came later.
+  - A quarter of an hour was too short for two reasons. The hour of a bus on the road can be a quarter of an hour too early (`Kept.Drift`).
+    Until the bus is there, people are told the later one. And since the guests walk on to the bay, their way is up to 20 m longer: 5 minutes. When a guest sets out late, he is later still.
+  - A guest cannot hold the bus by standing still. The door watch takes one who has not moved for 7 minutes aboard (`DoorStallFrames`).
+- **The way on to the bay** (`SkiBusStationPlan.OnM`): 6, 14 and 21 m for bay 2, 3 and 4. A straight line to the middle of the station does not have these meters. Bay 1 has none.
+  - A guest on his way counts it for the bay of his bus (`BusWalker.OnM`). On the lot it is the rest of his way.
+  - The plan counts it for the farthest bay, because nobody knows the bay so early. It does not count where the bus can wait for those minutes (`Offer.Waits`).
+    To count it for every bus cost up to 4 % of the rides at a stop with its own buses, and helped nobody there.
+  - In the model all buses stand in bay 4, and people come up to 12 minutes late. With a stop of its own the rides stay the same or grow by up to 1 %, and nobody finds the
+    bay empty. On routes of two stops the rides go up or down by a few percent.
+    Over all cases they are 0.45 % fewer (249,709 before, 248,590 now). The people without a bus or with a long wait went from 3,414 to 1,912 (`way to the bay`).
+- **After a load** the last bus waits as on any day. A bus that stands at the stop starts its stand again, so it leaves later, not sooner. A guest of the save counts from the first look at him.
 - **Seats.** One pool, so nobody is told to come without a seat. The bus comes later to a stop near the hill, so people there are asked last. In the first
   simulation four stops shared one bus, and 35, 22, 17 and 4 people got a seat. So each stop keeps an equal part of the seats while people
   ask there (`SeatsAt`). Now they are 21, 19, 20 and 18.
@@ -388,7 +401,7 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
     at which that run leaves, in full 5 minutes before it. The hub's card shows the same hour, and "Due now" when it has come. A stop that works has the verdict
     `NoBusRun`, never `None`: do not ask for `None`.
   - **The hour in town is a promise too** (`Stop.KeptUp`, `People.Named`). While that bus stands there, the hour never moves later. The bus leaves by it, also when its first
-    guest set out late. The people are told no later hour (`SkiBusPlanRules.By`). The bus still waits `LastStand` for a guest who is nearly there, and the hour stays. Before,
+    guest set out late. The people are told no later hour (`SkiBusPlanRules.By`). The bus still waits for a guest who is nearly there (`LastWait`), and the hour stays. Before,
     the hour moved in three ways. It went from the first possible hour to the latest one. Without a guest it moved by a quarter of an hour, and on the road by 5 minutes.
   - **No run is planned** when nobody waits, comes or is aboard, except for the first run of the day. The parked bus leaves with its first guest, so no hour would be true. The
     board is dark, and the card says "When guests come". A bus that has just come keeps the hour that the board had for it. When nobody has come by then, the board is dark.

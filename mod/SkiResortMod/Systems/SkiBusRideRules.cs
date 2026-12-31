@@ -285,8 +285,14 @@ namespace SkiResortMod.Systems
         /// between 04:12 and 09:00. Twice as long after the early run of a powder day (DayOf).</summary>
         public const double MaxHold = 1.5;
 
-        /// <summary>After its latest hour a coach waits up to this long for a guest who is nearly there: 60 m on foot.</summary>
-        public const double LastStand = 0.25;
+        /// <summary>A guest who needs no longer than this is nearly there: 60 m to a station and 20 m on to its farthest bay.</summary>
+        public const double LastStand = 1.0 / 3.0;
+
+        /// <summary>The last coach waits for such guests, up to this long after its latest hour.</summary>
+        public const double LastWait = 0.5;
+
+        /// <summary>The hours that the last coach can wait after its latest hour (LastWait) without coming too late to the hill.</summary>
+        public static double MostWait(in Day day, in RideTimes times, double latest) => Math.Max(0.0, Math.Min(LastWait, day.LastArrive - times.Up(latest) - latest));
 
         /// <summary>The latest hour at which a coach that was ready at <paramref name="ready"/> leaves with people.</summary>
         public static double LatestLeave(in Day day, in RideTimes times, double ready) =>
@@ -320,7 +326,7 @@ namespace SkiResortMod.Systems
                 return Order.Go;
             if (hour >= latest)
                 return WaitsForLast(day, times, hour, stood, people) ? Order.Hold : Order.Go;
-            return people.Full && (people.Comes == null || !people.MayCome(latest - hour)) ? Order.Go : Order.Hold;
+            return people.Full && (people.Comes == null || !people.MayCome(latest - hour + Math.Min(LastStand, MostWait(day, times, latest)))) ? Order.Go : Order.Hold;
         }
 
         /// <summary>The hours from which on, and by which, a coach that has stood here so long leaves. The hour on the board counts for both.</summary>
@@ -340,8 +346,8 @@ namespace SkiResortMod.Systems
             if (people.Comes == null || !day.Runs || IsNight(day, hour) || people.Aboard >= people.Seats)
                 return false;
             StandOf(day, times, hour, stood, people, out _, out double latest);
-            double last = Math.Min(latest + LastStand, Math.Max(latest, day.LastArrive - times.Up(latest)));
-            return hour >= latest && hour < last && people.Waiting + people.ComesWithin(last - hour) > 0;
+            double last = latest + MostWait(day, times, latest);
+            return hour >= latest && hour < last && people.Waiting + people.ComesWithin(Math.Min(LastStand, last - hour)) > 0;
         }
 
         /// <summary>The coach at the hill leaves for home now: every guest who is up is ready, or it is full. With somebody to fetch the others later it also
