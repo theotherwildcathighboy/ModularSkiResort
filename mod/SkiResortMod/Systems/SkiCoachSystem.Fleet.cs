@@ -262,7 +262,7 @@ namespace SkiResortMod.Systems
             if (LoadsAt(stop) == Entity.Null)
                 return true;
             SkiBusFleetRules.Bus bus = m_Fleet[m_HillLoader];
-            return SkiBusStationPlan.Boards(SkiBusRideRules.GoesHome(stop.Day, stop.Times, hour, home), bus.Stood, home.Skiing, bus.Home + HomeComingOf(stop));
+            return SkiBusStationPlan.Boards(stop.Day, stop.Times, hour, bus.Stood, bus.Home + HomeComingOf(stop), home);
         }
 
         /// <summary>From the stop's hill end to the lodge where its people ski. Only a drop-off is a walk away.</summary>
@@ -307,8 +307,6 @@ namespace SkiResortMod.Systems
             int call = stop?.Route?.CallOf(to) ?? -1;
             bool calls = up ? call > 0 : to != coach.Stop, on = coach.Calls && coach.Up == up;   // on: the same ride
             double leg = stop == null ? double.NaN : !calls && !on && stop.Route == null ? up ? stop.WayH : stop.WayHomeH : coach.AtEnd ? LegHours(coach.Target, to) : double.NaN;
-            if (!up && !on && coach.AtEnd && stop != null && m_Riders.BusLoad(coach.Vehicle) > 0)
-                stop.Kept = default;   // the bus home of that hour leaves now
             coach.DoneH = (on ? coach.DoneH + (up ? SkiBusRouteRules.CallHours : SkiBusRouteRules.CallHomeHours) : 0.0) + leg;
             coach.Call = call > 0 ? call : coach.Call;
             coach.Up = up;

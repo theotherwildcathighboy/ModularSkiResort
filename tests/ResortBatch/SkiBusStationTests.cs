@@ -163,7 +163,7 @@ namespace ResortBatch
                     }
                     var home = new Rides.Home { Ready = lodge + coming + on, Waiting = lodge + coming, Skiing = skiing, Seats = 80, Longest = longest };
                     double clock = hour % 24.0;
-                    bool boards = Station.Boards(Rides.GoesHome(day, t, clock, home), hour - at, skiing, on + coming);
+                    bool boards = Station.Boards(day, t, clock, hour - at, on + coming, home);
                     for (int i = 0; i < people && boards && on + coming < 80; i++)
                         if (!gone[i] && ready[i] <= hour && double.IsInfinity(there[i]))
                         {
@@ -245,7 +245,7 @@ namespace ResortBatch
                     continue;
                 double stood = hour - comes[result.Left.Count];
                 var home = new Rides.Home { Ready = lodge + coming + on, Waiting = lodge + coming, Skiing = skiing, Seats = 80, Longest = longest };
-                bool boards = Station.Boards(Rides.GoesHome(day, t, hour % 24.0, home), stood, skiing, on + coming);
+                bool boards = Station.Boards(day, t, hour % 24.0, stood, on + coming, home);
                 for (int i = 0; i < people && boards && on + coming < 80; i++)
                     if (!done[i] && !aboard[i] && ready[i] <= hour && double.IsInfinity(there[i]))
                     {

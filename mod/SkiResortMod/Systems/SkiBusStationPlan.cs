@@ -51,5 +51,12 @@ namespace SkiResortMod.Systems
         /// <paramref name="aboardOrComing"/> 0: it leaves with nobody, so the next one may come.</summary>
         public static bool Boards(bool leaves, double stood, int skiing, int aboardOrComing) =>
             !leaves || skiing == 0 || aboardOrComing == 0 || stood < SkiBusRideRules.MinStand;
+
+        /// <summary>The same for a bus with these people aboard or on the way to it. The guests at the lodge do not fill it: they still have to set out.</summary>
+        public static bool Boards(in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times, double hour, double stood, int aboardOrComing, SkiBusRideRules.Home home)
+        {
+            home.Ready = aboardOrComing;
+            return Boards(SkiBusRideRules.GoesHome(day, times, hour, home), stood, home.Skiing, aboardOrComing);
+        }
     }
 }
