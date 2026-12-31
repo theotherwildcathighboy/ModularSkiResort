@@ -514,6 +514,9 @@ namespace SkiResortMod.Systems
             return Entity.Null;
         }
 
+        /// <summary>This coach is there and nothing keeps it from driving: no accident, no wreck or missing road, and the game has its parts.</summary>
+        internal bool CanDrive(Entity vehicle) => m_Coaches.TryGetValue(vehicle, out Coach coach) && !coach.Removed && coach.CanDrive;
+
         /// <summary>Where a coach with people in it is now, and at which building it stands. <paramref name="atStop"/>: also at a stop on the way. Both false: on the
         /// road, or gone.</summary>
         internal void CoachAt(Entity vehicle, out bool atStop, out bool atHill, out Entity building)

@@ -27,6 +27,9 @@ namespace SkiResortMod.Systems
         /// that. Then it is <paramref name="latest"/>, by when it leaves. <paramref name="parks"/>: it stands there and leaves with the next guest.</summary>
         public static double LeavesAt(double ready, double latest, double hour, bool parks) => parks ? Quarter(ready) : hour < ready ? ready : Math.Max(hour, latest);
 
+        /// <summary>The full StepMin at or before an hour. The board at the hill must not name an hour after that of the bus.</summary>
+        public static double NoLater(double hour) => hour < 0.0 ? hour : Math.Floor(hour * 60.0 / StepMin + 0.01) * StepMin / 60.0;
+
         /// <summary>The tile prefabs: SkiNumTile, the size, N and the digit.</summary>
         public static readonly string[] Sizes = { "T6", "T7" };
 
@@ -93,7 +96,8 @@ namespace SkiResortMod.Systems
         {
             public double Hour;
             public int Seats;
-            public bool Guess;   // the way home: none of its guests is at the hill yet
+            public bool Guess;   // the way home: none of its guests is at the hill or on the way there
+            public bool Due;     // the way home: the hour has come, and the bus still stands there
         }
 
         /// <summary>What a board shows now.</summary>
@@ -101,6 +105,9 @@ namespace SkiResortMod.Systems
         {
             /// <summary>The same bus gets a new number of free seats this often, hours on the clock.</summary>
             public const double SeatsEvery = 0.25;
+
+            /// <summary>The hour of a bus that is due stays for so many minutes, then the board shows the clock.</summary>
+            public const int DueEvery = 15;
 
             public int Minute, Seats;
             private double m_SeatsAt;
@@ -110,6 +117,8 @@ namespace SkiResortMod.Systems
             public bool Take(in Next next, double hour)
             {
                 int minute = MinuteOf(next.Hour), seats = minute < 0 ? 0 : Math.Max(0, Math.Min(99, next.Seats));
+                if (next.Due && m_Set && Minute >= 0 && (minute - Minute + 1440) % 1440 < DueEvery)
+                    minute = Minute;
                 bool wait = hour >= m_SeatsAt && hour - m_SeatsAt < SeatsEvery;
                 if (m_Set && minute == Minute && (seats == Seats || wait && seats > 0))
                     return false;

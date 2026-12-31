@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>What the board of every Ski Bus Station shows: in town the next bus to the hill, at a drop-off the first bus home of all stops whose buses end
-        /// there. A stop with guests at the hill comes before one without.</summary>
+        /// there. A stop with guests at the hill or on the way comes before one without.</summary>
         internal void Boards(Dictionary<Entity, SkiBusBoard.Next> into)
         {
             into.Clear();

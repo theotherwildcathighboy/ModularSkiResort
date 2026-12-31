@@ -54,6 +54,7 @@ namespace ResortBatch
                 }
             check(later == 0 && lost > 0, w, "nobody gets a plan because of the walk, and who has too little time gets none");
             WholeEvenings(check);
+            LongWaits(check);
             Lanes(check);
             Ground(check);
         }
@@ -184,6 +185,114 @@ namespace ResortBatch
                 left += Array.Exists(gone, g => !g) ? 1 : 0;
             }
             check(left == 0 && tooFull == 0 && late * 50 <= evenings, w, $"{evenings} evenings with a walk to the bus: {left} with somebody left up, {tooFull} buses too full, {late} rides after a wait of more than {Rides.MostHomeWait:F0} hours");
+        }
+
+        /// <summary>What became of the guests who wait at the hill for a long time.</summary>
+        private struct Waited
+        {
+            public int SentAway;        // home by the ways of the city
+            public double LongestSent;
+            public List<double> Left;   // the hours at which the bus left, and with how many
+            public List<int> Took;
+        }
+
+        /// <summary>One bus at the drop-off, minute by minute, with the rules of the game. <paramref name="ready"/>: the hour at which each guest is ready.
+        /// <paramref name="comes"/>: the hours at which the bus arrives. <paramref name="gone"/>: it is removed. <paramref name="broken"/>: it cannot drive any more.</summary>
+        private static Waited LongWaits(double[] ready, double walk, double[] comes, double gone = double.PositiveInfinity, double broken = double.PositiveInfinity)
+        {
+            Rides.RideTimes t = Rides.FromRoad(365.0);
+            Rides.Day day = Rides.DayOf(true, 9.0, 22.0, t, true);
+            var result = new Waited { Left = new List<double>(), Took = new List<int>() };
+            int people = ready.Length;
+            var there = new double[people];
+            bool[] done = new bool[people], aboard = new bool[people];
+            for (int i = 0; i < people; i++)
+                there[i] = double.PositiveInfinity;
+            for (double hour = 5.0; hour < 34.0 && Array.Exists(done, d => !d); hour += 1.0 / 60.0)
+            {
+                bool here = result.Left.Count < comes.Length && hour >= comes[result.Left.Count] && hour < gone, drives = here && hour < broken;
+                int skiing = 0, lodge = 0, coming = 0, on = 0;
+                double longest = 0.0;
+                for (int i = 0; i < people; i++)
+                {
+                    if (done[i])
+                        continue;
+                    if (ready[i] > hour)
+                    {
+                        skiing++;
+                        continue;
+                    }
+                    if (!here)
+                    {
+                        there[i] = double.PositiveInfinity;   // it is gone: he is back at the lodge
+                        aboard[i] = false;
+                    }
+                    aboard[i] |= there[i] <= hour;
+                    bool walks = !aboard[i] && !double.IsInfinity(there[i]);
+                    if (Rides.EndsWait(hour - ready[i], aboard[i] || walks, drives))
+                    {
+                        done[i] = true;
+                        result.SentAway++;
+                        result.LongestSent = Math.Max(result.LongestSent, hour - ready[i]);
+                        continue;
+                    }
+                    on += aboard[i] ? 1 : 0;
+                    coming += walks ? 1 : 0;
+                    lodge += aboard[i] || walks ? 0 : 1;
+                    longest = Math.Max(longest, hour - ready[i]);
+                }
+                if (!drives)
+                    continue;
+                double stood = hour - comes[result.Left.Count];
+                var home = new Rides.Home { Ready = lodge + coming + on, Waiting = lodge + coming, Skiing = skiing, Seats = 80, Longest = longest };
+                bool boards = Station.Boards(Rides.GoesHome(day, t, hour % 24.0, home), stood, skiing, on + coming);
+                for (int i = 0; i < people && boards && on + coming < 80; i++)
+                    if (!done[i] && !aboard[i] && ready[i] <= hour && double.IsInfinity(there[i]))
+                    {
+                        there[i] = hour + walk;
+                        coming++;
+                        lodge--;
+                    }
+                home.Waiting = boards ? lodge + coming : coming;
+                home.Ready = home.Waiting + on;
+                if (Rides.AtHill(day, t, hour % 24.0, stood, true, false, home) != Rides.Order.Go || on == 0)
+                    continue;
+                for (int i = 0; i < people; i++)
+                    done[i] |= aboard[i];
+                result.Left.Add(hour);
+                result.Took.Add(on);
+            }
+            return result;
+        }
+
+        private static double[] Ready(params (int people, double hour)[] groups)
+        {
+            var ready = new List<double>();
+            foreach ((int people, double hour) in groups)
+                for (int i = 0; i < people; i++)
+                    ready.Add(hour);
+            return ready.ToArray();
+        }
+
+        /// <summary>The wait of 8 hours at the hill ends while a bus stands there.</summary>
+        private static void LongWaits(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus long waits";
+            const double Walk = 1.0 / 3.0;
+            string Text(Waited r) => $"{r.SentAway} sent away after at most {r.LongestSent:F2} h, the bus left at {string.Join(" and ", r.Left.ConvertAll(Rides.Clock))} with {string.Join(" and ", r.Took)}";
+
+            Waited r1 = LongWaits(Ready((57, 5.88), (3, 8.2), (18, 19.0)), Walk, new[] { 13.67, 21.0 });
+            check(r1.SentAway == 0 && r1.Took.Count == 2 && r1.Took[0] == 60 && r1.Took[1] == 18 && r1.Left[0] >= 13.67 + Walk && r1.Left[0] < 13.67 + Walk + 0.1, w,
+                "the bus comes after 7:47 hours, and the walk to it takes 20 minutes: it leaves with all 60: " + Text(r1));
+            Waited r2 = LongWaits(Ready((10, 10.0), (5, 20.0)), Walk, new[] { 10.5, 21.0 });
+            check(r2.SentAway == 0 && r2.Took.Count == 2 && r2.Took[0] == 10 && r2.Took[1] == 5 && Math.Abs(r2.Left[0] - 18.0) < 0.05, w, "guests in their seats: the bus leaves after 8 hours, and nobody has to get off: " + Text(r2));
+            Waited r3 = LongWaits(Ready((57, 5.88), (2, 7.0)), Walk, new[] { 13.67 }, gone: 13.8);
+            check(r3.SentAway == 59 && r3.Took.Count == 0 && r3.LongestSent < Rides.MostHomeWait + 0.05, w, "the bus goes away while they walk: after 8 hours they go their own way: " + Text(r3));
+            Waited r4 = LongWaits(Ready((10, 10.0), (1, 30.0)), Walk, new[] { 10.5 }, broken: 12.0);
+            check(r4.SentAway == 10 && r4.Took.Count == 0 && r4.LongestSent < Rides.MostHomeWait + 0.05, w, "the bus cannot drive any more: its guests do not wait longer than 8 hours: " + Text(r4));
+            Waited r5 = LongWaits(Ready((10, 10.0), (1, 17.9), (3, 18.1), (5, 20.0)), Walk, new[] { 10.5, 21.0 });
+            check(r5.SentAway == 0 && r5.Took.Count == 2 && r5.Took[0] == 11 && r5.Took[1] == 8 && r5.Left[0] < 17.9 + Walk + 0.1, w, "it waits for the one on his way. Who is ready after the 8 hours takes the next one: " + Text(r5));
+            check(Plan.WalkHours(200.0) + 2.0 * Rides.MinStand < Rides.LeavesWithin, w, $"the longest walk to a bus, {Plan.WalkHours(200.0):F2} h, ends long before its guests are let go");
         }
 
         private static int Count(bool[] aboard, bool[] gone)

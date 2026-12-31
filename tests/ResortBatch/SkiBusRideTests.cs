@@ -161,6 +161,10 @@ namespace ResortBatch
             s_Check(Rides.AtHill(n, near, 14.0, 3.0, true, false, Up(2, 0, 9, 0.9)) == Order.Hold && Rides.AtHill(n, near, 14.0, 3.0, true, false, Up(2, 0, 9, 1.0)) == Order.Go && Rides.AtHill(n, near, 16.0, 1.0, true, false, Up(2, 0, 9, 1.0)) == Order.Hold, w,
                     "close by the first ones wait an hour, while the coach is back for the others by 17:30");
             s_Check(Rides.AtHill(d, t, 12.0, 3.0, true, false, Up(80, 0, 9, 0.1)) == Order.Go, w, "full: it goes");
+            s_Check(Rides.AtHill(d, t, 12.0, 3.0, true, false, Up(12, 0, 5, Rides.MostHomeWait)) == Order.Go && Rides.AtHill(d, t, 12.0, 3.0, true, false, Up(12, 1, 5, Rides.MostHomeWait)) == Order.Hold &&
+                    !Rides.GoesHome(d, t, 12.0, Up(0, 0, 5, 9.0)), w, "the first guest has waited 8 hours: it leaves without those who still ski, but not without the one on his way to it");
+            s_Check(!Rides.EndsWait(7.99, false, false) && Rides.EndsWait(8.0, false, false) && Rides.EndsWait(8.0, false, true) && Rides.EndsWait(8.0, true, false) && !Rides.EndsWait(8.0, true, true) &&
+                    !Rides.EndsWait(9.0, true, true) && Rides.EndsWait(Rides.MostHomeWait + Rides.LeavesWithin, true, true), w, "after 8 hours a guest goes his own way, but not from a bus that can drive. Not even such a bus keeps him for good");
             s_Check(Rides.AtHill(d, t, 17.6, 0.3, true, false, Up(0, 0, 4, 0.0)) == Order.Hold && Rides.AtHill(d, t, 2.0, 0.3, true, false, Up(0, 0, 4, 0.0)) == Order.Hold && Rides.AtHill(d, t, 2.0, 0.3, true, false, Up(1, 0, 3, 0.0)) == Order.Hold && Rides.CallsAll(d, t, 2.0, Up(1, 0, 3, 0.0)), w,
                     "after hours it stays for the guests who are still up, and calls them");
             s_Check(Rides.AtHill(night, t, 18.0, 9.0, true, false, Up(3, 0, 20, 0.2)) == Order.Hold && !Rides.CallsAll(night, t, 22.9, Up(3, 0, 20, 0.2)) && Rides.CallsAll(night, t, 23.0, Up(3, 0, 20, 0.2)), w, "night skiing until 22:00: the last call is at 23:00");

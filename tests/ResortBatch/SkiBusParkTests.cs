@@ -48,6 +48,21 @@ namespace ResortBatch
                   "a station counts the spaces within 150 m");
             check(SkiParkingRules.FacilityNear(Park.SpacesM + SkiParkingRules.FacilityReachM, Park.SpacesM) && !SkiParkingRules.FacilityNear(Park.SpacesM + SkiParkingRules.FacilityReachM + 1f, Park.SpacesM), W,
                   "and looks at the parking halls that can reach into them");
+            // the log counts each person once, at the last test he reached
+            check(Enum.GetValues(typeof(BusAnswer)).Length == Enum.GetValues(typeof(CarAnswer)).Length - 4, W, "a new answer of a bus guest needs one for a driver too");
+            for (int i = 0; i < (int)BusAnswer.Count; i++)
+                check(Park.Of((BusAnswer)i).ToString() == (i == (int)BusAnswer.ChildAlone ? "Child" : ((BusAnswer)i).ToString()), W, $"the driver's answer for {(BusAnswer)i}: {Park.Of((BusAnswer)i)}");
+            check(Park.Replaces(CarAnswer.NoSpace, CarAnswer.NotToday) && !Park.Replaces(CarAnswer.AllTheWay, CarAnswer.NoCar) && Park.Replaces(CarAnswer.NoSpace, CarAnswer.Early) &&
+                  !Park.Replaces(CarAnswer.OneGoes, CarAnswer.Planned), W, "the last test counts, and to want a later run is not an end");
+            var people = new int[(int)CarAnswer.Count];
+            check(Park.Why(people, 0) == "nobody" && Park.Why(people, 7) == "7 not looked at", W, "nobody lives there, or no bus was still to come");
+            people[(int)CarAnswer.AllTheWay] = 900;
+            people[(int)CarAnswer.NoCar] = 40;
+            people[(int)CarAnswer.Away] = 5;
+            people[(int)CarAnswer.Busy] = 2;
+            people[(int)CarAnswer.NoSpace] = 3;
+            check(Park.Why(people, 960) == "900 can drive to the hill, 40 no car, 7 not free (5 not at home, 2 busy), 3 no parking space left, 10 not looked at", W, "the reasons: " + Park.Why(people, 960));
+
             check(Park.DriveM > SkiBusPlanRules.WalkM && Park.CarAtStopM >= Park.SpacesM, W, "who drives lives farther away than who walks");
         }
     }
