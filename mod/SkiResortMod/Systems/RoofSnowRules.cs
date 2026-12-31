@@ -70,6 +70,15 @@ namespace SkiResortMod.Systems
         /// move two buildings apart by less.</summary>
         public const int OldSnowOver = 24;
 
+        /// <summary>The ground of the Ski Bus Station, a static object among the building's sub-objects. It is plowed, the building's roof keeps its snow.</summary>
+        public const string PlowedPrefab = "SkiBusStationGround";
+
+        /// <summary>Is this sub-object the plowed part? Both are the index of a prefab entity. <paramref name="plowed"/> 0: that prefab is not loaded.</summary>
+        public static bool IsPlowed(int prefab, int plowed) => plowed != 0 && prefab == plowed;
+
+        /// <summary>The two snow values of the plowed part. The two wetness values stay the game's: rain still darkens the asphalt.</summary>
+        public static void Plow(ref byte snow, ref byte accumulated) => snow = accumulated = 0;
+
         /// <summary>The target cover, 0 to 255, for the ground snow at the building. -1 when the depth is not known.</summary>
         public static int Cover(float depthM)
         {

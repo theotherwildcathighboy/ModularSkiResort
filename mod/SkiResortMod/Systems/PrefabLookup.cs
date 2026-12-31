@@ -107,6 +107,13 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The prefab archetype plus one component; default on any failure. Once per load at most (LivePropArchetype).</summary>
+        public static EntityArchetype With(EntityManager em, EntityArchetype prefab, ComponentType more)
+        {
+            using (NativeArray<ComponentType> types = prefab.GetComponentTypes(Allocator.Temp))
+                return ArchetypeOf(em, new List<ComponentType>(types) { more });
+        }
+
         private static EntityArchetype ArchetypeOf(EntityManager em, List<ComponentType> types)
         {
             MethodInfo create = SkiCarrierSystem.NativeArchetypeOverload();

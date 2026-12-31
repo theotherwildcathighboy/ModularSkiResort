@@ -381,7 +381,7 @@ namespace SkiResortMod.Systems
             0x20000ul,   // Game.Objects.OutsideConnection: SkiDaySystem
             0x18008000ul,   // Game.Objects.Relative: SkiCustodyHeal, SkiRiderComposeSystem, SkiRiderGearSystem, SkiSeatScanBurst
             0x4000ul,   // Game.Objects.Stopped: SkiCoachSystem
-            0x400000ul,   // Game.Objects.SubObject: SkiLodgeParkingSystem
+            0x20400000ul,   // Game.Objects.SubObject: SkiLodgeParkingSystem, SkiRoofSnowSystem
             0x20000000ul,   // Game.Objects.Surface: SkiRoofSnowSystem
             0xb03af6f136ul,   // Game.Objects.Transform: ChairNumberSystem, ChairPinSystem, LiftSoundSystem, PanoramaSystem, SkiAvalancheMapSystem, SkiBusWalkOverlaySystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiHotelSystem, SkiLiftTicketSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiReachCensusSystem, SkiRiderComposeSystem, SkiRiderGearSystem, SkiRoofSnowSystem, SlideReachBurst, TrailRibbonSystem, TrailSignSystem, TramShuttleSystem
             0x4000ul,   // Game.Objects.TransformFrame: SkiCoachSystem
