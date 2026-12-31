@@ -24,7 +24,7 @@ The bridge route (DECISIONS 655) replaces the hand selection. It runs the game's
    engine.call("skitest.cmd", JSON.stringify({ op: "package", list: "<repo>\\tools\\shipped-prefabs.json", name: "ModularSkiResort" })).then(r => window.__pk = r)
    ```
 
-   Expected: `found` 189 of 189, `missing` and `cidMismatch` empty, `modDependencies` and `dlcDependencies` empty, `byDatabase` only
+   Expected: `found` equals `shipped` (358 on 2026-12-31), `missing` and `cidMismatch` empty, `modDependencies` and `dlcDependencies` empty, `byDatabase` only
    `user`, and `extraPrefabsInClosure` only `... Mesh` RenderPrefabs. The call blocks the game for a few minutes (the game walks every
    prefab), so the CDP call times out: keep the promise on `window` and read it when the game responds again. Then run it again with
    `dry: false` and poll `{op: "package", status: true}` (or wait for `package: done` in `Logs\SkiTestBridge.log`).
@@ -48,8 +48,8 @@ Check it (PowerShell, repo root):
 $cok = (Get-Item mod\SkiResortMod\Package\*.cok).FullName; node tools\check-cok.js $cok; (Get-Item $cok).Length / 1GB
 ```
 
-Expected: `PASS` (`missing 0, cid differs 0, extra 320`: the extras are the `... Mesh` RenderPrefabs of the shipped prefabs), then about 0.3.
-Measured 2026-11-12: 509 prefabs, 1,550 source assets (884 MB) packed into 312,639,541 bytes (0.29 GB). The package step converts 312 of the
+Expected: `PASS` (`missing 0, cid differs 0`, and about 530 extra: the extras are the `... Mesh` RenderPrefabs of the shipped prefabs), then about 0.5.
+Measured 2026-12-31: 358 shipped prefabs, 2,733 source assets (1,441 MB) packed into 536,204,162 bytes. Measured 2026-11-12: 509 prefabs, 1,550 source assets (884 MB) packed into 312,639,541 bytes (0.29 GB). The package step converts 312 of the
 334 textures to virtual texturing (284 VTTexture entries) and keeps 22 as plain textures. A value near 3 means the whole library was
 packaged (`tools/release-check.ps1` fails anything from 2 GB up). check-cok finds SkiLiftChair4 and SkiLiftTowerFG2 by their frozen
 `file` names, because their library files carry a hash suffix and the package step names each entry after its source file.
