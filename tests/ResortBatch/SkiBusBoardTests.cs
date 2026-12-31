@@ -204,6 +204,13 @@ namespace ResortBatch
             Board.Next First(double a, bool stands, double b, bool other) => Board.Next.First(new Board.Next { Hour = a, Stands = stands, Seats = 1 }, new Board.Next { Hour = b, Stands = other, Seats = 2 });
             check(First(17.0, true, 16.0, false).Seats == 1 && First(16.0, false, 17.0, true).Seats == 2 && First(17.0, true, 16.0, true).Seats == 2 && First(17.0, false, 16.0, false).Seats == 2, W,
                 "two stops with one drop-off: the bus that stands there comes before a guess, of the same kind the first one");
+            Board.Hill hill = Board.Hill.None;
+            check(hill.Stops == 0 && !hill.Runs && hill.LastBus < 0.0 && hill.Next.Hour < 0.0, W, "a drop-off without a stop has no bus home");
+            hill.Add(new Board.Next { Hour = -1.0 }, true, 18.0);
+            hill.Add(new Board.Next { Hour = 16.0, Seats = 7 }, true, 21.0);
+            hill.Add(new Board.Next { Hour = 17.0, Stands = true, Seats = 9 }, false, 23.0);
+            hill.Add(new Board.Next { Hour = -1.0 }, true, 19.0);
+            check(hill.Runs && Is(hill.LastBus, 21.0) && hill.Next.Seats == 9, W, "a drop-off has the next bus home of all its stops, and the latest last bus of those that run");
             check(First(-1.0, true, 16.0, false).Seats == 2 && First(16.0, false, -1.0, true).Seats == 1 && First(-1.0, false, -1.0, true).Hour < 0.0, W, "a bus without an hour does not hide the other one");
             check(Is(Say(16.0, 12.0, 0), 16.0) && Is(Say(16.2, 12.1, 0), 16.0) && Is(Say(16.5, 12.2, 0), 16.5) && kept.Left(17.0, 0, out due) == 0.0 && !due && Say(-1.0, 12.3, 0) < 0.0, W,
                 "with no bus there it is a guess: small changes do not show, and no bus is bound to it");

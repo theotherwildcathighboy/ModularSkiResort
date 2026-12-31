@@ -418,6 +418,8 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   - **Why not the first possible hour.** Until r473 the board had the first hour at which the rules let the bus go. Then the bus stood there for hours, and the hour moved on
     with the clock. There were two causes. The seats of other buses were too few for all skiers, and a last call takes hours. A model of 4,000 days shows no cost in rides or
     seats. With the board 299,905 guests get home by bus, without it 299,742, after the same wait.
+  - **The card of a drop-off** (`HillOf`, `SkiBusCardRules.DropOff`) reads the same stops as its board. It counts the stops that ride along too. It leaves out a stop without a way
+    to the hill or with a ride that is too long. With no stop left the reason is `NoStop`. No open trail is no reason while a bus home is planned.
   - **Two stops with their own buses at one drop-off** (`SkiBusBoard.Next.First`). The board has the bus that stands there. A guess for a bus on its way shows only when no bus there has an hour.
   - **It never leaves guests behind** for whom no other bus can be there within 4 hours (`LeavesWith`). Then it stays. The other bus has left for town, or it has brought more guests.
     An hour that has passed stays for a quarter of an hour (`Kept.Past`). After that the board shows what is planned now, or it is dark. In town the hour stays while the bus can wait

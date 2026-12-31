@@ -27,6 +27,7 @@ const WHY: Readonly<Record<number, LocEntry>> = {
   [BUS_WHY_NOT.AreaClosed]: HUB_LOC.busWhyAreaClosed,
   [BUS_WHY_NOT.NoOpenTrail]: HUB_LOC.busWhyNoOpenTrail,
   [BUS_WHY_NOT.TooLong]: HUB_LOC.busWhyTooLong,
+  [BUS_WHY_NOT.NoStop]: HUB_LOC.busWhyNoStop,
 };
 
 /** Why no bus drives today. month: 0..11 when the ski area opens, else -1. */
@@ -40,7 +41,7 @@ export function BusClock({ min }: { min: number }): JSX.Element {
   return <>{clockText(min, useTwelveHour())}</>;
 }
 
-/** The next bus up, true also with a bus at the stop: when it leaves, that its time has come, or that it waits for guests. */
+/** The next bus up, or home from a drop-off, true also with a bus at the stop: when it leaves, that its time has come, or that it waits for guests. */
 export function NextBus({ min, day }: { min: number; day: number }): JSX.Element {
   const t = useT();
   const TIME = clockText(min, useTwelveHour()) ?? "";
@@ -112,6 +113,20 @@ function BusRoute({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t: Translat
   );
 }
 
+/** The facts of a drop-off: the buses home, the stops that send them, and the cost of the building. */
+function DropOffFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Element {
+  const n = (v: number): JSX.Element | string => numArg(v, Unit.Integer);
+  return (
+    <>
+      {(s.nextMin >= 0 || s.nextDay === BUS_DAY.WithGuests) && <InfoLine sub label={t(HUB_LOC.busNextHome)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={s.nextMin >= 0 ? t(HUB_LOC.busNextHomeTip) : undefined} />}
+      {s.free >= 0 && <InfoLine sub label={t(HUB_LOC.busFree)} value={n(s.free)} tip={t(HUB_LOC.busFreeHomeTip)} />}
+      {s.lastMin >= 0 && <InfoLine sub label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(HUB_LOC.busLastHereTip)} />}
+      {s.fromStops > 0 && <InfoLine sub label={t(HUB_LOC.busFromStops)} value={n(s.fromStops)} tip={t(HUB_LOC.busFromStopsTip)} />}
+      {s.stopMonthly >= 0 && <InfoLine sub label={t(HUB_LOC.liftCost)} value={numArg(s.stopMonthly, Unit.MoneyPerMonth)} tip={t(HUB_LOC.busNoBillTip)} />}
+    </>
+  );
+}
+
 /** The facts of a Ski Bus Stop, while its row's fold is open. nameOf: the name of another stop of the ski area. */
 export function BusStopFold({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t: Translate }): JSX.Element {
   const [armed, setArmed] = useState(false);
@@ -120,6 +135,7 @@ export function BusStopFold({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t
   const money = (v: number): JSX.Element | string => numArg(v, Unit.Money);
   const monthly = (v: number): JSX.Element | string => numArg(v, Unit.MoneyPerMonth);
   const ofMax = (a: number, b: number): JSX.Element => <LocText entry={HUB_FMT.opsCount} args={{ N: n(a), MAX: n(b) }} />;
+  if (s.dropOff) return <DropOffFold s={s} t={t} />;
   return (
     <>
       {s.buses >= 0 && (

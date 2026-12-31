@@ -93,7 +93,7 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
 
 /** Something of the stop is known that its fold shows (the reason why no bus runs stands under the row). */
 export function busStopFolds(s: BusStopRow): boolean {
-  return s.buses >= 0 || !isNullEntity(s.home) || s.nextMin >= 0 || s.lastMin >= 0 || s.onBoard >= 0 || s.brought >= 0 || s.left > 0;
+  return s.dropOff || s.buses >= 0 || !isNullEntity(s.home) || s.nextMin >= 0 || s.lastMin >= 0 || s.onBoard >= 0 || s.brought >= 0 || s.left > 0;
 }
 
 /** Why an avalanche cannon that is switched on fires for no trail (CANNON_IDLE). None: it works, or that is not known. */

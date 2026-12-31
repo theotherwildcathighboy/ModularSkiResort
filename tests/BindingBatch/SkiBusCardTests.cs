@@ -29,7 +29,7 @@ namespace BindingBatch
         private static SkiBusCard Bus() => new SkiBusCard
         {
             Known = true, Buses = 2, MaxBuses = 4, Seats = 80, BuyPrice = 45000, SellPrice = 22500, NextUpHour = 9.25, LastHomeHour = 18.0, OnBoard = 31, BroughtToday = 118,
-            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300, KeptBuses = -1, RouteStops = 0, RideHours = 1.52, FreeSeats = 49, CarsToday = -1, FreeSpaces = -1,
+            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300, KeptBuses = -1, RouteStops = 0, RideHours = 1.52, FreeSeats = 49, CarsToday = -1, FreeSpaces = -1, FromStops = -1,
             Choices = new List<BusChoice> { new BusChoice { Home = new EntityRef(446, 1), AddHours = 0.24, Can = BusJoin.Can }, new BusChoice { Home = new EntityRef(447, 1), AddHours = -1.0, Can = BusJoin.Unknown } },
         };
 
@@ -130,6 +130,34 @@ namespace BindingBatch
             check(Lines(b).EndsWith(" Helps:NeedsBusParking(0,0)"), W, "no free space: a parking lot helps: " + Lines(b));
             b.Why = BusWhyNot.AreaClosed;
             check(!Lines(b).Contains("NeedsBusParking"), W, "not while no bus drives: " + Lines(b));
+
+            // a drop-off at the hill: the buses home of the stops that end there, and no bus of its own
+            SkiBusCard Hill(SkiBusBoard.Hill hill, BusWhyNot why = BusWhyNot.None, bool carries = true)
+            {
+                SkiBusCard card = SkiBusCard.Unknown;
+                card.Known = true;
+                card.StopMonthly = 6000;
+                SkiBusCardRules.DropOff(ref card, hill, why, carries);
+                return card;
+            }
+            var home = new SkiBusBoard.Hill { Stops = 3, Runs = true, LastBus = 18.0, Next = new SkiBusBoard.Next { Hour = 16.0 + 1.0 / 6.0, Seats = 42 } };
+            b = Hill(home);
+            check(Lines(b, 12.0) == "Now:BusNextHome(970,0) Now:BusFree(42,0) Now:BusLastHome(1080,0) Now:BusFromStops(3,0)", W, "a drop-off with a bus home: " + Lines(b, 12.0));
+            Row at = Of(b, 12.0);
+            check(at.DropOff && at.FromStops == 3 && at.Buses == -1 && at.BuyPrice == -1 && at.SellPrice == -1 && !at.CanBuy && !at.CanSell && at.OnBoard == -1 && at.Brought == -1 && at.Spaces == -1 && at.BusesMonthly == -1 && at.StopMonthly == 6000 &&
+                  at.Choices.Length == 0, W, "no bus to buy or sell, no route, no parking, no bill of buses");
+            check(Of(b, 16.2).NextDay == BusDay.Now, W, "the bus home is due");
+            check(Lines(Hill(home, BusWhyNot.NoOpenTrail), 12.0) == Lines(b, 12.0), W, "the trails closed at noon: the bus home still leaves, so no reason says that none runs");
+            check(Lines(Hill(home, BusWhyNot.AreaClosed), 12.0) == "Now:NoBusWhy(5,10) Now:BusFromStops(3,0)", W, "a closed ski area keeps its reason: " + Lines(Hill(home, BusWhyNot.AreaClosed), 12.0));
+            home.Next = new SkiBusBoard.Next { Hour = -1.0, Seats = 80 };
+            check(Lines(Hill(home)) == "Now:BusNextHome(-1,4) Now:BusLastHome(1080,0) Now:BusFromStops(3,0)", W, "no run home is planned: when guests come: " + Lines(Hill(home)));
+            check(Lines(Hill(home, carries: false)) == "Now:BusLastHome(1080,0) Now:BusFromStops(3,0)", W, "the buses take nobody: no next bus: " + Lines(Hill(home, carries: false)));
+            check(Lines(Hill(home, BusWhyNot.NoOpenTrail)) == "Now:NoBusWhy(6,-1) Now:BusFromStops(3,0)", W, "no trail is open and nobody waits: " + Lines(Hill(home, BusWhyNot.NoOpenTrail)));
+            home.Runs = false;
+            home.LastBus = -1.0;
+            check(Lines(Hill(home)) == "Now:BusFromStops(3,0)", W, "the hours of the stops are not known yet: " + Lines(Hill(home)));
+            check(Lines(Hill(SkiBusBoard.Hill.None)) == "Now:NoBusWhy(8,-1)" && Of(Hill(SkiBusBoard.Hill.None)).FromStops == -1, W, "no stop sends a bus: " + Lines(Hill(SkiBusBoard.Hill.None)));
+            check(Hill(SkiBusBoard.Hill.None, BusWhyNot.AreaClosed).Why == BusWhyNot.AreaClosed, W, "no stop, and the ski area is closed: the season comes first");
 
             // money
             b = Bus();

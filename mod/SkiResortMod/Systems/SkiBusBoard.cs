@@ -100,6 +100,30 @@ namespace SkiResortMod.Systems
                 b.Hour < 0.0 ? a : a.Hour < 0.0 ? b : a.Stands != b.Stands ? a.Stands ? a : b : b.Hour < a.Hour ? b : a;
         }
 
+        /// <summary>What a drop-off knows of the stops whose buses end there. The board and the hub's card read the same one.</summary>
+        public struct Hill
+        {
+            /// <summary>The stops that send their people here, with their own buses or on another stop's route.</summary>
+            public int Stops;
+            /// <summary>Buses of at least one of them run today.</summary>
+            public bool Runs;
+            /// <summary>The hour of the latest last bus home. Below 0: none runs.</summary>
+            public double LastBus;
+            public Next Next;
+
+            public static Hill None => new Hill { LastBus = -1.0, Next = new Next { Hour = -1.0 } };
+
+            /// <summary>One stop with its own buses. <paramref name="runs"/>: they run today, and the hours are known. A stop that has closed can still have a bus here that takes
+            /// people home.</summary>
+            public void Add(in Next home, bool runs, double lastBus)
+            {
+                Next = Next.First(Next, home);
+                Runs |= runs;
+                if (runs && lastBus > LastBus)
+                    LastBus = lastBus;
+            }
+        }
+
         /// <summary>The hour that a board has named for the bus that stands there. It stays until the bus has left, or goes to an earlier one, or has passed for longer than Past. Before it the bus leaves only when
         /// it is full or has all its guests (SkiBusRideRules.GoesHome, AtStop).</summary>
         public struct Kept

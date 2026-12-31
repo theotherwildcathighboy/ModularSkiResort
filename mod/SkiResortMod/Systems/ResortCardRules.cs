@@ -87,6 +87,8 @@ namespace SkiResortMod.Systems
         BusSpaces = 54,      // A free parking spaces near the station
         NeedsBusParking = 55, // no space is free near the station: a parking lot helps
         BusOneTrip = 56,      // the way is so long that the stop's only bus makes one trip a day
+        BusNextHome = 57,    // as BusNext, at a drop-off: the next bus home
+        BusFromStops = 58,   // A: the stops that send their buses to this drop-off
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>

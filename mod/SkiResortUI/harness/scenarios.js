@@ -528,7 +528,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 180, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, busStops: [], skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 181, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, busStops: [], skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "", midStation: "", typeFree: true }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -1603,7 +1603,7 @@
     // Ski Bus Stops (busStops): one bus, four buses with one at the stop, full buses with people left behind, one whose buses are not known; and one per
     // reason why no bus runs (4: the longest), the first of them closed for the summer without a known month
     const busRow = (stop, o) => Object.assign({ stop, buses: 1, maxBuses: 4, seats: 80, buyPrice: 45000, sellPrice: 22500, canBuy: true, canSell: false, nextMin: 555, nextDay: 0, lastMin: 1080,
-      onBoard: 31, allSeats: 80, brought: 118, left: -1, stopMonthly: 2000, busesMonthly: 3300, oneBusMonthly: 3300, why: 0, openMonth: -1, home: NULL, kept: -1, routeStops: -1, rideMin: 95, free: 49, cars: -1, spaces: -1, station: false, choices: [] }, o);
+      onBoard: 31, allSeats: 80, brought: 118, left: -1, stopMonthly: 2000, busesMonthly: 3300, oneBusMonthly: 3300, why: 0, openMonth: -1, home: NULL, kept: -1, routeStops: -1, rideMin: 95, free: 49, cars: -1, spaces: -1, station: false, dropOff: false, fromStops: -1, choices: [] }, o);
     const noBus = (stop, why, o) => busRow(stop, Object.assign({ nextMin: -1, free: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, why }, o));
     const withStops = (rows) => { const own = buildings.filter((r) => r.building.index !== 445), at = own.findIndex((r) => r.sign !== SIGN);
       return own.slice(0, at).concat(rows.map((o, i) => bRow(SIGN, E(8501 + i), 3, "busDepot", Object.assign({ number: i + 1 }, o))), own.slice(at)); };
@@ -1620,6 +1620,14 @@
     S["Ash Flat (runs, lifts, problems), ski bus stops without a bus"] = ashWith({ buildings: withStops([{ state: 1 }, {}, {}, {}, {}, { state: 1 }, {}, {}]),
       busStops: [noBus(E(8501), 5)].concat([1, 2, 3, 4, 5, 6, 7].map((why, i) => noBus(E(8502 + i), why, why === 5 ? { openMonth: 10 } : why === 6 ? { lastMin: 780, onBoard: 12, allSeats: 80, brought: 64 } : {}))) });
     for (const why of [1, 2, 3, 4, 5, 6, 7]) S["Ash Flat, building card, bus stop, no bus " + why] = Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 49, why, why === 5 ? 10 : -1], [1, 41, 1, 4], [2, 20, why === 5 ? 200 : 2000], [2, 47, 3300]], { item: "busDepot" }) });
+    // Drop-offs at the hill: a bus home at 16:10, no run home planned, no stop that sends buses, a closed ski area; and their building cards
+    const dropOff = (stop, o) => busRow(stop, Object.assign({ buses: -1, maxBuses: -1, seats: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: 970, onBoard: -1, allSeats: -1, brought: -1, stopMonthly: 6000, busesMonthly: -1, oneBusMonthly: -1,
+      rideMin: -1, free: 42, dropOff: true, fromStops: 3 }, o));
+    const dark = { nextMin: -1, free: -1, lastMin: -1 };
+    S["Ash Flat (runs, lifts, problems), ski bus drop-offs"] = ashWith({ buildings: withStops([{}].concat([0, 1, 2, 3].map(() => ({ item: "busStation" })))),
+      busStops: [busRow(E(8501)), dropOff(E(8502)), dropOff(E(8503), { nextMin: -1, nextDay: 4, free: -1, fromStops: 1 }), dropOff(E(8504), Object.assign({ why: 8, fromStops: -1 }, dark)), dropOff(E(8505), Object.assign({ why: 5, openMonth: 10 }, dark))] });
+    for (const [what, lines] of [["a bus home", [[1, 57, 970, 0], [1, 52, 42], [1, 43, 1080], [1, 58, 3]]], ["no run home planned", [[1, 57, -1, 4], [1, 43, 1080], [1, 58, 1]]], ["no stop", [[1, 49, 8, -1]]], ["closed ski area", [[1, 49, 5, 10], [1, 58, 3]]]])
+      S["Ash Flat, building card, drop-off, " + what] = Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18]].concat(lines, [[2, 20, 6000]]), { item: "busStation" }) });
     // The skier card on the way with the ski bus: at the stop, up, home
     S["Ash Flat, skier card, waiting for the ski bus"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 18, placeKind: 4, place: E(8501), placeName: "Schlossplatz", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });
     S["Ash Flat, skier card, ski bus up"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 19, placeKind: 0, place: NULL, placeName: "", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });
