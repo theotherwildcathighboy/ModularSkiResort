@@ -291,19 +291,34 @@ stand in them and leave by the side lane.
 
 ## Park and ride
 
-People who live too far away to walk to a stop drive to a station in town, park there and take the bus (`SkiBusParkRules`). Not tested in the game yet.
+People who live too far away to walk to a stop drive to a station in town, park there and take the bus (`SkiBusParkRules`). There are two groups. Not tested in the game yet.
 
-- **Who.** Homes within 3 km of a station that are not within the walk of a stop. A home from where one can drive to the hill today is not asked
-  (`DrivesToHill`). That takes a road lodge within the longest trip in Options, with a parking space. At most 400 buildings a day are asked for each station.
+- **Drivers to the hill.** Steps B and C of `ClaimJob` decide who skies today and how, as without a station. Only then `ParksAtStation` looks at the drivers. So the
+  number of skiers stays the same. A driver parks at the station when all of these are true (`SkiBusParkRules.Judge`):
+  - He lives more than 4 km from his lodge (`FromLodgeM`), and not within the walk of a stop.
+  - The nearest station is less than half as far as the lodge (`OnWayShare`).
+  - Nobody else of his household parks at a station today.
+  - The bus gives him a seat and two hours of skiing, and brings him home in time.
+  - A parking space is left.
+  - His household is among the third of the day (`ParkShare`, `DayRoll`). With full lots at the hill (`SkiDayPick.LeavesCar`) all of them park at the station.
+- **Walkers first.** `BusStop.Walkers` counts the people within the walk who want a ride and have no seat yet, over all stops of the bus. Drivers get only the
+  seats beyond that. Before each home was looked at once with a bus to come, drivers get none.
+- **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`). The learned time of a car trip does not fit. It also holds the people who had a car and
+  took the city's buses.
+- **People who cannot drive to the hill.** Step D asks homes within 3 km of a station that are not within the walk of a stop. A home from where one can drive to the hill
+  today is not asked (`DrivesToHill`). That takes a road lodge within the longest trip in Options, with a parking space. At most 400 buildings a day are asked for each station.
 - **One adult of a household a day.** Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
-- **The trip** is that of a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
+- **The trip** of a driver in step B is the game's own leisure decision, with the station as its target. The others travel like a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
   The game picks the road and the space. The claim has `BusCar`, for the numbers on the card only.
 - **The spaces** are the game's own within 150 m, from the census of the lodge parking (`SkiLodgeParkingSystem.TryGetStation`). Drivers on the way count
   until they are at the hill. So a parked car counts twice for a while, and the station gets a car too few rather than one too many.
 - **The evening.** The guest gets off without a target and the game sends him home. That search starts at his parked car (`ResidentAISystem.cs:3303-3320`).
-  If he comes home another way, the game returns the car while he sleeps (`CitizenBehaviorSystem.ReleaseCar`).
+  If he comes home another way, the game takes the car to his home once he is there with nothing to do, or asleep (`CitizenBehaviorSystem.ReleaseCar`, 1.7.0f1).
+- **The parking lot goes away.** The game finds another space for each parked car, or removes the car (`FixParkingLocationSystem`, 1.7.0f1). Without a car the guest
+  goes home by the ways of the city.
+- **The bus or the station goes away.** The guest goes home from the lodge by the ways of the city, and the car follows as above.
 - **After a load.** The game saves who keeps which car. A guest whose car is parked within 600 m of a stop belongs to that stop (`SkiRiderSystem.StopOfCar`).
-- The log line is `SkiBus [cars]`, with the morning lines.
+- The log lines are `SkiBus [cars]`: one with the morning lines, and one with the day line at 06:00 about the cars (`SkiRiderSystem.LookAtCars`).
 
 ## Routes
 
@@ -472,8 +487,10 @@ system removes a dummy bus whose owner no longer exists.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why
   the others did not go. Each person counts once, at the last test that person reached.
   It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
-- `SkiBus [cars]`: one per station and morning. How many drivers wanted to come, set out and arrived, and the parking spaces near the station. Then how many people
-  each test stopped (`CarAnswer`). Each person counts once, at the last test that person reached. "Not looked at" means that no bus was still to come.
+- `SkiBus [cars]`: one per station and morning. How many drivers to the hill were looked at, and how many of them each test stopped (`DriverAnswer`). How many set
+  out and arrived, and the parking spaces near the station. Then the same for the homes that cannot drive to the hill (`CarAnswer`). Each person counts once, at the
+  last test that person reached. "Not looked at" means that no bus was still to come.
+- `SkiBus [cars]` with "the evening": how many cars of guests stood near the stop, and what became of them.
 - `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
 - `SkiBus [road]` with a bus: a wreck closes its road, it waits behind the wreck, or the road is free again.
 - `SkiBus [places]`: how many buses have room at a building. `SkiBus [buy]`, `[sell]`, `[refused]`: a change of the number of buses.

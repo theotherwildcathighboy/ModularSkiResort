@@ -162,7 +162,7 @@ namespace SkiResortMod.Systems
                     m_HolderSent.Remove(c.Citizen);   // asked again until the end of the plans
                     if (c.Bus != 0)
                         BusPlanDropped(c.Citizen);
-                    else if (known)
+                    if (known && c.Planned != 0)
                     {
                         co.HolderDropped++;
                         m_ClaimOut[a] = co;
@@ -201,7 +201,7 @@ namespace SkiResortMod.Systems
         private void BookPlan(ref ClaimOut co, int a, in HolderPlan plan)
         {
             SkiDayClaim c = plan.Claim;
-            if (c.Bus == 0)
+            if (c.Planned != 0)
             {
                 co.HolderPicked++;
                 co.HolderSent++;
@@ -555,13 +555,21 @@ namespace SkiResortMod.Systems
 
                 int li = best.Target;
                 bool car = best.Class == SkiDayRules.TravelClass.Car;
-                if (car && li < LodgePool.Length && LodgePool[li] >= 0 && LodgePool[li] < PoolRoom.Length)
+                SkiDayClaim byBus = default;
+                bool parks = (car || best.LeavesCar) && ParksAtStation(bestA, hh, e, home, origin, best.DistanceM, best.LeavesCar, ownDeadline, false, default, out byBus);
+                if (car && !parks && li < LodgePool.Length && LodgePool[li] >= 0 && LodgePool[li] < PoolRoom.Length)
                     PoolRoom[LodgePool[li]] = PoolRoom[LodgePool[li]] - 1;
                 bool enqueue = car && !holdsParkedCar;
-                if (enqueue)
+                if (enqueue || parks && !holdsParkedCar)
                     Promise(promised, hh);
                 active[bestA]++;
                 HolderSent.Add(e);
+                if (parks)
+                {
+                    byBus.Planned = 1;
+                    Plans.Add(new HolderPlan { Household = hh, SkippingWork = byBus.Deadline, Claim = byBus, BusCar = (byte)(holdsParkedCar ? 0 : 1) });
+                    return HolderAnswer.Sent;
+                }
                 ClaimOut won = Out[bestA];
                 uint deadline = SkiDayRules.ClaimDeadline(ownDeadline, won.ClosingFrame);
                 Plans.Add(new HolderPlan

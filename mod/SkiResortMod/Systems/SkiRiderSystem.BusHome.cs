@@ -36,6 +36,7 @@ namespace SkiResortMod.Systems
         private sealed class BusDay
         {
             public int Up, Skied, Waited, ByCoach, OwnWay, Missed, Lost, TooLate;
+            public int Cars, CarsTaken, CarsReturned, CarsGone;                                // the cars that brought them to the stop (LookAtCars)
             public readonly Dictionary<string, int> Ways = new Dictionary<string, int>();      // of OwnWay
             public readonly Dictionary<string, int> Errands = new Dictionary<string, int>();   // of Waited: what the game had planned instead of home
         }
@@ -58,6 +59,8 @@ namespace SkiResortMod.Systems
         private readonly List<BusWalker> m_BusUpScratch = new List<BusWalker>();
         private readonly Dictionary<Entity, uint> m_BusNoCoach = new Dictionary<Entity, uint>();   // stop -> no coach home since
         private readonly Dictionary<Entity, BusDay> m_BusDays = new Dictionary<Entity, BusDay>();
+        private readonly List<GuestCar> m_BusCars = new List<GuestCar>();   // the parked cars of the guests who got to the hill
+        private uint m_BusCarsAt;
         private uint m_BusSince;                 // the first step after the load
         private double m_BusLastHour = 24.0;
         private bool m_BusDaysSinceLoad = true;
@@ -67,6 +70,8 @@ namespace SkiResortMod.Systems
             m_BusUp.Clear();
             m_BusNoCoach.Clear();
             m_BusDays.Clear();
+            m_BusCars.Clear();
+            m_BusCarsAt = 0;
             m_BusSince = 0;
             m_BusLastHour = 24.0;
             m_BusDaysSinceLoad = true;
@@ -77,6 +82,45 @@ namespace SkiResortMod.Systems
             if (!m_BusDays.TryGetValue(stop, out BusDay day))
                 m_BusDays[stop] = day = new BusDay();
             return day;
+        }
+
+        // ---------------------------------------------------------------- the cars at the stop
+
+        /// <summary>A guest's car that stands near his stop. For the log only: the game itself takes every such car home (CitizenBehaviorSystem.ReleaseCar).</summary>
+        private struct GuestCar
+        {
+            public Entity Citizen, Car, Stop;
+        }
+
+        /// <summary>He is at the hill. Did he drive to the stop?</summary>
+        private void NoteCar(Entity citizen, Entity stop)
+        {
+            if (StopOfCar(citizen) != stop)
+                return;
+            m_BusCars.Add(new GuestCar { Citizen = citizen, Car = EntityManager.GetComponentData<CarKeeper>(citizen).m_Car, Stop = stop });
+            DayOfStop(stop).Cars++;
+        }
+
+        /// <summary>What became of the cars: the keeper drives his, or he was home without it and the game took it to his home, or it is gone.</summary>
+        private void LookAtCars(uint now)
+        {
+            if (m_BusCars.Count == 0 || (int)(now - m_BusCarsAt) < 0)
+                return;
+            m_BusCarsAt = now + BusLookFrames;
+            EntityManager em = EntityManager;
+            for (int i = m_BusCars.Count - 1; i >= 0; i--)
+            {
+                GuestCar c = m_BusCars[i];
+                Game.Vehicles.PersonalCar car = default;
+                bool live = Live(c.Car) && em.TryGetComponent(c.Car, out car), his = live && car.m_Keeper == c.Citizen;
+                if (his && em.HasComponent<Game.Vehicles.ParkedCar>(c.Car))
+                    continue;
+                BusDay day = DayOfStop(c.Stop);
+                day.CarsTaken += his ? 1 : 0;
+                day.CarsReturned += live && !his ? 1 : 0;
+                day.CarsGone += live ? 0 : 1;
+                m_BusCars.RemoveAt(i);
+            }
         }
 
         // ---------------------------------------------------------------- the end of the ski day
@@ -500,6 +544,7 @@ namespace SkiResortMod.Systems
                 return;
             m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = lodge, Home = true, Until = until };
             DayOfStop(stop).Up++;
+            NoteCar(citizen, stop);
         }
 
         /// <summary>The citizens on a ski day in custody now: at a lift, on a trail, at lunch.</summary>
@@ -569,6 +614,10 @@ namespace SkiResortMod.Systems
                              Invariant($"{d.Skied} were there for {SkiDayRules.MinStayHours:F0} hours or more, {d.Waited} waited for the coach home{Reasons(d.Errands)}, {d.ByCoach} got off at their stop. ") +
                              Invariant($"Without the coach: {d.OwnWay} left the lodge another way{Reasons(d.Ways)}, {d.Missed} got no coach, {d.Lost} lost their coach, stop or lodge. ") +
                              Invariant($"Still away: {now.Skiing + now.HomeWaiting + now.HomeLoaded + now.HomeRiding}"));
+                int stand = m_BusCars.FindAll(c => c.Stop == said.Key).Count;
+                if (d.Cars + d.CarsTaken + d.CarsReturned + d.CarsGone + stand > 0)
+                    Mod.Log.Info($"SkiBus [cars] stop {SkiLog.Ent(said.Key)}, the evening: {d.Cars} guests at the hill had parked near the stop. {d.CarsTaken} are back at their cars and drive, " +
+                                 $"{d.CarsReturned} were home without the car and the game takes it to them, {d.CarsGone} cars are gone, {stand} still stand there");
             }
             m_BusDays.Clear();
             m_BusDaysSinceLoad = false;
