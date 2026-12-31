@@ -333,7 +333,8 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 - **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
   digits are flat objects of the building, as on the lift towers. In town it is the same bus as on the hub's card. At a drop-off it is the first bus home of all
   stops whose buses end there (`NextHome`). While people still ski, its hour is the latest one at which it leaves. New seats show every quarter of an hour. No bus:
-  no digits. The board has a 24-hour clock.
+  no digits. The board has a 24-hour clock. The digits glow: their archetype has the light buffers because their mesh has `EmissiveProperties`
+  (`ObjectGeometryPrefab.GetArchetypeComponents`). Without power at the station they are dark (`ObjectInterpolateSystem.RequireElectricity`).
 - **Before a stop is placed** (`SkiCoachSystem.Preview`, `SkiBusRidePreviewSystem`, `SkiBusPreviewRules`). A line at the cursor says whose buses the new stop would
   have and how long the ride is. The stop on the cursor is a `Stop` without an entity. Its road searches end at the street in front of it. They come from the hill
   and from the stops of the two nearest routes, at most 7 in one batch. The next batch waits for the answers of the last one. The same street is never searched twice. The
