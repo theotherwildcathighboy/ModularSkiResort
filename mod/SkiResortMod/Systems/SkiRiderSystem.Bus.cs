@@ -47,6 +47,7 @@ namespace SkiResortMod.Systems
             public uint MarkAt, SeenAt, LookAt;   // SeenAt 0: not near the door yet
             public uint InsideSince;              // Home: he is in another building next to the lodge since, 0 = he is not
             public string Way, Errand;            // Home, for the log: how he left without the coach, and what the game had planned for him
+            public Entity Where;                  // with Way: the building he is in then
         }
 
         /// <summary>A stop's people, for its coach.</summary>
