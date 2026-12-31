@@ -14,7 +14,9 @@ S4  dry pack at 4096: density over the floor, no texture bake.
 S5  reduced finish x 2 (1024 px, 4 samples): the five PNGs and all mesh hashes are equal, LOD rules, five FBX files and a manifest with
     the bounds, settings.json gives LOD1 and LOD2 the emissive map too.
 
---quick runs S1 to S4 (no bake: a light job).
+S6  the painted numbers stand in the middle of their bays at the end where a coach drives in, and its driver reads them upright.
+
+--quick runs S1 to S4 and S6 (no bake: a light job).
 """
 import hashlib
 import json
@@ -119,6 +121,24 @@ def main():
             cls = N.GLYPH_CLASSES["T6" if face.startswith("pylon") else "T7"]
             ok(cls["cap_max"] <= rows[0]["height"], f"S2 {face}: a digit of {cls['cap_max']} m in a field of {rows[0]['height']} m")
         print(f"[bus_station] S2 {len(data['board'])} digits on {len(faces)} faces")
+
+        sides, PAINT = {}, [o for o, _key in S.walk() + S.bay_numbers() + S.stop_lines()]
+        for o in PAINT:
+            level = all(p.normal.z > 0.99 for p in o.data.polygons)
+            ok(level or all(abs(p.normal.z) < 0.01 for p in o.data.polygons), f"S6 {o.name}: tops and sides in one part")
+            sides.setdefault(level, []).append(o.name)
+        ok(len(sides[True]) == len(sides[False]) == 15 and all(n.split("_")[2][0] == "s" for n in sides[False]), f"S6 paint without sides of its own: {sides}")
+        for o in (o for o in PAINT if o.name.startswith("pad_num_") and "_s" not in o.name):
+            k, V = int(o.name.split("_")[2].split(".")[0]), [o.matrix_world @ v.co for v in o.data.vertices]
+            (x0, x1), (y0, y1) = ((min(v[i] for v in V), max(v[i] for v in V)) for i in (0, 1))
+            near, far = S.xd(S.curb_d(k)), S.xd(S.curb_d(k + 1) - 3.0)
+            ok(far + 1.0 < x0 and x1 < near - 1.0, f"S6 number {k + 1} is not in the middle of its bay: x {x0:.2f}..{x1:.2f} in {far:.2f}..{near:.2f}")
+            ok(S.BUS_Y - 12.32 / 2 + 0.3 < y0 and y1 < S.STOP_LINE[0] - 2.0, f"S6 number {k + 1} shows behind a parked coach or is too far in: y {y0:.2f}..{y1:.2f}")
+            ok(x1 - x0 <= 1.5 and 2.0 <= y1 - y0 <= 2.5, f"S6 number {k + 1} is {x1 - x0:.2f} x {y1 - y0:.2f} m")
+            if k == 3:                                       # a driver looks to +y with +x on the right: the stem of the 4 stands right, its foot is near
+                foot = [v.x for v in V if v.y < y0 + 0.05]
+                ok(min(foot) > (x0 + x1) / 2, "S6 the 4 does not read upright for a driver")
+        print("[bus_station] S6 four numbers inside the bays, upright for the driver")
 
         c = draft(tmp)
         if c:

@@ -4,7 +4,7 @@ small stop and lodge. Preview only: nothing here is exported.
 
     blender --background --factory-startup --python-exit-code 1 --python assets/blender/ski_bus_station_stage.py -- \
             --data <copy of shipped meshes> --scripts <vanilla-detail-benchmark.data/scripts> --cache <vlib cache> \
-            --textures <assets/textures of the main checkout> --route <sweep.json> --out <folder> --job day|close|sides|sidesnight|icon|pair|night|snow|plan|sweep|hill
+            --textures <assets/textures of the main checkout> --route <sweep.json> --out <folder> --job day|close|sides|sidesnight|numbers|icon|pair|night|snow|plan|sweep|hill
 
 World: X = right seen from the street, Y = depth into the lot (street edge at -20), Z up. A plan point (y, d) of the build
 script is the world point (y, d - 20). Preview stand-ins: trees, people, snow heaps, text of the boards, tiled textures.
@@ -939,6 +939,12 @@ def job(a):
         if not dark:
             shoot(st, P("13g-roof-back"), (-6, 13, 11), (0, -11, 3.2), 56)
             shoot(st, P("13h-pylon-back"), (-14.5, -4.5, 6.5), (-9.5, -17, 4.2), 56)
+    elif a.job == "numbers":                                # the painted numbers: two bays empty, two taken, and what a driver sees
+        st, look, pr = scene(a, "day")
+        full(look, pr, "day", coaches=(0, 2))
+        mountains(False)
+        shoot(st, P("14a-numbers-from-above"), (-30, -14, 40), (-1.5, 1.5, 0), 40)
+        shoot(st, P("14b-numbers-driver"), (-12.6, 1.6, 2.25), (-3.0, 0.75, 0.0), 66)
     elif a.job == "icon":                                   # the scene of the menu pictures (ski_icons_3d.py): the front half, two coaches
         st, look, pr = scene(a, "day")
         baked_station(a.baked, a.tiles, "dusk")
