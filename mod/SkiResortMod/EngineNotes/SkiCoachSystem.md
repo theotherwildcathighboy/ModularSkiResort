@@ -356,6 +356,17 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   - The log has one line `SkiBus [board]` for each station after a load, and one each time the shown hour changes. New seats alone write no line.
 - **The digits of the board.** The board has a 24-hour clock. The digits glow: their archetype has the light buffers because their mesh has `EmissiveProperties`
   (`ObjectGeometryPrefab.GetArchetypeComponents`). Without power at the station they are dark (`ObjectInterpolateSystem.RequireElectricity`).
+  - **Nobody in the game cares for `Secondary` objects of a building** (1.7.0f1). `SubObjectSystem` skips them. `SecondaryObjectSystem` makes, moves and deletes
+    them, but its query leaves out `Building`. So `SkiBusBoardSystem` does these three things itself.
+  - **Pointed at, selected or moved** (`Mirror`). `GenerateObjectsSystem` hides the station and makes a copy of it (`Temp`). `SubObjectHiddenSystem` then hides the
+    digits too, and adds `Hidden` again when it is removed. The copy had no digits, so the board was empty while the player looked at the card. Now the copy gets
+    its own digits: `Temp` with the real digit as `m_Original`, and the flags that `SecondaryObjectSystem.CreateSecondaryObject` hands down. They are written into
+    `ModificationBarrier4B` when the copy is new or moves, and one frame after the digits of a station changed. A copy that only stands there costs nothing.
+  - They have no `Animation` and no `InterpolatedTransform`, unlike the props of a copy. The sway of a dragged object grows as its height gets smaller
+    (`AnimationUpdateSystem`, `m_PushFactor`), and a digit would swing through its board.
+  - A station that is moved takes its digits along: `ApplyObjectsSystem` writes the place of the copy's digit to the real one.
+  - **A building that goes** (`Clear`): its digits are deleted in the same frame, for a station and for a copy. `ToolClearSystem` leaves the objects of a copy to the
+    sub-object systems. Before, the digits of a bulldozed station stayed in the air. A digit left by such a station in an old test city stays there.
 - **Before a stop is placed** (`SkiCoachSystem.Preview`, `SkiBusRidePreviewSystem`, `SkiBusPreviewRules`). A line at the cursor says whose buses the new stop would
   have and how long the ride is. The stop on the cursor is a `Stop` without an entity. Its road searches end at the street in front of it. They come from the hill
   and from the stops of the two nearest routes, at most 7 in one batch. The next batch waits for the answers of the last one. The same street is never searched twice. The
