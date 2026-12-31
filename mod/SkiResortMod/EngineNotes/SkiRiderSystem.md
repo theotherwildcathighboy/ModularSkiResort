@@ -65,7 +65,7 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   or 4 (`BusView.UpBay`). Then a guest within 60 m of the station gets one search for a way to the platform there.
   - The search is a pathfind to `SetupTargetType.AreaLocation` with the area as its entity.
   - It runs on an entity of our own. `LivePath` keeps that entity out of the save.
-  - The new way replaces the rest of his path only when he is on it, his bus is still in that bay, and all of it is on foot.
+  - The new way replaces the rest of his path only when he is on it and all of it is on foot. His bus must still be in that bay.
   - His `Target` does not change.
   - `PathFlags.Updated` then makes the game look at the way as at its own (`ResidentAISystem.CheckPath`). That also picks a random place in the area.
   - His path stays as it was in these cases: no way found, no answer in 1,500 frames, the bus gone, another bay by then. The same when a car or a city bus is
