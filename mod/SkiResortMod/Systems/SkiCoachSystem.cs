@@ -93,6 +93,7 @@ namespace SkiResortMod.Systems
             public Entity Stop, Sign, Lodge;   // Lodge: where the guests of this stop ski
             public Entity Home;        // the stop whose buses serve it (SkiCoachSystem.Route), itself with its own
             public Entity UpCoach;     // at the stop: the one that people get on. Null: none
+            public int UpBay;          // at a station: the bay, from 0, of that one, or of the next one when it has its place. Else 0
             public Entity HomeCoach;   // at the hill: the one that takes people home. Null: none
             public Entity HomeStation; // the drop-off it stands at. Null: at the lodge, or it drives off at once
             public bool HomeBoards;    // more people may set out from the lodge for it

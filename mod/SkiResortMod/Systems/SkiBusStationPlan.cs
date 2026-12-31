@@ -31,6 +31,20 @@ namespace SkiResortMod.Systems
             new Bay(-0.95f, 6.6f, 270f), new Bay(-0.95f, -0.6f, 270f), new Bay(-0.95f, -7.8f, 270f), new Bay(-0.95f, -15f, 270f),
         };
 
+        /// <summary>From the middle of a bay to the place where its people wait, meters, on the side of the bus doors.</summary>
+        public const float PlatformM = 3f;
+
+        /// <summary>A point on the platform of this bay, in the coordinates of the prefab. A bus that heads to -X has its doors on +Z.</summary>
+        public static void WaitAt(int bay, out float x, out float z)
+        {
+            double right = (Bays[bay].Heading + 90.0) * Math.PI / 180.0;
+            x = Bays[bay].X + (float)(Math.Sin(right) * PlatformM);
+            z = Bays[bay].Z + (float)(Math.Cos(right) * PlatformM);
+        }
+
+        /// <summary>A ray from the point to +X crosses the side a to b. An odd number of crossings: the point is inside the ring.</summary>
+        public static bool Crosses(float x, float z, float ax, float az, float bx, float bz) => az > z != bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax;
+
         /// <summary>A bay's lane passes its point within this many meters and degrees.</summary>
         public const float LaneM = 0.5f, LaneTurn = 5f;
 

@@ -388,6 +388,7 @@ namespace SkiResortMod.Systems
             PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
             stop.Offer = stop.Loads = default;
             At at = At.None;
+            int next = -1;   // the bus of the next run up
             bool open = false;
             Entity lodge = LodgeOf(stop);
             int free = 0;   // seats, for the whole route
@@ -400,6 +401,7 @@ namespace SkiResortMod.Systems
                 bool another = SkiBusRideRules.Worth(stop.Day, stop.Times, hour) && FreePlace(stop.Entity, null, frame) >= 0;
                 SkiBusFleetRules.Lead lead = SkiBusFleetRules.LeadOf(people, m_Fleet, stop.Buses, m_StopLoader, room, another);
                 at = lead.Where;
+                next = lead.Bus;
                 stop.Offer = OfferBy(stop, lead.Bus, at, lead.Seats, frame, hour);
                 stop.Offer.MoreSeats = lead.MoreSeats;
                 free = lead.Seats;
@@ -424,6 +426,7 @@ namespace SkiResortMod.Systems
             var view = new BusView
             {
                 Stop = stop.Entity, Home = stop.Entity, UpSeats = stop.Route == null ? m_Seats : SkiBusRouteRules.SeatsHere(people), UpCoach = m_StopLoader >= 0 ? m_FleetOf[m_StopLoader].Vehicle : Entity.Null, HomeCoach = homeCoach,
+                UpBay = BayOf(stop.Entity, m_StopLoader >= 0 ? m_FleetOf[m_StopLoader] : next >= 0 ? m_FleetOf[next] : null, frame),
                 HomeStation = loads ? LoadsAt(stop) : Entity.Null, HomeBoards = HomeBoards(stop, home, hour),
                 DropOff = stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station ? stop.HillEnd.Station : Entity.Null, WalkH = SkiBusPlanRules.WalkHours(LodgeWalkM(stop)),
                 Sign = stop.Sign, Lodge = lodge, LodgeXz = lodge == Entity.Null ? default : Place(lodge).m_Position.xz,
@@ -446,11 +449,15 @@ namespace SkiResortMod.Systems
             Stop stop = route.Calls[call];
             bool closed = its.Closed || stop.Idle >= NoStopTicks || stop.Working && stop.Known && !stop.AreaOpen, comes = false;
             Entity there = Entity.Null;
+            int bay = 0;
             foreach (SkiBusRouteRules.OnRoad bus in m_OnRoad)
                 comes |= bus.Next <= call && bus.Free > 0;
             foreach (Coach coach in m_FleetOf)
                 if (coach.Up && coach.Calls && coach.AtEnd && coach.CanDrive && coach.Target == stop.Entity && m_Riders.BusLoad(coach.Vehicle) < m_Seats)
+                {
                     there = coach.Vehicle;
+                    bay = BayOf(stop.Entity, coach, frame);
+                }
             stop.Offer = stop.Loads = default;
             planned &= stop.Working && stop.Known;
             if (planned)
@@ -474,12 +481,22 @@ namespace SkiResortMod.Systems
             BusView view = its;
             view.Stop = stop.Entity;
             view.UpCoach = there;
+            view.UpBay = bay;
             view.UpSeats = m_Seats;
             view.Open = planned && (its.Open || comes || there != Entity.Null);
             view.Late = its.Late && !comes;
             view.Closed = closed;
             view.Settled = closed || its.Settled && (!stop.Working || stop.Known);
             Views.Add(view);
+        }
+
+        /// <summary>The bay of a station where this bus stands, or to which it drives. 0: bay 1, no bay, or not known yet.</summary>
+        private int BayOf(Entity station, Coach bus, uint frame)
+        {
+            if (bus == null || bus.Target != station || bus.Place <= 0)
+                return 0;
+            EndPlaces places = PlacesOf(station, frame);
+            return places != null && places.Bays ? bus.Place : 0;
         }
 
         private Entity LodgeOf(Stop stop)
