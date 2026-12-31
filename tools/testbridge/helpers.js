@@ -16,6 +16,7 @@ window.__TRIG_TABLE = {
   "skiResort.addAreaGuns": ["Entity"],
   "skiResort.armMergeOverlay": ["bool"],
   "skiResort.avalancheMorning": ["Entity","int"],
+  "skiResort.busRoute": ["Entity","Entity"],
   "skiResort.busUnits": ["Entity","bool"],
   "skiResort.closeRecordNews": ["Entity","int"],
   "skiResort.convertCard": ["bool"],

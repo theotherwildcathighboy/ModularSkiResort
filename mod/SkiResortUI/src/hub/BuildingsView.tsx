@@ -13,6 +13,7 @@ import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
+import type { Entity } from "cs2/utils";
 import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, NULL_ENTITY, buildings$, busStops$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, BuildingRow, BusStopRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
@@ -80,9 +81,9 @@ function rowTip(r: BuildingRow, t: Translate): JSX.Element {
 }
 
 /** One building: its row, and its facts while its fold is open. */
-function BuildingLine({ r, seat, parking, stop, ops, area, words, t }: {
-  r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; stop: BusStopRow | undefined; ops: OperationsState; area: OperationsArea | null;
-  words: readonly string[]; t: Translate;
+function BuildingLine({ r, seat, parking, stop, nameOf, ops, area, words, t }: {
+  r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; stop: BusStopRow | undefined; nameOf: (e: Entity) => JSX.Element | string;
+  ops: OperationsState; area: OperationsArea | null; words: readonly string[]; t: Translate;
 }): JSX.Element {
   const folds = useValue(folds$);
   const id = buildingFoldId(r);
@@ -123,7 +124,7 @@ function BuildingLine({ r, seat, parking, stop, ops, area, words, t }: {
           ) : undefined} />
       )}
       {open && fold.ops && <OperationsFold r={r} state={ops} area={area} t={t} />}
-      {open && fold.bus && stop && <BusStopFold s={stop} t={t} />}
+      {open && fold.bus && stop && <BusStopFold s={stop} nameOf={nameOf} t={t} />}
       {open && fold.cannon && <InfoLine sub label={t(HUB_LOC.cardCannonTrails)} value={numArg(r.units, Unit.Integer)} />}
       {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
       {open && fold.carSpaces && parking && (
@@ -201,11 +202,15 @@ export function BuildingsView(): JSX.Element {
   const sections = buildingSections(rows);
   const parted = sections.some((s) => s.id !== "");
   const foldView = rows.length >= BUILDINGS_FOLDED_FROM ? "bldFamiliesMany" : "bldFamilies";
+  const nameOf = (e: Entity): JSX.Element | string => {
+    const r = rows.find((b) => sameEntity(b.building, e));
+    return !r ? DASH : r.name !== "" ? r.name : ownWord(r, t);
+  };
   const line = (r: BuildingRow): JSX.Element => {
     const key = `${r.building.index}:${r.building.version}`;
     return (
       <Fragment key={key}>
-        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} stop={stops.get(key)} ops={ops} area={area} words={words} t={t} />
+        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} stop={stops.get(key)} nameOf={nameOf} ops={ops} area={area} words={words} t={t} />
         <CannonIdleLine r={r} t={t} />
         <BusWhyLine s={stops.get(key)} />
         {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}

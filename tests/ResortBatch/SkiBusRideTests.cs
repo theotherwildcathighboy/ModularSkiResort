@@ -98,6 +98,9 @@ namespace ResortBatch
             s_Check(Rides.AtStop(d, t, 7.5, 1.0, Of(0, 3, 10)) == Order.Hold && Rides.AtStop(d, t, 7.5, 1.0, Of(2, 0, 10)) == Order.Hold && Rides.AtStop(d, t, 7.5, 1.0, Of(5, 5, 80)) == Order.Go &&
                     Rides.AtStop(d, t, 7.5, 1.0, Of(0, 0, 10)) == Order.Go && Rides.AtStop(d, t, 8.49, 2.0, Of(0, 3, 10)) == Order.Hold && Rides.AtStop(d, t, 8.5, 2.0, Of(0, 3, 10)) == Order.Go &&
                     Rides.AtStop(d, t, 6.9, 1.0, Of(0, 0, 80)) == Order.Hold, w, "with people: from 07:00 on it waits for those on the way until 08:30, and leaves when it is full or all are aboard");
+            s_Check(Rides.AtStop(d, t, 8.49, 2.0, Of(0, 0, 1), false) == Order.Hold && Rides.AtStop(d, t, 8.5, 2.0, Of(0, 0, 1), false) == Order.Go && Rides.AtStop(d, t, 7.0, 1.0, Of(0, 0, 80), false) == Order.Go &&
+                    Rides.AtStop(d, t, 7.0, 1.0, new Rides.People { Aboard = 1, Seats = 80, Fetch = 1 }, false) == Order.Go, w,
+                    "the first run of a day waits with free seats until 08:30, unless somebody waits at the hill");
             s_Check(Near(Rides.LatestLeave(d, t, 9.5), 11.0, 0.01) && Near(Rides.LatestLeave(d, t, 11.0), 11.0, 0.01), w, "it never waits so long that two hours of skiing are lost");
             s_Check(Rides.AtHill(n, near, 9.5, 0.5, true, false, none) == Order.Hold && !Rides.Due(n, near, 9.5, true, false, none) && Rides.Due(n, near, 9.5, false, false, none) && Rides.Due(n, near, 9.5, true, true, none), w,
                     "a later run only when somebody asks, the first one always");
@@ -118,9 +121,9 @@ namespace ResortBatch
                     "a jammed empty ride down does not count for a coach that spent the night at the stop. Without a coach the day has no run, and the times relax");
             s_Check(d.NightAtStop && Rides.AtStop(d, t, 22.0, 1.0, default) == Order.Hold && Rides.AtStop(d, t, 3.0, 6.0, default) == Order.Hold && Rides.AtStop(d, t, d.FirstLeave, 10.0, default) == Order.Go, w,
                     "the night at the stop, until the first run up");
-            Rides.People skis = new Rides.People { Up = 1 }, fetched = new Rides.People { Up = 1, Fetch = 1 };
-            s_Check(Rides.Parks(d, t, 7.0, false, default) && Rides.Parks(d, t, 7.0, false, skis) && Rides.Parks(d, t, 8.4, false, skis) && !Rides.Parks(d, t, 8.5, false, skis) && !Rides.Parks(d, t, 7.0, false, fetched), w,
-                    "the first run never leaves empty at 07:00. It goes at 08:30 for a guest who still skis at the hill, and at once for one who waits there");
+            Rides.People skis = new Rides.People { Up = 1 }, fetched = new Rides.People { Up = 1, Fetch = 1 }, far = new Rides.People { Asking = 3, Far = 3 };
+            s_Check(Rides.Parks(d, t, 7.0, false, default) && Rides.Parks(d, t, 7.0, false, skis) && Rides.Parks(d, t, 8.4, false, skis) && !Rides.Parks(d, t, 8.5, false, skis) && !Rides.Parks(d, t, 7.0, false, fetched) && !Rides.Parks(d, t, 7.0, false, far), w,
+                    "the first run never leaves empty at 07:00. It goes at 08:30 for a guest who still skis at the hill, at once for one who waits there, and for people at another stop of its route");
             s_Check(Rides.Parks(d, t, 12.0, true, default) && Rides.Parks(d, t, 12.0, false, default) && !Rides.Parks(d, t, 12.0, true, Of(0, 1, 0)) && !Rides.Parks(d, t, 12.0, true, new Rides.People { Up = 1 }) &&
                     !Rides.Parks(d, t, 18.0, true, default) && !Rides.Parks(back, t, 12.0, true, default) && !Rides.Parks(off, t, 12.0, true, default), w, "nobody up and nobody waiting after the first run: it parks at the stop, and no empty ride up");
             s_Check(!Rides.Due(d, t, 4.9, false, true, none) && Rides.Due(d, t, 5.0, false, true, none) && Rides.Due(d, t, 7.0, false, true, none) && !Rides.Due(d, t, 10.0, false, true, none) && !Rides.Due(d, t, 17.5, false, true, none), w,

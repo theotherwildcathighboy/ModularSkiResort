@@ -13,6 +13,9 @@ namespace SkiResortMod.Systems
         /// <summary>Buys or sells one bus of the stop: checks the count and the city's money, books the price, logs the answer.
         /// <paramref name="source"/>: who asked. False: refused, and nothing changed.</summary>
         bool ChangeBuses(Entity stop, bool buy, string source);
+
+        /// <summary>The player chooses whose buses serve the stop: those of <paramref name="home"/>, or its own (Null). False: refused, and nothing changed.</summary>
+        bool ChooseRoute(Entity stop, Entity home, string source);
     }
 
     internal static class SkiBusDesk

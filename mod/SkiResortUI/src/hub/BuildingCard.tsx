@@ -145,6 +145,8 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.BusMonthly]: row(HUB_LOC.busMonthly, (l) => numArg(l.a, Unit.MoneyPerMonth)),
   [CARD_FACT.NeedsBus]: plain(HUB_LOC.cardAddBus),
   [CARD_FACT.NoBusWhy]: (l) => <BusWhy why={l.a} month={l.b} />,
+  [CARD_FACT.BusShared]: plain(HUB_LOC.cardBusShared),
+  [CARD_FACT.BusRouteStops]: row(HUB_LOC.busRouteStops, count),
 };
 
 /** A line in the caution color: something keeps the building from working or the button off. */

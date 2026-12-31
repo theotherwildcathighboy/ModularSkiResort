@@ -49,7 +49,7 @@ namespace ResortBatch
             Rides.Day after = Rides.DayOf(true, 9.0, 16.5, t, true, powder: true, ranUp: true), late = Rides.DayOf(true, 9.0, 16.5, Rides.FromRoad(2.5 * 182.0), true, powder: true);
             s_Check(after.Hold == 3.0 && after.EarlyLeave == 6.0 && Rides.DayOf(true, 9.0, 16.5, t, true, ranUp: true).Hold == 1.5 && late.EarlyLeave == late.FirstLeave && late.Hold == 1.5, w,
                     "after the early run the others wait twice as long. With a ride of 2.5 h its bus could not go again, so there is none");
-            s_Check(Fleet.HasEarlyRun(2, 4) && Fleet.HasEarlyRun(4, 2) && !Fleet.HasEarlyRun(1, 4) && !Fleet.HasEarlyRun(4, 1), w, "one bus or one place: no early run");
+            s_Check(Fleet.HasEarlyRun(2, 4) && Fleet.HasEarlyRun(4, 2) && !Fleet.HasEarlyRun(1, 4) && !Fleet.HasEarlyRun(4, 1) && !Fleet.HasEarlyRun(4, 4, 2), w, "one bus, one place or a route of two stops: no early run");
 
             Fleet.Bus first = new Fleet.Bus { Where = Plan.At.Stop, Able = true, Loads = true, HasPlace = true, CanStand = true, Up = 10, Stood = 5.0 }, second = first;
             second.Loads = false;
@@ -106,7 +106,7 @@ namespace ResortBatch
                 Rides.People alone = people;
                 alone.Aboard = atStop ? aboard : 0;
                 bool parksAlone = atStop && Rides.Parks(d, t, hour, ranUp, alone);
-                want = parksAlone ? Order.Hold : atStop ? Rides.AtStop(d, t, hour, stood, alone) : Rides.AtHill(d, t, hour, stood, canStand, asked, home);
+                want = parksAlone ? Order.Hold : atStop ? Rides.AtStop(d, t, hour, stood, alone, ranUp) : Rides.AtHill(d, t, hour, stood, canStand, asked, home);
                 wrong += got != want || parks != parksAlone || Fleet.CallsAll(d, t, hour, home, buses, 0) != Rides.CallsAll(d, t, hour, home) ? 1 : 0;
                 parked += parks ? 1 : 0;
                 go += got == Order.Go ? 1 : 0;

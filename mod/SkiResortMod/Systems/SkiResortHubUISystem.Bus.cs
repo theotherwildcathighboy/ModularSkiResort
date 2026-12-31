@@ -3,7 +3,7 @@
 // rows of `buildings` (.Buildings.cs), and the Buildings view joins the two by entity. Rules and writer: SkiBusCardRules (BindingBatch tests
 // it); the numbers come from the bus system (SkiBusDesk). A stop it knows nothing about has no row.
 // Rebuilt every BusRefreshFrames while observed, at once after a click, and pushed only when it changed.
-// Trigger: busUnits (buy or sell a bus).
+// Triggers: busUnits (buy or sell a bus), busRoute (whose buses serve a stop).
 
 using System;
 using System.Collections.Generic;
@@ -30,6 +30,15 @@ namespace SkiResortMod.Systems
             bool done = SkiBusDesk.Current != null && SkiBusDesk.Current.ChangeBuses(r.Entity, r.Bool, "hub" + SourceSuffix(r.Source));
             LastTriggerText = $"busUnits {SkiLog.Ent(r.Entity)} {(r.Bool ? "buy" : "sell")}: {(done ? "done" : "refused")}";
             m_BusTicks = m_CardTicks = 0;   // the row and the card at once
+        }
+
+        private void OnBusRoute(Entity stop, Entity home) => Trigger("busRoute", new Request { Kind = RequestKind.BusRoute, Entity = stop, Entity2 = home });
+
+        private void ApplyBusRoute(Request r)
+        {
+            bool done = SkiBusDesk.Current != null && SkiBusDesk.Current.ChooseRoute(r.Entity, r.Entity2, "hub" + SourceSuffix(r.Source));
+            LastTriggerText = $"busRoute {SkiLog.Ent(r.Entity)} to {SkiLog.Ent(r.Entity2)}: {(done ? "done" : "refused")}";
+            m_BusTicks = m_CardTicks = 0;
         }
 
         /// <summary>A load: no rows known, a fresh push.</summary>
