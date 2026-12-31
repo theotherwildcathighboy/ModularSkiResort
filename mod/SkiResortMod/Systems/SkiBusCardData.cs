@@ -21,6 +21,7 @@ namespace SkiResortMod.Systems
         AreaClosed = 5,    // the ski area is out of season
         NoOpenTrail = 6,   // in season, and no trail is open today
         TooLong = 7,       // the ride takes so long that no ski day is left
+        NoStop = 8,        // a drop-off: no stop sends its buses there
     }
 
     /// <summary>bindings.ts BUS_JOIN: may this stop share the buses of another one? APPEND ONLY.</summary>
@@ -68,6 +69,10 @@ namespace SkiResortMod.Systems
         /// <summary>A Ski Bus Station in town: those of BroughtToday who drove to it, and the free parking spaces near it.</summary>
         public int CarsToday, FreeSpaces;
         public bool Station;
+        /// <summary>A Ski Bus Station beside a lodge at the hill. It owns no buses: NextUpHour, FreeSeats, OnDemand and LastHomeHour are about the buses home, as on its board.
+        /// FromStops: the stops that send their buses there.</summary>
+        public bool DropOff;
+        public int FromStops;
         /// <summary>Money a month: the building's upkeep, all its buses together, and one bus.</summary>
         public int StopMonthly, BusesMonthly, OneBusMonthly;
         public BusWhyNot Why;
@@ -86,7 +91,7 @@ namespace SkiResortMod.Systems
         {
             Buses = -1, MaxBuses = -1, Seats = -1, BuyPrice = -1, SellPrice = -1, NextUpHour = -1.0, LastHomeHour = -1.0, OnBoard = -1, BroughtToday = -1,
             LeftToday = -1, StopMonthly = -1, BusesMonthly = -1, OneBusMonthly = -1,
-            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1, CarsToday = -1, FreeSpaces = -1, DayTrips = -1,
+            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1, CarsToday = -1, FreeSpaces = -1, DayTrips = -1, FromStops = -1,
         };
     }
 
@@ -120,6 +125,9 @@ namespace SkiResortMod.Systems
             /// <summary>Of Brought: by car to the station. The free parking spaces near it.</summary>
             public int Cars, Spaces;
             public bool Station;
+            /// <summary>At the hill: Next, Free and Last are about the buses home. FromStops: the stops that send their buses there, above 0.</summary>
+            public bool DropOff;
+            public int FromStops;
             /// <summary>Its only bus is away with the first trip for the whole day. For the card's line only, not sent.</summary>
             public bool OneTrip;
             /// <summary>Never null.</summary>
@@ -131,7 +139,7 @@ namespace SkiResortMod.Systems
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
                 OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth &&
                 Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free &&
-                Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && OneTrip == o.OneTrip && Same(Choices, o.Choices);
+                Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && DropOff == o.DropOff && FromStops == o.FromStops && OneTrip == o.OneTrip && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
             public override int GetHashCode() => Stop.GetHashCode();
 
@@ -150,6 +158,20 @@ namespace SkiResortMod.Systems
             public EntityRef Home;
             public int AddMin;
             public BusJoin Can;
+        }
+
+        /// <summary>The card of a drop-off. <paramref name="why"/>: the reason that its ski area gives. While a bus home is planned, no reason says that no bus runs, except that of a
+        /// closed ski area. <paramref name="carries"/>: the buses take people at all.</summary>
+        public static void DropOff(ref SkiBusCard card, in SkiBusBoard.Hill hill, BusWhyNot why, bool carries)
+        {
+            bool planned = hill.Next.Hour >= 0.0;
+            card.DropOff = true;
+            card.FromStops = hill.Stops;
+            card.NextUpHour = hill.Next.Hour;
+            card.FreeSeats = hill.Next.Seats;
+            card.OnDemand = !planned && hill.Runs && carries;
+            card.LastHomeHour = hill.LastBus;
+            card.Why = planned ? why == BusWhyNot.NoOpenTrail ? BusWhyNot.None : why : why == BusWhyNot.None && hill.Stops == 0 ? BusWhyNot.NoStop : why;
         }
 
         /// <summary>What shows of a stop that is switched on. False: nothing is known.
@@ -180,6 +202,8 @@ namespace SkiResortMod.Systems
                 Cars = day ? Shown(card.CarsToday) : -1,
                 Spaces = Shown(card.FreeSpaces),
                 Station = card.Station,
+                DropOff = card.DropOff,
+                FromStops = card.DropOff && card.FromStops > 0 ? card.FromStops : -1,
                 OneTrip = runs && card.Buses == 1 && card.DayTrips == 1,
                 Left = card.LeftToday > 0 ? card.LeftToday : -1,
                 StopMonthly = Shown(card.StopMonthly),
@@ -228,11 +252,13 @@ namespace SkiResortMod.Systems
             if (r.RouteStops > 0)
                 card.Add(CardSlot.Now, CardFact.BusRouteStops, r.RouteStops);
             if (r.NextMin >= 0 || r.NextDay == BusDay.WithGuests)
-                card.Add(CardSlot.Now, CardFact.BusNext, r.NextMin, (int)r.NextDay);
+                card.Add(CardSlot.Now, r.DropOff ? CardFact.BusNextHome : CardFact.BusNext, r.NextMin, (int)r.NextDay);
             if (r.Free >= 0)
                 card.Add(CardSlot.Now, CardFact.BusFree, r.Free);
             if (r.LastMin >= 0)
                 card.Add(CardSlot.Now, CardFact.BusLastHome, r.LastMin);
+            if (r.FromStops > 0)
+                card.Add(CardSlot.Now, CardFact.BusFromStops, r.FromStops);
             if (r.OnBoard >= 0)
                 card.Add(CardSlot.Now, CardFact.BusOnBoard, r.OnBoard, r.AllSeats);
             if (r.Brought >= 0)
@@ -315,6 +341,10 @@ namespace SkiResortMod.Systems
                 writer.Write(r.Spaces);
                 writer.PropertyName("station");
                 writer.Write(r.Station);
+                writer.PropertyName("dropOff");
+                writer.Write(r.DropOff);
+                writer.PropertyName("fromStops");
+                writer.Write(r.FromStops);
                 writer.PropertyName("choices");
                 writer.ArrayBegin((uint)r.Choices.Length);
                 foreach (Choice c in r.Choices)

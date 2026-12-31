@@ -139,6 +139,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.CannonTaken]: plain(HUB_LOC.cannonTaken),
   [CARD_FACT.BusCount]: row(HUB_LOC.busCount, aOfB),
   [CARD_FACT.BusNext]: row(HUB_LOC.busNext, (l) => <NextBus min={l.a} day={l.b} />),
+  [CARD_FACT.BusNextHome]: row(HUB_LOC.busNextHome, (l) => <NextBus min={l.a} day={l.b} />),
   [CARD_FACT.BusFree]: row(HUB_LOC.busFree, count),
   [CARD_FACT.BusLastHome]: row(HUB_LOC.busLast, (l) => <BusClock min={l.a} />),
   [CARD_FACT.BusOnBoard]: row(HUB_LOC.busOnBoard, aOfB),
@@ -153,6 +154,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.BusShared]: plain(HUB_LOC.cardBusShared),
   [CARD_FACT.BusOneTrip]: plain(HUB_LOC.cardBusOneTrip),
   [CARD_FACT.BusRouteStops]: row(HUB_LOC.busRouteStops, count),
+  [CARD_FACT.BusFromStops]: row(HUB_LOC.busFromStops, count),
 };
 
 /** A line in the caution color: something keeps the building from working or the button off. */

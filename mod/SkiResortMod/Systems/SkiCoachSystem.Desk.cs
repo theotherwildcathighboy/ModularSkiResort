@@ -49,7 +49,10 @@ namespace SkiResortMod.Systems
             m_Stops.TryGetValue(stop, out Stop its);
             card.Known = true;
             if (view.DropOff)
-                return true;   // it owns no buses
+            {
+                SkiBusCardRules.DropOff(ref card, HillOf(stop), WhyNot(view, null), !m_Riders.CustodyOff);
+                return true;
+            }
             int owned = OwnedBy(EntityManager, stop);
             bool shares = its != null && its.Home != null;
             if (shares)
@@ -108,11 +111,27 @@ namespace SkiResortMod.Systems
                         next = its.NextUp;
                 }
                 else
-                    foreach (Stop stop in m_Stops.Values)
-                        if (stop.Home == null && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && stop.HillEnd.Station == view.Depot)
-                            next = SkiBusBoard.Next.First(next, stop.NextHome);
+                    next = HillOf(view.Depot).Next;
                 into[view.Depot] = next;
             }
+        }
+
+        /// <summary>The stops whose buses end at this drop-off.</summary>
+        private SkiBusBoard.Hill HillOf(Entity station)
+        {
+            SkiBusBoard.Hill hill = SkiBusBoard.Hill.None;
+            foreach (Stop stop in m_Stops.Values)
+            {
+                Stop home = stop.Home ?? stop;
+                if (home.HillEnd.Kind != SkiBusRules.CoachEndKind.Station || home.HillEnd.Station != station)
+                    continue;
+                bool sends = stop.Working && home.Working && !home.NoRoad && !home.TooFar;
+                if (sends)
+                    hill.Stops++;
+                if (stop.Home == null)
+                    hill.Add(stop.NextHome, sends && stop.Known && stop.Times.Known && stop.Day.Runs, stop.Day.LastBus);
+            }
+            return hill;
         }
 
         /// <summary>Whose buses serve it, its ride to the hill, and what each other choice would add to a ride. While somebody looks, the roads for that are
