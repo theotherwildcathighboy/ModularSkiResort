@@ -588,7 +588,12 @@ def run(a):
         cs2_asset.export_fbx(lod, os.path.join(folder, f"{name}_LOD{i}.fbx"))
     if tris["lod1"] > 0.5 * n0 or tris["lod2"] > S.BUDGET.lod2_cap:
         raise RuntimeError(f"LOD chain over the rule: {tris}")
-    cs2_asset.write_settings(folder, name, supplied_lods=(1, 2))
+    path = cs2_asset.write_settings(folder, name, supplied_lods=(1, 2))
+    with open(path, encoding="utf-8") as f:                  # the far levels glow only if their surface has the emissive map too
+        st = json.load(f)
+    st["sharedAssets"].update({f"{name}_LOD{k}_Emissive.png": f"{name}_Emissive.png" for k in (1, 2)})
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(st, f, indent=2)
     obj.name = obj.data.name = name + "Src"
     for lod in lods:
         bpy.data.objects.remove(lod, do_unlink=True)
