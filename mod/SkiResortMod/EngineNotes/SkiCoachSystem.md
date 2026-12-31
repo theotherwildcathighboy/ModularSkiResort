@@ -113,6 +113,10 @@ learned rides of the stop:
 - One ride moves a number to at most twice its value (`MostLesson`). A ride with an accident or a missing road teaches nothing, and a lost coach teaches nothing.
 - A ride up before 05:15 teaches nothing. It is for guests who are still at the hill, in the night's traffic.
 - Memory only. A load starts with the guess again.
+- A later day had normal wind and no accident. The rides home after 14:00 took 1.5 to 2.9 times the hours of the road search. The first guess is 4 times. The rides
+  up before 10:00 took 0.8 to 1.5 times these hours, and one ride home at 21:16 took 1.05 times.
+- A guess that is too long only makes the first evening after a load careful. The last call then comes 3 hours after the first ready guest. That matters for ways of about
+  0.6 to 1.0 h by the road search (estimate). A longer way has no second ride home in any case (`BackForLast`).
 
 ## The people
 
