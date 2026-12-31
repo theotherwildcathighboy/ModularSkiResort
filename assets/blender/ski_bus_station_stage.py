@@ -4,7 +4,7 @@ small stop and lodge. Preview only: nothing here is exported.
 
     blender --background --factory-startup --python-exit-code 1 --python assets/blender/ski_bus_station_stage.py -- \
             --data <copy of shipped meshes> --scripts <vanilla-detail-benchmark.data/scripts> --cache <vlib cache> \
-            --textures <assets/textures of the main checkout> --route <sweep.json> --out <folder> --job day|pair|night|snow|plan|sweep|hill
+            --textures <assets/textures of the main checkout> --route <sweep.json> --out <folder> --job day|close|sides|sidesnight|pair|night|snow|plan|sweep|hill
 
 World: X = right seen from the street, Y = depth into the lot (street edge at -20), Z up. A plan point (y, d) of the build
 script is the world point (y, d - 20). Preview stand-ins: trees, people, snow heaps, text of the boards, tiled textures.
@@ -193,7 +193,7 @@ def baked_station(folder, tiles, light, at=(0, 0)):
     if abs(-hi[0] - S_BOUNDS[0]) > 0.02 and abs(lo[0] - S_BOUNDS[0]) > 0.02:
         raise RuntimeError("the files have another frame than the picture")
     turn = Matrix.Identity(4) if abs(lo[0] - S_BOUNDS[0]) < 0.02 else Matrix.Rotation(math.pi, 4, "Z")
-    glow = 2.2 if light == "dusk" else 0.15                 # in sunlight the paint wins, as at the small stop
+    glow = 1.0 if light == "dusk" else 0.15                 # the prefab's intensity is 1. In sunlight the paint wins, as at the small stop
     for o in objs:
         o.matrix_world = Matrix.Translation((at[0], at[1], 0)) @ turn
         if o.get("glass"):
@@ -924,6 +924,20 @@ def job(a):
         shoot(st, P("12c-screen-platform"), (7.0, -1.98, 2.3), (4.05, -1.98, 2.59), 30)
         shoot(st, P("12d-stop"), (13.5, -9.0, 3.2), (7.0, -4.5, 0.0), 50)
         shoot(st, P("12e-hooks"), (4.6, -21.5, 1.7), (4.4, -15.6, 1.6), 50)
+    elif a.job in ("sides", "sidesnight"):                  # all around, without trees in the way: what an orbit in the game shows
+        dark = a.job == "sidesnight"
+        light, end = ("dusk", "-night") if dark else ("day", "")
+        st, look, pr = scene(a, light)
+        full(look, pr, light, coaches=(0, 2) if dark else (0, 1, 2, 3))
+        mountains(False)
+        if dark:
+            ceiling_lights()
+        for n, at, to, fov in (("13a-front", (0, -52, 13), (0, -2, 1.5), 48), ("13b-right", (54, -2, 13), (0, 0, 1.5), 48), ("13c-back", (0, 54, 13), (0, 0, 1.5), 48),
+                               ("13d-left", (-54, -2, 13), (0, 0, 1.5), 48), ("13e-player", (-58, -74, 72), (0, -1, 0), 34), ("13f-player-back", (52, 70, 66), (0, -1, 0), 34)):
+            shoot(st, P(n + end), at, to, fov)
+        if not dark:
+            shoot(st, P("13g-roof-back"), (-6, 13, 11), (0, -11, 3.2), 56)
+            shoot(st, P("13h-pylon-back"), (-14.5, -4.5, 6.5), (-9.5, -17, 4.2), 56)
     elif a.job == "pair":
         st, look, pr = scene(a, "day")
         full(look, pr, "day")
