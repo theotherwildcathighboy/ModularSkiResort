@@ -127,7 +127,7 @@ namespace SkiResortMod.Systems
                 Stop home = stop.Home ?? stop;
                 if (home.HillEnd.Kind != SkiBusRules.CoachEndKind.Station || home.HillEnd.Station != station)
                     continue;
-                bool sends = stop.Working && home.Working && !home.NoRoad && !home.TooFar;
+                bool sends = stop.Working && home.Working && !home.Roads.None && !home.TooFar;
                 if (sends)
                     hill.Stops++;
                 if (stop.Home == null)
@@ -204,7 +204,7 @@ namespace SkiResortMod.Systems
                 return BusWhyNot.NoLodge;
             if (its != null && its.HillEnd.Valid && its.HillEnd.Kind == SkiBusRules.CoachEndKind.None)
                 return BusWhyNot.LodgeNoRoad;
-            if (its != null && its.NoRoad)
+            if (its != null && its.Roads.None)
                 return BusWhyNot.NoWay;
             if (view.Sign != Entity.Null && !m_Seasons.IsOpen(view.Sign))
                 return BusWhyNot.AreaClosed;
@@ -237,7 +237,13 @@ namespace SkiResortMod.Systems
             EntityManager.SetComponentData(city, money);
             EntityManager.SetSetting(stop, SkiSetting.BusCount, count);
             if (m_Stops.TryGetValue(stop, out Stop its))
+            {
                 its.Buses = count;
+                int onRoad = 0;
+                foreach (Coach coach in m_Coaches.Values)
+                    onRoad += coach.Stop == stop && !coach.Removed ? 1 : 0;
+                its.InLodge = SkiBusFleetRules.InLodge(its.InLodge, count, onRoad);
+            }
             Mod.Log.Info($"SkiBus [{(buy ? "buy" : "sell")}] stop {SkiLog.Ent(stop)}: {owned} to {count} bus(es), city {(buy ? $"-{OperationsPrices.BusBuy}" : $"+{OperationsPrices.BusSell}")} ({source})");
             return true;
         }

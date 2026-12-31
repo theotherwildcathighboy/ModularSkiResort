@@ -109,6 +109,13 @@ namespace SkiResortMod.Systems
             public SkiBusPlanRules.WayHome HomePlan, NightPlan;   // Home and Night as the guests' plans have them
 
             public const byte HomeBit = 16, NightBit = 32;
+
+            /// <summary>The bit of the number that a ride which leaves at this hour teaches.</summary>
+            public static byte BitOf(bool up, double hour) =>
+                up ? (byte)(hour < MorningEnds ? 1 : 2) : hour < MorningEnds ? (byte)4 : hour < HomeFrom ? (byte)8 : hour < NightFrom ? HomeBit : NightBit;
+
+            /// <summary>A real ride has taught the hours of a ride that leaves then. False: they are the guess.</summary>
+            public bool Taught(bool up, double hour) => (Learned & BitOf(up, hour)) != 0;
             public bool Known => UpMorning > 0.0;
             public double Up(double hour) => hour < MorningEnds ? UpMorning : Math.Max(UpMorning, UpLater);
             public double Down(double hour) => hour < MorningEnds ? DownMorning : Math.Max(DownMorning, hour < HomeFrom ? DownLater : hour < NightFrom ? Home : Night);
@@ -127,8 +134,7 @@ namespace SkiResortMod.Systems
         {
             if (!times.Known || !(hours > 0.0) || double.IsInfinity(hours) || up && leftHour < EarliestLeave)
                 return times;
-            bool morning = leftHour < MorningEnds;
-            byte bit = up ? (byte)(morning ? 1 : 2) : morning ? (byte)4 : leftHour < HomeFrom ? (byte)8 : leftHour < NightFrom ? RideTimes.HomeBit : RideTimes.NightBit;
+            byte bit = RideTimes.BitOf(up, leftHour);
             double weight = (times.Learned & bit) != 0 ? LearnWeight : 1.0;
             times.Learned |= bit;
             double Next(double was) => Ride(was + (Math.Min(hours, was * MostLesson) - was) * weight);
@@ -160,15 +166,17 @@ namespace SkiResortMod.Systems
             return times;
         }
 
-        /// <summary>A ride that lasts this much longer than its learned time, and at least this many hours more, is a jam that the player hears about.</summary>
-        private const double StuckFactor = 1.5, StuckHours = 1.0;
+        /// <summary>A ride that lasts this much longer than its learned time, and at least this many hours more, is a jam that the player hears about. Until a ride has taught that
+        /// time it is the road search's guess, on a free road, and a normal ride can take twice as long.</summary>
+        private const double StuckFactor = 1.5, StuckHours = 1.0, GuessFactor = 2.5, GuessHours = 2.0;
 
-        public static bool IsStuck(double rode, double learned) => rode >= Math.Max(learned * StuckFactor, learned + StuckHours);
+        public static bool IsStuck(double rode, double expected, bool taught) =>
+            rode >= (taught ? Math.Max(expected * StuckFactor, expected + StuckHours) : Math.Max(expected * GuessFactor, expected + GuessHours));
 
-        /// <summary>A jam has cost the first run of today: by day it has not left, none is offered any more, and a bus is on the road longer than its ride takes. Once
+        /// <summary>A jam has cost the first run of today: by day it has not left, none is offered any more, and a bus is <paramref name="stuck"/>. Once
         /// <paramref name="lost"/>, it stays so until a run is offered again or the day ends (the bus comes too late).</summary>
-        public static bool LosesDay(in Day day, double hour, bool ranUp, bool offered, bool late, bool lost) =>
-            day.Runs && !ranUp && !offered && (lost || late && !IsNight(day, hour));
+        public static bool LosesDay(in Day day, double hour, bool ranUp, bool offered, bool stuck, bool lost) =>
+            day.Runs && !ranUp && !offered && (lost || stuck && !IsNight(day, hour));
 
         private static double Ride(double hours) => hours > MinRide ? Math.Min(hours, MaxRide) : MinRide;   // NaN reads MinRide
 

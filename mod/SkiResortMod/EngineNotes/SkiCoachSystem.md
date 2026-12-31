@@ -15,7 +15,7 @@ people that the game shows. `.Fleet.cs` has the orders, `.Places.cs` where they 
   and is never sold. `ChangeBuses` books 45,000 for one more, and half of it back. That is
   the city's money only, with no line in the ledger, like the purchase of a groomer (`SkiOperationsSystem.ChangeUnits`).
 - The stop never owns more than its curb has places (`MostOwned`). The hub shows that number as the maximum, and says why when it is below 4.
-- A bought coach stands at the stop at once when the others take every guest home, else it waits for its need (`SkiBusFleetRules.StartNow`). A sold one goes when it stands empty at an end (`Leaves`).
+- A bought coach stands at the stop at once. It waits only when guests at the hill would have no other way home today (`SkiBusFleetRules.StartNow`). A sold one goes when it stands empty at an end (`Leaves`).
 - A stop that rides along with another one owns no buses. Its own bus leaves at an end like a sold one, or on the road when it is empty and 1000 m from the camera
   (`SendUnseen`). In the game test r464 two such buses drove 7.6 and 9 hours to stops that had joined a route just after the start.
 - **Each coach sleeps at the stop** (`GoesToSleep`). A coach that is not on the road starts for the stop when the curb has a place. The other coaches at the hill must have seats
@@ -540,8 +540,12 @@ the coach of a stop at 9.6 km twice in one morning.
 In the player test r483 the first bus of a new stop was made at the hill. It needed 6.7 hours through a jam, so the first day brought nobody. The player has paid for that bus. So it
 starts where it will stand for the night.
 
-- **When** (`SkiBusFleetRules.StartNow`): the ski area is open and a place of the stop is free. The buses at the hill and on the way up have seats for every guest there.
+- **When** (`SkiBusFleetRules.StartNow`): the ski area is open and a place of the stop is free. The buses on the road have seats for every guest at the hill.
+  Or a bus from the stop can still be there before the last one leaves (`TakesHome`). Before r484 only the buses at the hill counted, and a bought bus could stay away for hours without a word.
   In three cases it comes from the hill. Guests wait there now and no other bus takes them. It has gone into the lodge before (`Stop.InLodge`, not saved). The stop has no place of its own.
+- **Roads** (`SkiBusFleetRules.Roads`). This start needs no road search. So a cut road was not seen: the bus was removed after 3 hours, and a new one appeared, again and again.
+  Now the stop searches itself after a bus was removed for a missing road. It takes the direction in which that bus drove. Without a road no bus starts at the stop, nobody is sent there,
+  and the hub says why. The search goes on every 1.5 hours, also when all buses are on the road. A found road, or a bus that comes to its end, clears it.
 - **How** (`MakeBusJob`): the components of a bus from the hill, but no `Unspawned` and no `TripSource`. `CarCurrentLane` is the stop with `TransformTarget` and `EndReached`, as of each bus
   that stands there. `InitializeSystem` keeps the `Transform` then (1.7.0f1). With `Unspawned` it would stay invisible: `CheckUnspawned` never removes that from a vehicle on a
   `TransformTarget` lane.
@@ -592,6 +596,9 @@ system removes a dummy bus whose owner no longer exists.
 - `Coach [end]`: the hill end and why. `SkiBus [road]`: the first road search. `SkiBus [stop]`: today's hours, or why there is no coach.
 - `SkiBus [late]`: a bus is on the road much longer than its learned time (`IsStuck`: half as much again, and at least an hour). Or that has cost today's first run (`LosesDay`). The hub says
   both (`BusStuck`, `BusWhyNot.Traffic`).
+  - Before a ride has taught that time, it is only a guess. Then the margin is wider: two and a half times the guess, and at least 2 hours more. A bus in an accident, without a
+    road or without its parts does not count.
+  - A load does not say whether today's first run has left. People on their way up, or guests at the hill, say it (`HasRunUp`, on the day of the load).
 - `SkiBus [plan]`: at 14:00, the ride home that the plans allow for, when it has changed.
 - `Coach [spawn]`: at the stop with its place, or from the hill.
 - `SkiBus [run]` (each ride with its hours, what was expected, its jams, the people and their longest wait), `SkiBus [removed]`, `SkiBus [lost]`.

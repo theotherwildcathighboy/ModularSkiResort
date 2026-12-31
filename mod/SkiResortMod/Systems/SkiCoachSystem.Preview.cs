@@ -224,7 +224,7 @@ namespace SkiResortMod.Systems
                 if (!Alive(home.Entity) || home.Home != null)
                     continue;
                 Ways(m_Ghost, home, out int stops, out double was, out double grown, out bool known);
-                waits |= !known && !home.NoRoad;
+                waits |= !known && !home.Roads.None;
                 Routes.Joining may = Judge(home, standing, stops, was, grown);
                 if (known && standing && may != Routes.Joining.Joins)
                 {
