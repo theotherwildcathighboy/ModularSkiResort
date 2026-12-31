@@ -52,10 +52,11 @@ namespace SkiResortMod.Systems
             public bool BayAsked;                 // the search for a way to the bay of his bus was made (BusBay.cs)
             public uint BayLookAt;
             public float RestM;                   // up, on foot: straight to the stop at the last look
+            public float OnM;                     // and how much more his way to the platform of his bus is (SkiBusStationPlan.OnM)
             public uint RestAt;                   // that look, 0: he is in a car, in a building or not out of the door yet
 
             /// <summary>Up: the hours until he is at the stop. Infinite: nobody can tell.</summary>
-            public double ComesIn(uint now) => RestAt == 0 ? double.PositiveInfinity : SkiBusPlanRules.ComesIn(RestM, (now - RestAt) / SkiDayRules.FramesPerHour);
+            public double ComesIn(uint now) => RestAt == 0 ? double.PositiveInfinity : SkiBusPlanRules.ComesIn(RestM, (now - RestAt) / SkiDayRules.FramesPerHour, OnM);
         }
 
         /// <summary>A stop's people, for its coach.</summary>
@@ -502,8 +503,11 @@ namespace SkiResortMod.Systems
                 return false;
             }
             float2 at = em.GetComponentData<Transform>(c).m_Position.xz;
-            float toStop = math.distance(at, em.GetComponentData<Transform>(w.Stop).m_Position.xz);
+            Transform its = em.GetComponentData<Transform>(w.Stop);
+            float toStop = math.distance(at, its.m_Position.xz);
+            float2 onLot = math.rotate(math.inverse(its.m_Rotation), new float3(at.x - its.m_Position.x, 0f, at.y - its.m_Position.z)).xz;
             w.RestM = toStop;
+            w.OnM = SkiBusStationPlan.OnM(onLot.x, onLot.y, ViewOf(w.Stop).UpBay);
             w.RestAt = math.max(1u, now);
             if (toStop > SkiLiftDayRules.InterceptRadiusM)
             {

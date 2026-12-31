@@ -35,6 +35,7 @@ namespace ResortBatch
             Town(check);
             NextHome(check);
             Named(check);
+            CourseOfDay(check);
             Days(check);
             Places(check);
         }
@@ -199,7 +200,7 @@ namespace ResortBatch
             Say(25.0, 23.9, 9);
             check(Is(Say(3.0, 0.1, 9), 1.0) && Is(kept.Left(0.2, 9, out due), 0.8), W, "over midnight");
             Say(23.75, 23.7, 10);
-            check(Is(kept.Left(0.1, 10, out due), 0.0) && due && Is(Say(-1.0, 0.1, 10), 23.75) && Is(Say(-1.0, 0.2, 10), 23.75), W, "an hour before midnight that has passed");
+            check(Is(kept.Left(0.1, 10, out due), 0.0) && due && Is(Say(-1.0, 0.0, 10), 23.75) && Say(-1.0, 0.02, 10) < 0.0 && kept.Left(0.03, 10, out due) == 0.0 && !due, W, "an hour before midnight that has passed stays for a quarter of an hour, then the board shows the plan of now: none");
             Board.Next First(double a, bool stands, double b, bool other) => Board.Next.First(new Board.Next { Hour = a, Stands = stands, Seats = 1 }, new Board.Next { Hour = b, Stands = other, Seats = 2 });
             check(First(17.0, true, 16.0, false).Seats == 1 && First(16.0, false, 17.0, true).Seats == 2 && First(17.0, true, 16.0, true).Seats == 2 && First(17.0, false, 16.0, false).Seats == 2, W,
                 "two stops with one drop-off: the bus that stands there comes before a guess, of the same kind the first one");
@@ -208,11 +209,78 @@ namespace ResortBatch
                 "with no bus there it is a guess: small changes do not show, and no bus is bound to it");
         }
 
+        /// <summary>A day at the hill as in the game. One guest is ready at 11:30, and one bus stands there. At 12:51 the next bus comes with 75 people. While they get off they need a ride
+        /// home too: the other bus has no seat for all, so the hour on the board stays. EngineNotes/SkiCoachSystem.md.</summary>
+        private static void CourseOfDay(Func<bool, string, string, bool> check)
+        {
+            const double came = 12.85, off = 0.05, step = 0.01;
+            var t = new Rides.RideTimes { UpMorning = 5.2, UpLater = 6.7, DownMorning = 4.6, DownLater = 5.8, Home = 11.6, Night = 5.8 };
+            Rides.Day d = Rides.DayOf(true, 9.0, 22.0, t, true);
+            var random = new Random(475);
+            var guests = new List<HillGuest>();
+            void Come(int people, double from)
+            {
+                for (int i = 0; i < people; i++)
+                {
+                    double plan = 16.5 + 4.0 * random.NextDouble();
+                    guests.Add(new HillGuest { From = from, Plan = plan, End = plan + 0.5 });
+                }
+            }
+            Come(76, 11.0);
+            var kept = new Board.Kept();
+            double shown = -1.0, past = 0.0, called = 0.0, left = 0.0, first = 0.0, least = 99.0;
+            int took = 0, moved = 0;
+            bool there = false;
+            for (double hour = 12.0; left == 0.0 && hour < 24.0; hour += step)
+            {
+                if (!there && hour >= came + off)
+                {
+                    there = true;
+                    Come(75, hour);
+                }
+                int ready = 1;
+                var ends = new List<double>();
+                foreach (HillGuest g in guests)
+                {
+                    ready += hour >= g.End ? 1 : 0;
+                    if (hour < g.End)
+                        ends.Add(Math.Max(0.0, (g.Called > 0.0 ? g.Called + Rides.CallHold - Rides.EndsWithin : g.Plan) - hour));
+                }
+                Rides.Home home = Of(ready, Math.Max(0, ready - 80), hour - 11.5, ends.ToArray());
+                Fleet.Bus its = Hill(Math.Min(80, ready)), other = Hill(0, false), town = new Fleet.Bus { Where = Plan.At.Down, Able = true, Stood = hour - 11.18, Rest = Math.Max(0.0, 17.0 - hour) };
+                other.Where = hour < came ? Plan.At.Up : Plan.At.Hill;
+                other.Stood = hour < came ? hour - 7.17 : hour - came;
+                other.Up = there ? 0 : 75;
+                List<Fleet.Bus> buses = All(its, other, town);
+                double says = kept.Say(Fleet.NextHome(d, t, hour, home, buses, 0), hour, 1, true).Hour;
+                home.Held = kept.Left(hour, 1, out home.Due);
+                first = first == 0.0 ? says : first;
+                least = Math.Min(least, says);
+                past = Math.Max(past, says >= 0.0 ? hour - says : 0.0);
+                moved += shown >= 0.0 && says > shown ? 1 : 0;
+                shown = says;
+                if (called == 0.0 && Fleet.CallsAll(d, t, hour, home, buses, 0))
+                {
+                    called = hour;
+                    foreach (HillGuest g in guests)
+                        if (hour < g.End)
+                        {
+                            g.Called = hour;
+                            g.End = Math.Min(g.End, hour + 0.3 + 2.0 * random.NextDouble());
+                        }
+                }
+                if (Fleet.Decide(d, t, hour, true, new Rides.People { Seats = 80 }, home, buses, 0, true, out _) == Rides.Order.Go)
+                    (left, took) = (hour, its.Home);
+            }
+            check(least > came + 1.0 && past <= Board.Kept.Past + 0.02 && moved == 0 && called > 0.0 && left > 0.0 && took >= 60, W,
+                $"the day of r475: the board names {Rides.Clock(first)}, never an hour before {Rides.Clock(least)}, the last call is at {Rides.Clock(called)}, and the bus leaves at {Rides.Clock(left)} with {took}. No hour stays longer than {past * 60.0:F0} minutes after it has passed");
+        }
+
         private sealed class HillBus
         {
             public Plan.At Where = Plan.At.Hill;
             public int Up, Home, Bring;
-            public double Since, Arrives;
+            public double Since, Arrives, OffBy;
         }
 
         private sealed class HillGuest
@@ -224,7 +292,7 @@ namespace ResortBatch
 
         private struct Sum
         {
-            public int Rides, Guests, Own, Named, Later, Early, Late, Over;
+            public int Rides, Guests, Own, Named, Later, Early, Late, Over, Stuck;
             public double Wait, LateHours;
         }
 
@@ -243,6 +311,7 @@ namespace ResortBatch
                 }
                 check(with.Named > days && with.Later == 0 && with.Early == 0 && with.Over == 0, W,
                     $"{days} days, rides of up to {far + 0.3:F1} h: {with.Named} hours are named for a bus at the hill, {with.Later} move later, {with.Early} buses leave before with a free seat and without all");
+                check(with.Stuck == 0, W, $"an hour that has passed stays no longer than a quarter of an hour, {with.Stuck} times longer");
                 check(with.Late <= with.Rides / 10, W, $"{with.Late} of {with.Rides} buses leave more than 8 minutes after it, {with.LateHours / Math.Max(1, with.Late):F1} hours on average: the bus for the other guests has gone, or more guests have come");
                 check(Math.Abs(with.Rides - without.Rides) <= without.Rides / 50 && with.Guests >= without.Guests * 0.99 && with.Own <= without.Own + without.Guests / 200 && with.Wait / with.Guests <= without.Wait / without.Guests + 0.1, W,
                     $"the board costs nothing: {with.Rides} rides home with {with.Guests} guests after {with.Wait / with.Guests:F2} h, {with.Own} went their own way. Without it {without.Rides}, {without.Guests}, {without.Wait / without.Guests:F2} h, {without.Own}");
@@ -284,11 +353,16 @@ namespace ResortBatch
             {
                 foreach (HillBus c in cars)
                 {
+                    if (c.Where == Plan.At.Hill && c.Up > 0 && hour >= c.OffBy)
+                    {
+                        Come(c.Up, hour);
+                        c.Up = 0;
+                    }
                     if (c.Where != Plan.At.Up && c.Where != Plan.At.Down || hour < c.Arrives)
                         continue;
-                    if (c.Where == Plan.At.Up)
-                        Come(c.Up, hour);
-                    c.Up = c.Home = 0;
+                    c.OffBy = hour + 0.05;   // until then its people are neither on their way nor at the hill
+                    c.Up = c.Where == Plan.At.Up ? c.Up : 0;
+                    c.Home = 0;
                     c.Where = c.Where == Plan.At.Up ? Plan.At.Hill : Plan.At.Stop;
                     c.Since = hour;
                 }
@@ -366,8 +440,9 @@ namespace ResortBatch
                 if (its != null)
                 {
                     sum.Named += named < 0.0 && next.Hour >= 0.0 ? 1 : 0;
-                    sum.Later += named >= 0.0 && next.Hour > named + 1e-6 && (named > hour || home.Ready > 0) ? 1 : 0;
+                    sum.Later += named >= 0.0 && next.Hour > named + 1e-6 && (named > hour || home.Ready > 0 && hour - named <= Board.Kept.Past) ? 1 : 0;
                     named = next.Hour;
+                    sum.Stuck += named >= 0.0 && hour - named > Board.Kept.Past + step ? 1 : 0;
                 }
                 if (Fleet.CallsAll(d, t, hour, home, buses, loader))
                     foreach (HillGuest g in guests)

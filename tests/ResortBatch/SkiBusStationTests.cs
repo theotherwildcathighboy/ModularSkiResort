@@ -59,6 +59,7 @@ namespace ResortBatch
             WaysIn(check);
             Ends(check);
             StepsOff(check);
+            WaysOn(check);
             Ground(check);
         }
 
@@ -178,6 +179,27 @@ namespace ResortBatch
                     check(near >= People * 85 / 100 && street <= People * 15 / 100, w, $"bay {bay + 1}, from x {from:F0}: {near} of {People} stand beside their bus, {street} in front of the shelter");
                 }
             }
+        }
+
+        /// <summary>The way on from the street to a bay, against the walk and the areas of the model.</summary>
+        private static void WaysOn(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station way on";
+            List<double[]> walk = Points(File.ReadAllText(Path.Combine("assets", "blender", "ski_bus_station.data.json")), "walk");
+            for (int bay = 1; bay < Station.Bays.Length; bay++)
+            {
+                Station.WaitAt(bay, out float x, out float z);
+                double way = 20.0 - z + x - walk[0][0], on = Station.OnM(bay);
+                check(Math.Abs(20.0 + on - way) < 0.01 && on > Station.OnM(bay - 1), w, $"bay {bay + 1}: {way:F1} m from the street by the walk, {on:F1} m more than to the middle");
+                float gateX = (float)walk[0][0];
+                double gate = 20.1 * 20.1 + gateX * gateX;
+                check(Station.OnM(gateX, 20.1f, bay) == on && Station.OnM(0f, 60f, bay) == on && Math.Sqrt(x * x + z * z) + Station.OnM(x, z, bay) < 0.01 &&
+                      Math.Sqrt(gate) + Station.OnM(gateX, 19.9f, bay) < Math.Sqrt(gate) + on, w, $"bay {bay + 1}: in front of the lot the whole way counts, on the lot the rest, on the platform nothing");
+            }
+            check(Station.OnM(0) == 0f && Station.OnM(0f, 0f, 0) == 0f, w, "bay 1 and a stop without bays: no more than to the middle");
+            double near = Plan.WalkHours(60.0 + Station.OnM(3));   // SkiLiftDayRules.InterceptRadiusM
+            check(Math.Abs(near - Rides.LastStand) < 0.02 && Math.Abs(Plan.ComesIn(60.0, 0.1, Station.OnM(3)) - near + 0.1) < 1e-6 && double.IsInfinity(Plan.ComesIn(501.0, 0.0, -20.0)) &&
+                  !double.IsInfinity(Plan.ComesIn(490.0, 0.0, 20.0)), w, $"nearly there: 60 m from the station and on to the farthest bay are {near * 60.0:F0} minutes");
         }
 
         /// <summary>Who gets off stands in the area of his bay, clear of the bus lane, the shelter, the things on the platform and the others.</summary>

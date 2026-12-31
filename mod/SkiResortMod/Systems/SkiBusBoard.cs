@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
                 b.Hour < 0.0 ? a : a.Hour < 0.0 ? b : a.Stands != b.Stands ? a.Stands ? a : b : b.Hour < a.Hour ? b : a;
         }
 
-        /// <summary>The hour that a board has named for the bus that stands there. It stays until the bus has left, or goes to an earlier one. Before it the bus leaves only when
+        /// <summary>The hour that a board has named for the bus that stands there. It stays until the bus has left, or goes to an earlier one, or has passed for longer than Past. Before it the bus leaves only when
         /// it is full or has all its guests (SkiBusRideRules.GoesHome, AtStop).</summary>
         public struct Kept
         {
@@ -109,21 +109,24 @@ namespace SkiResortMod.Systems
             /// <summary>With no bus there the hour is a guess. A smaller change does not show.</summary>
             public const double Drift = 0.25;
 
+            /// <summary>An hour that has passed stays this long while the bus still stands there. Then the board shows what is planned now.</summary>
+            public const double Past = 0.25;
+
             private double m_Hour, m_At;
             private int m_Bus;
             private bool m_Set;
 
             /// <summary>The hour to show. <paramref name="bus"/>: which one stands there and takes people, 0 = none. <paramref name="ready"/>: a guest is ready for it.
             /// The hour of a bus without one passes, and nothing is named. <paramref name="can"/>: from this hour on the bus can leave. A bus that has just come keeps the
-            /// hour that was shown for it then, unless that was more than Drift too early.</summary>
-            public Next Say(Next next, double hour, int bus, bool ready, double can = double.PositiveInfinity)
+            /// hour that was shown for it then, unless that was more than Drift too early. <paramref name="past"/>: as Past, longer where a bus may wait longer.</summary>
+            public Next Say(Next next, double hour, int bus, bool ready, double can = double.PositiveInfinity, double past = Past)
             {
                 if (m_Set && m_At - hour > 12.0)
                     m_Hour -= 24.0;   // midnight
                 m_At = hour;
                 if (m_Set && m_Bus == 0 && bus != 0 && m_Hour >= can && (next.Hour < 0.0 || next.Hour > m_Hour && next.Hour - m_Hour < Drift))
                     next.Hour = m_Hour;
-                if (m_Set && bus == m_Bus && (m_Hour > hour || bus != 0 && ready))
+                if (m_Set && bus == m_Bus && (m_Hour > hour || bus != 0 && ready && hour - m_Hour <= past))
                 {
                     if (bus != 0)
                         next.Hour = next.Hour < 0.0 ? m_Hour : Math.Min(m_Hour, Math.Max(next.Hour, NoSooner(hour + Notice)));

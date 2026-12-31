@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
         /// <summary>A bus that is not on the road starts for the stop, at any hour of a season's day, when the buses at the hill and on the way up have seats
         /// for every guest who is there.</summary>
         private static bool GoesToSleep(in Day day, in Home home, IReadOnlyList<Bus> buses) =>
-            day.Runs && day.NightAtStop && home.Ready + home.Skiing <= (Others(buses, -1, At.Hill) + Others(buses, -1, At.Up)) * home.Seats && !JustLeft(buses);
+            day.Runs && day.NightAtStop && home.Ready + home.Skiing + PeopleUp(buses, At.Hill) <= (Others(buses, -1, At.Hill) + Others(buses, -1, At.Up)) * home.Seats && !JustLeft(buses);
 
         /// <summary>A bus has just started for the stop.</summary>
         private static bool JustLeft(IReadOnlyList<Bus> buses)
@@ -158,12 +158,14 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        /// <summary>The people in the buses on the way up. They need a ride home too.</summary>
-        private static int ComeUp(IReadOnlyList<Bus> buses)
+        /// <summary>The people in the buses on the way up, and those who have just come and are still getting off. They need a ride home too.</summary>
+        private static int ComeUp(IReadOnlyList<Bus> buses) => PeopleUp(buses, At.Up) + PeopleUp(buses, At.Hill);
+
+        private static int PeopleUp(IReadOnlyList<Bus> buses, At where)
         {
             int n = 0;
             for (int i = 0; i < buses.Count; i++)
-                n += buses[i].Where == At.Up ? buses[i].Up : 0;
+                n += buses[i].Where == where ? buses[i].Up : 0;
             return n;
         }
 
@@ -235,15 +237,16 @@ namespace SkiResortMod.Systems
         {
             Bus bus = buses[its];
             Home h = home;
+            int skiing = home.Skiing + PeopleUp(buses, At.Hill);
             if (bus.Loads)
             {
                 h.Ready = home.Waiting + bus.Home;
-                h.Covered = otherSeats > 0 && home.Skiing <= otherSeats;
+                h.Covered = otherSeats > 0 && skiing <= otherSeats;
                 return h;
             }
             h.Ready = bus.Home;
             h.Waiting = 0;
-            h.Skiing = bus.Home > 0 ? 0 : Math.Max(0, home.Ready + home.Skiing - otherSeats);
+            h.Skiing = bus.Home > 0 ? 0 : Math.Max(0, home.Ready + skiing - otherSeats);
             return h;
         }
 
@@ -275,6 +278,9 @@ namespace SkiResortMod.Systems
             return next;
         }
 
+        /// <summary>In town a bus can stand for LastWait after its hour. The hour stays a little longer than that, so the bus leaves first.</summary>
+        private const double TownPast = SkiBusRideRules.LastWait + 0.1;
+
         /// <summary>The next bus to the hill, for the board in town and the hub's card: the hour by which it leaves, and its free seats. <paramref name="kept"/> makes this a
         /// promise while the bus <paramref name="loader"/> stands there, and its runs <paramref name="loads"/> and <paramref name="offer"/>, which the people are told, keep it.
         /// Hour -1: no run is planned. A bus that waits for its first guest leaves with him, at an hour that nobody knows yet. Over 24: tomorrow.</summary>
@@ -303,7 +309,7 @@ namespace SkiResortMod.Systems
             }
             else
                 next.Hour = 24.0 + SkiBusRideRules.LatestLeave(day, times, day.FirstLeave);
-            next = kept.Say(next, hour, stands ? id : 0, stays, stands ? run.Ready : double.PositiveInfinity);
+            next = kept.Say(next, hour, stands ? id : 0, stays, stands ? run.Ready : double.PositiveInfinity, TownPast);
             next.Hour = next.Hour < 0.0 ? -1.0 : SkiBusBoard.NoLater(next.Hour);   // it leaves up to StepMin after the hour on the board, never before
             double named = kept.For(hour, id);
             if (named <= 0.0)
@@ -330,7 +336,7 @@ namespace SkiResortMod.Systems
         public static bool CallsAll(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader)
         {
             Home h = home;
-            h.Covered = loader >= 0 && home.Skiing <= (Others(buses, loader, At.Hill) + Others(buses, loader, At.Up)) * home.Seats && home.Skiing > 0;
+            h.Covered = loader >= 0 && home.Skiing + PeopleUp(buses, At.Hill) <= (Others(buses, loader, At.Hill) + Others(buses, loader, At.Up)) * home.Seats && home.Skiing > 0;
             return SkiBusRideRules.CallsAll(day, times, hour, h);
         }
 

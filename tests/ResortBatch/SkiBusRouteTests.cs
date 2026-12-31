@@ -33,6 +33,7 @@ namespace ResortBatch
             Seats();
             Weeks();
             TownBoards();
+            WayToTheBay();
             NextAt();
         }
 
@@ -340,15 +341,15 @@ namespace ResortBatch
                 buses.AddRange(others);
                 return Fleet.Decide(day, t, hour, true, its, guests, buses, 0, true, out _);
             }
-            Rides.People walk = P(0, 1.0, Times(18, 0.1)), slow = P(0, 1.0, Times(18, 1.0)), door = P(0, 1.0, double.PositiveInfinity), count = new Rides.People { Coming = 18, Seats = 80 };
+            Rides.People walk = P(0, 1.0, Times(18, 0.1)), slow = P(0, 1.0, Times(18, 1.0)), door = P(0, 1.0, double.PositiveInfinity), far0 = P(0, 1.0, 0.36), count = new Rides.People { Coming = 18, Seats = 80 };
             double early = latest - 0.25;
             s_Check(latest == ready + Routes.HomeHold && At(early, 27, 53, walk) == Order.Hold && At(early, 27, 53, door) == Order.Hold && At(early, 27, 53, P(2, 1.0)) == Order.Hold, w,
                     "full with the people further on: it waits for its own guests who can be there by the hour on the board");
             s_Check(At(early, 27, 53, slow) == Order.Go && At(early, 27, 53, count) == Order.Go && At(early, 80, 0, walk) == Order.Go && At(early, 27, 53, P(0, 1.0)) == Order.Go, w,
                     "it does not wait for those who come later, and not when every seat is taken");
             s_Check(At(early, 27, 53, walk, Stands(0, false)) == Order.Go, w, "another bus at the stop takes them: the full one leaves");
-            s_Check(At(latest + 0.1, 27, 0, walk) == Order.Hold && At(latest + 0.1, 27, 0, P(1, 1.0)) == Order.Hold && At(latest + 0.2, 27, 0, walk) == Order.Go && At(latest + Rides.LastStand, 27, 0, P(1, 1.0)) == Order.Go &&
-                    At(latest + 0.1, 27, 0, door) == Order.Go && At(latest + 0.1, 80, 0, walk) == Order.Go && At(latest + 0.1, 27, 0, count) == Order.Go, w, "after its hour it waits a quarter of an hour at most, for guests who are nearly there");
+            s_Check(At(latest + 0.1, 27, 0, walk) == Order.Hold && At(latest + 0.1, 27, 0, P(1, 1.0)) == Order.Hold && At(latest + 0.3, 27, 0, walk) == Order.Hold && At(latest + 0.45, 27, 0, walk) == Order.Go && At(latest + 0.1, 27, 0, far0) == Order.Go && At(latest + Rides.LastWait, 27, 0, P(1, 1.0)) == Order.Go &&
+                    At(latest + 0.1, 27, 0, door) == Order.Go && At(latest + 0.1, 80, 0, walk) == Order.Go && At(latest + 0.1, 27, 0, count) == Order.Go, w, "after its hour it waits half an hour at most, for guests who are nearly there");
             double last = day.LastArrive - t.Up(day.LastArrive);
             Rides.Day noon = day;
             noon.FirstLeave = noon.EarlyLeave = last - 0.1;
@@ -384,6 +385,7 @@ namespace ResortBatch
         private struct Town
         {
             public int Named, Later, Early, Late, Left, Steps;
+            public double Way, Told, Slow;   // in, hours: the way on to the bay, how much of it the plan knows, and how much later than that somebody comes at most
         }
 
         private static void Weeks()
@@ -432,10 +434,78 @@ namespace ResortBatch
                         string w = $"in town, {people} skiers, {stops} stop(s), {owned} bus(es): ";
                         s_Check(town.Named >= 30 && town.Left >= 15 && town.Later == 0 && town.Early == 0 && town.Late == 0 && town.Steps == 0, "bus board",
                                 w + $"{town.Named} hours are named for a bus at the stop, {town.Later} move later, {town.Early} of {town.Left} buses leave before with a free seat and somebody on the way, " +
-                                $"{town.Late} more than a quarter of an hour after it. The hour of a bus on the road moves {town.Steps} times by less than a quarter of an hour");
+                                $"{town.Late} more than half an hour after it. The hour of a bus on the road moves {town.Steps} times by less than a quarter of an hour");
                         s_Check(stay == 0 && full == 0 && all >= all0 * 0.99 && left + late <= left0 + late0 + all0 / 100 + 1 && own <= own0 + all0 / 200, "bus board",
                                 w + $"the board costs nothing: {all} people, {left} walked home from a stop, {late} waited long, {own} went home by other ways. Without it {all0}, {left0}, {late0}, {own0}");
                     }
+        }
+
+        /// <summary>The last bus of a February morning (r475): named 06:55, and it left at 07:10 while three of its guests were on the walk 10 to 15 m from their platform. A fourth
+        /// was a few minutes behind them.</summary>
+        private static void LastBus(string w)
+        {
+            const double named = 6.0 + 55.0 / 60.0;
+            Rides.RideTimes t = Rides.FromRoad(2.0 * 182.0);
+            Rides.Day day = Routes.DayOf(Rides.DayOf(true, 9.0, 16.5, t, true), 3);
+            double[] there = { named + 0.29, named + 0.3, named + 0.31, named + 0.42 };
+            double left = 0.0;
+            int missed = 0;
+            for (double hour = named - 0.2; left == 0.0 && hour < 9.0; hour += 0.01)
+            {
+                var comes = new List<double>();
+                foreach (double at in there)
+                    if (at > hour)
+                        comes.Add(at - hour);
+                var people = new Rides.People { Coming = comes.Count, Comes = comes, Aboard = 48 - comes.Count, Seats = 80, Part = 1.0, Named = named };
+                var bus = new Fleet.Bus { Where = Plan.At.Stop, Able = true, HasPlace = true, Loads = true, Up = people.Aboard, Stood = hour - 6.0 - 22.0 / 60.0 };
+                if (Fleet.Decide(day, t, hour, true, people, new Rides.Home { Seats = 80 }, new List<Fleet.Bus> { bus }, 0, true, out _) == Order.Go)
+                    (left, missed) = (hour, comes.Count);
+            }
+            s_Check(missed == 0 && left >= there[3] && left < there[3] + 0.02, w, $"the last bus of r475 leaves at {Rides.Clock(left)}, right after its last guest, and {missed} come to an empty bay");
+            double latest = 7.0;
+            var offer = new Plan.Offer { Runs = true, Sure = true, Ready = 6.8, Latest = latest, Up = 2.0, Seats = 5, Waits = Rides.LastWait };
+            BusAnswer Asks(double way, double on) => Plan.Judge(offer, latest - way + on - 0.001, way, 24.0, 16.5, on);
+            bool waits = Asks(0.5, 0.08) == BusAnswer.Planned && Plan.Judge(offer, latest - 0.4, 0.5, 24.0, 16.5, 0.08) == BusAnswer.NoTimeUp;
+            offer.Waits = 0.0;
+            s_Check(waits && Asks(0.5, 0.08) == BusAnswer.NoTimeUp && Asks(0.5, 0.0) == BusAnswer.Planned, w, "the way on to the bay counts in full for a bus that cannot wait");
+            Plan.Offer whole = Plan.OfferOf(day, t, 6.0, Plan.At.Stop, 5.0, 0.0, 0.0, 9), end = Plan.OfferOf(day, t, day.LastArrive - t.Up(day.LastArrive) - 0.3, Plan.At.Stop, day.LastArrive - t.Up(day.LastArrive) - 0.3, 0.0, 0.0, 9);
+            s_Check(whole.Waits == Rides.LastWait && end.Runs && end.Waits < 0.01 && Routes.OfferAt(whole, 6.0, new Routes.Both(0.5, 0.5)).Waits == Routes.CallStand, w,
+                    "a bus that would come too late to the hill cannot wait, and at a stop on the way it stands for a quarter of an hour");
+        }
+
+        /// <summary>Every bus stands in the farthest bay, and people come up to 12 minutes later than planned. The last bus waits for those who are nearly there, and the plan
+        /// counts the way on to the bay only where the bus cannot wait. So nobody of a stop with its own buses comes to an empty bay, and it costs no rides.</summary>
+        private static void WayToTheBay()
+        {
+            const string w = "way to the bay";
+            LastBus(w);
+            double way = Plan.WalkHours(SkiBusStationPlan.OnM(SkiBusStationPlan.Bays.Length - 1));
+            int all = 0, all0 = 0, missed = 0, missed0 = 0;
+            foreach (int people in new[] { 6, 60, 250 })
+                for (int stops = 1; stops <= 2; stops++)
+                    for (int owned = 1; owned <= 3; owned++)
+                    {
+                        int[] brought = new int[stops], without = new int[stops];
+                        int stay = 0, full = 0, own = 0, left = 0, late = 0, most = 0, left0 = 0, late0 = 0, its = 0, its0 = 0;
+                        Town knows = new Town { Way = way, Told = way, Slow = 0.2 }, no = new Town { Way = way, Slow = 0.2 };
+                        for (int city = 0; city < 12; city++)
+                        {
+                            Week(new Random(4500 + city), stops, owned, people, true, brought, ref stay, ref full, ref own, ref left, ref late, ref most, ref knows);
+                            Week(new Random(4500 + city), stops, owned, people, true, without, ref stay, ref full, ref own, ref left0, ref late0, ref most, ref no);
+                        }
+                        for (int i = 0; i < stops; i++)
+                        {
+                            its += brought[i];
+                            its0 += without[i];
+                        }
+                        s_Check(stay == 0 && full == 0 && knows.Late == 0 && knows.Early == 0 && (stops > 1 || left == 0 && its >= its0 * 0.995), w,
+                                $"{people} skiers, {stops} stop(s), {owned} bus(es): {its} people, {left} found no bus, {late} waited long, {knows.Late} buses waited more than half an hour. When the plan does not know the way {its0}, {left0}, {late0}");
+                        all += its;
+                        all0 += its0;
+                        missed += left + late;
+                        missed0 += left0 + late0;
+                    }
+            s_Check(all >= all0 * 0.99 && missed <= missed0, w, $"in all {all} people and {missed} without a bus or with a long wait. When the plan does not know the way {all0} and {missed0}");
         }
 
         /// <summary>Five days of a route. Everybody plans, walks, rides, skis and comes home by the rules that the game uses.</summary>
@@ -659,7 +729,7 @@ namespace ResortBatch
                     if (board && o == Order.Go && i == stop && c.Up > 0 && kept.For(hour, c.Id + 1) is double said && said > 0.0)
                     {
                         town.Left++;
-                        town.Late += hour > said + Rides.LastStand + step / 60.0 ? 1 : 0;
+                        town.Late += hour > said + Rides.LastWait + step / 60.0 ? 1 : 0;
                         town.Early += hour < said - 0.01 && c.Up + All(hour, stop).OnWay < seats && people[0].Waiting + people[0].Coming > 0 ? 1 : 0;
                     }
                     if (o == Order.Remove)
@@ -750,10 +820,10 @@ namespace ResortBatch
                         BusAnswer a = BusAnswer.NoSeat;
                         int passing = Routes.Passing(people, up, m.Stop, out int left1);
                         if (passing >= 0)
-                            a = Plan.Judge(Routes.OfferOf(offer, hour, Share(m.Stop), up[passing].ToNext + (Share(up[passing].Next).Up - Share(m.Stop).Up) * times.Up(hour), left1), hour, m.Walk, m.Bed, close);
+                            a = Plan.Judge(Routes.OfferOf(offer, hour, Share(m.Stop), up[passing].ToNext + (Share(up[passing].Next).Up - Share(m.Stop).Up) * times.Up(hour), left1), hour, m.Walk + town.Told, m.Bed, close, town.Told);
                         bool catches = a == BusAnswer.Planned;
                         if (!catches)
-                            a = Plan.Judge(its, hour, m.Walk, m.Bed, close);
+                            a = Plan.Judge(its, hour, m.Walk + town.Told, m.Bed, close, town.Told);
                         if (a == BusAnswer.Early)
                             asks.Add(m);
                         else
@@ -761,7 +831,7 @@ namespace ResortBatch
                         if (a != BusAnswer.Planned)
                             continue;
                         m.State = 1;
-                        m.At = now + m.Walk;
+                        m.At = now + m.Walk + town.Way + (town.Slow > 0.0 ? town.Slow * random.NextDouble() : 0.0);
                         offer.Seats -= catches ? 0 : 1;
                         people[m.Stop].Coming++;
                     }

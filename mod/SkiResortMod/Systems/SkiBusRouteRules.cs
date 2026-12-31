@@ -392,6 +392,7 @@ namespace SkiResortMod.Systems
                 return offer;
             offer.Ready = Math.Max(hour, home.Ready) + home.Up * (1.0 - share.Up);
             offer.Latest = offer.Ready;
+            offer.Waits = CallStand;
             offer.Up = home.Up * share.Up;
             offer.Home = home.Home * share.Home;
             offer.Night = home.Night * share.Home;
@@ -404,7 +405,7 @@ namespace SkiResortMod.Systems
         {
             double at = bus != 0 ? hour : passing ? its.Ready : leaves < 0.0 ? -1.0 : leaves + up * (1.0 - share.Up);
             var next = new SkiBusBoard.Next { Hour = at < 0.0 ? -1.0 : SkiBusBoard.NoLater(at), Seats = its.Seats };
-            return kept.Say(next, hour, bus, bus != 0, 0.0);
+            return kept.Say(next, hour, bus, bus != 0, 0.0, 2.0 * CallStand + SkiBusBoard.Kept.Past);
         }
     }
 }

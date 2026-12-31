@@ -37,6 +37,27 @@ namespace SkiResortMod.Systems
         /// <summary>A point on the platform of this bay, in the coordinates of the prefab. A bus that heads to -X has its doors on +Z.</summary>
         public static void WaitAt(int bay, out float x, out float z) => Beside(bay, PlatformM, 0.0, out x, out z);
 
+        /// <summary>The walk between the street and the bays 2 to 4 (x), and half the lot. The way to bay 1 is no longer than the one to the middle.</summary>
+        private const float WalkX = -9.6f, HalfM = 20f;
+
+        /// <summary>From the street to the platform of this bay: the meters that a straight line to the middle of the station does not have.</summary>
+        public static float OnM(int bay)
+        {
+            if (bay <= 0)
+                return 0f;
+            WaitAt(bay, out float x, out float z);
+            return Math.Max(0f, x - WalkX - z);
+        }
+
+        /// <summary>The same for somebody at this point, in the coordinates of the prefab. On the lot it is the straight line to the platform that counts, so it can be below 0.</summary>
+        public static float OnM(float x, float z, int bay)
+        {
+            if (bay <= 0 || Math.Abs(x) > HalfM || Math.Abs(z) > HalfM)
+                return OnM(bay);
+            WaitAt(bay, out float toX, out float toZ);
+            return (float)(Math.Sqrt((toX - x) * (toX - x) + (toZ - z) * (toZ - z)) - Math.Sqrt(x * x + z * z));
+        }
+
         /// <summary>Places on each platform for people who get off (StepOff).</summary>
         public const int StepOffPlaces = 25;
 

@@ -45,6 +45,7 @@ namespace SkiResortMod.Systems
             public int Walkers;        // the Wanting of all stops of this bus at the last look at each home. Below 0: not all homes were looked at yet
             public byte Parks;         // a Ski Bus Station in town with parking spaces near it
             public int Cars;           // people who may still set out by car (SkiBusParkRules.Room)
+            public float OnM;          // at a station: from the street on to its farthest bay (SkiBusStationPlan.OnM). Nobody knows yet in which one his bus will be
 
             public readonly bool Runs => Offer.Runs || Passing.Runs;
 
@@ -898,7 +899,8 @@ namespace SkiResortMod.Systems
                 BusStop stop = BusStops[s];
                 AreaJob aj = Areas[a];
                 ClaimOut co = Out[a];
-                double hour = TimeOfDay * 24.0;
+                double hour = TimeOfDay * 24.0, toStop = way, on = drives ? 0.0 : SkiBusPlanRules.WalkHours(stop.OnM);
+                way += on;
                 Offer offer = stop.For(drives ? 1 : people.Length, hour, way);
                 bool tourist = TouristHouseholds.TryGetComponent(hh, out TouristHousehold th);
                 var party = new FixedList512Bytes<BusPerson>();
@@ -939,7 +941,7 @@ namespace SkiResortMod.Systems
                     p.Answer = nearLodge ? BusAnswer.NearLodge : BusFree(hh, e, citizen, at, home.Building, tourist, th, out homeBy);
                     if (p.Answer == BusAnswer.Planned)
                     {
-                        p.Answer = SkiBusPlanRules.Judge(offer, hour, way, homeBy, stop.Closes);
+                        p.Answer = SkiBusPlanRules.Judge(offer, hour, way, homeBy, stop.Closes, on);
                         p.Arrives = SkiBusPlanRules.Arrives(offer, hour, way);
                         p.Until = math.min(stop.Closes, SkiBusPlanRules.SkiUntil(offer, way, homeBy));
                         if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= Now + (uint)((homeBy - hour) * SkiDayRules.FramesPerHour))
@@ -967,7 +969,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < party.Length && !wants; i++)
                     wants = party[i].Answer > BusAnswer.NotToday;
                 if (wants)
-                    wants = open && SkiBusPlanRules.DayRoll(key, DayKey) < BusChance(aj, co, hh, tourist, most, way, offer);
+                    wants = open && SkiBusPlanRules.DayRoll(key, DayKey) < BusChance(aj, co, hh, tourist, most, toStop, offer);
                 if (drives && stop.Cars <= 0)
                 {
                     if (wants)
