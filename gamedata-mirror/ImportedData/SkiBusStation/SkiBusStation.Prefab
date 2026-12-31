@@ -91,7 +91,7 @@
                 "m_SubObjects": {
                     "$id": 12,
                     "$type": "12|Game.Prefabs.ObjectSubObjectInfo[], Game",
-                    "$rlength": 65,
+                    "$rlength": 64,
                     "$rcontent": [
                         {
                             "$id": 13,
@@ -1467,7 +1467,7 @@
                             "m_Object": $fstrref:"UnityGUID:d69b0d6310cb4f5469934fd93238e54b",
                             "m_Position": {
                                 "$type": 14,
-                                "x": 4,
+                                "x": -1.6,
                                 "y": 0,
                                 "z": 19.6
                             },
@@ -1491,9 +1491,9 @@
                             "m_Object": $fstrref:"UnityGUID:d69b0d6310cb4f5469934fd93238e54b",
                             "m_Position": {
                                 "$type": 14,
-                                "x": -1.6,
+                                "x": -9.6,
                                 "y": 0,
-                                "z": 19.6
+                                "z": 19.4
                             },
                             "m_Rotation": {
                                 "$type": 15,
@@ -1517,30 +1517,6 @@
                                 "$type": 14,
                                 "x": -9.6,
                                 "y": 0,
-                                "z": 19.4
-                            },
-                            "m_Rotation": {
-                                "$type": 15,
-                                "value": {
-                                    "$type": 16,
-                                    "x": 0,
-                                    "y": 0,
-                                    "z": 0,
-                                    "w": 1
-                                }
-                            },
-                            "m_ParentMesh": -1,
-                            "m_GroupIndex": 0,
-                            "m_Probability": 100
-                        },
-                        {
-                            "$id": 73,
-                            "$type": 13,
-                            "m_Object": $fstrref:"UnityGUID:d69b0d6310cb4f5469934fd93238e54b",
-                            "m_Position": {
-                                "$type": 14,
-                                "x": -9.6,
-                                "y": 0,
                                 "z": -19.6
                             },
                             "m_Rotation": {
@@ -1558,7 +1534,7 @@
                             "m_Probability": 100
                         },
                         {
-                            "$id": 74,
+                            "$id": 73,
                             "$type": 13,
                             "m_Object": $fstrref:"UnityGUID:d69b0d6310cb4f5469934fd93238e54b",
                             "m_Position": {
@@ -1582,7 +1558,7 @@
                             "m_Probability": 100
                         },
                         {
-                            "$id": 75,
+                            "$id": 74,
                             "$type": 13,
                             "m_Object": $fstrref:"UnityGUID:d69b0d6310cb4f5469934fd93238e54b",
                             "m_Position": {
@@ -1606,7 +1582,7 @@
                             "m_Probability": 100
                         },
                         {
-                            "$id": 76,
+                            "$id": 75,
                             "$type": 13,
                             "m_Object": $fstrref:"UnityGUID:d69b0d6310cb4f5469934fd93238e54b",
                             "m_Position": {
@@ -1630,7 +1606,7 @@
                             "m_Probability": 100
                         },
                         {
-                            "$id": 77,
+                            "$id": 76,
                             "$type": 13,
                             "m_Object": $fstrref:"UnityGUID:d69b0d6310cb4f5469934fd93238e54b",
                             "m_Position": {
@@ -1657,29 +1633,29 @@
                 }
             },
             {
-                "$id": 78,
+                "$id": 77,
                 "$type": "17|Game.Prefabs.ObjectSubAreas, Game",
                 "name": "ObjectSubAreas",
                 "active": true,
                 "m_SubAreas": {
-                    "$id": 79,
+                    "$id": 78,
                     "$type": "18|Game.Prefabs.ObjectSubAreaInfo[], Game",
                     "$rlength": 5,
                     "$rcontent": [
                         {
-                            "$id": 80,
+                            "$id": 79,
                             "$type": "19|Game.Prefabs.ObjectSubAreaInfo, Game",
                             "m_AreaPrefab": $fstrref:"UnityGUID:eb0c6cfabb61428468ef54336829d021",
                             "m_NodePositions": {
-                                "$id": 81,
+                                "$id": 80,
                                 "$type": "20|Unity.Mathematics.float3[], Unity.Mathematics",
-                                "$rlength": 7,
+                                "$rlength": 11,
                                 "$rcontent": [
                                     {
                                         "$type": 14,
                                         "x": 8,
                                         "y": 0.15,
-                                        "z": 17.8
+                                        "z": 14.6
                                     },
                                     {
                                         "$type": 14,
@@ -1715,15 +1691,43 @@
                                         "$type": 14,
                                         "x": -8.4,
                                         "y": 0.15,
+                                        "z": 14.6
+                                    },
+                                    {
+                                        "$type": 14,
+                                        "x": -2.6,
+                                        "y": 0.15,
+                                        "z": 14.6
+                                    },
+                                    {
+                                        "$type": 14,
+                                        "x": -2.6,
+                                        "y": 0.15,
                                         "z": 17.8
+                                    },
+                                    {
+                                        "$type": 14,
+                                        "x": -0.6,
+                                        "y": 0.15,
+                                        "z": 17.8
+                                    },
+                                    {
+                                        "$type": 14,
+                                        "x": -0.6,
+                                        "y": 0.15,
+                                        "z": 14.6
                                     }
                                 ]
                             },
                             "m_ParentMeshes": {
-                                "$id": 82,
+                                "$id": 81,
                                 "$type": "21|System.Int32[], mscorlib",
-                                "$plength": 7,
+                                "$plength": 11,
                                 "$pcontent": [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
                                     0,
                                     0,
                                     0,
@@ -1735,11 +1739,11 @@
                             }
                         },
                         {
-                            "$id": 83,
+                            "$id": 82,
                             "$type": 19,
                             "m_AreaPrefab": $fstrref:"UnityGUID:eb0c6cfabb61428468ef54336829d021",
                             "m_NodePositions": {
-                                "$id": 84,
+                                "$id": 83,
                                 "$type": 20,
                                 "$rlength": 8,
                                 "$rcontent": [
@@ -1794,7 +1798,7 @@
                                 ]
                             },
                             "m_ParentMeshes": {
-                                "$id": 85,
+                                "$id": 84,
                                 "$type": 21,
                                 "$plength": 8,
                                 "$pcontent": [
@@ -1810,11 +1814,11 @@
                             }
                         },
                         {
-                            "$id": 86,
+                            "$id": 85,
                             "$type": 19,
                             "m_AreaPrefab": $fstrref:"UnityGUID:eb0c6cfabb61428468ef54336829d021",
                             "m_NodePositions": {
-                                "$id": 87,
+                                "$id": 86,
                                 "$type": 20,
                                 "$rlength": 8,
                                 "$rcontent": [
@@ -1869,7 +1873,7 @@
                                 ]
                             },
                             "m_ParentMeshes": {
-                                "$id": 88,
+                                "$id": 87,
                                 "$type": 21,
                                 "$plength": 8,
                                 "$pcontent": [
@@ -1885,11 +1889,11 @@
                             }
                         },
                         {
-                            "$id": 89,
+                            "$id": 88,
                             "$type": 19,
                             "m_AreaPrefab": $fstrref:"UnityGUID:eb0c6cfabb61428468ef54336829d021",
                             "m_NodePositions": {
-                                "$id": 90,
+                                "$id": 89,
                                 "$type": 20,
                                 "$rlength": 8,
                                 "$rcontent": [
@@ -1944,7 +1948,7 @@
                                 ]
                             },
                             "m_ParentMeshes": {
-                                "$id": 91,
+                                "$id": 90,
                                 "$type": 21,
                                 "$plength": 8,
                                 "$pcontent": [
@@ -1960,11 +1964,11 @@
                             }
                         },
                         {
-                            "$id": 92,
+                            "$id": 91,
                             "$type": 19,
                             "m_AreaPrefab": $fstrref:"UnityGUID:cd18afa90fdd2ed499af3dabde90708e",
                             "m_NodePositions": {
-                                "$id": 93,
+                                "$id": 92,
                                 "$type": 20,
                                 "$rlength": 15,
                                 "$rcontent": [
@@ -2061,7 +2065,7 @@
                                 ]
                             },
                             "m_ParentMeshes": {
-                                "$id": 94,
+                                "$id": 93,
                                 "$type": 21,
                                 "$plength": 0,
                                 "$pcontent": [
@@ -2072,18 +2076,18 @@
                 }
             },
             {
-                "$id": 95,
+                "$id": 94,
                 "$type": "22|Game.Prefabs.ObjectSubNets, Game",
                 "name": "ObjectSubNets",
                 "active": true,
                 "m_InvertWhen": 0,
                 "m_SubNets": {
-                    "$id": 96,
+                    "$id": 95,
                     "$type": "23|Game.Prefabs.ObjectSubNetInfo[], Game",
                     "$rlength": 19,
                     "$rcontent": [
                         {
-                            "$id": 97,
+                            "$id": 96,
                             "$type": "24|Game.Prefabs.ObjectSubNetInfo, Game",
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2124,7 +2128,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 98,
+                                "$id": 97,
                                 "$type": "27|Game.Prefabs.NetPieceRequirements[], Game",
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2132,7 +2136,7 @@
                             }
                         },
                         {
-                            "$id": 99,
+                            "$id": 98,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:54aa39404a85cc74cbe22cea747b59c6",
                             "m_BezierCurve": {
@@ -2173,7 +2177,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 100,
+                                "$id": 99,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2181,7 +2185,7 @@
                             }
                         },
                         {
-                            "$id": 101,
+                            "$id": 100,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2222,7 +2226,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 102,
+                                "$id": 101,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2230,7 +2234,7 @@
                             }
                         },
                         {
-                            "$id": 103,
+                            "$id": 102,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2271,7 +2275,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 104,
+                                "$id": 103,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2279,7 +2283,7 @@
                             }
                         },
                         {
-                            "$id": 105,
+                            "$id": 104,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:54aa39404a85cc74cbe22cea747b59c6",
                             "m_BezierCurve": {
@@ -2320,7 +2324,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 106,
+                                "$id": 105,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2328,7 +2332,7 @@
                             }
                         },
                         {
-                            "$id": 107,
+                            "$id": 106,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2369,7 +2373,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 108,
+                                "$id": 107,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2377,7 +2381,7 @@
                             }
                         },
                         {
-                            "$id": 109,
+                            "$id": 108,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2418,7 +2422,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 110,
+                                "$id": 109,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2426,7 +2430,7 @@
                             }
                         },
                         {
-                            "$id": 111,
+                            "$id": 110,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:54aa39404a85cc74cbe22cea747b59c6",
                             "m_BezierCurve": {
@@ -2467,7 +2471,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 112,
+                                "$id": 111,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2475,7 +2479,7 @@
                             }
                         },
                         {
-                            "$id": 113,
+                            "$id": 112,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2516,7 +2520,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 114,
+                                "$id": 113,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2524,7 +2528,7 @@
                             }
                         },
                         {
-                            "$id": 115,
+                            "$id": 114,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2565,7 +2569,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 116,
+                                "$id": 115,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2573,7 +2577,7 @@
                             }
                         },
                         {
-                            "$id": 117,
+                            "$id": 116,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:54aa39404a85cc74cbe22cea747b59c6",
                             "m_BezierCurve": {
@@ -2614,7 +2618,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 118,
+                                "$id": 117,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2622,7 +2626,7 @@
                             }
                         },
                         {
-                            "$id": 119,
+                            "$id": 118,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:81c9e0309f4803a4a954aff614f9e944",
                             "m_BezierCurve": {
@@ -2663,7 +2667,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 120,
+                                "$id": 119,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2671,7 +2675,7 @@
                             }
                         },
                         {
-                            "$id": 121,
+                            "$id": 120,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:934ebd9cc66c40041bc631f0c53821d0",
                             "m_BezierCurve": {
@@ -2712,7 +2716,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 122,
+                                "$id": 121,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2720,7 +2724,7 @@
                             }
                         },
                         {
-                            "$id": 123,
+                            "$id": 122,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:934ebd9cc66c40041bc631f0c53821d0",
                             "m_BezierCurve": {
@@ -2761,7 +2765,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 124,
+                                "$id": 123,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2769,7 +2773,7 @@
                             }
                         },
                         {
-                            "$id": 125,
+                            "$id": 124,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:934ebd9cc66c40041bc631f0c53821d0",
                             "m_BezierCurve": {
@@ -2810,7 +2814,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 126,
+                                "$id": 125,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2818,7 +2822,7 @@
                             }
                         },
                         {
-                            "$id": 127,
+                            "$id": 126,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:934ebd9cc66c40041bc631f0c53821d0",
                             "m_BezierCurve": {
@@ -2859,7 +2863,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 128,
+                                "$id": 127,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2867,7 +2871,7 @@
                             }
                         },
                         {
-                            "$id": 129,
+                            "$id": 128,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:934ebd9cc66c40041bc631f0c53821d0",
                             "m_BezierCurve": {
@@ -2908,7 +2912,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 130,
+                                "$id": 129,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2916,7 +2920,7 @@
                             }
                         },
                         {
-                            "$id": 131,
+                            "$id": 130,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:934ebd9cc66c40041bc631f0c53821d0",
                             "m_BezierCurve": {
@@ -2957,7 +2961,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 132,
+                                "$id": 131,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -2965,7 +2969,7 @@
                             }
                         },
                         {
-                            "$id": 133,
+                            "$id": 132,
                             "$type": 24,
                             "m_NetPrefab": $fstrref:"UnityGUID:934ebd9cc66c40041bc631f0c53821d0",
                             "m_BezierCurve": {
@@ -3006,7 +3010,7 @@
                                 "y": -1
                             },
                             "m_Upgrades": {
-                                "$id": 134,
+                                "$id": 133,
                                 "$type": 27,
                                 "$rlength": 0,
                                 "$rcontent": [
@@ -3017,7 +3021,7 @@
                 }
             },
             {
-                "$id": 135,
+                "$id": 134,
                 "$type": "28|Game.Prefabs.BuildingTerraformOverride, Game",
                 "name": "BuildingTerraformOverride",
                 "active": true,
@@ -3069,12 +3073,12 @@
         ]
     },
     "m_Meshes": {
-        "$id": 136,
+        "$id": 135,
         "$type": "30|Game.Prefabs.ObjectMeshInfo[], Game",
         "$rlength": 1,
         "$rcontent": [
             {
-                "$id": 137,
+                "$id": 136,
                 "$type": "31|Game.Prefabs.ObjectMeshInfo, Game",
                 "m_Mesh": $fstrref:"CID:ce9e2eb337d0d0a65373ae2e2abb5fa0",
                 "m_Position": {
