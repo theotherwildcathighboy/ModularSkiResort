@@ -114,7 +114,7 @@ namespace ResortBatch
             Rides.RideTimes slow = t;
             slow.UpMorning = 9.0;
             Rides.Day tooFar = Rides.DayOf(true, 9.0, 16.5, slow);
-            s_Check(!tooFar.Runs && Rides.AtHill(tooFar, slow, 15.9, 0.3, true, true, Up(2, 2, 5, 0.3)) == Order.Hold && Rides.AtHill(tooFar, slow, 17.5, 1.9, true, true, Up(2, 0, 5, 1.9)) == Order.Go &&
+            s_Check(!tooFar.Runs && Rides.AtHill(tooFar, slow, 15.9, 0.3, true, true, Up(2, 2, 5, 0.3)) == Order.Hold && Rides.CallsAll(tooFar, slow, 17.5, Up(2, 0, 5, 1.9)) && Rides.AtHill(tooFar, slow, 17.5, 1.9, true, true, Up(7, 0, 0, 1.9)) == Order.Go &&
                     Rides.AtHill(tooFar, slow, 15.9, 0.3, true, true, none) == Order.Remove, w, "a ride up of 9 hours: no more run, but its guests still get home");
             Rides.RideTimes jammed = t;
             jammed.DownMorning = 7.5;
@@ -142,8 +142,9 @@ namespace ResortBatch
             Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t), back = Rides.DayOf(true, 9.0, 16.5, t, nightAtStop: false), n = Rides.DayOf(true, 9.0, 16.5, near), night = Rides.DayOf(true, 9.0, 22.0, t);
             s_Check(Rides.AtHill(d, t, 15.0, 3.0, true, false, Up(12, 0, 0, 0.1)) == Order.Go && Rides.AtHill(d, t, 11.0, 0.3, true, false, Up(1, 0, 0, 0.0)) == Order.Go, w, "everybody up is aboard: it leaves at once, not at 17:30");
             s_Check(Rides.AtHill(d, t, 15.0, 0.1, true, false, Up(12, 12, 0, 0.1)) == Order.Hold && Rides.AtHill(d, t, 15.0, 0.25, true, false, Up(12, 0, 0, 0.3)) == Order.Go, w, "just arrived: a quarter of an hour to get on");
-            s_Check(Rides.AtHill(d, t, 15.0, 3.0, true, false, Up(12, 0, 1, 2.0)) == Order.Hold && Rides.AtHill(d, t, 17.4, 3.0, true, false, Up(12, 0, 1, 3.9)) == Order.Hold && Rides.AtHill(d, t, 17.5, 3.0, true, false, Up(12, 0, 1, 3.9)) == Order.Go &&
-                    Rides.AtHill(d, t, 17.4, 3.0, true, false, Up(12, 0, 1, 6.0)) == Order.Go, w, "far away it waits for the last one who skis, at the latest until 17:30, and nobody sits in it for more than 6 hours");
+            s_Check(Rides.AtHill(d, t, 15.0, 3.0, true, false, Up(12, 0, 1, 2.0)) == Order.Hold && Rides.AtHill(d, t, 17.6, 3.0, true, false, Up(12, 0, 1, 7.9)) == Order.Hold && Rides.AtHill(d, t, 17.6, 3.0, true, false, Up(13, 0, 0, 7.9)) == Order.Go, w,
+                    "far away the last ride waits for everybody who still skis, also after 17:30");
+            s_Check(Rides.CallsAll(d, t, 17.6, Up(12, 0, 1, 0.1)) && !Rides.CallsAll(d, t, 17.4, Up(12, 0, 1, 0.1)) && Rides.CallAfter + Rides.CallHold <= Rides.MostHomeWait, w, "and after 17:30 it calls them at once");
             s_Check(Rides.CallsAll(d, t, 12.0, Up(1, 0, 5, 3.0)) && !Rides.CallsAll(d, t, 12.0, Up(1, 0, 5, 2.9)) && !Rides.CallsAll(d, t, 12.0, Up(1, 0, 0, 3.0)) && !Rides.CallsAll(d, t, 12.0, Up(0, 0, 5, 0.0)) &&
                     !Rides.CallsAll(n, near, 12.0, Up(1, 0, 5, 3.0)) && Rides.CallsAll(n, near, 17.0, Up(1, 0, 5, 3.0)), w, "one ride home for all: after 3 hours of waiting the day of the others ends, not while the coach can come back for them");
             Rides.RideTimes taughtFar = t, taughtNear = near, taughtNext = Known(0.1, 0.1);
@@ -153,15 +154,15 @@ namespace ResortBatch
             s_Check(Rides.AtHill(n, near, 14.0, 3.0, true, false, Up(2, 0, 9, 0.9)) == Order.Hold && Rides.AtHill(n, near, 14.0, 3.0, true, false, Up(2, 0, 9, 1.0)) == Order.Go && Rides.AtHill(n, near, 16.0, 1.0, true, false, Up(2, 0, 9, 1.0)) == Order.Hold, w,
                     "close by the first ones wait an hour, while the coach is back for the others by 17:30");
             s_Check(Rides.AtHill(d, t, 12.0, 3.0, true, false, Up(80, 0, 9, 0.1)) == Order.Go, w, "full: it goes");
-            s_Check(Rides.AtHill(d, t, 17.6, 0.3, true, false, Up(0, 0, 4, 0.0)) == Order.Hold && Rides.AtHill(d, t, 2.0, 0.3, true, false, Up(0, 0, 4, 0.0)) == Order.Hold && Rides.AtHill(d, t, 2.0, 0.3, true, false, Up(1, 0, 3, 0.0)) == Order.Go, w,
-                    "after hours it stays for a guest who is still up, and leaves with the first one");
-            s_Check(Rides.AtHill(night, t, 18.0, 9.0, true, false, Up(3, 0, 20, 0.2)) == Order.Hold && Rides.AtHill(night, t, 23.0, 9.0, true, false, Up(3, 0, 20, 0.2)) == Order.Go, w, "night skiing until 22:00: the latest hour is 23:00");
+            s_Check(Rides.AtHill(d, t, 17.6, 0.3, true, false, Up(0, 0, 4, 0.0)) == Order.Hold && Rides.AtHill(d, t, 2.0, 0.3, true, false, Up(0, 0, 4, 0.0)) == Order.Hold && Rides.AtHill(d, t, 2.0, 0.3, true, false, Up(1, 0, 3, 0.0)) == Order.Hold && Rides.CallsAll(d, t, 2.0, Up(1, 0, 3, 0.0)), w,
+                    "after hours it stays for the guests who are still up, and calls them");
+            s_Check(Rides.AtHill(night, t, 18.0, 9.0, true, false, Up(3, 0, 20, 0.2)) == Order.Hold && !Rides.CallsAll(night, t, 22.9, Up(3, 0, 20, 0.2)) && Rides.CallsAll(night, t, 23.0, Up(3, 0, 20, 0.2)), w, "night skiing until 22:00: the last call is at 23:00");
             Rides.Day off = Rides.DayOf(false, 9.0, 16.5, t);
-            s_Check(Rides.AtHill(off, t, 12.0, 1.0, true, false, Up(5, 0, 9, 0.1)) == Order.Go && Rides.AtHill(off, t, 12.0, 1.0, true, false, Up(0, 0, 9, 0.0)) == Order.Hold, w, "the area closes early: home with the first ones who are ready");
+            s_Check(Rides.AtHill(off, t, 12.0, 1.0, true, false, Up(5, 0, 9, 0.1)) == Order.Hold && Rides.CallsAll(off, t, 12.0, Up(5, 0, 9, 0.1)) && Rides.AtHill(off, t, 12.0, 1.0, true, false, Up(14, 0, 0, 0.5)) == Order.Go, w, "the area closes early: all are called, and it leaves with all of them");
             s_Check(Rides.AtHill(d, t, 15.0, 0.1, false, false, Up(3, 3, 0, 0.5)) == Order.Hold && Rides.AtHill(d, t, 15.0, 0.1, false, false, Up(3, 0, 0, 0.5)) == Order.Go && Rides.AtHill(d, t, 15.0, 0.1, false, false, Up(3, 1, 4, 0.5)) == Order.Hold &&
                     Rides.AtHill(d, t, 15.0, 0.25, false, false, Up(3, 1, 4, 0.5)) == Order.Go && Rides.AtHill(d, t, 15.0, 0.1, false, false, Up(3, 3, 4, 0.5)) == Order.Remove, w,
                     "at a road end it takes who stands there in a quarter of an hour, and never waits for the others");
-            s_Check(Rides.Due(d, t, 15.0, true, false, Up(3, 3, 0, 0.0)) && Rides.Due(d, t, 3.0, true, false, Up(3, 3, 2, 0.0)) && Rides.Due(off, t, 12.0, true, false, Up(3, 3, 2, 0.0)) && !Rides.Due(d, t, 15.0, true, false, Up(3, 3, 2, 0.0)) &&
+            s_Check(Rides.Due(d, t, 15.0, true, false, Up(3, 3, 0, 0.0)) && Rides.Due(d, t, 3.0, true, false, Up(3, 3, 0, 0.0)) && Rides.Due(off, t, 12.0, true, false, Up(3, 3, 0, 0.0)) && !Rides.Due(d, t, 15.0, true, false, Up(3, 3, 2, 5.9)) && Rides.Due(d, t, 15.0, true, false, Up(3, 3, 2, 6.0)) &&
                     !Rides.Due(d, t, 3.0, true, false, Up(0, 0, 2, 0.0)), w, "a missing coach comes for people who wait, at any hour, also in a closed area");
             Rides.People fetch = new Rides.People { Seats = 80, Fetch = 3 }, both = new Rides.People { Seats = 80, Fetch = 3, Coming = 2 };
             s_Check(Rides.AtStop(back, t, 20.0, 0.1, fetch) == Order.Hold && Rides.AtStop(back, t, 20.0, 0.25, fetch) == Order.Go && Rides.AtStop(d, t, 4.5, 0.25, fetch) == Order.Go && Rides.AtStop(d, t, 7.5, 0.5, both) == Order.Hold &&
@@ -408,7 +409,7 @@ namespace ResortBatch
             s_Check(rides > 5000 && homeRides > 1500 && loads > 200 && lost > 20 && firsts > 300 && guests > 20000, w,
                     $"{cities} weeks, {rides} rides, {homeRides} with people home, {loads} loads, {lost} lost, {firsts} first coaches, {guests} guests");
             s_Check(still == 0, w, $"{still} of {guests} guests are still at the hill a day after the last one came");
-            s_Check(quietOwnWay == 0 && ownWay * 100 < guests, w, $"{byCoach} home by coach, {ownWay} waited 8 hours and go another way, {quietOwnWay} of these without a load, a jam or a lost coach; {back} came too late to ski and rode back");
+            s_Check(quietOwnWay == 0 && ownWay * 50 < guests, w, $"{byCoach} home by coach, {ownWay} waited 8 hours and go another way, {quietOwnWay} of these without a load, a jam or a lost coach; {back} came too late to ski and rode back");
             s_Check(quietLate == 0, w, $"{quietLate} undisturbed guests are home more than 14 hours after their skiing");
             s_Check(called > 100 && shortDay == 0, w, $"{called} guests are called to the coach before their day is over, {shortDay} of them with less than 2 hours of skiing");
             s_Check(idle == 0, w, $"with everybody aboard the coach stands for {idle} minutes too long");

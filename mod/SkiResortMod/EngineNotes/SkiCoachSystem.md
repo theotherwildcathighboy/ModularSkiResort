@@ -78,9 +78,9 @@ learned rides of the stop:
 | Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way. The first run of a day waits the 1.5 hours when it has free seats, because most people still sleep |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
-| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour and the coach can be back before `Day.LastBus`. When the first guest has waited 6 hours (`MostHomeHold`) |
-| Last call (`CallsAll`) | The first guest has waited 3 hours and the coach cannot be back in time. The day of the others ends, and all go home together. The coach waits 2 more hours for them (`CallHold`) |
-| Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on it leaves with the first guest who is ready. Also when the area closes early |
+| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour, and this coach can be back before `Day.LastBus` or another one takes the rest. Without either it is the last ride, and it waits for everybody |
+| Last call (`CallsAll`) | On the last ride only: when the first guest has waited 3 hours, and at once at night or in a closed area. The day of the others ends, and all go home together. The coach waits up to 5 more hours for each of them (`CallHold`). In the game a called guest needed 3 to 3.8 hours on the clock for the lift, the trail and the way to the lodge. With the 2 hours of before, a coach left 22 of 40 guests behind |
+| Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on a coach leaves with the first guest who is ready when another one is there for the rest. The last one calls the rest and waits for them. Also when the area closes early |
 | Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
 | The first run, and nobody comes yet | It waits. For a guest who still skis at the hill it leaves at the first run's latest hour. For one who waits there it leaves at once |
 | Drives up again in the evening | After a quarter of an hour when people wait at the lodge |

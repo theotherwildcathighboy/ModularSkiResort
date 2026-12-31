@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         /// <summary>When it cannot be back in time, there is one ride home for all. After this wait of the first guest the day ends for everybody who
         /// has had MinStayHours.</summary>
         public const double CallAfter = 3.0;
-        /// <summary>After this long the coach goes home with him in any case, and comes back for the others.</summary>
+        /// <summary>With no bus at the hill, one comes after this wait of the first guest in any case, also while others still ski.</summary>
         public const double MostHomeHold = 6.0;
         /// <summary>The longest wait that the plans allow for a guest whom the coach cannot take on this ride home: until it is back (BackForLast), and until
         /// the last load of an evening goes (EveningSeats).</summary>
@@ -52,8 +52,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The buses wait this long for a guest who is in a building next to the lodge.</summary>
         public const double InsideHold = 1.0;
-        /// <summary>The buses wait this long for a guest after the last call: for his run, or the line at a lift.</summary>
-        public const double CallHold = 2.0;
+        /// <summary>The last bus home waits this long for a guest after the last call. In the game the ride up, the run and the way to the lodge took up to
+        /// 3.8 h on the clock.</summary>
+        public const double CallHold = 5.0;
         private const double AtLodgeM = 500.0;
 
         /// <summary>A building this far from the lodge and from the stop, in meters, is a place at the hill: who comes out of it still goes home by coach.</summary>
@@ -278,14 +279,15 @@ namespace SkiResortMod.Systems
             return people.Full || people.Waiting + people.Coming == 0 && (ranUp || people.Aboard == 0) || hour >= LatestLeave(day, times, ready) ? Order.Go : Order.Hold;
         }
 
-        /// <summary>The coach at the hill leaves for home now: every guest who is up is ready, it is full, the lifts have been closed for a while, or
-        /// the first one has waited HomeHold and the coach can be back for the others before the last hour, or MostHomeHold. Never without a guest.</summary>
+        /// <summary>The coach at the hill leaves for home now: every guest who is up is ready, or it is full. With somebody to fetch the others later it also
+        /// goes when the first guest has waited HomeHold, and when the lifts have been closed for a while. Else it is the last ride, and it waits for
+        /// all of them: CallsAll ends their day, and who does not come within CallHold no longer counts as Skiing. Never without a guest.</summary>
         public static bool GoesHome(in Day day, in RideTimes times, double hour, in Home home)
         {
             if (home.Ready == 0)
                 return false;
-            return home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats || !day.Open || IsNight(day, hour) ||
-                   home.Longest >= (home.Covered || BackForLast(day, times, hour) ? HomeHold : MostHomeHold);
+            return home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats ||
+                   home.Covered && (!day.Open || IsNight(day, hour)) || home.Longest >= HomeHold && (home.Covered || BackForLast(day, times, hour));
         }
 
         /// <summary>The hour by which the bus at the hill leaves for home, for the board: at once when it can, the longest wait of the first guest, or the last
@@ -299,20 +301,21 @@ namespace SkiResortMod.Systems
                 return last;
             if (GoesHome(day, times, hour, home))
                 return hour;
-            double hold = home.Covered || BackForLast(day, times, hour) ? HomeHold : Math.Min(MostHomeHold, CallAfter + CallHold);
+            double hold = home.Covered || BackForLast(day, times, hour) ? HomeHold : CallAfter + CallHold;
             return Math.Min(last, hour + Math.Max(0.0, hold - home.Longest));
         }
 
-        /// <summary>A ride home that starts now is back at the hill before the last coach's hour, and soon enough for a guest who is ready right after it left.</summary>
+        /// <summary>By day: a ride home that starts now is back at the hill before the last coach's hour, and soon enough for a guest who is ready right after it left.</summary>
         private static bool BackForLast(in Day day, in RideTimes times, double hour)
         {
             double up = hour + times.Down(hour) + MinStand, back = up + times.Up(up) + MinStand;
-            return back <= day.LastBus && back - hour <= MostEveningWait;
+            return day.Open && !IsNight(day, hour) && back <= day.LastBus && back - hour <= MostEveningWait;
         }
 
-        /// <summary>The coach would leave the last guests behind for a whole round trip: their day ends now, and all go home together.</summary>
+        /// <summary>The coach would leave the last guests behind for a whole round trip: their day ends now, and all go home together. At night and in a closed
+        /// area at once.</summary>
         public static bool CallsAll(in Day day, in RideTimes times, double hour, in Home home) =>
-            !home.Covered && home.Ready > 0 && home.Skiing > 0 && home.Longest >= CallAfter && !BackForLast(day, times, hour);
+            !home.Covered && home.Ready > 0 && home.Skiing > 0 && (home.Longest >= CallAfter || !day.Open || IsNight(day, hour)) && !BackForLast(day, times, hour);
 
         /// <summary>The guests that one coach takes home in an evening. Everybody can be ready at once, so the second load waits for a round trip, the
         /// third for two. The way back up counts like the way home. One load until a real ride home taught its time.</summary>
@@ -371,7 +374,7 @@ namespace SkiResortMod.Systems
         /// <summary>A stop without a coach gets one now, at the hill: for guests who go home, at any hour, or for a ride that is worth it. The first run of a
         /// day drives always (<paramref name="ranUp"/> false), a later one when somebody asks.</summary>
         public static bool Due(in Day day, in RideTimes times, double hour, bool ranUp, bool asked, in Home home) =>
-            GoesHome(day, times, hour, home) || day.Runs && !IsNight(day, hour) && (asked || !ranUp) && Worth(day, times, hour);
+            GoesHome(day, times, hour, home) || home.Ready > 0 && home.Longest >= MostHomeHold || day.Runs && !IsNight(day, hour) && (asked || !ranUp) && Worth(day, times, hour);
 
         /// <summary>A coach in a jam becomes a vehicle that waits for room beside the road: it blocks nobody and drives on when there is room.
         /// <paramref name="ringHours"/>: how long it has been part of a ring, 0 = it is in none. <paramref name="stillHours"/>: how long it stands.</summary>
