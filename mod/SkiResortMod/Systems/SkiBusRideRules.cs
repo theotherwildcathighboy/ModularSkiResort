@@ -1,4 +1,4 @@
-// The Ski Bus's timetable: when a coach is made at the hill, how long it stands at each end, when it drives and when it goes.
+// The Ski Bus's timetable: when a coach starts at the hill, how long it stands at each end, when it drives and when it goes.
 // A coach has no saved state. Where it stands, where it drives to and the hour on the clock decide, so it goes on after every load.
 // - RideTimes: the hours of a ride per stop, up, down and home, by the time of day. The road search gives the first guess, real rides
 //   teach the rest. Memory only.
@@ -106,6 +106,7 @@ namespace SkiResortMod.Systems
         {
             public double UpMorning, UpLater, DownMorning, DownLater, Home, Night;
             public byte Learned;   // a bit per number above that a real ride has taught
+            public SkiBusPlanRules.WayHome HomePlan, NightPlan;   // Home and Night as the guests' plans have them
 
             public const byte HomeBit = 16, NightBit = 32;
             public bool Known => UpMorning > 0.0;
@@ -137,8 +138,8 @@ namespace SkiResortMod.Systems
                 case 2: times.UpLater = Next(times.UpLater); break;
                 case 4: times.DownMorning = Next(times.DownMorning); break;
                 case 8: times.DownLater = Next(times.DownLater); break;
-                case RideTimes.HomeBit: times.Home = Next(times.Home); break;
-                default: times.Night = Next(times.Night); break;
+                case RideTimes.HomeBit: times.Home = Next(times.Home); times.HomePlan.Add(Ride(hours)); break;
+                default: times.Night = Next(times.Night); times.NightPlan.Add(Ride(hours)); break;
             }
             return times;
         }
@@ -158,6 +159,16 @@ namespace SkiResortMod.Systems
             times.Night = Next(times.Night, first.Night);
             return times;
         }
+
+        /// <summary>A ride that lasts this much longer than its learned time, and at least this many hours more, is a jam that the player hears about.</summary>
+        private const double StuckFactor = 1.5, StuckHours = 1.0;
+
+        public static bool IsStuck(double rode, double learned) => rode >= Math.Max(learned * StuckFactor, learned + StuckHours);
+
+        /// <summary>A jam has cost the first run of today: by day it has not left, none is offered any more, and a bus is on the road longer than its ride takes. Once
+        /// <paramref name="lost"/>, it stays so until a run is offered again or the day ends (the bus comes too late).</summary>
+        public static bool LosesDay(in Day day, double hour, bool ranUp, bool offered, bool late, bool lost) =>
+            day.Runs && !ranUp && !offered && (lost || late && !IsNight(day, hour));
 
         private static double Ride(double hours) => hours > MinRide ? Math.Min(hours, MaxRide) : MinRide;   // NaN reads MinRide
 

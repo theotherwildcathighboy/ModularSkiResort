@@ -98,6 +98,10 @@ namespace ResortBatch
         {
             const string w = "bus B";
             var none = new List<float2>();
+            bool Better(bool takes, float m, bool best, float bestM) => SkiBusRules.IsBetterHill(takes, m, best, bestM);
+            s_Check(Better(false, 900f, false, float.PositiveInfinity) && Better(true, 900f, false, 100f) && !Better(false, 100f, true, 900f) && Better(true, 100f, true, 900f) && !Better(true, 900f, true, 100f) && Better(false, 100f, false, 900f), w,
+                    "the bus goes to the nearest lodge where a ski day can begin, and to a merged hotel only without one");
+            s_Check(!Better(true, float.PositiveInfinity, false, float.PositiveInfinity) && !Better(true, float.NaN, false, 100f), w, "a lodge of another ski area, or one without a position");
             s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), none, out float d0) == -1 && float.IsPositiveInfinity(d0), w, "empty = -1, +inf");
             var two = new List<float2> { new float2(300f, 400f), new float2(0f, 100f) };
             s_Check(SkiBusRules.NearestIndex(new float2(0f, 0f), two, out float d1) == 1 && Near(d1, 100f, 0.01f), w, "the nearer one, 100 m");

@@ -28,6 +28,7 @@ const WHY: Readonly<Record<number, LocEntry>> = {
   [BUS_WHY_NOT.NoOpenTrail]: HUB_LOC.busWhyNoOpenTrail,
   [BUS_WHY_NOT.TooLong]: HUB_LOC.busWhyTooLong,
   [BUS_WHY_NOT.NoStop]: HUB_LOC.busWhyNoStop,
+  [BUS_WHY_NOT.Traffic]: HUB_LOC.busWhyTraffic,
 };
 
 /** Why no bus drives today. month: 0..11 when the ski area opens, else -1. */
@@ -51,10 +52,21 @@ export function NextBus({ min, day }: { min: number; day: number }): JSX.Element
   return day === BUS_DAY.Tomorrow ? <LocText entry={HUB_FMT.busTomorrow} args={{ TIME }} /> : <LocText entry={HUB_FMT.busToday} args={{ TIME }} />;
 }
 
-/** Under a stop's row, open or not: why no bus runs. */
+/** So many buses of the stop are in a traffic jam. of: how many it has, below 0 = they are another stop's. */
+export function BusStuck({ n, of }: { n: number; of: number }): JSX.Element {
+  const t = useT();
+  return of > 1 ? <LocText entry={HUB_FMT.busStuckOf} args={{ N: numArg(n, Unit.Integer), MAX: numArg(of, Unit.Integer) }} /> : <>{t(HUB_LOC.busStuck)}</>;
+}
+
+/** The ride home is so long that few people come. */
+export function BusSlowHome({ hours }: { hours: number }): JSX.Element {
+  return <LocText entry={HUB_FMT.busSlowHome} args={{ N: numArg(hours, Unit.Integer) }} />;
+}
+
+/** Under a stop's row, open or not: why no bus runs, that one is in a traffic jam, or why few people come. */
 export function BusWhyLine({ s }: { s: BusStopRow | undefined }): JSX.Element | null {
-  if (!s || s.why === BUS_WHY_NOT.None) return null;
-  return <div className={styles.opsNote}><BusWhy why={s.why} month={s.openMonth} /></div>;
+  if (!s || (s.why === BUS_WHY_NOT.None && !(s.stuck > 0) && !(s.slowHome > 0))) return null;
+  return <div className={styles.opsNote}>{s.why !== BUS_WHY_NOT.None ? <BusWhy why={s.why} month={s.openMonth} /> : s.stuck > 0 ? <BusStuck n={s.stuck} of={s.buses} /> : <BusSlowHome hours={s.slowHome} />}</div>;
 }
 
 /** SkiBusFleetRules.MaxBuses. A stop with a lower maximum has a short curb. */

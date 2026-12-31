@@ -22,6 +22,7 @@ namespace SkiResortMod.Systems
         NoOpenTrail = 6,   // in season, and no trail is open today
         TooLong = 7,       // the ride takes so long that no ski day is left
         NoStop = 8,        // a drop-off: no stop sends its buses there
+        Traffic = 9,       // the bus did not come back in time for the first run of today. Tomorrow's still shows
     }
 
     /// <summary>bindings.ts BUS_JOIN: may this stop share the buses of another one? APPEND ONLY.</summary>
@@ -76,6 +77,10 @@ namespace SkiResortMod.Systems
         /// <summary>Money a month: the building's upkeep, all its buses together, and one bus.</summary>
         public int StopMonthly, BusesMonthly, OneBusMonthly;
         public BusWhyNot Why;
+        /// <summary>Of its buses, those that are on the road much longer than the ride takes as a rule (SkiBusRideRules.IsStuck).</summary>
+        public int StuckBuses;
+        /// <summary>The hours of the ride home when it is so long that few people come (SkiBusPlanRules.SlowHome), below 1 = it is not.</summary>
+        public int SlowHomeHours;
         /// <summary>The stop whose buses serve this one, default = its own. Then Buses is not known, and KeptBuses are those it owns and does not use.</summary>
         public EntityRef Home;
         public int KeptBuses;
@@ -114,6 +119,10 @@ namespace SkiResortMod.Systems
             public int OnBoard, AllSeats;
             public int Brought, Left, StopMonthly, BusesMonthly, OneBusMonthly;
             public BusWhyNot Why;
+            /// <summary>Buses in a traffic jam, above 0.</summary>
+            public int Stuck;
+            /// <summary>The ride home takes so many hours that few people come. Not next to Why or Stuck: one cause, one line.</summary>
+            public int SlowHome;
             /// <summary>AreaClosed: the month (0..11) the ski area opens in, -1 = not known.</summary>
             public int OpenMonth;
             /// <summary>The stop whose buses serve it, default = its own.</summary>
@@ -137,7 +146,7 @@ namespace SkiResortMod.Systems
                 Stop.Equals(o.Stop) && Buses == o.Buses && MaxBuses == o.MaxBuses && Seats == o.Seats && BuyPrice == o.BuyPrice && SellPrice == o.SellPrice &&
                 CanBuy == o.CanBuy && CanSell == o.CanSell && NextMin == o.NextMin && LastMin == o.LastMin && NextDay == o.NextDay && OnBoard == o.OnBoard &&
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
-                OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth &&
+                OneBusMonthly == o.OneBusMonthly && Why == o.Why && Stuck == o.Stuck && SlowHome == o.SlowHome && OpenMonth == o.OpenMonth &&
                 Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free &&
                 Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && DropOff == o.DropOff && FromStops == o.FromStops && OneTrip == o.OneTrip && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
@@ -174,16 +183,25 @@ namespace SkiResortMod.Systems
             card.Why = planned ? why == BusWhyNot.NoOpenTrail ? BusWhyNot.None : why : why == BusWhyNot.None && hill.Stops == 0 ? BusWhyNot.NoStop : why;
         }
 
+        /// <summary>Does a traffic jam hold up this stop, for the hub's Problems list? -1: no. 0: no bus runs today. Else all its buses are stuck, and this is
+        /// their number. A stop that shares the buses of another one is not asked: that one has the row.</summary>
+        public static int HeldUp(in SkiBusCard card) =>
+            !card.Known || card.DropOff || !card.Home.IsNull ? -1
+            : card.Why == BusWhyNot.Traffic ? 0
+            : card.Why == BusWhyNot.None && card.Buses > 0 && card.StuckBuses >= card.Buses ? card.Buses : -1;
+
         /// <summary>What shows of a stop that is switched on. False: nothing is known.
         /// - With a reason no next bus shows. The last bus home, the people aboard and the people brought stay while the day had riders (the trails can
-        ///   close at noon).
+        ///   close at noon). A run that a traffic jam has cost today leaves tomorrow's on the card.
+        /// - At a drop-off the last bus home shows only while the next one leaves by then: later, a line with an hour that is over would contradict it.
         /// - A bus whose time has come reads Now: it loads at the stop, or it is late.</summary>
         public static bool TryRow(EntityRef stop, in SkiBusCard card, double hour, long money, int openMonth, out Row row)
         {
             row = default;
             if (!card.Known)
                 return false;
-            bool runs = card.Why == BusWhyNot.None, riders = card.OnBoard > 0 || card.BroughtToday > 0, day = runs || riders;
+            bool rides = card.Why == BusWhyNot.None, runs = rides || card.Why == BusWhyNot.Traffic, riders = card.OnBoard > 0 || card.BroughtToday > 0, day = rides || riders;
+            bool isLast = !card.DropOff || !(card.NextUpHour > card.LastHomeHour);
             bool buses = card.Buses > 0 && card.MaxBuses > 0;
             row = new Row
             {
@@ -196,7 +214,7 @@ namespace SkiResortMod.Systems
                 CanBuy = buses && card.Buses < card.MaxBuses && card.BuyPrice >= 0 && (card.BuyPrice == 0 || money >= card.BuyPrice),
                 CanSell = buses && card.Buses > 1 && card.SellPrice >= 0,
                 NextMin = runs ? SkiBusBoard.MinuteOf(card.NextUpHour) : -1,
-                LastMin = day ? SkiBusBoard.MinuteOf(card.LastHomeHour) : -1,
+                LastMin = day && isLast ? SkiBusBoard.MinuteOf(card.LastHomeHour) : -1,
                 OnBoard = day && buses && card.Seats > 0 ? Shown(card.OnBoard) : -1,
                 Brought = day ? Shown(card.BroughtToday) : -1,
                 Cars = day ? Shown(card.CarsToday) : -1,
@@ -204,12 +222,14 @@ namespace SkiResortMod.Systems
                 Station = card.Station,
                 DropOff = card.DropOff,
                 FromStops = card.DropOff && card.FromStops > 0 ? card.FromStops : -1,
-                OneTrip = runs && card.Buses == 1 && card.DayTrips == 1,
+                OneTrip = rides && card.Buses == 1 && card.DayTrips == 1,
                 Left = card.LeftToday > 0 ? card.LeftToday : -1,
                 StopMonthly = Shown(card.StopMonthly),
                 BusesMonthly = Shown(card.BusesMonthly),
                 OneBusMonthly = Shown(card.OneBusMonthly),
                 Why = card.Why,
+                Stuck = rides && card.StuckBuses > 0 ? card.StuckBuses : -1,
+                SlowHome = rides && card.StuckBuses <= 0 && card.SlowHomeHours > 0 ? card.SlowHomeHours : -1,
                 OpenMonth = card.Why == BusWhyNot.AreaClosed && openMonth >= 0 && openMonth < 12 ? openMonth : -1,
                 Home = card.Home,
                 Kept = card.KeptBuses > 1 ? card.KeptBuses : -1,
@@ -243,6 +263,10 @@ namespace SkiResortMod.Systems
         {
             if (r.Why != BusWhyNot.None)
                 card.Add(CardSlot.Now, CardFact.NoBusWhy, (int)r.Why, r.OpenMonth);
+            else if (r.Stuck > 0)
+                card.Add(CardSlot.Now, CardFact.BusStuck, r.Stuck, r.Buses);
+            else if (r.SlowHome > 0)
+                card.Add(CardSlot.Now, CardFact.BusSlowHome, r.SlowHome);
             if (r.Buses >= 0)
                 card.Add(CardSlot.Now, CardFact.BusCount, r.Buses, r.MaxBuses);
             if (r.OneTrip)
@@ -323,6 +347,10 @@ namespace SkiResortMod.Systems
                 writer.Write(r.OneBusMonthly);
                 writer.PropertyName("why");
                 writer.Write((int)r.Why);
+                writer.PropertyName("stuck");
+                writer.Write(r.Stuck);
+                writer.PropertyName("slowHome");
+                writer.Write(r.SlowHome);
                 writer.PropertyName("openMonth");
                 writer.Write(r.OpenMonth);
                 writer.PropertyName("home");

@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 181
+contract 182
 core build
 core buildStamp
 core contract
@@ -267,10 +267,12 @@ shape BusStopRow.rideMin : number
 shape BusStopRow.routeStops : number
 shape BusStopRow.seats : number
 shape BusStopRow.sellPrice : number
+shape BusStopRow.slowHome : number
 shape BusStopRow.spaces : number
 shape BusStopRow.station : boolean
 shape BusStopRow.stop : Entity
 shape BusStopRow.stopMonthly : number
+shape BusStopRow.stuck : number
 shape BusStopRow.why : number
 shape CityStats.backcountryPct : number
 shape CityStats.daysPerYear : number

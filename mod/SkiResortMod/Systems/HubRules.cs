@@ -100,6 +100,9 @@ namespace SkiResortMod.Systems
         BusLodgeNoRoad = 43,
         BusNoWay = 44,
         BusTooLong = 45,
+        // A Ski Bus Stop that a traffic jam holds up (SkiBusCardRules.HeldUp). Count, the subject = the first stop. Detail 0: no bus runs there today.
+        // Else all its buses are stuck, and this is their number. One row per area.
+        BusTraffic = 46,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -192,6 +195,7 @@ namespace SkiResortMod.Systems
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations
         public int DepotsNoRoad;  // active bus depots without a road. A depot is never in a lodge count
         public int BusLodgeNoRoad, BusNoWay, BusTooLong;   // open Ski Bus Stops without a bus, by their reason (SkiBusCard.Why)
+        public int BusTraffic, BusTrafficStuck;   // open Ski Bus Stops in a traffic jam, and the row's Detail
         // The band showed the Efficiency row on this area's previous build (hysteresis state).
         public bool EfficiencyRowWasOn;
         // Active lodges whose row counts more when summit-served (MuSummit > Mu) and that no complete, powered lift top reaches
@@ -1411,6 +1415,8 @@ namespace SkiResortMod.Systems
                     output.Add(Row(HubProblemCode.BusNoWay, 2, count: input.BusNoWay));
                 if (input.BusTooLong > 0)
                     output.Add(Row(HubProblemCode.BusTooLong, 2, count: input.BusTooLong));
+                if (input.BusTraffic > 0)
+                    output.Add(Row(HubProblemCode.BusTraffic, 2, count: input.BusTraffic, detail: input.BusTrafficStuck));
             }
 
             // 8c. Summit lodges no working lift top reaches (they count their summit-served summer share only within 300 m), counted up to

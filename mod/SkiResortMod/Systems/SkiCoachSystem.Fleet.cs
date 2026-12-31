@@ -239,7 +239,10 @@ namespace SkiResortMod.Systems
                 if (parks)
                     coach.Since = frame;
                 if (order == Order.Remove && load == 0)
+                {
+                    stop.InLodge++;
                     Remove(coach, !stop.Day.Open ? "its ski area is closed, it leaves the hill" : coach.Place < 0 ? "no place is free at the hill, it waits in the lodge" : "no more rides now, it leaves the hill");
+                }
                 if (order != Order.Go)
                     continue;
                 stop.RanUp |= atStop && IsByDay(stop, hour);
@@ -356,18 +359,6 @@ namespace SkiResortMod.Systems
 
         private void Give(Entity vehicle, Entity to) => m_JobOrders[vehicle] = to;
 
-        /// <summary>The stop owns more than are on the road, and one is needed now.</summary>
-        private bool IsDue(Stop stop, uint frame, double hour)
-        {
-            if (!stop.Known || stop.Spawned || stop.Home != null || IsUndecided(stop.Entity))
-                return false;
-            ReadFleet(stop, frame);
-            if (m_Fleet.Count >= stop.Buses)
-                return false;
-            PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
-            return SkiBusFleetRules.Due(stop.Day, stop.Times, hour, stop.RanUp, people, home, m_Fleet, FreePlace(stop.Entity, null, frame) >= 0);
-        }
-
         // ---------------------------------------------------------------- what the people are told
 
         /// <summary>After the orders: each stop's next run for the planning, and where its coaches are for the people who wait or ride. A stop that does
@@ -431,6 +422,7 @@ namespace SkiResortMod.Systems
                     Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes, OnM = OnM(stop.Entity, frame),
                 });
             }
+            ReadTraffic(stop, planned, frame, hour);
             stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader, stop.NextUp.Hour) : new SkiBusBoard.Next { Hour = -1.0 };
             if (stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station)
                 stop.NextHome = stop.Kept.Say(stop.NextHome, hour, IdOf(m_HillLoader), home.Ready > 0);
@@ -455,6 +447,26 @@ namespace SkiResortMod.Systems
             Views.Add(view);
             for (int i = 1; stop.Route != null && i < stop.Route.Calls.Count; i++)
                 TellCall(stop, i, view, planned, free, calls, frame, hour);
+        }
+
+        /// <summary>What the hub says of a traffic jam. After ReadFleet and the stop's offer.</summary>
+        private void ReadTraffic(Stop stop, bool planned, uint frame, double hour)
+        {
+            int stuck = 0;
+            bool late = false, was = stop.LostDay;
+            for (int i = 0; planned && i < m_Fleet.Count; i++)
+            {
+                SkiBusFleetRules.Bus bus = m_Fleet[i];
+                if (bus.Where != At.Up && bus.Where != At.Down || m_FleetOf[i].NoRoadSince != 0)
+                    continue;
+                double left = (LeftAt(m_FleetOf[i], frame) + 48.0) % 24.0, learned = bus.Where == At.Up ? stop.Times.Up(left) : stop.Times.Down(left);
+                late |= bus.Stood >= learned;
+                stuck += SkiBusRideRules.IsStuck(bus.Stood, learned) ? 1 : 0;
+            }
+            stop.LostDay = planned && SkiBusRideRules.LosesDay(stop.Day, hour, stop.RanUp, stop.Offer.Runs || stop.Loads.Runs, late, was);
+            if (stuck > stop.Stuck || stop.LostDay && !was)
+                Mod.Log.Info($"SkiBus [late] stop {SkiLog.Ent(stop.Entity)}: {stuck} of {m_Fleet.Count} bus(es) in a traffic jam{(stop.LostDay ? ", no run up today" : "")}");
+            stop.Stuck = stuck;
         }
 
         /// <summary>A stop that rides along: the run of the home's bus as it comes there, and a bus that is on the way to it now. At the hill its people are

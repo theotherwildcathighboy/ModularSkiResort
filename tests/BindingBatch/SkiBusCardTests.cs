@@ -159,6 +159,40 @@ namespace BindingBatch
             check(Lines(Hill(SkiBusBoard.Hill.None)) == "Now:NoBusWhy(8,-1)" && Of(Hill(SkiBusBoard.Hill.None)).FromStops == -1, W, "no stop sends a bus: " + Lines(Hill(SkiBusBoard.Hill.None)));
             check(Hill(SkiBusBoard.Hill.None, BusWhyNot.AreaClosed).Why == BusWhyNot.AreaClosed, W, "no stop, and the ski area is closed: the season comes first");
 
+            // next to the next bus home, a last one that is over before it contradicts it
+            home = new SkiBusBoard.Hill { Stops = 1, Runs = true, LastBus = 23.0, Next = new SkiBusBoard.Next { Hour = 25.5, Seats = 62 } };
+            check(Lines(Hill(home), 22.8) == "Now:BusNextHome(90,1) Now:BusFree(62,0) Now:BusFromStops(1,0)" && Of(Hill(home), 22.8).LastMin == -1, W, "the next bus home leaves after the planned last one: " + Lines(Hill(home), 22.8));
+            home.Next.Hour = 23.0;
+            check(Lines(Hill(home), 22.8).Contains(" Now:BusLastHome(1380,0) "), W, "the next bus home is the last one: " + Lines(Hill(home), 22.8));
+            home.Next.Hour = -1.0;
+            check(Lines(Hill(home), 22.8).Contains(" Now:BusLastHome(1380,0) "), W, "no run home is planned: the last hour stays: " + Lines(Hill(home), 22.8));
+
+            // a traffic jam: the bus is late, or it has cost the day's first run
+            b = Bus();
+            b.StuckBuses = 1;
+            check(Lines(b).StartsWith("Now:BusStuck(1,2) Now:BusCount(2,4) Now:BusNext(555,0) ") && Of(b).Stuck == 1, W, "one of two buses is in a jam: " + Lines(b));
+            b.SlowHomeHours = 11;
+            check(Of(b).SlowHome == -1 && !Lines(b).Contains("BusSlowHome"), W, "the jam of now is the cause of a slow ride home: one line");
+            b.StuckBuses = 0;
+            check(Lines(b).StartsWith("Now:BusSlowHome(11,0) Now:BusCount(2,4) ") && Of(b).SlowHome == 11, W, "a ride home of 11 h: " + Lines(b));
+            b.StuckBuses = 1;
+            b.Why = BusWhyNot.Traffic;
+            b.NextUpHour = 24.0 + 7.0 + 50.0 / 60.0;
+            b.OnBoard = b.BroughtToday = 0;
+            b.DayTrips = b.Buses = 1;
+            check(Lines(b, 11.0) == "Now:NoBusWhy(9,-1) Now:BusCount(1,4) Now:BusNext(470,1) Now:BusFree(49,0) Costs:BusMonthly(6600,0)", W, "no run today, and tomorrow's still shows: " + Lines(b, 11.0));
+            b.BroughtToday = 40;
+            check(Lines(b, 11.0).Contains(" Now:BusLastHome(1080,0) "), W, "people are up: they need the last bus home: " + Lines(b, 11.0));
+            b.Why = BusWhyNot.AreaClosed;
+            check(!Lines(b).Contains("BusStuck") && !Lines(b).Contains("BusSlowHome") && Of(b).Stuck == -1 && Of(b).SlowHome == -1, W, "one reason is enough: " + Lines(b));
+
+            // the row of the Problems list: a day without a bus, or all buses stuck. Not for a part of them, and only at the stop that owns them
+            int HeldUp(BusWhyNot why, int stuck, int buses, int home = 0, bool known = true) =>
+                SkiBusCardRules.HeldUp(new SkiBusCard { Known = known, Why = why, StuckBuses = stuck, Buses = buses, Home = home == 0 ? default : new EntityRef(home, 1) });
+            check(HeldUp(BusWhyNot.Traffic, 0, 3) == 0 && HeldUp(BusWhyNot.Traffic, 3, 3) == 0 && HeldUp(BusWhyNot.None, 1, 1) == 1 && HeldUp(BusWhyNot.None, 3, 3) == 3, W, "the Problems list names the jam");
+            check(HeldUp(BusWhyNot.None, 1, 3) == -1 && HeldUp(BusWhyNot.None, 0, 0) == -1 && HeldUp(BusWhyNot.AreaClosed, 2, 2) == -1 &&
+                  HeldUp(BusWhyNot.Traffic, 1, 1, 7) == -1 && HeldUp(BusWhyNot.Traffic, 1, 1, 0, false) == -1, W, "no row in the Problems list: 1 of 3 stuck, another reason, a stop that shares buses");
+
             // money
             b = Bus();
             b.Buses = 4;
@@ -172,7 +206,7 @@ namespace BindingBatch
             // the reasons
             foreach (BusWhyNot why in Enum.GetValues(typeof(BusWhyNot)))
             {
-                if (why == BusWhyNot.None)
+                if (why == BusWhyNot.None || why == BusWhyNot.Traffic)
                     continue;
                 b = Bus();
                 b.Why = why;

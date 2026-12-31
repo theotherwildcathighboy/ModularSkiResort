@@ -76,6 +76,8 @@ namespace SkiResortMod.Systems
             card.Station = view.Station;
             card.FreeSpaces = m_SkiDays.BusSpaces(stop);
             card.CarsToday = card.FreeSpaces >= 0 ? byCar : -1;
+            if (its != null)
+                card.StuckBuses = !shares ? its.Stuck : its.Home.Stuck >= its.Home.Buses ? its.Home.Stuck : 0;
             if (view.HillLodge != Entity.Null)
             {
                 float one = SkiBusRules.MonthlyBill(view.DistanceM);
@@ -144,7 +146,11 @@ namespace SkiResortMod.Systems
             card.Home = its.Home == null ? default : LiftCensusSystem.Ref(its.Home.Entity);
             card.RouteStops = its.Home == null && route != null ? route.Calls.Count - 1 : 0;
             if (home.Times.Known)
-                card.RideHours = home.Times.UpMorning * (route == null ? 1.0 : route.Share(route.CallOf(its.Entity)).Up);
+            {
+                Routes.Both share = route == null ? new Routes.Both(1.0, 1.0) : route.Share(route.CallOf(its.Entity));
+                card.RideHours = home.Times.UpMorning * share.Up;
+                card.SlowHomeHours = SkiBusPlanRules.SlowHome(home.Times, share.Home);
+            }
             if (!its.Working || its.Route != null)
                 return;   // others ride along with it: they choose, it does not
             card.Choices = new List<BusChoice>(2);
@@ -204,7 +210,9 @@ namespace SkiResortMod.Systems
                 return BusWhyNot.AreaClosed;
             if (view.ScoreKnown && !view.AreaOpen)
                 return BusWhyNot.NoOpenTrail;
-            return its != null && its.TooFar ? BusWhyNot.TooLong : BusWhyNot.None;
+            if (its == null)
+                return BusWhyNot.None;
+            return its.TooFar ? BusWhyNot.TooLong : (its.Home ?? its).LostDay ? BusWhyNot.Traffic : BusWhyNot.None;
         }
 
         private int MostBuses(Entity stop, int owned) => SkiBusFleetRules.MostOwned(PlacesFor(stop, m_SimulationSystem.frameIndex), owned);

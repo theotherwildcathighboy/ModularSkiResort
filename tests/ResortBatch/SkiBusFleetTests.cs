@@ -27,6 +27,8 @@ namespace ResortBatch
             Evening();
             AtLodge();
             Neighbors();
+            Starts();
+            Touching();
             Sale();
             Leads();
             AtTheCurb();
@@ -374,7 +376,73 @@ namespace ResortBatch
                     s_Check(stay == 0 && full == 0 && late == 0 && own * 50 <= snow && snow >= brought, w,
                             $"{owned} bus(es), {places} place(s) on powder days: {snow / 60} people a day (else {brought / 60}), {stay} not home at the end, {own} went home by other ways, {late} buses are not at the stop in time");
                 }
+            StartsAtStop();
             s_Check(byBuses[2] > byBuses[1] * 1.7 && byBuses[3] > byBuses[2] * 1.2 && byBuses[4] > byBuses[3], w, $"more buses bring more people: {byBuses[1] / 60}, {byBuses[2] / 60}, {byBuses[3] / 60} and {byBuses[4] / 60} a day");
+        }
+
+        /// <summary>The same village with new buses that begin at the stop.</summary>
+        private static void StartsAtStop()
+        {
+            const string w = "bus village";
+            foreach (double ride in new[] { 0.7, 1.5, 2.5 })
+                for (int owned = 1; owned <= 4; owned++)
+                {
+                    int[] brought = new int[2], stay = new int[2];
+                    int most = 0, left = 0, together = 0, overlap = 0, noSeat = 0, own = 0, full = 0, late = 0, block = 0;
+                    for (int hill = 0; hill < 2; hill++)
+                        for (int city = 0; city < 12; city++)
+                            Week(new Random(4300 + city), owned, 4, ref most, ref brought[hill], ref left, ref stay[hill], ref together, ref overlap, ref noSeat, ref own, ref full, ref late, ref block, ride: ride, fromHill: hill == 1);
+                    s_Check(most <= owned && stay[0] == 0 && together == 0 && overlap == 0 && full == 0 && late == 0 && brought[0] >= brought[1] * 0.98, w,
+                            $"a ride of {ride} h, {owned} bus(es) that begin at the stop: {brought[0] / 60.0:F1} people a day (from the hill {brought[1] / 60.0:F1}), {stay[0]} not home at the end, {late} buses late in the morning, {full} too full");
+                }
+        }
+
+        private static void Starts()
+        {
+            const string w = "bus start";
+            Rides.RideTimes t = Rides.FromRoad(182.0);
+            Rides.Day open = Rides.DayOf(true, 9.0, 16.5, t, true), closed = Rides.DayOf(false, 9.0, 16.5, t, true);
+            Fleet.Start Now(Rides.Day day, double hour, int asking, int skiing, int ready, int inLodge, bool own, params Fleet.Bus[] on) =>
+                Fleet.StartNow(day, t, hour, hour >= 10.0, new Rides.People { Asking = asking, Seats = 80 }, new Rides.Home { Skiing = skiing, Ready = ready, Waiting = ready, Seats = 80, Longest = ready > 0 ? 0.1 : 0.0 }, on, inLodge, true, own);
+            bool all = true;
+            for (double hour = 0.0; hour < 24.0; hour += 0.25)
+                all &= Now(open, hour, 0, 0, 0, 0, true) == Fleet.Start.Stop && Now(closed, hour, 0, 0, 0, 0, true) == Fleet.Start.None;
+            s_Check(all, w, "a new stop has its bus at any hour of a day in the season, and none while the ski area is closed");
+            s_Check(Now(open, 12.0, 0, 80, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.Stop && Now(open, 12.0, 0, 81, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.None, w,
+                    "a bought bus stands at the stop when the others take every guest home, else it waits for its need");
+            s_Check(Now(open, 12.0, 0, 0, 20, 0, true) == Fleet.Start.Hill && Now(open, 21.0, 0, 0, 20, 0, true) == Fleet.Start.Hill && Now(closed, 12.0, 0, 0, 20, 0, true) == Fleet.Start.Hill, w,
+                    "guests who wait at the hill and no bus on the road: it comes from there");
+            s_Check(Now(open, 9.0, 30, 81, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.Stop, w, "people at the stop who want to go up");
+            s_Check(Now(open, 12.0, 0, 0, 0, 1, true) == Fleet.Start.Hill && Now(open, 12.0, 0, 0, 0, 0, false) == Fleet.Start.Hill, w, "one that waits in the lodge, or a stop without a place where it can begin: from the hill");
+        }
+
+        private static void Touching()
+        {
+            const string w = "bus start";
+            Places.Body Of(double x, double z, double degrees, float longM, float wideM, float y = 0f) => new Places.Body
+            {
+                X = (float)x, Y = y, Z = (float)z, AheadX = (float)Math.Sin(degrees * Math.PI / 180.0), AheadZ = (float)Math.Cos(degrees * Math.PI / 180.0), HalfM = longM * 0.5f, HalfWideM = wideM * 0.5f,
+            };
+            Places.Body bus = Of(0, 0, 0, 12f, 2.5f);
+            s_Check(Places.Touch(bus, Of(1, 5, 0, 4.5f, 1.8f)) && Places.Touch(bus, Of(0, 0, 90, 4.5f, 1.8f)) && Places.Touch(bus, Of(2.0, 0, 0, 4.5f, 1.8f)), w, "a car in it");
+            s_Check(!Places.Touch(bus, Of(3.0, 0, 0, 4.5f, 1.8f)) && !Places.Touch(bus, Of(0, 9, 0, 4.5f, 1.8f)) && !Places.Touch(bus, Of(0, 0, 0, 4.5f, 1.8f, 6f)), w, "a car that drives past, stands before it or drives on a bridge above");
+            var random = new Random(4840);
+            int wrong = 0, touch = 0;
+            for (int i = 0; i < 20000; i++)
+            {
+                Places.Body b = Of(20.0 * random.NextDouble() - 10.0, 20.0 * random.NextDouble() - 10.0, 360.0 * random.NextDouble(), 2f + 14f * (float)random.NextDouble(), 1.5f + (float)random.NextDouble());
+                bool inside = false;   // a point of b in the bus
+                for (int k = 0; k <= 16 && !inside; k++)
+                    for (int s = -1; s <= 1 && !inside; s++)
+                    {
+                        float ahead = b.HalfM * (k / 8f - 1f), side = b.HalfWideM * s;
+                        inside = Math.Abs(b.X + b.AheadX * ahead + b.AheadZ * side) <= bus.HalfWideM && Math.Abs(b.Z + b.AheadZ * ahead - b.AheadX * side) <= bus.HalfM;
+                    }
+                bool touches = Places.Touch(bus, b);
+                wrong += inside && !touches || touches != Places.Touch(b, bus) ? 1 : 0;
+                touch += touches ? 1 : 0;
+            }
+            s_Check(wrong == 0 && touch > 2000 && touch < 18000, w, $"{touch} of 20000 vehicles touch the bus, {wrong} wrong");
         }
 
         /// <summary>Other villages on powder days: a short, a middle and a long ride, few people and many.</summary>
@@ -394,7 +462,7 @@ namespace ResortBatch
                     }
         }
 
-        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block, bool powder = false, double ride = 1.5, int villagers = 450)
+        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block, bool powder = false, double ride = 1.5, int villagers = 450, bool fromHill = true)
         {
             const int days = 5, seats = 80;
             const double close = 16.5;
@@ -535,7 +603,10 @@ namespace ResortBatch
                 stop = Load(cars, buses, order, Plan.At.Stop, now, ref wasStop);
                 hill = Load(cars, buses, order, Plan.At.Hill, now, ref wasHill);
                 bool free = cars.FindAll(c => c.Down && c.HasPlace).Count < places;
-                if (cars.Count < owned && Fleet.Due(day, times, hour, ranUp, people, home, buses, free))
+                Fleet.Start start = cars.Count >= owned ? Fleet.Start.None : Fleet.StartNow(day, times, hour, ranUp, people, home, buses, fromHill ? owned - cars.Count : 0, free, free);
+                if (start == Fleet.Start.Stop)
+                    cars.Add(new Car { Id = ids++, Down = true, AtEnd = true, HasPlace = true, Since = now, Arrives = now });
+                if (start == Fleet.Start.Hill)
                 {
                     if (ready + skiing + waiting + coming + asking == 0)
                     {

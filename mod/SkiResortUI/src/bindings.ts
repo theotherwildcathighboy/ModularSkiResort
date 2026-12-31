@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 181;
+export const HUB_CONTRACT = 182;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -172,6 +172,7 @@ export const PROBLEM = {
   BusLodgeNoRoad: 43,  // the hill lodge has no road
   BusNoWay: 44,  // no road leads from the stop to it
   BusTooLong: 45,  // the ride leaves no ski day
+  BusTraffic: 46,  // a traffic jam. `detail` 0 = no bus runs at `subject` today, else all its buses are stuck, and this is their number
   LiftOut: 41,  // a lift takes no guests until the next load after an error of its own (sev 2). `subject` = its base station
 } as const;
 
@@ -773,10 +774,10 @@ export const CARD_FACT = {
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
   BusCount: 41, BusNext: 42, BusLastHome: 43, BusOnBoard: 44, BusBrought: 45, BusNoSeat: 46, BusMonthly: 47, NeedsBus: 48, NoBusWhy: 49,
   BusShared: 50, BusRouteStops: 51, BusFree: 52, BusCars: 53, BusSpaces: 54, NeedsBusParking: 55, BusOneTrip: 56,
-  BusNextHome: 57, BusFromStops: 58,
+  BusNextHome: 57, BusFromStops: 58, BusStuck: 59, BusSlowHome: 60,
 } as const;
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
-export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7, NoStop: 8 } as const;
+export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7, NoStop: 8, Traffic: 9 } as const;
 /** How the time of a stop's next bus reads. C# BusDay. */
 export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2, Powder: 3, WithGuests: 4 } as const;
 /** May a stop share the buses of another one. C# BusJoin. */
@@ -2237,8 +2238,12 @@ export interface BusStopRow {
   stopMonthly: number;
   busesMonthly: number;
   oneBusMonthly: number;
-  /** BUS_WHY_NOT. */
+  /** BUS_WHY_NOT. Traffic: the next bus still shows, tomorrow's. */
   why: number;
+  /** Of its buses, those in a traffic jam, above 0. */
+  stuck: number;
+  /** The hours of the ride home when it is so long that few people come. Never next to a reason or a jam. */
+  slowHome: number;
   /** AreaClosed: the month (0..11) the ski area opens in. */
   openMonth: number;
   /** The stop whose buses serve it. Null = its own. */

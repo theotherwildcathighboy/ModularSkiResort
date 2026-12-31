@@ -22,6 +22,7 @@ namespace ResortBatch
             Stands();
             HomeRides();
             Jams();
+            Lateness();
             Weeks();
         }
 
@@ -233,6 +234,19 @@ namespace ResortBatch
         {
             public double Came, Until, ReadyAt;   // at the hill, the end of his skiing, and since when he is ready for home
             public bool Aboard, Quiet, Called;    // Quiet: nothing went wrong while he was up. Called: his day ended for the coach
+        }
+
+        /// <summary>When the hub speaks of a traffic jam.</summary>
+        private static void Lateness()
+        {
+            const string w = "bus late";
+            s_Check(!Rides.IsStuck(0.5, 0.3) && !Rides.IsStuck(1.2, 0.3) && Rides.IsStuck(1.3, 0.3) && !Rides.IsStuck(3.0, 2.1) && Rides.IsStuck(3.2, 2.1) && !Rides.IsStuck(5.9, 4.0) && Rides.IsStuck(6.0, 4.0), w,
+                    "an hour more than the ride takes as a rule, and half as much again");
+            Rides.RideTimes t = Rides.FromRoad(2.1 * 182.0);
+            Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t, true), off = Rides.DayOf(false, 9.0, 16.5, t, true);
+            s_Check(Rides.LosesDay(d, 9.0, false, false, true, false) && Rides.LosesDay(d, 11.5, false, false, false, true) && Rides.LosesDay(d, 22.0, false, false, false, true), w, "the bus came too late: no run today, until midnight");
+            s_Check(!Rides.LosesDay(d, 9.0, true, false, true, false) && !Rides.LosesDay(d, 9.0, false, true, true, true) && !Rides.LosesDay(d, 11.0, false, false, false, false) && !Rides.LosesDay(d, 2.0, false, false, true, false) && !Rides.LosesDay(off, 9.0, false, false, true, false), w,
+                    "not after a first run, with a run that still comes, without a late bus, in the night, or while the ski area is closed");
         }
 
         /// <summary>One stop for a week, a tick per clock minute, as SkiCoachSystem plays it, with its guests from the hill to their stop.</summary>

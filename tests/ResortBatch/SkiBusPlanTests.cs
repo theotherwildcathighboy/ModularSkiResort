@@ -20,6 +20,7 @@ namespace ResortBatch
             Paces();
             Seats();
             Mornings();
+            WaysHome();
             Wishes();
             Village();
         }
@@ -42,8 +43,8 @@ namespace ResortBatch
             Rides.Day n = Rides.DayOf(true, 9.0, 16.5, near);
             s_Check(Near(Offer(n, near, 9.0, Plan.At.Hill, 8.5).Ready, 9.8, 0.01) && Near(Offer(n, near, 9.0, Plan.At.Up, 8.8).Ready, 9.9, 0.01), w, "close by: the next run at 09:48, or 09:54 from the road");
             s_Check(!Offer(Rides.DayOf(false, 9.0, 16.5, s_Times), s_Times, 6.0, Plan.At.Stop, 5.0).Runs, w, "a closed area offers nothing");
-            s_Check(Near(o.Home, 3.0, 0.01) && Near(Offer(d, Rides.Learn(s_Times, false, 16.0, 6.5), 4.0, Plan.At.None, 4.0).Home, 6.5, 0.01) &&
-                    Near(Offer(d, Rides.Learn(s_Times, false, 16.0, 11.0), 4.0, Plan.At.None, 4.0).Home, 8.0, 0.01), w, "the way home: twice the ride up, then the real one, at most 8 h");
+            s_Check(Near(o.Home, 3.0, 0.01) && Near(Offer(d, Rides.Learn(s_Times, false, 16.0, 6.5), 4.0, Plan.At.None, 4.0).Home, 3.5, 0.01) && Near(Offer(d, Rides.Learn(s_Times, false, 16.0, 2.0), 4.0, Plan.At.None, 4.0).Home, 2.0, 0.01), w,
+                    "the way home: twice the ride up, then half an hour more, or the real one when it is shorter");
         }
 
         private static Plan.Offer Offer(in Rides.Day d, in Rides.RideTimes t, double hour, Plan.At at, double since, double rest = 0.0, double pace = 0.0) =>
@@ -119,7 +120,10 @@ namespace ResortBatch
             s_Check(Plan.Judge(o, 6.5, 0.1, 23.0, 16.5) == BusAnswer.Planned && Plan.Judge(o, 6.3, 0.1, 23.0, 16.5) == BusAnswer.Early && Plan.Judge(o, 8.3, 0.1, 23.0, 16.5) == BusAnswer.Planned, w,
                     "next door: from 06:24 on");
             s_Check(Plan.Judge(o, 5.0, 2.0, 18.9, 16.5) == BusAnswer.NoTimeHome && Plan.Judge(o, 5.0, 2.0, 19.1, 16.5) == BusAnswer.Planned, w, "home by 19:00 at the earliest: off the hill at 14:00, 3 h of road, 2 h of walking");
-            Plan.Offer learned = Offer(d, Rides.Learn(s_Times, false, 16.0, 6.5), 5.0, Plan.At.Stop, 4.5);
+            Rides.RideTimes slow = s_Times;
+            for (int evening = 0; evening < 8; evening++)
+                slow = Plan.EndEvening(Rides.Learn(slow, false, 16.0, 6.5));
+            Plan.Offer learned = Offer(d, slow, 5.0, Plan.At.Stop, 4.5);
             s_Check(Plan.Judge(learned, 5.0, 2.0, 22.4, 16.5) == BusAnswer.NoTimeHome && Plan.Judge(learned, 5.0, 2.0, 22.6, 16.5) == BusAnswer.Planned, w, "with a learned ride home of 6.5 h: bed after 22:30");
             s_Check(Near(Plan.SkiUntil(o, 1.0, 24.0), 20.0, 0.01), w, "bed at midnight, no night skiing: the day ends with the afternoon's ride");
             Rides.Day late = Rides.DayOf(true, 9.0, 22.0, s_Times);
@@ -129,6 +133,54 @@ namespace ResortBatch
             Plan.Offer full = o;
             full.Seats = 0;
             s_Check(Plan.Judge(full, 5.0, 2.0, 23.0, 16.5) == BusAnswer.NoSeat && Plan.Judge(o, 5.0, 2.0, 23.0, 10.0) == BusAnswer.NoTimeUp, w, "no seat, or the lifts close too early");
+        }
+
+        /// <summary>A ride up of 2.8 h, and one evening with a jam.</summary>
+        private static void WaysHome()
+        {
+            const string w = "bus way home";
+            Rides.RideTimes t = Rides.FromRoad(2.8 * 182.0);
+            double Home(Rides.RideTimes of) => Plan.HomeOf(of, of.HomePlan);
+            Rides.RideTimes Evening(Rides.RideTimes of, params double[] rides)
+            {
+                foreach (double hours in rides)
+                    of = Rides.Learn(of, false, 16.0, hours);
+                return Plan.EndEvening(of);
+            }
+            Rides.RideTimes one = Evening(t, 10.9, 12.8, 10.3), three = Evening(Evening(one, 11.0), 11.0), five = Evening(Evening(three, 11.0), 11.0);
+            Rides.RideTimes live = Rides.Learn(Rides.Learn(t, false, 16.0, 10.9), false, 15.0, 12.8);
+            s_Check(Near(Home(t), 5.6, 0.01) && Near(Home(live), 6.1, 0.01) && Near(Home(one), 6.1, 0.01) && one.Home > 10.0, w, $"one evening with three late buses is one lesson, half an hour more: {Home(one):F2}");
+            s_Check(Near(Home(three), 7.1, 0.01) && Near(Home(five), Plan.MostHome, 0.01) && Near(Home(Evening(five, 11.0)), Plan.MostHome, 0.01), w, "a jam each evening keeps more people away each day, up to 8 h");
+            Rides.RideTimes still = five;
+            int days = 0;
+            for (; Home(still) >= 6.0 && days < 20; days++)
+                still = Plan.EndEvening(still);
+            s_Check(days >= 2 && days <= 4, w, $"without one ride home the plan is near the guess again after {days} days");
+            s_Check(Near(Home(Evening(three, 5.0)), 6.05, 0.01) && Near(Home(Evening(t, 3.0)), 3.0, 0.01), w, "a good evening counts by half, and the first one replaces the guess");
+            s_Check(Plan.SlowHome(t, 1.0) == -1 && Plan.SlowHome(one, 1.0) == -1 && Plan.SlowHome(three, 1.0) == 11 && Plan.SlowHome(three, 0.5) == -1 && Plan.SlowHome(Evening(three, 5.0), 1.0) == -1 && Plan.SlowHome(default, 1.0) == -1, w,
+                    $"the hub says it after the third bad evening ({Plan.SlowHome(three, 1.0)}), and no more after a good one");
+            Rides.RideTimes grown = SkiBusRouteRules.Scaled(three, 1.2);
+            s_Check(Near(Home(SkiBusRouteRules.Scaled(three, 0.5)), 3.55, 0.01) && Near(grown.HomePlan.Hours, 8.52, 0.01) && Near(Home(SkiBusRouteRules.Scaled(t, 0.5)), 2.8, 0.01), w, "a stop on the route has its part of it");
+
+            // how many people of a village have a day that is long enough: with the walk to the stop, and 200 m from the drop-off to the lodge
+            int Come(Rides.RideTimes of)
+            {
+                var random = new Random(484);
+                Rides.Day d = Rides.DayOf(true, 9.0, 22.0, of, true);
+                double come = 0.0;
+                for (int i = 0; i < 20000; i++)
+                {
+                    double late = 4.8 * random.NextDouble(), walk = Plan.WalkHours(500.0 * Math.Sqrt(random.NextDouble()));
+                    Plan.Offer o = Offer(d, of, 5.0, Plan.At.Stop, 4.0);
+                    o.Walk = Plan.WalkHours(200.0);
+                    double hour = Math.Max(4.2 + late, o.Ready - 0.5 - walk), bed = 21.0 + late;
+                    if (Plan.Judge(o, hour, walk, bed, 22.0) == BusAnswer.Planned)
+                        come += Plan.TripWorth(Plan.SkiUntil(o, walk, bed) - Plan.Arrives(o, hour, walk), 2.0 * (walk + o.Walk) + o.Up + o.Home);
+                }
+                return (int)come;
+            }
+            int first = Come(t), next = Come(one), last = Come(five);
+            s_Check(next * 5 > first * 3 && last * 5 < next, w, $"of 20,000 people {first} come on the first day, {next} after one evening with a jam, {last} after five");
         }
 
         private static void Wishes()

@@ -194,6 +194,9 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "busLodgeNoRoad": return <>{t(HUB_LOC.problemBusLodgeNoRoad)}</>;
     case "busNoWay": return <>{t(HUB_LOC.problemBusNoWay)}</>;
     case "busTooLong": return <>{t(HUB_LOC.problemBusTooLong)}</>;
+    case "busTraffic": return <>{t(HUB_LOC.problemBusTraffic)}</>;
+    case "busTrafficStuck": return <>{t(HUB_LOC.problemBusTrafficStuck)}</>;
+    case "busTrafficAllStuck": return <>{t(HUB_LOC.problemBusTrafficAllStuck)}</>;
     // Codes 23-25
     case "mixedLiftTypes": return <LocText entry={HUB_FMT.problemMixedLiftTypes} args={{ NAME }} />;
     case "liftBend": return <LocText entry={HUB_FMT.problemLiftBend} args={{ NAME, DEG: numArg(p.detail / 10, Unit.Angle), N }} />;
@@ -398,6 +401,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "busLodgeNoRoad": body = t(HUB_LOC.problemTipBusLodgeNoRoad); break;
     case "busNoWay": body = t(HUB_LOC.problemTipBusNoWay); break;
     case "busTooLong": body = t(HUB_LOC.problemTipBusTooLong); break;
+    case "busTraffic": case "busTrafficStuck": case "busTrafficAllStuck": body = t(HUB_LOC.problemTipBusTraffic); break;
     case "signNoRoad": body = t(HUB_LOC.problemTipSignNoRoad); break;
     case "lodgeNoRoad": body = <NoRoadTip p={p} t={t} />; break;
     case "mixedLiftTypes": body = t(HUB_LOC.problemTipMixedLiftTypes); break;
