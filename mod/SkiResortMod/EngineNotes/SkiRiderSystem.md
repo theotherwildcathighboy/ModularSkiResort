@@ -73,6 +73,11 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   take him. A building within 500 m of the lodge, and nearer to it than the stop, does not cost the ride (`ComesBack`). His `Leisure` there ends at once.
   When he comes out on foot, custody takes him. The coaches wait for one hour. After that he waits at the lodge, and a coach comes for him. After 8 h
   he counts as gone another way.
+- **Inside the lodge** (`SkiBusHomeTripSystem`). When the `Leisure` of a guest ends in the lodge, the game plans `GoingHome`. On foot the way costs more than the
+  game accepts, so the path search finds no route. `TripNeededSystem` (1.7.0f1) then moves a citizen with the purpose GoingHome into his home at once. He never
+  comes out of the door. In the game test r464 5 of 5 guests who left "in another building" were at home, 3 to 7 km away. The system gives each such trip of a bus guest the purpose
+  `SendMail` before the game acts on it. For that purpose the game makes a body at the lodge, also without a route, and `LookAtGuest` takes him.
+  The `[day]` line counts these guests as "led out of the lodge". Without a bus or a lodge for the guest the trip stays as the game planned it.
 - Not taken: a guest in a vehicle or in a building farther away. The same for one on the way to a doctor, a shelter or out of the city. The
   same for one who got no place for one hour. The `[day]` line
   counts each of these ways.
