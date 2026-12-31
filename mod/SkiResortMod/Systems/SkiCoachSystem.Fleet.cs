@@ -568,5 +568,17 @@ namespace SkiResortMod.Systems
             atHill = atEnd && !atStop;
             building = atEnd ? coach.Target : Entity.Null;
         }
+
+        /// <summary>The bay of this station in which the coach stands now. False: on the road, at another building, or not in a bay.</summary>
+        internal bool StandsInBay(Entity vehicle, Entity station, out int bay)
+        {
+            bay = -1;
+            if (station == Entity.Null || !m_Coaches.TryGetValue(vehicle, out Coach coach) || coach.Removed || !coach.AtEnd || coach.Target != station ||
+                !m_Places.TryGetValue(station, out EndPlaces places) || !places.Bays || coach.Place < 0 || coach.Place >= places.Count ||
+                !(math.distance(coach.Row.At.xz, places.At[coach.Place].xz) <= OnPlaceM))
+                return false;
+            bay = coach.Place;
+            return true;
+        }
     }
 }

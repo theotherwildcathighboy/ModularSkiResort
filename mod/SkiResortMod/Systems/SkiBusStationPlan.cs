@@ -35,11 +35,24 @@ namespace SkiResortMod.Systems
         public const float PlatformM = 3f;
 
         /// <summary>A point on the platform of this bay, in the coordinates of the prefab. A bus that heads to -X has its doors on +Z.</summary>
-        public static void WaitAt(int bay, out float x, out float z)
+        public static void WaitAt(int bay, out float x, out float z) => Beside(bay, PlatformM, 0.0, out x, out z);
+
+        /// <summary>Places on each platform for people who get off (StepOff).</summary>
+        public const int StepOffPlaces = 25;
+
+        /// <summary>Where the <paramref name="n"/>th of them stands: two rows between the bus and the benches, 0.6 m apart. The next one is never his neighbor.</summary>
+        public static void StepOff(int bay, int n, out float x, out float z)
         {
-            double right = (Bays[bay].Heading + 90.0) * Math.PI / 180.0;
-            x = Bays[bay].X + (float)(Math.Sin(right) * PlatformM);
-            z = Bays[bay].Z + (float)(Math.Cos(right) * PlatformM);
+            int i = (n % StepOffPlaces + StepOffPlaces) * 7 % StepOffPlaces;
+            Beside(bay, i < 13 ? 2.05 : 2.5, 0.65 * (i < 13 ? i - 6 : i - 18.5), out x, out z);
+        }
+
+        /// <summary>From the middle of a bay so many meters to the side of the bus doors and so many ahead.</summary>
+        private static void Beside(int bay, double sideM, double aheadM, out float x, out float z)
+        {
+            double turn = Bays[bay].Heading * Math.PI / 180.0;
+            x = Bays[bay].X + (float)(Math.Sin(turn) * aheadM + Math.Cos(turn) * sideM);
+            z = Bays[bay].Z + (float)(Math.Cos(turn) * aheadM - Math.Sin(turn) * sideM);
         }
 
         /// <summary>A ray from the point to +X crosses the side a to b. An odd number of crossings: the point is inside the ring.</summary>

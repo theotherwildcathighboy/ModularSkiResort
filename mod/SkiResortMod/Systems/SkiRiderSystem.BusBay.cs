@@ -2,9 +2,11 @@
 // nearest place to wait, which is the plaza at bay 1. For another bay the game's pathfinder looks for a way to the platform there, once per guest, on an
 // entity of our own. Only a whole way that fits the guest's place replaces the rest of his. His Target stays the station. In every other case he keeps the
 // way he has. The ways home do not come here. Nothing is saved. Main thread. Notes: EngineNotes/SkiRiderSystem.md.
+// - BesideBus: who gets off at a station stands on the platform beside his bus.
 
 using System.Collections.Generic;
 using Colossal.Entities;
+using Colossal.Mathematics;
 using Game.Areas;
 using Game.Citizens;
 using Game.Common;
@@ -150,6 +152,39 @@ namespace SkiResortMod.Systems
                     return its.m_Area;
             }
             return Entity.Null;
+        }
+
+        private int m_SteppedOff;
+
+        /// <summary>For one who gets off his bus at this station: a place on the platform of the bay where the bus stands. It lies in a triangle of the area with a
+        /// lane for people, because the game looks for his lane there (HumanNavigationHelpers.FindLaneIterator, 1.7.0f1). Null: no station, no bus in a bay,
+        /// or no such place.</summary>
+        private float3? BesideBus(Rider r, Entity station)
+        {
+            EntityManager em = EntityManager;
+            if (m_Coaches == null || !Live(station) || !m_Coaches.StandsInBay(AnchorHost(r), station, out int bay) || !em.TryGetComponent(station, out Transform at))
+                return null;
+            Entity area = PlatformOf(station, bay);
+            if (area == Entity.Null || !em.TryGetBuffer(area, true, out DynamicBuffer<Game.Areas.Node> ring) ||
+                !em.TryGetBuffer(area, true, out DynamicBuffer<Game.Areas.Triangle> triangles) || !em.TryGetBuffer(area, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                return null;
+            SkiBusStationPlan.StepOff(bay, m_SteppedOff, out float x, out float z);
+            float2 here = (at.m_Position + math.rotate(at.m_Rotation, new float3(x, 0f, z))).xz;
+            foreach (Game.Areas.Triangle its in triangles)
+            {
+                Triangle3 triangle = AreaUtils.GetTriangle3(ring, its);
+                if (!MathUtils.Intersect(triangle.xz, here, out float2 t))
+                    continue;
+                foreach (Game.Net.SubLane lane in lanes)
+                    if (Live(lane.m_SubLane) && em.TryGetComponent(lane.m_SubLane, out Game.Net.ConnectionLane link) && (link.m_Flags & ConnectionLaneFlags.Pedestrian) != 0 &&
+                        em.TryGetComponent(lane.m_SubLane, out Curve curve) &&
+                        (MathUtils.Intersect(triangle.xz, curve.m_Bezier.a.xz, out float2 _) || MathUtils.Intersect(triangle.xz, curve.m_Bezier.d.xz, out float2 _)))
+                    {
+                        m_SteppedOff = (m_SteppedOff + 1) % SkiBusStationPlan.StepOffPlaces;
+                        return MathUtils.Position(triangle, t);
+                    }
+            }
+            return null;
         }
 
         /// <summary>From the lane he walks on to a place in this area (AreaPathfindSetup, 1.7.0f1). Its answer is on the entity.</summary>

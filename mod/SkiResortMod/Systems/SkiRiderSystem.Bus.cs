@@ -341,7 +341,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Out of custody at the walk lanes of <paramref name="at"/> (gone: where he is). Without a Target the game sends him home, on foot, by
+        /// <summary>Out of custody beside his bus (BesideBus), else at the walk lanes of <paramref name="at"/> (gone: where he is). Without a Target the game sends him home, on foot, by
         /// public transport or by taxi (ResidentAISystem.TickWalking, 1.7.0f1).</summary>
         private void SendHome(Rider r, Entity at)
         {
@@ -349,7 +349,7 @@ namespace SkiResortMod.Systems
                 EntityManager.SetComponentData(r.Body, default(Target));
             if (at != r.Host)
                 r.Host = Entity.Null;   // not at his stop: without a walk lane there he must not come out at the stop, kilometers away
-            ReleaseRider(r, null, spotHost: at, endVisit: true);
+            ReleaseRider(r, null, spotHost: at, endVisit: true, stand: BesideBus(r, at));
         }
 
         /// <summary>On Proximity's frames, after it (its Transform sync).</summary>
@@ -727,7 +727,7 @@ namespace SkiResortMod.Systems
             if (view.LodgeHasRoad || !IntoLine(r, view.Lodge, walkH, DayDeadline(leisure.m_LastPossibleFrame), now))
             {
                 r.Host = Entity.Null;   // as in SendHome: without a walk lane at the lodge the nearest lift's, never the stop's
-                ReleaseRider(r, null, spotHost: at);
+                ReleaseRider(r, null, spotHost: at, stand: BesideBus(r, at));
             }
         }
 
