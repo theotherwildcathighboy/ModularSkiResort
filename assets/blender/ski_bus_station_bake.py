@@ -51,7 +51,7 @@ SWATCHES = {        # name: (sRGB, smoothness, metal, emissive sRGB)
     "skired": ((0.70, 0.07, 0.06), 0.60, 0.0, None), "skiblue": ((0.09, 0.30, 0.52), 0.60, 0.0, None),
     "cream": ((0.90, 0.88, 0.82), 0.60, 0.0, None),
     # The light of a building mesh is on day and night at one value: 0.1 in the prefab (LIGHT in tools/make-bus-station-prefab.js). At 1 the
-    # red letters were 16 times as bright as white in the game, and the tone curve turned them yellow (brd1, hb1, 2026-12-30)
+    # red letters are 16 times as bright as white in the game, and the tone curve turns them yellow
     "red": ((0.72, 0.024, 0.018), 0.38, 0.0, (0.91, 0.054, 0.031)),
     "warm": ((1.0, 0.86, 0.66), 0.50, 0.0, (1.0, 0.86, 0.66)),
     "sky": ((0.80, 0.83, 0.84), 0.62, 0.0, (0.72, 0.60, 0.44)),

@@ -424,7 +424,7 @@ def main_hall():
 
 
 def strip(tag, x, y, line, rd, w=1.1):
-    z = line(x) + CEIL_UP - 0.20 + rd - 0.02
+    z = line(x) + CEIL_UP - 0.20 + rd - OVER                    # farther down, a flat view passes over the strip and sees its back
     a, b = x - 0.06, x + 0.06
     return C.quads_part(f"light_{tag}", [([(a, y - w / 2, z + (a - x) * SLOPE), (b, y - w / 2, z + (b - x) * SLOPE),
                                            (b, y + w / 2, z + (b - x) * SLOPE), (a, y + w / 2, z + (a - x) * SLOPE)], (0, 0, -1))], "light_warm")

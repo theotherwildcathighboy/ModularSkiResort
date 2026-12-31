@@ -190,7 +190,7 @@ def main():
             print("[bus_station] S5 reduced finish x 2 SAME")
             men = []
             for tag in ("g0", "g1"):
-                GR.run(argparse.Namespace(out=os.path.join(tmp, tag), tex=1024, ao_samples=4, mesh_only=False))
+                GR.run(argparse.Namespace(out=os.path.join(tmp, tag), tex=2048, ao_samples=4, mesh_only=False))
                 men.append(json.loads(read(os.path.join(tmp, tag, GR.NAME, f"{GR.NAME}.manifest.json"))))
             png = [{f: r["sha1"] for f, r in m["files"].items() if f.endswith(".png")} for m in men]
             ok(len(png[0]) == 4 and png[0] == png[1] and men[0]["hashes"] == men[1]["hashes"], f"S7 two bakes of the ground differ: {png}")

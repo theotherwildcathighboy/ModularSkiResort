@@ -5,10 +5,8 @@
  *   ... --write                                               writes it. Old files go to --back <folder> (default: under CS2-mods-aside)
  *   ... --no-walk-path                                        leaves out the path of the game under the red walk (the 12 lanes stay as they are)
  *   ... --draft <folder outside the repo>                     before the import: the building alone, with the small stop's model in its place
- * What it writes: the building, its ground (SkiBusStationGround, an object of its own so that the lot can be plowed while the roofs keep
- * their snow), the light and the levels of their meshes, 20 digits (SkiNumTileT6N0..9 for the pylon, SkiNumTileT7N0..9 for the
- * screens) and the two menu pictures. Places of benches, lamps, areas and marks come from assets/blender/ski_bus_station.data.json, which the
- * model's own script writes. Every check runs before the first write. --data <ImportedData> and --imports <manifests> take other places.
+ * Writes the building, its ground (own object: plowed lot, snow on the roofs), light and levels of the meshes, 20 digits, two menu pictures.
+ * Places come from assets/blender/ski_bus_station.data.json. --data <ImportedData> and --imports <manifests> take other places.
  */
 "use strict";
 const fs = require("fs");
@@ -49,7 +47,7 @@ const CULL = { T6: 300, T7: 80 };                                               
 const NET = { road: "81c9e0309f4803a4a954aff614f9e944", car: "54aa39404a85cc74cbe22cea747b59c6", walk: "934ebd9cc66c40041bc631f0c53821d0" };
 const AREA = { asphalt: "cd18afa90fdd2ed499af3dabde90708e", stand: "eb0c6cfabb61428468ef54336829d021" };
 const MARK = { spawn: "c30226ded1fc8d64abee5d0bd2554bc4", access: "d69b0d6310cb4f5469934fd93238e54b" };
-// Light purpose 34 is on day and night at one value. 1 made the red letters yellow in the game (2026-12-30): they were 16 times as bright as white
+// Light purpose 34 is on day and night at one value. At 1 the red letters are 16 times as bright as white and look yellow in the game
 const LIGHT = { model: 0.1, digits: 0.12 };
 
 const plan = JSON.parse(fs.readFileSync(path.join(repo, "assets", "blender", "ski_bus_station.data.json"), "utf8"));
@@ -212,10 +210,14 @@ function model(MODEL, glow) {
     put(levels[0].rel, close(p));
     return levels[0].cid;
 }
-/** The ground: a plain static object, so the game gives it a snow value of its own, and the code holds that one at zero. */
+/**
+ * The ground: a plain static object, so the game gives it a snow value of its own, and the code holds that one at zero. Its CollisionVolume is
+ * smaller than the lot, else the game hides the whole slab when a road touches it, and nobody goes around it (ObjectUtils.GetCollisionGeometry).
+ */
 function ground(meshId) {
     const like = open(at("SkiNumTileT5N0/SkiNumTileT5N0.Prefab"));
     if (components(like).size) die("the trail sign's digit prefab has changed");
+    setComponents(like, new Map([["CollisionVolume", block("CollisionVolume", { m_Size: v3([38, 0.1, 38]), m_Circular: false, m_PedestrianAvoidance: false, m_VehicleAvoidance: false, m_OccupyZone: false })]]));
     newPrefab(GROUND, field(rename(like.text, "SkiNumTileT5N0", GROUND), "m_Mesh", ref("CID:" + meshId), "SkiNumTileT5N0"), fixedId(GROUND));
     console.log(`${GROUND}: ${fixedId(GROUND)}, ${LANE_Y} m over the lot`);
 }

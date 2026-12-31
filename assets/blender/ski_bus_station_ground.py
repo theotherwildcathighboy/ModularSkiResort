@@ -59,7 +59,7 @@ OUTER = [((-E_, -LAP), FRONT), ((E_, -LAP), SIDE), ((E_, 35.4), SIDE), ((17.2, 3
          ((-14.0, E_ * 2 + 0.05), SIDE), ((-15.5, 38.6), SIDE), ((-17.6, 36.4), SIDE), ((-E_, 36.4), SIDE)]
 
 # ---- paint ---------------------------------------------------------------------------------------------------------------------------
-#: sRGB. ASPHALT was measured in the game: Pavement Surface 01 beside our walk and warning strips, whose colors are known (drv1, 2026-12-30)
+#: sRGB. ASPHALT was measured in the game: Pavement Surface 01 beside our walk and warning strips, whose colors are known
 ASPHALT, PAINT, RED, WARN = (0.248, 0.246, 0.232), (0.80, 0.80, 0.78), (0.47, 0.175, 0.125), (0.40, 0.39, 0.375)
 ROUND = 0.03                                 # the round edge of a curb stone, in the mesh at LOD0
 RIM_W = 0.30                                 # the pale curb stones around an island
@@ -398,7 +398,9 @@ def make_hook(A):
         h = np.zeros((A, A), np.float32)
         land = np.zeros((nr, n), np.float32)
         curb = np.zeros((nr, n), np.float32)
-        land = np.maximum(land, cover(Y, Dm, rect(S.PLAZA[0][0], -1.0, S.PLAZA[-1][0], S.PLAZA[0][1] + 0.02), soft))      # concrete between plaza and sidewalk
+        # concrete between plaza and sidewalk. Its ends run inward from the plaza's corners: straight ones show a white tip beside the sidewalk
+        (y0, d0), y1 = S.PLAZA[0], S.PLAZA[-1][0]
+        land = np.maximum(land, cover(Y, Dm, loop([(y0, d0 + 0.02), (y1, d0 + 0.02), (y1 - 0.7, d0 - 0.6), (y0 + 0.7, d0 - 0.6)]), soft))
         for _name, ring, walk, _r in islands():
             land = np.maximum(land, cover(Y, Dm, loop([p[:2] for p in ring]), soft))
             e = loop([p[:2] for p in ring if p[2] > S.FLUSH + 1e-6])
@@ -614,7 +616,7 @@ def run(a):
 def main():
     ap = argparse.ArgumentParser(prog="ski_bus_station_ground.py")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--tex", type=int, default=4096, choices=(1024, 2048, 4096))
+    ap.add_argument("--tex", type=int, default=4096, choices=(2048, 4096))        # 1024 is 24 px per meter: under the floor of cs2_validate
     ap.add_argument("--ao-samples", type=int, default=AO_SAMPLES)
     ap.add_argument("--mesh-only", action="store_true", help="the three levels and their layout, no textures, no files")
     run(ap.parse_args(sys.argv[sys.argv.index("--") + 1:]))

@@ -1,0 +1,108 @@
+{
+  "name": "SkiBusStationGroundA",
+  "written_utc": "2026-12-31T04:06:59Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiBusStationGroundA.fbx": {
+      "bytes": 34444,
+      "sha1": "69d5199ebcf6ab8a2ecd2b41b8f2251565198841"
+    },
+    "SkiBusStationGroundA_BaseColor.png": {
+      "bytes": 23878317,
+      "sha1": "3e2d337b202fffef14cd2f6f4a7cdf95a5ecc659"
+    },
+    "SkiBusStationGroundA_ControlMask.png": {
+      "bytes": 293528,
+      "sha1": "7dbbdf7cdc978b280721c0790f95046689526247"
+    },
+    "SkiBusStationGroundA_LOD1.fbx": {
+      "bytes": 28700,
+      "sha1": "df60c68d8b69a2ceecec17054e3938a4ba001470"
+    },
+    "SkiBusStationGroundA_LOD2.fbx": {
+      "bytes": 21452,
+      "sha1": "8201ae2c67e184f96b8a3a17edad32cc9fe1e876"
+    },
+    "SkiBusStationGroundA_MaskMap.png": {
+      "bytes": 2910238,
+      "sha1": "6b13b532ecbb05aa6b8389157a8ddfcbc2ca04a0"
+    },
+    "SkiBusStationGroundA_Normal.png": {
+      "bytes": 33196386,
+      "sha1": "1e98b4f88e9c09a06ade874f54e82189a84a2e63"
+    },
+    "settings.json": {
+      "bytes": 783,
+      "sha1": "71d6ef494666575335fb3e071ea4ec78a5232fda"
+    }
+  },
+  "shading": {
+    "SkiBusStationGroundA.fbx": 0.0065,
+    "SkiBusStationGroundA_LOD1.fbx": 0.0004,
+    "SkiBusStationGroundA_LOD2.fbx": 0.001
+  },
+  "generator": "ski_bus_station_ground.py",
+  "prefab": "SkiBusStationGround",
+  "args": {
+    "tex": 4096,
+    "ao_samples": 32
+  },
+  "tris": {
+    "lod0": 315,
+    "lod1": 217,
+    "lod2": 98
+  },
+  "budget": {
+    "caps": [
+      450,
+      230,
+      170
+    ]
+  },
+  "bounds_game_m": {
+    "min": [
+      -19.95,
+      -0.04,
+      -19.95
+    ],
+    "max": [
+      19.95,
+      0.15,
+      20.3
+    ]
+  },
+  "hashes": {
+    "lod0": "f26382e8ca23",
+    "lod1": "bf7e4eb669f2",
+    "lod2": "fa107f455b4f"
+  },
+  "texture": {
+    "size": 4096,
+    "px_per_m": 96.0,
+    "maps": [
+      "SkiBusStationGroundA_BaseColor.png",
+      "SkiBusStationGroundA_ControlMask.png",
+      "SkiBusStationGroundA_MaskMap.png",
+      "SkiBusStationGroundA_Normal.png"
+    ],
+    "lods_share_lod0_maps": true,
+    "memory_mb_bc7_with_mips": 85.3
+  },
+  "validate": {
+    "errors": [],
+    "warnings": [
+      [
+        "fbx-extent",
+        "SkiBusStationGroundA.fbx: geometry 4.0 cm below y = 0"
+      ],
+      [
+        "fbx-extent",
+        "SkiBusStationGroundA_LOD1.fbx: geometry 4.0 cm below y = 0"
+      ],
+      [
+        "texel-density",
+        "SkiBusStationGroundA.fbx: 1 part(s) >= 0.05 m2 below 120 px/m: 96 px/m (1576.32 m2 at (-0.11, 0.07, 0.82) m)"
+      ]
+    ]
+  }
+}
