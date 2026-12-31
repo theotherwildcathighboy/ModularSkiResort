@@ -133,6 +133,18 @@ $KnownVanilla = @{
     "ed041afbdfcc3db4188ce264b34304a2" = "FenceResidentialPieceLowShortRandom01 placeholder (inferred: variants FenceResidentialPieceLowShort01/FenceResidentialPieceLowShort02 back-ref it; dump-verified subobj_bounds.json)"
     "0d01c98e6f7cd9b44ac31084b6ba7ccd" = "FirewoodPileRandom01 placeholder (inferred: variants FirewoodPile01 back-ref it; dump-verified subobj_bounds.json)"
     "c1d98e3e6f5e1204cb071deaf0f74020" = "FirewoodShelterRandom01 placeholder (inferred: variants FirewoodShelter01/FirewoodShelter03 back-ref it; dump-verified subobj_bounds.json)"
+    # The Ski Bus Station (tools/make-bus-station-prefab.js): the lanes, lines and paving of the vanilla BusStation02, whose prefab in the
+    # dump holds these ids (2026-12-30), and four vanilla props by name (tools/vanilla-guid-map.py).
+    "54aa39404a85cc74cbe22cea747b59c6" = "Invisible Car Path 1xOneway (the bays)"
+    "81c9e0309f4803a4a954aff614f9e944" = "Invisible Road Path 1xOneway (the two side lanes)"
+    "934ebd9cc66c40041bc631f0c53821d0" = "Invisible Pedestrian Path (under the red walk)"
+    "cd18afa90fdd2ed499af3dabde90708e" = "Pavement Surface 01 (the asphalt)"
+    "752b04030e2f29443a1261255f8d10af" = "EU Highway Edge Line (net lane, painted)"
+    "f6371fe8d0d4cf94e99e80e301a2783b" = "EU Car Lane Line (net lane, dashed)"
+    "49a2ca7d18677ae4189c3c28781aa560" = "RoadArrow Forward placeholder (EU and NA arrow)"
+    "6759a2660b0752d40bab880c0fc20f83" = "StreetlightSingle02"
+    "c64a43bf7cd87ff4088882a2b2044ec1" = "GroundLightShortRange01"
+    "f707ce3af416cb64ea63afcd977c197d" = "GreenBushCity01"
     "8df0703be09426948b5bc3262d86bc04" = "GardenBenchRandom01 placeholder (inferred: variants GardenBench01/GardenBench02/GardenBench03/GardenBench04 back-ref it; dump-verified cs2_liftdress.SUBOBJ + subobj_bounds.json)"
     "ba47f549eb430ac46a7c1b4cca509594" = "GardenLightRandom01 placeholder (inferred: variants GardenLight01/GardenLight02/GardenLight03 back-ref it; dump-verified subobj_bounds.json)"
     "0bbcb0620e01694448cb78385580351b" = "GasHeaterRandom01 placeholder (inferred: variants GasHeater01/GasHeater02 back-ref it; dump-verified subobj_bounds.json)"
