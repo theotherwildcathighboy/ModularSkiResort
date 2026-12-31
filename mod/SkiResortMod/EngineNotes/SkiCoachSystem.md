@@ -301,6 +301,7 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 
 - **Saved:** `SkiBusRoute` on the stop that rides along, with the home and two flags. Without it a stop has its own buses, as in every save before 1.2. The order
   of the stops, the roads and the hours are memory only. A home that is gone, off the area or itself a rider does not count (`Resolve`).
+- **A new station** has its own bus from the start: the price of the station includes it. Its link has no flag, so it never joins a route by itself.
 - **A new stop** gets the flag `FlagUndecided`, once. Its roads to the other stops are searched one at a time (`TendLegs`). Then it joins the route that grows least,
   by half an hour at most, or it has its own bus (`DecideRoutes`). It gets no bus before that. After 4096 frames the known roads decide.
 - **The player** can choose on the card (`ChooseRoute`). A detour of more than half an hour is allowed there, a fifth stop or a day without skiing is not.

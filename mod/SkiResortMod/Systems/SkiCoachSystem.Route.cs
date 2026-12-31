@@ -383,7 +383,10 @@ namespace SkiResortMod.Systems
 
         private bool IsUndecided(Entity stop) => LinkOf(stop, out SkiBusRoute link) && link.IsUndecided;
 
-        /// <summary>A stop that was not in the save is new: the game picks a route for it once. A stop of an older save keeps its own buses.</summary>
+        private bool IsStation(Entity stop) => m_StationPrefab != Entity.Null && EntityManager.TryGetComponent(stop, out Game.Prefabs.PrefabRef its) && its.m_Prefab == m_StationPrefab;
+
+        /// <summary>A stop that was not in the save is new: the game picks a route for it once. A stop of an older save keeps its own buses. So does a new
+        /// station: its first bus is in its price, and other stops share it. The player can change both.</summary>
         private void FindNewStops()
         {
             EntityCommandBuffer commands = default;
@@ -393,7 +396,10 @@ namespace SkiResortMod.Systems
                     continue;
                 if (!commands.IsCreated)
                     commands = m_Barrier.CreateCommandBuffer();
-                commands.AddComponent(stop, SkiBusRoute.New(Entity.Null, SkiBusRoute.FlagUndecided));   // SPARE-OK: a stop that has none
+                bool station = IsStation(stop);
+                commands.AddComponent(stop, SkiBusRoute.New(Entity.Null, station ? 0 : SkiBusRoute.FlagUndecided));   // SPARE-OK: a stop that has none
+                if (station)
+                    Mod.Log.Info($"SkiBus [route] new station {SkiLog.Ent(stop)}: it has its own bus");
             }
             m_StopsRead = true;
         }

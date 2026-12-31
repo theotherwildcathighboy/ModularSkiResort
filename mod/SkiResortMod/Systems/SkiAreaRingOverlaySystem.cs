@@ -100,6 +100,7 @@ namespace SkiResortMod.Systems
             public Entity Moved;   // the standing one that is being moved, else Null
             public Entity Sign;    // of its ski area
             public Entity Road;    // the street in front of it. Null: none
+            public bool Station;   // a Ski Bus Station
         }
 
         internal DepotInHand Depot { get; private set; }
@@ -324,7 +325,7 @@ namespace SkiResortMod.Systems
             if (m_ToolSystem.activeTool != m_ObjectTool || !m_Ownership.PrefabSetsReady || !TryDepotPrefab(out Entity prefab) ||
                 !m_Attractiveness.IsActive || !m_Attractiveness.HasSnapshot || !TryGhost(prefab, out Entity ghost, out float2 at))
                 return SkiDayRules.DepotSpot.None;
-            var depot = new DepotInHand { Shown = true, At = at, Moved = EntityManager.GetComponentData<Temp>(ghost).m_Original, Road = StreetOf(ghost) };
+            var depot = new DepotInHand { Shown = true, At = at, Moved = EntityManager.GetComponentData<Temp>(ghost).m_Original, Road = StreetOf(ghost), Station = IsStationInHand() };
             DepotRoadLodges.Clear();
             float nearest = float.PositiveInfinity, signDistance = float.PositiveInfinity;
             int areaLodges = 0;
