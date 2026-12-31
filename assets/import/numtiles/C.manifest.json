@@ -1,0 +1,300 @@
+{
+ "glyphs": [
+  {
+   "name": "SkiNumTileT6N0C",
+   "prefab": "SkiNumTileT6N0",
+   "class": "T6",
+   "glyph": 0,
+   "tris": 68,
+   "ink_w": 0.3395,
+   "ink_h": 0.45,
+   "plane_z_game": -0.0,
+   "shares": null
+  },
+  {
+   "name": "SkiNumTileT6N1C",
+   "prefab": "SkiNumTileT6N1",
+   "class": "T6",
+   "glyph": 1,
+   "tris": 9,
+   "ink_w": 0.3019,
+   "ink_h": 0.4377,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N2C",
+   "prefab": "SkiNumTileT6N2",
+   "class": "T6",
+   "glyph": 2,
+   "tris": 45,
+   "ink_w": 0.2972,
+   "ink_h": 0.4423,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N3C",
+   "prefab": "SkiNumTileT6N3",
+   "class": "T6",
+   "glyph": 3,
+   "tris": 83,
+   "ink_w": 0.2932,
+   "ink_h": 0.449,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N4C",
+   "prefab": "SkiNumTileT6N4",
+   "class": "T6",
+   "glyph": 4,
+   "tris": 14,
+   "ink_w": 0.3475,
+   "ink_h": 0.435,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N5C",
+   "prefab": "SkiNumTileT6N5",
+   "class": "T6",
+   "glyph": 5,
+   "tris": 42,
+   "ink_w": 0.2829,
+   "ink_h": 0.4417,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N6C",
+   "prefab": "SkiNumTileT6N6",
+   "class": "T6",
+   "glyph": 6,
+   "tris": 80,
+   "ink_w": 0.3165,
+   "ink_h": 0.4427,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N7C",
+   "prefab": "SkiNumTileT6N7",
+   "class": "T6",
+   "glyph": 7,
+   "tris": 5,
+   "ink_w": 0.3022,
+   "ink_h": 0.435,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N8C",
+   "prefab": "SkiNumTileT6N8",
+   "class": "T6",
+   "glyph": 8,
+   "tris": 118,
+   "ink_w": 0.3069,
+   "ink_h": 0.45,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT6N9C",
+   "prefab": "SkiNumTileT6N9",
+   "class": "T6",
+   "glyph": 9,
+   "tris": 80,
+   "ink_w": 0.3162,
+   "ink_h": 0.4423,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT6N0C"
+  },
+  {
+   "name": "SkiNumTileT7N0C",
+   "prefab": "SkiNumTileT7N0",
+   "class": "T7",
+   "glyph": 0,
+   "tris": 36,
+   "ink_w": 0.0876,
+   "ink_h": 0.1161,
+   "plane_z_game": -0.0,
+   "shares": null
+  },
+  {
+   "name": "SkiNumTileT7N1C",
+   "prefab": "SkiNumTileT7N1",
+   "class": "T7",
+   "glyph": 1,
+   "tris": 9,
+   "ink_w": 0.0779,
+   "ink_h": 0.1129,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N2C",
+   "prefab": "SkiNumTileT7N2",
+   "class": "T7",
+   "glyph": 2,
+   "tris": 25,
+   "ink_w": 0.0767,
+   "ink_h": 0.1141,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N3C",
+   "prefab": "SkiNumTileT7N3",
+   "class": "T7",
+   "glyph": 3,
+   "tris": 43,
+   "ink_w": 0.0756,
+   "ink_h": 0.1158,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N4C",
+   "prefab": "SkiNumTileT7N4",
+   "class": "T7",
+   "glyph": 4,
+   "tris": 14,
+   "ink_w": 0.0896,
+   "ink_h": 0.1122,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N5C",
+   "prefab": "SkiNumTileT7N5",
+   "class": "T7",
+   "glyph": 5,
+   "tris": 24,
+   "ink_w": 0.073,
+   "ink_h": 0.1139,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N6C",
+   "prefab": "SkiNumTileT7N6",
+   "class": "T7",
+   "glyph": 6,
+   "tris": 42,
+   "ink_w": 0.0816,
+   "ink_h": 0.1142,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N7C",
+   "prefab": "SkiNumTileT7N7",
+   "class": "T7",
+   "glyph": 7,
+   "tris": 5,
+   "ink_w": 0.078,
+   "ink_h": 0.1122,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N8C",
+   "prefab": "SkiNumTileT7N8",
+   "class": "T7",
+   "glyph": 8,
+   "tris": 60,
+   "ink_w": 0.0792,
+   "ink_h": 0.1161,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  },
+  {
+   "name": "SkiNumTileT7N9C",
+   "prefab": "SkiNumTileT7N9",
+   "class": "T7",
+   "glyph": 9,
+   "tris": 42,
+   "ink_w": 0.0816,
+   "ink_h": 0.1141,
+   "plane_z_game": -0.0,
+   "shares": "SkiNumTileT7N0C"
+  }
+ ],
+ "classes": {
+  "T6": {
+   "win_w": 1.131,
+   "win_h": 0.644,
+   "cap_max": 0.45,
+   "ink": [
+    0.98,
+    0.74,
+    0.34
+   ],
+   "glow": [
+    1.0,
+    0.77,
+    0.38
+   ],
+   "metal": 0.0,
+   "smooth": 0.45,
+   "res": 2,
+   "offset": 0.0,
+   "tri_cap": 120,
+   "glyph_y": 0.0,
+   "font": "consolab.ttf",
+   "condense": 1.0,
+   "black": [
+    2.22,
+    1.74
+   ],
+   "src": "ski_bus_station.py pylon",
+   "cell_w": 0.377,
+   "cap": 0.45,
+   "em": 0.8624,
+   "gap_m": 0.0295
+  },
+  "T7": {
+   "win_w": 0.29,
+   "win_h": 0.22,
+   "cap_max": 0.13,
+   "ink": [
+    0.98,
+    0.74,
+    0.34
+   ],
+   "glow": [
+    1.0,
+    0.77,
+    0.38
+   ],
+   "metal": 0.0,
+   "smooth": 0.45,
+   "res": 1,
+   "offset": 0.0,
+   "tri_cap": 70,
+   "glyph_y": 0.0,
+   "font": "consolab.ttf",
+   "condense": 1.0,
+   "black": [
+    0.92,
+    0.38
+   ],
+   "src": "ski_bus_station.py screens",
+   "cell_w": 0.0967,
+   "cap": 0.1161,
+   "em": 0.2224,
+   "gap_m": 0.007
+  }
+ },
+ "condense": 0.82,
+ "note": "T355 A2 glyph tiles: one flat ink mesh per digit, no Blank, no alpha",
+ "args": [
+  "--glyphs",
+  "--classes",
+  "T6,T7",
+  "--export",
+  "--out",
+  "../import/numtiles/C"
+ ]
+}

@@ -5,6 +5,7 @@
     "test_beacon": 0,
     "test_bldg_kit": 0,
     "test_bus_depot": 0,
+    "test_bus_station": 0,
     "test_cabin_contracts": 0,
     "test_cabin_holders": 0,
     "test_carrier_station_sweep": 0,

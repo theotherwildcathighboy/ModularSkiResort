@@ -84,6 +84,13 @@ GLYPH_CLASSES = {
                glyph_y=0.003, face_r=0.17, src="trail_signs.py SkiTrailSignDisc (class-color face r 0.17, white rim)"),
     "T5": dict(win_w=0.420, win_h=0.300, cap_max=0.210, ink=0.039, metal=0.0, smooth=0.45, res=6, offset=0.02, tri_cap=120,
                glyph_y=0.003, field=(0.50, 0.36), src="trail_signs.py SkiTrailheadSign (white 0.50 x 0.36 window, charcoal header)"),
+    # the departure board of the Ski Bus Station: T6 on the pylon, T7 on the hanging screens. One digit per field, no windows of three:
+    # win_w is three cells only because layout() divides by MAX_DIGITS. Own font (a 1 with a flag and a foot, an open 4), lit amber.
+    # The places are in ski_bus_station.data.json "board". glow = the Emissive color; the mesh prefab needs EmissiveProperties 34 @ 1
+    "T6": dict(win_w=1.131, win_h=0.644, cap_max=0.45, ink=(0.98, 0.74, 0.34), glow=(1.0, 0.77, 0.38), metal=0.0, smooth=0.45, res=2,
+               offset=0.0, tri_cap=120, glyph_y=0.0, font="consolab.ttf", condense=1.0, black=(2.22, 1.74), src="ski_bus_station.py pylon"),
+    "T7": dict(win_w=0.290, win_h=0.220, cap_max=0.13, ink=(0.98, 0.74, 0.34), glow=(1.0, 0.77, 0.38), metal=0.0, smooth=0.45, res=1,
+               offset=0.0, tri_cap=70, glyph_y=0.0, font="consolab.ttf", condense=1.0, black=(0.92, 0.38), src="ski_bus_station.py screens"),
 }
 FLAG_ONE = dict(dx=1.9, dy=0.95, t=1.0, into=0.5)   # the "1" flag in stem widths: reach left, drop, thickness, overlap into the stem
 GLYPH_ATLAS = 512                                       # the texture floor; one ink color, so any UV reads the same
@@ -173,7 +180,7 @@ def font_metrics():
     return _FONT
 
 
-def _glyph_tris(body, res, offset):
+def _glyph_tris(body, res, offset, font=None):
     """Bfont triangles of `body` at a coarse outline (resolution_u `res`, outline offset `offset` em), LEFT, size 1, baseline 0;
     doubles merged so the outline keeps one vertex per corner."""
     cu = bpy.data.curves.new("NumGlyphText", type="FONT")
@@ -182,6 +189,9 @@ def _glyph_tris(body, res, offset):
     cu.align_x = "LEFT"
     cu.resolution_u = res
     cu.offset = offset
+    if font:                                             # a system font, drawn as outlines, never shipped
+        import cs2_signset
+        cu.font = bpy.data.fonts.load(os.path.join(cs2_signset.FONT_DIR, font), check_existing=True)
     ob = bpy.data.objects.new("NumGlyphText", cu)
     bpy.context.scene.collection.objects.link(ob)
     try:
@@ -225,22 +235,24 @@ def glyph_metrics(cls):
     if cls in _GLYPH:
         return _GLYPH[cls]
     g = GLYPH_CLASSES[cls]
-    tr = lambda b: _glyph_tris(b, g["res"], g["offset"])
+    tr = lambda b: _glyph_tris(b, g["res"], g["offset"], g.get("font"))
     one = np.array([p for t in tr("0") for p in t])
     two = np.array([p for t in tr("00") for p in t])
     allp = np.array([p for t in tr("0123456789") for p in t])
     m = dict(adv=float(two[:, 0].max() - one[:, 0].max()), y0=float(allp[:, 1].min()), y1=float(allp[:, 1].max()),
              tris={d: tr(str(d)) for d in range(10)})
-    m["tris"][1] = m["tris"][1] + _flag_tris(m["tris"][1])
+    if not g.get("font"):
+        m["tris"][1] = m["tris"][1] + _flag_tris(m["tris"][1])
     m["max_ink"] = max(float(np.ptp(np.array([p for t in m["tris"][d] for p in t])[:, 0])) for d in range(10))
     _GLYPH[cls] = m
     return m
 
 
-def layout(cls, condense=CONDENSE):
+def layout(cls, condense=None):
     """Cell width (window / 3), digit cap (m) and scale for one class. The cap is the largest at which three tabular digits
     fit the window at the font's own advance (so 200 fits). It is never above the baked cap rule."""
     c = CLASSES.get(cls) or GLYPH_CLASSES[cls]
+    condense = condense or c.get("condense", CONDENSE)
     f = font_metrics() if cls in CLASSES else glyph_metrics(cls)
     cell_w = c["win_w"] / MAX_DIGITS
     digit_h_em = f["y1"] - f["y0"]
@@ -272,9 +284,10 @@ def _cov(tris, w, h, x0_m, y0_m, ppm):
     return cov.reshape(h, SS, w, SS).mean(axis=(1, 3))
 
 
-def digit_tris_m(cls, d, condense=CONDENSE):
+def digit_tris_m(cls, d, condense=None):
     """Digit d's triangles in meters, centered in its cell: x by the tabular advance box, y by the digits' common band."""
     f = font_metrics() if cls in CLASSES else glyph_metrics(cls)
+    condense = condense or (CLASSES.get(cls) or GLYPH_CLASSES[cls]).get("condense", CONDENSE)
     L = layout(cls, condense)
     s = L["em"]
     cx, cy = f["adv"] / 2.0, (f["y0"] + f["y1"]) / 2.0
@@ -712,7 +725,11 @@ def glyph_maps(cls):
     nrm = np.zeros((A_, A_, 4), np.float32)
     nrm[..., 0], nrm[..., 1], nrm[..., 2], nrm[..., 3] = 0.5, 0.5, 1.0, 1.0
     ctl = np.zeros((A_, A_, 4), np.float32)
-    return {"BaseColor": base, "MaskMap": msk, "Normal": nrm, "ControlMask": ctl}
+    maps = {"BaseColor": base, "MaskMap": msk, "Normal": nrm, "ControlMask": ctl}
+    if "glow" in g:
+        maps["Emissive"] = np.ones((A_, A_, 4), np.float32)
+        maps["Emissive"][..., 0:3] = g["glow"]
+    return maps
 
 
 def export_glyphs(out_dir, classes=("T4", "T5"), args=None):
@@ -744,7 +761,7 @@ def export_glyphs(out_dir, classes=("T4", "T5"), args=None):
                                          is_data=True)
                 cs2_asset.write_settings(folder, name)
             else:
-                cs2_asset.write_settings(folder, name, shared_from=f"../{owner}/{owner}")
+                cs2_asset.write_settings(folder, name, shared_from=f"../{owner}/{owner}", shared_maps=tuple(glyph_maps(cls)))
             co = np.array([v.co[:] for v in ob.data.vertices])
             rows.append({"name": name, "prefab": glyph_name(cls, d), "class": cls, "glyph": d, "tris": len(ob.data.polygons),
                          "ink_w": round(float(np.ptp(co[:, 0])), 4), "ink_h": round(float(np.ptp(co[:, 2])), 4),
@@ -794,6 +811,10 @@ def verify_glyphs(out_dir):
             raise RuntimeError(f"{row['name']}: plane z {max(zs):.4f} or {len(me.polygons)} tris off contract")
     for cls in {r["class"] for r in man["glyphs"]}:
         g, L = GLYPH_CLASSES[cls], layout(cls)
+        if "black" in g:                                 # one digit per field: the cell is the pitch of the fields on the board
+            if g["win_h"] > g["black"][1]:
+                raise RuntimeError(f"{cls}: a digit is higher than its board")
+            continue
         if "field" in g:
             if 1.5 * L["cell_w"] > g["field"][0] / 2 - 0.01 or g["win_h"] / 2 > g["field"][1] / 2 - 0.01:
                 raise RuntimeError(f"{cls}: the digit window runs past the white field {g['field']}")
@@ -809,6 +830,15 @@ def preview_glyphs(out_dir, cls="T4", nums=(1, 7, 11, 12, 128, 888)):
     over its white field on the charcoal header, 1,600 px/m."""
     os.makedirs(out_dir, exist_ok=True)
     g, L = GLYPH_CLASSES[cls], layout(cls)
+    if "black" in g:                                     # all ten digits on the board's black
+        P = 400.0 / g["win_h"]
+        w, h = int(10.6 * L["cell_w"] * P), 480
+        tris = [tuple(np.array((p[0] + (d - 4.5) * L["cell_w"], p[1])) for p in t) for d in range(10) for t in digit_tris_m(cls, d)]
+        cov = _cov(tris, w, h, -w / 2 / P, -h / 2 / P, P)[..., None]
+        path = os.path.join(out_dir, f"numtiles_{cls}_sheet.png")
+        _save_rgb(path, 0.042 * (1 - cov) + np.array(g["ink"], np.float32) * cov)
+        print(f"[number_tiles] {cls} glyph sheet -> {path} (cell {L['cell_w']:.3f} m, cap {L['cap']:.3f} m)")
+        return path
     P = 1600.0 if "field" not in g else 800.0
     R = 0.20 if "field" not in g else 0.30
     size = int(2 * R * P)
@@ -860,7 +890,8 @@ def main():
     ap.add_argument("--import-root", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "import"))
     ap.add_argument("--export", action="store_true")
     ap.add_argument("--out", metavar="DIR")
-    ap.add_argument("--glyphs", action="store_true", help="T355 A2: the glyph classes (T4, T5) only, with --export --out <letter "
+    ap.add_argument("--classes", default="T4,T5", help="with --glyphs --export: the classes of this letter folder (B = T4,T5, C = T6,T7)")
+    ap.add_argument("--glyphs", action="store_true", help="T355 A2: the glyph classes (T4 to T7) only, with --export --out <letter "
                                                          "folder> and / or --preview; T1-T3 untouched")
     a = ap.parse_args(argv)
     if a.glyphs:
@@ -872,7 +903,7 @@ def main():
             if not a.out:
                 raise SystemExit("--export needs --out <letter folder>")
             bpy.ops.wm.read_factory_settings(use_empty=True)
-            export_glyphs(a.out, args=argv)
+            export_glyphs(a.out, a.classes.split(","), args=argv)
             verify_glyphs(a.out)
             print(LOD_SURGERY_NOTE)
         return

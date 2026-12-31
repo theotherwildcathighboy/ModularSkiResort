@@ -1,0 +1,9 @@
+{
+  "sharedAssets": {
+    "SkiNumTileT7N9C_BaseColor.png": "../SkiNumTileT7N0C/SkiNumTileT7N0C_BaseColor.png",
+    "SkiNumTileT7N9C_MaskMap.png": "../SkiNumTileT7N0C/SkiNumTileT7N0C_MaskMap.png",
+    "SkiNumTileT7N9C_Normal.png": "../SkiNumTileT7N0C/SkiNumTileT7N0C_Normal.png",
+    "SkiNumTileT7N9C_ControlMask.png": "../SkiNumTileT7N0C/SkiNumTileT7N0C_ControlMask.png",
+    "SkiNumTileT7N9C_Emissive.png": "../SkiNumTileT7N0C/SkiNumTileT7N0C_Emissive.png"
+  }
+}
