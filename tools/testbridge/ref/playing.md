@@ -377,6 +377,8 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
 - **Wind in a valley** gives 5 to 30 % of the plate. The regional power line is the better source: a transformer beside it (30,000, 3,000 a month) and one
   high-voltage piece to its pylon, then 1 per unit: 17,000 a month for a third of the power of 1,500 people.
 - **A shortage of power shows at the last buildings**, not at the plant. `city` says `power makes, used`; look there first when a lift or a pump says "no power".
+- **A lift station near a street takes power from it. With a cable of its own it no longer does.** A cable from an unpowered lift to a powered one
+  switched both off, until the cable itself reached the street. So always run the cable to the street, not to the neighbor.
 - **A low-voltage line needs its end ON the street**, past the curb. At the curb it says "Powerline not connected".
 - **Zoning over a street that has homes** also changes the lots behind them: those houses are condemned. Zone the old type again and they stay.
 - **A milestone stops the clock** with its window. `run 8` closes it; `watch` does so after a minute.

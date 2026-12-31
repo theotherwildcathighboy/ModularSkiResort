@@ -1,0 +1,129 @@
+{
+  "name": "mod-days",
+  "description": "Two full winter days of a saved city after ${settle} days to settle, for a comparison between two mod sets: the same save, weather and prices, op market of each day. Never saves. Run it once per playset with another tag.",
+  "vars": {
+    "save": "bridgeCorwenBase",
+    "settle": 2,
+    "tag": "base"
+  },
+  "steps": [
+    {
+      "do": "load",
+      "save": "${save}",
+      "discard": true
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "sim",
+        "speed": 0
+      }
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "market"
+      },
+      "as": "before",
+      "file": "market-${tag}-start.json"
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "climate",
+        "precipitation": 0.5,
+        "temperature": -5,
+        "cloudiness": 1
+      }
+    },
+    {
+      "do": "soak",
+      "days": "${before.daysToMidnight}",
+      "speed": 8,
+      "every": 10
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "climate",
+        "precipitation": 0,
+        "temperature": -6,
+        "cloudiness": 0.1
+      }
+    },
+    {
+      "do": "soak",
+      "days": "${settle}",
+      "speed": 8,
+      "every": 10
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "hazard",
+        "action": "calm"
+      }
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "market",
+        "action": "start"
+      }
+    },
+    {
+      "do": "soak",
+      "days": 1,
+      "speed": 8,
+      "every": 10
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "market",
+        "action": "read"
+      },
+      "as": "day",
+      "file": "market-${tag}.json",
+      "expect": {
+        "watch.samples": {
+          "min": 100
+        }
+      }
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "market",
+        "action": "start"
+      }
+    },
+    {
+      "do": "soak",
+      "days": 1,
+      "speed": 8,
+      "every": 10
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "market",
+        "action": "read"
+      },
+      "as": "day2",
+      "file": "market-${tag}-day2.json",
+      "expect": {
+        "watch.samples": {
+          "min": 100
+        }
+      }
+    },
+    {
+      "do": "op",
+      "op": {
+        "op": "market",
+        "action": "stop"
+      }
+    }
+  ]
+}

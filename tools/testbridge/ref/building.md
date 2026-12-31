@@ -48,7 +48,7 @@ node tools\testbridge\br.mjs js "__net('Medium Road', [[0,0],[120,0],[120,90]])"
   larger number: a tile costs about 1.1 times its price again EVERY month (one tile of a mountain slope: 30,400, then 33,800 a month).
 - `__budget(name, percent)` sets a service's budget by its name in the economy panel; without arguments it lists what each service costs. `__tax(area, rate)`.
 - `__place(..., { start: () => engine.trigger(...) })`: a mod's own button arms the tool instead of the bridge.
-- `warned` of `__place`: the game builds in spite of a warning. An outlet 50 m from the shore only says "Not on shoreline".
+- `warned` of `__place`: the game builds in spite of a warning. An outlet 50 m from the shore only says "Not on shoreline": `strict: true` takes that as a refusal.
 - A building away from the street needs its pipe: `__net('Combined Small Pipe', [street, marker])`; the marker is the net node by its front.
 - A job that takes more than a few seconds: `--timeout` (60 s by default). Points farther apart than one view: split them.
 - `br.mjs prefabs match=Depot` finds the exact names. What the game allows is `canApply` of `hover`.

@@ -10,9 +10,12 @@
 //   activate                 switches the ACTIVE playset (any name): the one change world.ps1 needs. Restart the game afterwards: a
 //                            code mod's assembly loads once per run (the game re-reads the mod list at once, but treat the run as tainted).
 //   create / clone           only for a name that starts with "SRM Test ". An existing playset of that name is reused, nothing is created.
-//   enable / subscribe       ONE mod (modId) of the ACTIVE playset, only when its name starts with "SRM Test ": on or off / add and download.
+//   enable                   enables or disables ONE mod (modId, enable) in the ACTIVE playset, only when its name starts with "SRM Test ".
+//   subscribe                adds and downloads ONE mod (modId) to the ACTIVE playset, only when its name starts with "SRM Test ".
+//   add                      puts ONE mod (modId) that is already on this disk into the ACTIVE playset, only in "SRM Test ..." playsets and in the
+//                            ones of kAddAllowed. A mod that is not on the disk is refused: add never starts a download on purpose.
 //   There is no delete, no rename and no update.
-//   activate, enable and subscribe are refused anywhere but the main menu.
+//   activate, enable, subscribe and add are refused anywhere but the main menu.
 //
 // The calls are async: an op starts the job and returns {state:"running"}; {op:"playset",action:"status"} returns the job's result.
 // bridge-call.mjs users: tools/playset.ps1 wraps both calls.
@@ -23,6 +26,7 @@
 //   {op:"playset", action:"clone", from:"Standard Mod Set", name:"SRM Test Asset"}
 //   {op:"playset", action:"create", name:"SRM Test Empty"}
 //   {op:"playset", action:"enable", modId:"167215", enable:false}     (or action:"subscribe", modId:"148970")
+//   {op:"playset", action:"add", modId:"91930"}
 //   {op:"playset", action:"status"}
 
 using System;
@@ -46,6 +50,7 @@ namespace SkiTestBridge
     public partial class TestBridgeSystem
     {
         private const string kTestPlaysetPrefix = "SRM Test ";
+        private static readonly string[] kAddAllowed = { "MSR Base Test" };
 
         private sealed class PlaysetJob
         {
@@ -72,14 +77,14 @@ namespace SkiTestBridge
             }
             if (m_PlaysetJob != null && m_PlaysetJob.state == "running" && Now - m_PlaysetJob.startedAt < 120)
                 throw new InvalidOperationException($"a playset job ({m_PlaysetJob.action}) is still running; read it with action:status");
-            string[] known = { "list", "active", "activate", "create", "clone", "enable", "subscribe" };
+            string[] known = { "list", "active", "activate", "create", "clone", "enable", "subscribe", "add" };
             if (!known.Contains(action))
-                throw new ArgumentException($"unknown action '{action}' (list, active, activate, create, clone, enable, subscribe, status)");
+                throw new ArgumentException($"unknown action '{action}' (list, active, activate, create, clone, enable, subscribe, add, status)");
             if ((action == "create" || action == "clone") && !(((string)args["name"]) ?? "").StartsWith(kTestPlaysetPrefix, StringComparison.Ordinal))
                 throw new ArgumentException($"only playsets named \"{kTestPlaysetPrefix}...\" may be created");
 
             // A switch with a city loaded deletes the leaving mods' prefabs under it (2026-11-20: silent game exit).
-            if ((action == "activate" || action == "enable" || action == "subscribe") && GameManager.instance.gameMode != GameMode.MainMenu)
+            if ((action == "activate" || action == "enable" || action == "subscribe" || action == "add") && GameManager.instance.gameMode != GameMode.MainMenu)
                 throw new InvalidOperationException($"playset {action} only at the main menu (mode {GameManager.instance.gameMode}); a switch under a loaded city or map deletes its prefabs");
 
             var job = new PlaysetJob { action = action, startedAt = Now };
@@ -194,6 +199,22 @@ namespace SkiTestBridge
                         bool ok = await psi.EnableModInActivePlayset(modId, enable);
                         if (!ok) throw new InvalidOperationException($"{(enable ? "Enable" : "Disable")} {modId} failed in '{activeName}'");
                         res["mod"] = modId; res["enabled"] = enable; res["playset"] = activeName;
+                        break;
+                    }
+                    case "add":
+                    {
+                        if (!act.Success || !((activeName ?? "").StartsWith(kTestPlaysetPrefix, StringComparison.Ordinal) || kAddAllowed.Contains(activeName)))
+                            throw new InvalidOperationException($"the active playset is '{activeName}'; mods are added only to \"{kTestPlaysetPrefix}...\" playsets and to: {string.Join(", ", kAddAllowed)}");
+                        string addId = (string)args["modId"] ?? throw new ArgumentException("modId");
+                        if (!addId.All(char.IsDigit)) throw new ArgumentException("modId must be a number");
+                        string root = System.IO.Path.Combine(UnityEngine.Application.persistentDataPath, ".cache", "Mods", "pdx_mods");
+                        string[] onDisk = System.IO.Directory.Exists(root) ? System.IO.Directory.GetDirectories(root, addId + "_*") : new string[0];
+                        if (onDisk.Length == 0) throw new InvalidOperationException($"mod {addId} is not on this disk: adding it would download it");
+                        IModManagementResult ar = await mods.Management.SubscribeBulk(new[] { addId }, activeId);
+                        if (ar.Success != ResultStatus.Success) throw new InvalidOperationException($"adding {addId} to '{activeName}' failed: " + ar.Error?.Message);
+                        res["mod"] = addId; res["added"] = true; res["playset"] = activeName;
+                        res["onDisk"] = new JArray(onDisk.Select(System.IO.Path.GetFileName));
+                        res["note"] = "restart the game: the mod set loads at the start";
                         break;
                     }
                 }

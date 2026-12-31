@@ -26,6 +26,11 @@ namespace SkiTestBridge
             updateSystem.UpdateAt<TestBridgeSystem>(SystemUpdatePhase.UIUpdate);
             // Before InitializeSystem (Modification2): an Updated tag added in UIUpdate is cleaned up that same frame, unseen.
             updateSystem.UpdateAt<TestBridgeOffGridSystem>(SystemUpdatePhase.Modification1);
+            // Op guard: after the start-of-frame barrier played its commands, after the modification phases, before the UI, at the end of the frame.
+            updateSystem.UpdateAfter<TestBridgeGuardSystem, Game.EndFrameBarrier>(SystemUpdatePhase.MainLoop);
+            updateSystem.UpdateAt<TestBridgeGuardSystem>(SystemUpdatePhase.ModificationEnd);
+            updateSystem.UpdateBefore<TestBridgeGuardSystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAfter<TestBridgeGuardSystem>(SystemUpdatePhase.LateUpdate);
             RegisterExtra(updateSystem);
             Log.Info("Active: commands on engine.call(\"skitest.cmd\", json).");
         }
