@@ -355,8 +355,59 @@ namespace SkiResortMod.Systems
         /// <summary>Where a bus is made now.</summary>
         public enum Start : byte { None = 0, Stop = 1, Hill = 2 }
 
+        /// <summary>What a stop knows of the roads between it and the hill, one way and the other. A bus from the hill drives on the answer of a search. One that starts at the stop
+        /// needs none, so the stop searches itself after no road led a bus to its end, and until one is found.</summary>
+        public struct Roads
+        {
+            private bool m_NoUp, m_NoDown, m_AskUp, m_AskDown;
+
+            /// <summary>The last search found no road. Nobody is sent to the stop.</summary>
+            public bool None => m_NoUp || m_NoDown;
+            /// <summary>The same for the way home only.</summary>
+            public bool NoneDown => m_NoDown;
+
+            /// <summary>A bus was removed because no road led to its end.</summary>
+            public void Lost(bool up)
+            {
+                m_AskUp |= up;
+                m_AskDown |= !up;
+            }
+
+            /// <summary>True: a search comes first, before a bus is made at the stop. <paramref name="at"/>: where one is due now. One from the hill needs the way down.</summary>
+            public bool Search(Start at, out bool up)
+            {
+                bool down = at == Start.Hill || m_NoDown || m_AskDown;
+                up = !down && (m_NoUp || m_AskUp);
+                return down || up;
+            }
+
+            /// <summary>A search found a road, or a bus has come to its end.</summary>
+            public void Found(bool up)
+            {
+                if (up)
+                    m_NoUp = m_AskUp = false;
+                else
+                    m_NoDown = m_AskDown = false;
+            }
+
+            public void Failed(bool up)
+            {
+                Found(up);
+                m_NoUp |= up;
+                m_NoDown |= !up;
+            }
+        }
+
+        /// <summary>The buses that wait in the lodge at the hill are never more than those that the stop owns and that are not on the road.</summary>
+        public static int InLodge(int inLodge, int owned, int onRoad) => Math.Max(0, Math.Min(inLodge, owned - onRoad));
+
+        /// <summary>After a load by day: today's first run has left the stop before it. A bus is on its way up with people, or guests of the stop are at the hill.</summary>
+        public static bool HasRunUp(in Day day, double hour, in Home home, IReadOnlyList<Bus> buses) =>
+            day.Runs && hour >= day.EarlyLeave && hour < day.LastBus && home.Ready + home.Skiing + ComeUp(buses) > 0;
+
         /// <summary>A stop that owns more buses than are on the road. One that waits in the lodge (<paramref name="inLodge"/>) starts there, when it is due. A new one stands at
-        /// the stop as soon as the season's day allows it: a ride down would cost its first day. For guests who wait at the hill now it comes from the hill.</summary>
+        /// the stop as soon as the season's day allows it: a ride down would cost its first day. For guests who wait at the hill now it comes from the hill. When the buses on the
+        /// road cannot take home everybody who still skis, and it is too late to drive up from the stop, it waits until they need it.</summary>
         /// <param name="ownPlace">A place at the stop is free where it can begin: in a bay or at the curb.</param>
         public static Start StartNow(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, int inLodge, bool freePlace, bool ownPlace)
         {
@@ -367,7 +418,17 @@ namespace SkiResortMod.Systems
                 return Start.Stop;
             if (Due(day, times, hour, true, people, home, buses, freePlace: false))
                 return Start.Hill;
-            return due ? Start.Stop : Start.None;
+            return due || TakesHome(day, times, hour, home, buses) ? Start.Stop : Start.None;
+        }
+
+        /// <summary>The guests at the hill have a way home today also when a new bus stands at the stop.</summary>
+        private static bool TakesHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses)
+        {
+            int able = 0;
+            for (int i = 0; i < buses.Count; i++)
+                able += buses[i].Able ? 1 : 0;
+            return day.Runs && day.NightAtStop && able > 0 &&
+                   (home.Ready + home.Skiing + ComeUp(buses) <= able * home.Seats || hour + times.Up(hour) + SkiBusRideRules.MinStand <= day.LastBus);
         }
 
         /// <summary>A stop that owns more buses than are on the road needs one that starts at the hill now. <paramref name="freePlace"/>: at the stop.</summary>

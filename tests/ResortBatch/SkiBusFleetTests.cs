@@ -28,6 +28,9 @@ namespace ResortBatch
             AtLodge();
             Neighbors();
             Starts();
+            RoadCut();
+            AfterLoad();
+            Bought();
             Touching();
             Sale();
             Leads();
@@ -408,13 +411,73 @@ namespace ResortBatch
             for (double hour = 0.0; hour < 24.0; hour += 0.25)
                 all &= Now(open, hour, 0, 0, 0, 0, true) == Fleet.Start.Stop && Now(closed, hour, 0, 0, 0, 0, true) == Fleet.Start.None;
             s_Check(all, w, "a new stop has its bus at any hour of a day in the season, and none while the ski area is closed");
-            s_Check(Now(open, 12.0, 0, 80, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.Stop && Now(open, 12.0, 0, 81, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.None, w,
-                    "a bought bus stands at the stop when the others take every guest home, else it waits for its need");
+            s_Check(Now(open, 12.0, 0, 80, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.Stop && Now(open, 12.0, 0, 81, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.Stop &&
+                    Now(open, 12.0, 0, 80, 0, 0, true, At(Plan.At.Down)) == Fleet.Start.Stop && Now(open, open.LastBus - 0.5, 0, 80, 0, 0, true, At(Plan.At.Down)) == Fleet.Start.Stop, w,
+                    "a bought bus stands at the stop when the others take every guest home, or it is there in time itself");
+            s_Check(Now(open, open.LastBus - 0.5, 0, 81, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.None && Now(open, 12.0, 0, 20, 0, 0, true) == Fleet.Start.None, w, "it waits for its need when guests at the hill would have no other way home");
             s_Check(Now(open, 12.0, 0, 0, 20, 0, true) == Fleet.Start.Hill && Now(open, 21.0, 0, 0, 20, 0, true) == Fleet.Start.Hill && Now(closed, 12.0, 0, 0, 20, 0, true) == Fleet.Start.Hill, w,
                     "guests who wait at the hill and no bus on the road: it comes from there");
             s_Check(Now(open, 9.0, 30, 81, 0, 0, true, At(Plan.At.Hill)) == Fleet.Start.Stop, w, "people at the stop who want to go up");
             s_Check(Now(open, 12.0, 0, 0, 0, 1, true) == Fleet.Start.Hill && Now(open, 12.0, 0, 0, 0, 0, false) == Fleet.Start.Hill, w, "one that waits in the lodge, or a stop without a place where it can begin: from the hill");
         }
+
+        /// <summary>A road is cut and repaired. A bus that starts at the stop needs no search, so the stop has to ask for one.</summary>
+        private static void RoadCut()
+        {
+            const string w = "bus road";
+            var roads = new Fleet.Roads();
+            bool Asks(Fleet.Start at, bool up) => roads.Search(at, out bool way) && way == up;
+            s_Check(!roads.None && !roads.Search(Fleet.Start.Stop, out _) && !roads.Search(Fleet.Start.None, out _) && Asks(Fleet.Start.Hill, false), w, "a new bus at the stop needs no search, one from the hill does");
+            // the road is cut while the bus is in town: it is removed on its way up
+            roads.Lost(up: true);
+            s_Check(!roads.None && Asks(Fleet.Start.Stop, true), w, "no new bus stands at the stop before a road to the hill is found");
+            roads.Failed(up: true);
+            s_Check(roads.None && !roads.NoneDown && Asks(Fleet.Start.Stop, true) && Asks(Fleet.Start.None, true), w, "the hub says that no road leads there, and the search goes on");
+            s_Check(Asks(Fleet.Start.Hill, false), w, "a bus for the guests at the hill needs the way down only");
+            roads.Found(up: false);
+            s_Check(roads.None, w, "the way down is no way up");
+            roads.Found(up: true);
+            s_Check(!roads.None && !roads.Search(Fleet.Start.Stop, out _), w, "the road is repaired: the next bus starts at the stop");
+            // the road is cut while guests are at the hill
+            roads.Failed(up: false);
+            s_Check(roads.None && roads.NoneDown && Asks(Fleet.Start.None, false), w, "no road home: also a stop that has all its buses looks again");
+            roads.Found(up: false);
+            s_Check(!roads.None && !roads.NoneDown, w, "the road is repaired, or a bus has come home: the hub says nothing more");
+            // the search finds what the bus has not found
+            roads.Lost(up: false);
+            s_Check(Asks(Fleet.Start.Stop, false), w, "a bus was removed on its way down: that way is searched");
+            roads.Found(up: false);
+            s_Check(!roads.Search(Fleet.Start.Stop, out _), w, "one road found is enough");
+        }
+
+        private static void AfterLoad()
+        {
+            const string w = "bus load";
+            Rides.Day day = Rides.DayOf(true, 9.0, 16.5, Rides.FromRoad(273.0), true);
+            Fleet.Bus up = At(Plan.At.Up), empty = At(Plan.At.Up);
+            up.Up = 12;
+            Rides.Home nobody = new Rides.Home { Seats = 80 }, skis = new Rides.Home { Seats = 80, Skiing = 30 };
+            s_Check(Fleet.HasRunUp(day, 8.8, nobody, new[] { up }) && Fleet.HasRunUp(day, 9.8, skis, new Fleet.Bus[0]), w, "people on their way up, or at the hill: today's first run has left, no jam has cost it");
+            s_Check(!Fleet.HasRunUp(day, 8.8, nobody, new[] { empty }) && !Fleet.HasRunUp(day, 2.0, skis, new[] { up }) && !Fleet.HasRunUp(day, 23.5, skis, new[] { up }), w, "not for an empty bus, or in the night");
+            s_Check(Fleet.InLodge(1, 1, 1) == 0 && Fleet.InLodge(1, 2, 1) == 1 && Fleet.InLodge(3, 2, 0) == 2 && Fleet.InLodge(1, 1, 2) == 0, w, "a sold bus does not wait in the lodge");
+        }
+
+        /// <summary>A second to fourth bus bought in the middle of a day, with the first one's guests at the hill.</summary>
+        private static void Bought()
+        {
+            const string w = "bus village";
+            foreach (double ride in new[] { 0.7, 1.5, 2.5 })
+                foreach (double hour in new[] { 6.0, 10.0, 13.0, 16.0, 19.0 })
+                {
+                    int most = 0, brought = 0, left = 0, stay = 0, together = 0, overlap = 0, noSeat = 0, own = 0, full = 0, late = 0, block = 0;
+                    s_Waited = 0.0;
+                    for (int city = 0; city < 12; city++)
+                        Week(new Random(4300 + city), 2 + city % 3, 4, ref most, ref brought, ref left, ref stay, ref together, ref overlap, ref noSeat, ref own, ref full, ref late, ref block, ride: ride, fromHill: false, boughtAt: hour);
+                    s_Check(stay == 0 && full == 0 && own * 50 <= brought && s_Waited < 0.2, w, $"a ride of {ride} h, more buses bought at {hour:F0}:00: they are there after {s_Waited:F1} h at most, {stay} guests not home at the end, {own} went home by other ways");
+                }
+        }
+
+        private static double s_Waited;
 
         private static void Touching()
         {
@@ -462,8 +525,10 @@ namespace ResortBatch
                     }
         }
 
-        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block, bool powder = false, double ride = 1.5, int villagers = 450, bool fromHill = true)
+        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block, bool powder = false, double ride = 1.5, int villagers = 450, bool fromHill = true, double boughtAt = -1.0)
         {
+            int all = owned;   // boughtAt: one bus until that hour of the second day
+            bool there = boughtAt < 0.0;
             const int days = 5, seats = 80;
             const double close = 16.5;
             Rides.RideTimes times = Rides.FromRoad(ride * 182.0);
@@ -483,6 +548,7 @@ namespace ResortBatch
             {
                 double now = minute / 60.0, hour = now % 24.0;
                 bool open = minute < days * 1440;
+                owned = boughtAt >= 0.0 && now < 24.0 + boughtAt ? 1 : all;
                 if (minute % 1440 == 0)
                 {
                     ranUp = false;
@@ -618,6 +684,11 @@ namespace ResortBatch
                 if (open && day.Runs && Math.Abs(hour - Math.Floor(day.EarlyLeave * 20.0) / 20.0) < 1e-6)
                     late += Math.Max(0, Math.Min(owned, places) - cars.FindAll(c => c.Down && c.AtEnd).Count);
                 most = Math.Max(most, cars.Count);
+                if (!there && now >= 24.0 + boughtAt)
+                {
+                    there = cars.Count >= owned;
+                    s_Waited = Math.Max(s_Waited, now - 24.0 - boughtAt);
+                }
                 // who gets on
                 Car up = stop >= 0 ? cars[stop] : null, down = hill >= 0 ? cars[hill] : null;
                 bool calls = Fleet.CallsAll(day, times, hour, home, buses, hill);

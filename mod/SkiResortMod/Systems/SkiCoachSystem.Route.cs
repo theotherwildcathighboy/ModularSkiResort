@@ -427,7 +427,7 @@ namespace SkiResortMod.Systems
                     if (!IsChoice(stop, home))
                         continue;
                     Routes.Joining may = MayJoin(stop, home, false, out double grows, out bool known);
-                    wait |= !known && !home.NoRoad;
+                    wait |= !known && !home.Roads.None;
                     homes.Add(home);
                     growth.Add(known && may == Routes.Joining.Joins ? grows : double.NaN);
                 }

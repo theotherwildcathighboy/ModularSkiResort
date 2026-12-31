@@ -118,12 +118,13 @@ namespace SkiResortMod.Systems
             return times;
         }
 
-        /// <summary>The whole hours of the ride home when it is so long that few people come, else -1. The last rides count, not the shorter time of the plan.
+        /// <summary>The whole hours of the ride home when it is so long that few people come, else -1. The last rides count, not the shorter time of the plan. Before
+        /// a ride home has taught it, nothing is said: the guess is no fact.
         /// <paramref name="share"/>: the part of that ride from the hill to this stop.</summary>
         public static int SlowHome(in SkiBusRideRules.RideTimes times, double share)
         {
-            double plan = HomeOf(times, times.HomePlan) * share, rides = (times.Learned & SkiBusRideRules.RideTimes.HomeBit) != 0 ? times.Home * share : plan;
-            return times.Known && plan >= FewComeFrom && rides >= FewComeFrom ? (int)Math.Round(rides) : -1;
+            double plan = HomeOf(times, times.HomePlan) * share, rides = times.Home * share;
+            return times.Known && (times.Learned & SkiBusRideRules.RideTimes.HomeBit) != 0 && plan >= FewComeFrom && rides >= FewComeFrom ? (int)Math.Round(rides) : -1;
         }
 
         /// <summary>A resident gets several leisure decisions a day, each with the chance of a ski day (SkiDayRules.Chance). A bus guest is asked once a

@@ -159,6 +159,8 @@ namespace ResortBatch
             s_Check(Near(Home(Evening(three, 5.0)), 6.05, 0.01) && Near(Home(Evening(t, 3.0)), 3.0, 0.01), w, "a good evening counts by half, and the first one replaces the guess");
             s_Check(Plan.SlowHome(t, 1.0) == -1 && Plan.SlowHome(one, 1.0) == -1 && Plan.SlowHome(three, 1.0) == 11 && Plan.SlowHome(three, 0.5) == -1 && Plan.SlowHome(Evening(three, 5.0), 1.0) == -1 && Plan.SlowHome(default, 1.0) == -1, w,
                     $"the hub says it after the third bad evening ({Plan.SlowHome(three, 1.0)}), and no more after a good one");
+            Rides.RideTimes far = Rides.FromRoad(4.0 * 182.0), taught = Rides.Learn(far, false, 16.0, 9.0);
+            s_Check(Home(far) >= Plan.FewComeFrom && Plan.SlowHome(far, 1.0) == -1 && Plan.SlowHome(Rides.Learn(far, true, 7.0, 4.0), 1.0) == -1 && Plan.SlowHome(taught, 1.0) == 9, w, "a ride up of 4 h: the guess for the way home is no fact on the first day");
             Rides.RideTimes grown = SkiBusRouteRules.Scaled(three, 1.2);
             s_Check(Near(Home(SkiBusRouteRules.Scaled(three, 0.5)), 3.55, 0.01) && Near(grown.HomePlan.Hours, 8.52, 0.01) && Near(Home(SkiBusRouteRules.Scaled(t, 0.5)), 2.8, 0.01), w, "a stop on the route has its part of it");
 

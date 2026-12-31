@@ -129,7 +129,9 @@ namespace SkiResortMod.Systems
             public float RoadM;      // the way down by the last road search
             public bool AnySide;     // no road leads to the lane at its curb: the search takes the other side of the street too
             public bool FromStreet;  // no road leads out of the bays of its drop-off: a new bus starts on the street in front
-            public bool Spawned, NoRoad, HasCoach;
+            public bool Spawned, HasCoach;
+            public SkiBusFleetRules.Roads Roads;
+            public bool ProbeUp;     // Probe is a search for the way up
             public int NewAt = -1;   // Spawned at the stop: the place where that bus stands. -1: it came from the hill
             public int InLodge;      // buses that have left the road at the hill, and start there again. Not saved
             public uint StartSince, StartTried;   // a new bus waits for vehicles on its place since then, 0 = no. The last look
@@ -139,6 +141,7 @@ namespace SkiResortMod.Systems
             public int Idle;         // ticks without working
             public bool AreaOpen;
             public bool RanUp;       // today's first run has left the stop
+            public bool FirstDay = true;   // no midnight since the load: RanUp may have to be read from the people
             public bool Powder;      // this morning is a powder day's: kept until midnight, so the first bus does not change its hour again
             public Entity Sign;
             public double Closes;    // the lifts of its area
@@ -611,7 +614,7 @@ namespace SkiResortMod.Systems
                 if (hour < stop.LastHour)
                 {
                     bool idle = stop.Day.Runs && !stop.RanUp;
-                    stop.RanUp = stop.Powder = stop.FromHill = stop.LostDay = false;
+                    stop.RanUp = stop.Powder = stop.FromHill = stop.LostDay = stop.FirstDay = false;
                     stop.StartSince = 0;
                     if (stop.TooFar || idle)
                         stop.Times = SkiBusRideRules.Relax(stop.Times, stop.FirstTimes);
@@ -1102,6 +1105,8 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 double hours = (frame - coach.Since) / SkiDayRules.FramesPerHour;
+                if (coach.NoRoadSince != 0 && m_Stops.TryGetValue(coach.Stop, out Stop of))
+                    of.Roads.Lost(coach.Up);
                 m_Lost++;
                 if (m_Lost <= 8 || m_Lost % 50 == 0)
                     Mod.Log.Warn($"SkiBus [lost] {Who(coach)}: gone {(coach.AtEnd ? "while it stood" : $"on the way {Way(coach)}")} without an order, {hours:F1} h after it {(coach.AtEnd ? "came" : "left")}; " +
@@ -1248,6 +1253,8 @@ namespace SkiResortMod.Systems
             {
                 if (coach.NoRoadSince != 0 && (frame - coach.NoRoadSince) / SkiDayRules.FramesPerHour >= SkiBusRideRules.RoadGiveUp)
                 {
+                    if (m_Stops.TryGetValue(coach.Stop, out Stop stop))
+                        stop.Roads.Lost(coach.Up);
                     Remove(coach, $"no road to {SkiLog.Ent(coach.Target)} from {PlaceText(coach)} for {SkiBusRideRules.RoadGiveUp:F0} h");
                     return true;
                 }
@@ -1466,6 +1473,7 @@ namespace SkiResortMod.Systems
             double hours = (frame - coach.RideSince) / SkiDayRules.FramesPerHour, hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             bool up = coach.Up, known = !double.IsNaN(coach.LeftHour);
             coach.Since = frame;
+            stop?.Roads.Found(up);
             m_Rides++;
             string expected = "";
             if (known && stop != null && stop.Times.Known)
@@ -1499,7 +1507,7 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- a new coach
 
         /// <summary>A working stop whose ride times are unknown, or that owns more coaches than are on the road at an hour that needs one. At the hill a road search
-        /// comes first, and the vehicle on its answer: vanilla never makes a vehicle before its path. At the stop it needs no road (ScheduleStart).</summary>
+        /// comes first, and the vehicle on its answer: vanilla never makes a vehicle before its path. At the stop it needs no road (ScheduleStart), unless a bus found none (Roads).</summary>
         private void TendSpawns(uint frame, double hour)
         {
             m_Gone.Clear();
@@ -1517,8 +1525,8 @@ namespace SkiResortMod.Systems
                 else if (frame >= stop.RetryFrame)
                 {
                     Start at = stop.Times.Known ? NewBusAt(stop, frame, hour) : Start.Hill;
-                    if (at == Start.Hill)
-                        StartProbe(stop, frame);
+                    if (stop.Roads.Search(at, out bool up))
+                        StartProbe(stop, up, frame);
                     else if (at == Start.Stop && (m_Starting == null || (int)(stop.StartTried - m_Starting.StartTried) < 0))
                         m_Starting = stop;
                 }
@@ -1527,11 +1535,19 @@ namespace SkiResortMod.Systems
                 m_Stops.Remove(gone);
         }
 
-        private void StartProbe(Stop stop, uint frame)
+        private void StartProbe(Stop stop, bool up, uint frame)
         {
             stop.ProbeFrame = frame;
             stop.ProbeEnd = stop.End;
-            stop.Probe = SearchRoad(stop.FromStreet ? stop.End : SearchStartOf(stop.End, frame), stop.AnySide ? stop.Entity : SearchEndOf(stop.Entity, frame));
+            stop.ProbeUp = up;
+            ProbeEnds(stop, out Entity from, out Entity to);
+            stop.Probe = SearchRoad(stop.FromStreet ? from : SearchStartOf(from, frame), stop.AnySide ? to : SearchEndOf(to, frame));
+        }
+
+        private static void ProbeEnds(Stop stop, out Entity from, out Entity to)
+        {
+            from = stop.ProbeUp ? stop.Entity : stop.ProbeEnd;
+            to = stop.ProbeUp ? stop.ProbeEnd : stop.Entity;
         }
 
         /// <summary>A road search that no wreck stops. Its answer is on the entity (ReadSearch). With <paramref name="lane"/> it starts there, and the entity
@@ -1587,13 +1603,19 @@ namespace SkiResortMod.Systems
             Search answer = ReadSearch(stop.Probe, stop.ProbeFrame, frame, out PathInformation info);
             if (answer == Search.Runs)
                 return;
+            ProbeEnds(stop, out Entity from, out Entity to);
             if (answer == Search.Lost)
             {
                 Mod.Log.Warn($"Coach [probe] stop {SkiLog.Ent(stop.Entity)}: no answer after {ProbeTimeoutFrames} frames, trying again");
             }
+            else if (answer == Search.Found && stop.ProbeUp)
+            {
+                stop.Roads.Found(up: true);
+                stop.AnySide = stop.FromStreet = false;   // they are about the way down
+            }
             else if (answer == Search.Found)
             {
-                stop.NoRoad = false;
+                stop.Roads.Found(up: false);
                 stop.RoadM = info.m_Distance;
                 KeepRoad(stop.Probe, stop.Road);
                 if (!stop.Times.Known)
@@ -1609,11 +1631,11 @@ namespace SkiResortMod.Systems
                     Spawn(stop, frame, hour, info);
                 }
             }
-            else if (!stop.AnySide && SearchEndOf(stop.Entity, frame) != stop.Entity)
+            else if (!stop.AnySide && SearchEndOf(to, frame) != to)
             {
                 stop.AnySide = true;   // a new search in the next tick
             }
-            else if (!stop.FromStreet && SearchStartOf(stop.End, frame) != stop.End)
+            else if (!stop.FromStreet && SearchStartOf(from, frame) != from)
             {
                 stop.FromStreet = true;
             }
@@ -1621,9 +1643,9 @@ namespace SkiResortMod.Systems
             {
                 stop.AnySide = stop.FromStreet = false;
                 stop.RetryFrame = frame + NoRoadRetryFrames;
-                if (!stop.NoRoad)
-                    Mod.Log.Info($"Coach [no road] stop {SkiLog.Ent(stop.Entity)}: no road from {SkiLog.Ent(stop.ProbeEnd)} to it, no coach; retries every {NoRoadRetryFrames} frames");
-                stop.NoRoad = true;
+                if (!stop.Roads.None)
+                    Mod.Log.Info($"Coach [no road] stop {SkiLog.Ent(stop.Entity)}: no road from {SkiLog.Ent(from)} to {SkiLog.Ent(to)}, no coach; retries every {NoRoadRetryFrames} frames");
+                stop.Roads.Failed(stop.ProbeUp);
             }
             DropProbe(ref stop.Probe);
         }

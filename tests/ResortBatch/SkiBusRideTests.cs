@@ -240,8 +240,12 @@ namespace ResortBatch
         private static void Lateness()
         {
             const string w = "bus late";
-            s_Check(!Rides.IsStuck(0.5, 0.3) && !Rides.IsStuck(1.2, 0.3) && Rides.IsStuck(1.3, 0.3) && !Rides.IsStuck(3.0, 2.1) && Rides.IsStuck(3.2, 2.1) && !Rides.IsStuck(5.9, 4.0) && Rides.IsStuck(6.0, 4.0), w,
+            bool Stuck(double rode, double learned) => Rides.IsStuck(rode, learned, taught: true);
+            s_Check(!Stuck(0.5, 0.3) && !Stuck(1.2, 0.3) && Stuck(1.3, 0.3) && !Stuck(3.0, 2.1) && Stuck(3.2, 2.1) && !Stuck(5.9, 4.0) && Stuck(6.0, 4.0), w,
                     "an hour more than the ride takes as a rule, and half as much again");
+            s_Check(!Rides.IsStuck(2.2, 0.3, false) && Rides.IsStuck(2.4, 0.3, false) && !Rides.IsStuck(5.2, 2.1, false) && Rides.IsStuck(5.3, 2.1, false), w, "a normal ride of twice the guess is no jam before a ride has taught its hours");
+            Rides.RideTimes guess = Rides.FromRoad(400.0), up = Rides.Learn(guess, true, 7.0, 3.0), night = Rides.Learn(guess, false, 21.0, 3.0);
+            s_Check(!guess.Taught(true, 7.0) && up.Taught(true, 7.0) && !up.Taught(true, 11.0) && !up.Taught(false, 7.0) && !up.Taught(false, 16.0) && night.Learned == Rides.RideTimes.BitOf(false, 21.0) && night.Taught(false, 21.0), w, "each part of the day has its own lesson");
             Rides.RideTimes t = Rides.FromRoad(2.1 * 182.0);
             Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t, true), off = Rides.DayOf(false, 9.0, 16.5, t, true);
             s_Check(Rides.LosesDay(d, 9.0, false, false, true, false) && Rides.LosesDay(d, 11.5, false, false, false, true) && Rides.LosesDay(d, 22.0, false, false, false, true), w, "the bus came too late: no run today, until midnight");
