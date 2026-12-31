@@ -178,8 +178,8 @@ type Game.Common.Overridden struct ba6380ad22
 type Game.Common.Owner struct eb6654f5df burst:r:SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDaySystem,SkiLodgeParkingSystem,SkiSnowInjectionSystem m_Owner:Entity
 type Game.Common.PathfindUpdated struct b894fa115f burst:r:SkiCoachSystem
 type Game.Common.PrepareCleanUpSystem class 3ca442c7f4
-type Game.Common.PseudoRandomSeed struct 2ceae343e9 m_Seed:ushort
-type Game.Common.QuadTreeBoundsXZ struct 4827c1d17d burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiBusWalkOverlaySystem,SkiCarrierSystem,SkiDaySystem,SkiGroomerSystem,SkiLodgeParkingSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem m_Bounds:Bounds3 m_Mask:BoundsMask m_MinLod:byte m_MaxLod:byte
+type Game.Common.PseudoRandomSeed struct 2ceae343e9 burst:r:SkiCoachSystem m_Seed:ushort
+type Game.Common.QuadTreeBoundsXZ struct 4827c1d17d burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiBusWalkOverlaySystem,SkiCarrierSystem,SkiCoachSystem,SkiDaySystem,SkiGroomerSystem,SkiLodgeParkingSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem m_Bounds:Bounds3 m_Mask:BoundsMask m_MinLod:byte m_MaxLod:byte
 type Game.Common.RandomSeed struct 9c704970e0 m_Seed:uint
 type Game.Common.RaycastFlags enum 5f69cdc16d DebugDisable=1 UIDisable=2 ToolDisable=4 FreeCameraDisable=8 ElevateOffset=16 SubElements=32 Placeholders=64 Markers=128 NoMainElements=256 UpgradeIsMain=512 OutsideConnections=1024 Outside=2048 Cargo=4096 Passenger=8192 Decals=16384 EditorContainers=32768 SubBuildings=65536 PartialSurface=131072 BuildingLots=262144 IgnoreSecondary=524288
 type Game.Common.RaycastHit struct 1a50deee23 m_HitEntity:Entity m_Position:float3 m_HitPosition:float3 m_HitDirection:float3 m_CellIndex:int2 m_NormalizedDistance:float m_CurvePosition:float
@@ -278,7 +278,7 @@ type Game.Net.ConnectionLaneFlags enum f123c8055c burst:r:SkiLodgeParkingSystem 
 type Game.Net.ConnectionWarningSystem class 4a1570cfbe
 type Game.Net.CostSystem class 3e2210a645
 type Game.Net.Curve struct b1603e2672 burst:r:PanoramaSystem,SkiGroomerSystem,SkiLodgeParkingSystem,SlideReachBurst,TrailRibbonSystem,TrailSignSystem m_Bezier:Bezier4x3 m_Length:float
-type Game.Net.Edge struct 53f3d73e35 burst:r:SkiGroomerSystem,TrailSignSystem m_Start:Entity m_End:Entity
+type Game.Net.Edge struct 53f3d73e35 burst:r:SkiCoachSystem,SkiGroomerSystem,TrailSignSystem m_Start:Entity m_End:Entity
 type Game.Net.EdgeGeometry struct 0897d7e493 m_Start:Segment m_End:Segment m_Bounds:Bounds3
 type Game.Net.EdgeIterator struct 94346fa958 m_Edges:BufferLookup<ConnectedEdge> m_EdgeData:ComponentLookup<Edge> m_TempData:ComponentLookup<Temp> m_HiddenData:ComponentLookup<Hidden> m_Buffer:DynamicBuffer<ConnectedEdge> m_Iterator:int m_Node:Entity m_Edge:Entity m_OriginalEdge:Entity m_Permanent:bool m_Delete:bool m_Middles:bool
 type Game.Net.EdgeIteratorValue struct b79373bbc0 m_Edge:Entity m_End:bool m_Middle:bool
@@ -349,6 +349,7 @@ type Game.Objects.ActivityLocation struct 62cbfd104a
 type Game.Objects.AlignSystem class 9d76312a0a
 type Game.Objects.Aligned struct 8bf7c2c6c6 m_SubObjectIndex:ushort
 type Game.Objects.BlockedLane struct 0638c698f7 burst:r:SkiCoachSystem m_Lane:Entity m_CurvePosition:float2
+type Game.Objects.Color struct 5fb2a1cbfe burst:r:SkiCoachSystem m_Index:byte m_Value:byte m_SubColor:bool
 type Game.Objects.Damage struct c0d90caed4 m_Object:Entity m_Delta:float3
 type Game.Objects.DamageSystem class 552cd42e42
 type Game.Objects.Damaged struct ab783195e7 burst:r:SkiCoachSystem m_Damage:float3
@@ -391,8 +392,8 @@ type Game.Objects.Transform struct bf5a59782d burst:w:ChairNumberSystem,ChairPin
 type Game.Objects.TransformFlags enum 21b42811fd burst:w:SkiCarrierSystem,SkiCoachSystem,SkiRiderComposeSystem,SkiRiderGearSystem MainLights=1 ExtraLights=2 TurningLeft=4 TurningRight=8 Braking=16 RearLights=32 BoardingLeft=64 BoardingRight=128 InteriorLights=256 Pantograph=512 WarningLights=1024 Reversing=2048 WorkLights=4096 SignalAnimation1=8192 SignalAnimation2=16384 TakingOff=32768 Landing=65536 Flying=131072
 type Game.Objects.TransformFrame struct fbb1d2c2d2 burst:w:SkiCoachSystem m_Position:float3 m_Velocity:float3 m_Rotation:quaternion m_Flags:TransformFlags m_StateTimer:ushort m_State:TransformState m_Activity:byte
 type Game.Objects.TransformState enum eedcfa71fb burst:w:SkiCoachSystem Default=0 Idle=1 Move=2 Start=3 End=4 Action=5 Done=6
-type Game.Objects.Tree struct 78ab0ddc93 burst:r:PanoramaSystem,SkiCarrierSystem,TrailRibbonSystem m_State:TreeState m_Growth:byte
-type Game.Objects.TreeState enum d6430763ab burst:r:PanoramaSystem,SkiCarrierSystem,TrailRibbonSystem Teen=1 Adult=2 Elderly=4 Dead=8 Stump=16 Collected=32
+type Game.Objects.Tree struct 78ab0ddc93 burst:r:PanoramaSystem,SkiCarrierSystem,SkiCoachSystem,TrailRibbonSystem m_State:TreeState m_Growth:byte
+type Game.Objects.TreeState enum d6430763ab burst:r:PanoramaSystem,SkiCarrierSystem,SkiCoachSystem,TrailRibbonSystem Teen=1 Adult=2 Elderly=4 Dead=8 Stump=16 Collected=32
 type Game.Objects.TripSource struct 02682c345e m_Source:Entity m_Timer:int
 type Game.Objects.Unspawned struct 9e54996b0b burst:r:SkiCoachSystem,SkiCustodyHeal,SkiDaySystem
 type Game.Objects.ValidationHelpers class 2b126593b0
@@ -731,7 +732,7 @@ type Game.Rendering.Viewer class 61c2e21eb0
 type Game.Rendering.WindTextureSystem class 36fe2c2ec2
 type Game.Routes.AccessLane struct 7b02834780 burst:r:SkiCoachSystem m_Lane:Entity m_CurvePos:float
 type Game.Routes.CarParking struct 10a21b7a4e burst:r:SkiLodgeParkingSystem
-type Game.Routes.Color struct 58f62b4d05 m_Color:Color32
+type Game.Routes.Color struct 58f62b4d05 burst:r:SkiCoachSystem m_Color:Color32
 type Game.Routes.Connected struct 2cc0ce8426 burst:r:SkiDaySystem m_Connected:Entity
 type Game.Routes.CurrentRoute struct b3541dadf4 burst:r:SkiDaySystem m_Route:Entity
 type Game.Routes.InitializeSystem class 93852051f6
@@ -972,6 +973,7 @@ type Game.UI.InGame.InfoviewsUISystem class 785e0a67fc
 type Game.UI.InGame.MilestoneUISystem class 72934ba305
 type Game.UI.InGame.Notification struct f3f32a6a38 entity:Entity target:Entity priority:IconPriority
 type Game.UI.InGame.NotificationsSection class 3074d5340c
+type Game.UI.InGame.PassengersSection class 2408f71fea
 type Game.UI.InGame.PhotoModeUISystem class 737615497b
 type Game.UI.InGame.PoliciesUISystem class 91900a2fee
 type Game.UI.InGame.PrefabUISystem class a93c144ca8
