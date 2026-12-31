@@ -17,6 +17,7 @@ window.__groomers = async () => (await __j({ op: "dump", all: ["Game.Rendering.I
   .rows.filter((r) => /Groomer/.test(r.prefab)).map((r) => ({ id: r.entity, x: Math.round(r.Transform.m_Position.x), y: Math.round(r.Transform.m_Position.y), z: Math.round(r.Transform.m_Position.z) }));
 
 // One take: `shot` is a shot file's object (tools/testbridge/shots/*.json): { pm: {cam, set}, sim, path: {campath step}, hideUI, pre, post }.
+// With sim 0 and simAtPath 1 the time stands until the path starts, so a moment that was waited for is not lost.
 // It enters Photo Mode when the shot has `pm`, places the camera on the path's first key, hides the UI, runs the path and shows the UI
 // again. Start the OBS recording before this call and stop it after __takeResult() reports done (tools/testbridge/obs/rec.mjs).
 window.__take = async (shot) => {
@@ -29,7 +30,9 @@ window.__take = async (shot) => {
   }
   const steps = [{ op: "wait", frames: shot.settle ?? 90 }];
   if (shot.hideUI !== false) steps.push({ op: "ui", hidden: true, seconds: (shot.path.seconds || 5) + 20 });
-  steps.push({ op: "wait", frames: shot.pre ?? 45 }, Object.assign({ op: "campath" }, shot.path), { op: "wait", frames: shot.post ?? 45 });
+  steps.push({ op: "wait", frames: shot.pre ?? 45 });
+  if (shot.simAtPath != null) steps.push({ op: "sim", speed: shot.simAtPath });
+  steps.push(Object.assign({ op: "campath" }, shot.path), { op: "wait", frames: shot.post ?? 45 });
   if (shot.hideUI !== false) steps.push({ op: "ui", hidden: false });
   return __j({ op: "seq", steps });
 };
