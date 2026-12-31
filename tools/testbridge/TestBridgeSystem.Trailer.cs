@@ -830,7 +830,8 @@ namespace SkiTestBridge
 
         /// <summary>Op "wind": {x, y} sets WindSimulationSystem.constantWind (the wind the simulation drifts to; the default is
         /// 0.275, 0.275). The simulation follows it over game days, not minutes (measured: no change at one place after one game hour).
-        /// {x, y, force: true} also writes that velocity into every cell of the simulation, so the wind map shows it at its next
+        /// {x, y, force: true} also writes that velocity and the Editor's pressure (40) into every cell of the simulation, which repairs
+        /// a wind map full of NaN (a city with constantWind 0, 0: the game normalizes it). The wind map shows it at its next
         /// update (512 simulation frames); the simulation then decays it slowly. Both are saved values: put them back, or do not save.
         /// {wx, wz} reads the wind map at a point.</summary>
         private JObject WindCommand(JObject args)
@@ -847,16 +848,7 @@ namespace SkiTestBridge
                     throw new ArgumentException("wind: the length of (x, y) must be 3 or less");
                 simulation.constantWind = wind;
                 if ((bool?)args["force"] ?? false)
-                {
-                    NativeArray<WindSimulationSystem.WindCell> cells = simulation.GetCells(out JobHandle running);
-                    running.Complete();
-                    for (int i = 0; i < cells.Length; i++)
-                    {
-                        WindSimulationSystem.WindCell cell = cells[i];
-                        cell.m_Velocities = new float3(wind.x, wind.y, 0f);
-                        cells[i] = cell;
-                    }
-                }
+                    simulation.SetWind(wind, 40f);   // every cell, the pressure too, as the game's Editor does (ClimatePanelSystem.cs:156, 1.7.0f1)
             }
             var result = new JObject { ["constantWind"] = new JArray(Math.Round(simulation.constantWind.x, 3), Math.Round(simulation.constantWind.y, 3)) };
             if (args["wx"] != null)
