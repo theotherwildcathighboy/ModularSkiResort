@@ -372,6 +372,9 @@ namespace SkiResortMod
             // navigation. A coach that stands therefore has its EndOfPath cleared before the AI's delete check of the same frame
             // (EngineNotes/SkiCoachSystem.md). The Editor never arms it.
             updateSystem.UpdateBefore<SkiCoachSystem, Game.Simulation.TransportCarAISystem>(SystemUpdatePhase.GameSimulation);
+            // The Ski Bus's guests in the lodge. Anchor AND interval (16) are load-bearing: it sees every trip home between the game's pass that
+            // asks for the route and the one that acts on it.
+            updateSystem.UpdateBefore<SkiBusHomeTripSystem, Game.Simulation.TripNeededSystem>(SystemUpdatePhase.GameSimulation);
             // Ski days. Anchor AND interval (64) are load-bearing: it follows LeisureSystem and inherits its offset
             // (UpdateSystem.cs:431-436). Every pass therefore runs on its frames, before TripNeededSystem. NEVER override GetUpdateOffset.
             // ONE registration only. It is registered before SkiResortStatsSystem, so this line creates it (UpdateSystem.cs:178-181). Pause

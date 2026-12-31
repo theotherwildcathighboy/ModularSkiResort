@@ -15,6 +15,7 @@ using Game.Creatures;
 using Game.Objects;
 using Game.Prefabs;
 using Game.Tools;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using static System.FormattableString;
@@ -210,6 +211,30 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Somebody who came by bus is still at the hill.</summary>
+        internal bool HasBusUp => m_InGame && !m_Disabled && m_BusUp.Count > 0;
+
+        /// <summary>The guests whom a bus takes home once they are out of the lodge (SkiBusHomeTripSystem). Without a bus or a lodge the game's own
+        /// way home stands.</summary>
+        internal void CopyBusUp(NativeList<Entity> into)
+        {
+            if (m_Coaches == null)
+                return;
+            Entity stop = Entity.Null;
+            bool comes = false;
+            foreach (BusWalker w in m_BusUp.Values)
+            {
+                if (w.Stop != stop)
+                {
+                    stop = w.Stop;
+                    BusView view = ViewOf(stop);
+                    comes = view.Drives && Live(stop) && LodgeStands(view.Lodge);
+                }
+                if (comes)
+                    into.Add(w.Citizen);
+            }
+        }
+
         /// <summary>True: he waits for the coach now (then EndsHisDay took him off the list), or he left the hill in another way (BusWalker.Way). He
         /// came without a car, so whatever the game has planned for him after his day waits until he is home: on foot it would be kilometers.</summary>
         private bool LookAtGuest(BusWalker w, uint now)
@@ -259,7 +284,7 @@ namespace SkiResortMod.Systems
                 w.SeenAt = math.max(1u, now);
             if (now - w.SeenAt >= SkiLiftDayRules.DoorWatchFrames)
                 return Left(w, "on foot, no place could be given to him");
-            w.Errand = purpose.m_Purpose == Purpose.GoingHome ? null : purpose.m_Purpose.ToString();
+            w.Errand = purpose.m_Purpose == Purpose.GoingHome ? null : purpose.m_Purpose == SkiBusHomeTripSystem.LedOut ? "led out of the lodge" : purpose.m_Purpose.ToString();
             TakeAtDoor(w, now);
             return !m_BusUp.ContainsKey(w.Citizen);
         }

@@ -140,11 +140,11 @@ type Game.Citizens.LeisureSeekerCooldown struct 677096cc2f m_EndFrame:uint
 type Game.Citizens.LeisureUtils class 9726c33a8a
 type Game.Citizens.LodgingSeeker struct 8af43ddd66 burst:r:SkiDaySystem
 type Game.Citizens.MeetingStatus enum db1cca17ff burst:r:SkiDaySystem,SkiGuestCounterSystem Waiting=0 Traveling=1 Attending=2 Done=3
-type Game.Citizens.Purpose enum 7aee32b20e burst:r:SkiDaySystem,SkiOutingSnapSystem None=0 Shopping=1 Leisure=2 GoingHome=3 GoingToWork=4 Working=5 Sleeping=6 Exporting=7 MovingAway=8 Studying=9 GoingToSchool=10 StorageTransfer=11 Hospital=12 Delivery=13 UpkeepDelivery=14 Safety=15 EmergencyShelter=16 Crime=17 GoingToJail=18 GoingToPrison=19 InJail=20 InPrison=21 Collect=22 Escape=23 InHospital=24 Deathcare=25 InDeathcare=26 ReturnUnsortedMail=27 ReturnLocalMail=28 ReturnOutgoingMail=29 Traveling=30 Relaxing=31 Sightseeing=32 VisitAttractions=33 ReturnGarbage=34 SendMail=35 Disappear=36 WaitingHome=37 PathFailed=38 InEmergencyShelter=39 CompanyShopping=40 Count=41
+type Game.Citizens.Purpose enum 7aee32b20e burst:r:SkiBusHomeTripSystem,SkiDaySystem,SkiOutingSnapSystem None=0 Shopping=1 Leisure=2 GoingHome=3 GoingToWork=4 Working=5 Sleeping=6 Exporting=7 MovingAway=8 Studying=9 GoingToSchool=10 StorageTransfer=11 Hospital=12 Delivery=13 UpkeepDelivery=14 Safety=15 EmergencyShelter=16 Crime=17 GoingToJail=18 GoingToPrison=19 InJail=20 InPrison=21 Collect=22 Escape=23 InHospital=24 Deathcare=25 InDeathcare=26 ReturnUnsortedMail=27 ReturnLocalMail=28 ReturnOutgoingMail=29 Traveling=30 Relaxing=31 Sightseeing=32 VisitAttractions=33 ReturnGarbage=34 SendMail=35 Disappear=36 WaitingHome=37 PathFailed=38 InEmergencyShelter=39 CompanyShopping=40 Count=41
 type Game.Citizens.Student struct 989ccd2456 burst:r:SkiDaySystem m_School:Entity m_LastCommuteTime:float m_Level:byte
 type Game.Citizens.TouristHousehold struct 7060dcd170 burst:r:SkiDaySystem,SkiGuestCounterSystem,SkiOutingSnapSystem,SkiReachCensusSystem m_Hotel:Entity m_LeavingTime:uint
 type Game.Citizens.TravelPurpose struct 700f718d1f burst:r:SkiDaySystem m_Purpose:Purpose m_Data:int m_Resource:Resource
-type Game.Citizens.TripNeeded struct 4d161e7a8c burst:w:SkiDaySystem m_TargetAgent:Entity m_Purpose:Purpose m_Data:int m_Resource:Resource m_Priority:byte
+type Game.Citizens.TripNeeded struct 4d161e7a8c burst:w:SkiBusHomeTripSystem,SkiDaySystem m_TargetAgent:Entity m_Purpose:Purpose m_Data:int m_Resource:Resource m_Priority:byte
 type Game.Citizens.Worker struct 9c4d868a67 burst:r:SkiDaySystem m_Workplace:Entity m_LastCommuteTime:float m_Level:byte m_Shift:Workshift
 type Game.City.City struct 23fe2e9631 m_OptionMask:uint
 type Game.City.CityConfigurationSystem class e4637213c4
@@ -1080,6 +1080,7 @@ anchor SkiAvalancheCloudWindSystem after Game.Effects.VFXSystem Rendering
 anchor SkiAvalancheMapSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiBaseAreaOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiBuildingLightsSystem after Game.Simulation.CitizenPresenceSystem GameSimulation interval{return 64;}
+anchor SkiBusHomeTripSystem before Game.Simulation.TripNeededSystem GameSimulation interval{return 16;}
 anchor SkiBusRoadOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiBusWalkOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiCatTrackDeleteSystem before Game.Objects.SubElementDeleteSystem PostTool
@@ -1211,6 +1212,7 @@ burstsystem ResortParkRulesSystem
 burstsystem ResortTourismBonusSystem
 burstsystem SkiAvalancheMapSystem
 burstsystem SkiBuildingLightsSystem
+burstsystem SkiBusHomeTripSystem
 burstsystem SkiBusRoadOverlaySystem
 burstsystem SkiBusWalkOverlaySystem
 burstsystem SkiCarrierSystem
