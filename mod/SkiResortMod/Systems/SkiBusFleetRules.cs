@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
                     its1.Waiting = its1.Coming = its1.OnWay = its1.Far = 0;
                 parks = SkiBusRideRules.Parks(day, times, hour, ranUp, its1);
                 bool early = bus.Up + its1.OnWay > 0 && IsEarly(day, ranUp, buses, its);   // empty it waits for the usual hour
-                return parks ? Order.Hold : SkiBusRideRules.AtStop(early ? SkiBusRideRules.Early(day) : day, times, hour, bus.Stood, its1);
+                return parks ? Order.Hold : SkiBusRideRules.AtStop(early ? SkiBusRideRules.Early(day) : day, times, hour, bus.Stood, its1, ranUp || early);
             }
             Day tonight = day;
             tonight.NightAtStop &= freePlace;

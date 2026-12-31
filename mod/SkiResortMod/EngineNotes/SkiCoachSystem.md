@@ -75,11 +75,11 @@ learned rides of the stop:
 | Leaves the stop with the first ride up | From `Day.FirstLeave` on = half an hour before the lifts open, less the ride up, never before 05:15 |
 | Leaves early on a powder day | The first of two or more buses, when two can stand at the stop and there is time for one more run of that bus. Not on a route with more stops (`HasEarlyRun`). From `Day.EarlyLeave` on: 1.5 hours before the lifts open, less the ride up, never before 05:15 (`SkiBusFleetRules.IsEarly`). It waits for people until `Day.FirstLeave` at most. An empty bus waits for the usual hour |
 | After the early run | The other buses wait for people up to 3 hours, not 1.5 (`Day.Hold`). The early bus goes down again empty when no other one is at the hill or on the way down (`GoesAgain`). Without these two rules a village of 450 people lost 5 % of its guests on a powder day: the later buses left half full |
-| Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way |
+| Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way. The first run of a day waits the 1.5 hours when it has free seats, because most people still sleep |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
 | Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour and the coach can be back before `Day.LastBus`. When the first guest has waited 6 hours (`MostHomeHold`) |
-| Last call (`CallsAll`) | The first guest has waited 3 hours and the coach cannot be back in time. The day of the others ends, and all go home together |
+| Last call (`CallsAll`) | The first guest has waited 3 hours and the coach cannot be back in time. The day of the others ends, and all go home together. The coach waits 2 more hours for them (`CallHold`) |
 | Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on it leaves with the first guest who is ready. Also when the area closes early |
 | Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
 | The first run, and nobody comes yet | It waits. For a guest who still skis at the hill it leaves at the first run's latest hour. For one who waits there it leaves at once |
@@ -407,7 +407,9 @@ system removes a dummy bus whose owner no longer exists.
 - `SkiBus [day]`: one per stop, at 06:00. How many got off at the hill, stayed 2 hours and waited for the coach home. How many came home with it and without it. In
   brackets: what the game had planned for those who waited, and how the others left.
 - `SkiBus [people]`: a coach, a stop or a lodge is gone, or no coach comes, and what its people do.
-- `SkiBus [last call]`: how many guests end their day for the coach home.
+- `SkiBus [last call]`: how many guests end their day for the coach home. The mod also sets their `LeisureSeekerCooldown`. Without it the game can look for
+  a new leisure for them right there. A coach with 78 people once waited 6 hours, long after the call.
+- `SkiBus [left]`: a guest who leaves the hill without the coach, and the hours since he got off and since the last call. At most five for each stop and day.
 - `SkiBus [turn]`: a coach with a new target, and why.
 - `SkiBus [jam]`: the clock, the place, the blocked vehicles ahead and whether there is a ring. There are three lines. The game wants to remove
   the coach (again only after 100 m). It leaves the traffic. It is back on the road.

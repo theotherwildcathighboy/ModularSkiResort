@@ -159,10 +159,16 @@ namespace SkiResortMod.Systems
                 {
                     BusDay day = DayOfStop(w.Stop);
                     day.OwnWay++;
+                    if (day.OwnWay <= MostOwnWayLines)
+                        Mod.Log.Info($"SkiBus [left] stop {SkiLog.Ent(w.Stop)}: guest {SkiLog.Ent(w.Citizen)} leaves the hill without the coach, {w.Way ?? "gone"}; {HoursOr(w.OffAt, now)} h after he got off, {HoursOr(w.CalledAt, now)} h after the last call, {HoursOr(w.InsideSince, now)} h in a building next to the lodge");
                     CountOne(day.Ways, w.Way ?? "gone, or put out after an error");
                 }
             }
         }
+
+        private const int MostOwnWayLines = 5;   // per stop and day
+
+        private static string HoursOr(uint since, uint now) => since == 0 ? "-" : Invariant($"{(now - since) / SkiDayRules.FramesPerHour:F1}");
 
         /// <summary>The coach goes home with everybody (SkiBusRideRules.CallsAll). Who has had his two hours skis his run to its end and comes. After a
         /// load nobody's arrival is known, so the two hours count from there.</summary>
@@ -171,9 +177,9 @@ namespace SkiResortMod.Systems
             int called = 0;
             foreach (BusWalker w in m_BusUp.Values)
             {
-                if (w.Called || now - (w.OffAt != 0 ? w.OffAt : m_BusSince) < SkiDayRules.MinStayHours * SkiDayRules.FramesPerHour || !ViewOf(w.Stop).Calls)
+                if (w.CalledAt != 0 || now - (w.OffAt != 0 ? w.OffAt : m_BusSince) < SkiDayRules.MinStayHours * SkiDayRules.FramesPerHour || !ViewOf(w.Stop).Calls)
                     continue;
-                w.Called = true;
+                w.CalledAt = math.max(1u, now);
                 EndsNow(w.Citizen, now);
                 called++;
             }
@@ -181,9 +187,14 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"SkiBus [last call] {called} guest(s) end their ski day for the coach home, at frame {now}");
         }
 
+        /// <summary>No more leisure for him today: the game looks for a new one right after the last, at the lodge or in a bar, unless his cooldown runs
+        /// (CitizenBehaviorSystem.DoLeisure). Then it sends him home.</summary>
         private void EndsNow(Entity citizen, uint now)
         {
             EntityManager em = EntityManager;
+            uint pause = Game.Simulation.CitizenBehaviorSystem.kLeisureSeekerCooldownFrames;
+            if (em.TryGetComponent(citizen, out LeisureSeekerCooldown cooldown) && !SkiLiftDayRules.AtOrAfter(cooldown.m_EndFrame, now + pause / 2u))
+                em.SetComponentData(citizen, new LeisureSeekerCooldown { m_EndFrame = now + pause });
             if (em.TryGetComponent(citizen, out Leisure leisure) && !SkiLiftDayRules.AtOrAfter(now, leisure.m_LastPossibleFrame))
             {
                 leisure.m_LastPossibleFrame = leisure.m_LastPossibleFrameSkippingWork = now;
@@ -209,6 +220,8 @@ namespace SkiResortMod.Systems
             w.LookAt = now + BusLookFrames;
             if (em.HasComponent<EngagedInActivity>(w.Citizen))
                 return false;   // on a lift, on a trail or at lunch
+            if (w.CalledAt != 0)
+                EndsNow(w.Citizen, now);
             bool free = em.TryGetComponent(w.Citizen, out Leisure leisure);
             if (free && IsOutingLodge(leisure.m_TargetAgent))
                 w.Door = leisure.m_TargetAgent;

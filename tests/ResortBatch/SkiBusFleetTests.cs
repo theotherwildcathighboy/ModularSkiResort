@@ -106,7 +106,7 @@ namespace ResortBatch
                 Rides.People alone = people;
                 alone.Aboard = atStop ? aboard : 0;
                 bool parksAlone = atStop && Rides.Parks(d, t, hour, ranUp, alone);
-                want = parksAlone ? Order.Hold : atStop ? Rides.AtStop(d, t, hour, stood, alone) : Rides.AtHill(d, t, hour, stood, canStand, asked, home);
+                want = parksAlone ? Order.Hold : atStop ? Rides.AtStop(d, t, hour, stood, alone, ranUp) : Rides.AtHill(d, t, hour, stood, canStand, asked, home);
                 wrong += got != want || parks != parksAlone || Fleet.CallsAll(d, t, hour, home, buses, 0) != Rides.CallsAll(d, t, hour, home) ? 1 : 0;
                 parked += parks ? 1 : 0;
                 go += got == Order.Go ? 1 : 0;

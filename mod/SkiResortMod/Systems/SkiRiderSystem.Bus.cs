@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
             public Entity Door;    // the building he is taken at
             public bool Home;
             public uint OffAt;     // Home: the frame he got off at the hill, 0 = before the load
-            public bool Called;    // Home: his day was ended for the coach
+            public uint CalledAt;  // Home: his day was ended for the coach, 0 = it was not
             public float2 Mark;
             public uint MarkAt, SeenAt, LookAt;   // SeenAt 0: not near the door yet
             public uint InsideSince;              // Home: he is in another building next to the lodge since, 0 = he is not
@@ -140,7 +140,7 @@ namespace SkiResortMod.Systems
             }
             foreach (BusWalker w in m_BusUp.Values)
             {
-                if (HoursInside(w, now) >= SkiBusRideRules.InsideHold)
+                if (HoursInside(w, now) >= SkiBusRideRules.InsideHold || w.CalledAt != 0 && (now - w.CalledAt) / SkiDayRules.FramesPerHour >= SkiBusRideRules.CallHold)
                     continue;   // the buses no longer wait for him
                 into.TryGetValue(w.Stop, out BusCount count);
                 count.Skiing++;
