@@ -177,6 +177,15 @@ function building(meshId) {
     c.set("ObjectSubObjects", subObjects());
     c.set("ObjectSubAreas", subAreas());
     c.set("ObjectSubNets", subNets());
+    // The game levels only the ground under the building's own mesh. The slab is an object of its own, so the whole lot is named here
+    if (meshId) {
+        const m = open(mesh(MODEL).file), v2 = (x, y) => ({ $type: `@${M}float2, Unity.Mathematics`, x: r3(x), y: r3(y) }), none = v2(0, 0);
+        c.set("BuildingTerraformOverride", block("BuildingTerraformOverride", {
+            m_LevelMinOffset: v2(-HALF - bound(m, "min", "x"), -HALF - bound(m, "min", "z")),
+            m_LevelMaxOffset: v2(HALF - bound(m, "max", "x"), HALF - bound(m, "max", "z")),
+            m_LevelFrontLeft: none, m_LevelFrontRight: none, m_LevelBackLeft: none, m_LevelBackRight: none,
+            m_SmoothMinOffset: none, m_SmoothMaxOffset: none, m_HeightOffset: 0, m_AdditionalSmoothAreas: null, m_DontRaise: false, m_DontLower: false }));
+    }
     setComponents(p, c);
     let t = rename(p.text, "SkiBusDepot", NAME);
     if (meshId) t = field(t, "m_Mesh", ref("CID:" + meshId), "SkiBusDepot");
