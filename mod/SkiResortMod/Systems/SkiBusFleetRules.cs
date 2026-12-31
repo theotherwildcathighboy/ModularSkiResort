@@ -168,20 +168,25 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The next bus home, for the board at the hill: the hour from which on it can leave, and its free seats. It may leave later, but no guest reads an hour
-        /// after that of his bus. With nobody up it is HomeFrom, before which no plan has a ride home, today or tomorrow (then a guess). Guests on the way up have to arrive
-        /// first. With guests who wait and no bus at the hill it is the bus that can be there first. Hour -1: no bus drives.</summary>
-        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader)
+        /// after that of his bus: the bus waits for the hour that was named (home.Held). With nobody up it is HomeFrom, before which no plan has a ride home, today or tomorrow
+        /// (then a guess). Guests on the way up have to arrive first. With guests who wait and no bus at the hill it is the bus that can be there first. Hour -1: no bus drives.</summary>
+        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home guests, IReadOnlyList<Bus> buses, int loader)
         {
+            Home home = guests;
+            home.Held = 0.0;
             var next = new SkiBusBoard.Next { Seats = Math.Max(0, home.Seats - home.Waiting) };
             if (!home.Any)
             {
                 double there = FirstUp(times, hour, buses, true);
                 next.Guess = double.IsInfinity(there);
-                next.Hour = !day.Runs ? -1.0 : !next.Guess ? Math.Max(SkiBusRideRules.HomeFrom, there) : hour < SkiBusRideRules.HomeFrom ? SkiBusRideRules.HomeFrom : 24.0 + SkiBusRideRules.HomeFrom;
+                next.Hour = !day.Runs ? -1.0 : !next.Guess ? Math.Min(Math.Max(SkiBusRideRules.HomeFrom, there), Math.Max(there, IfOneComes(day, times, hour, there, home))) : hour < SkiBusRideRules.HomeFrom ? SkiBusRideRules.HomeFrom : 24.0 + SkiBusRideRules.HomeFrom;
             }
             else if (loader >= 0)
             {
-                next.Hour = HomeFor(day, times, hour, HomeOf(home, buses, loader, (Others(buses, loader, At.Hill) + Others(buses, loader, At.Up)) * home.Seats));
+                int otherSeats = (Others(buses, loader, At.Hill) + Others(buses, loader, At.Up)) * home.Seats;
+                Home h = HomeOf(home, buses, loader, otherSeats);
+                h.Covered = otherSeats > 0;   // with more skiers than that it is so as soon as enough of them are ready
+                next.Hour = HomeFor(day, times, hour, h);
                 next.Seats = Math.Max(0, next.Seats - buses[loader].Home);
             }
             else
@@ -193,24 +198,32 @@ namespace SkiResortMod.Systems
                 if (home.Ready > 0 && !double.IsInfinity(there))
                     next.Hour = Math.Max(next.Hour, there);
             }
-            next.Due = next.Hour >= 0.0 && next.Hour <= hour;
+            next.Due = next.Hour >= 0.0 && next.Hour <= hour && guests.Held <= 0.0;
             next.Hour = SkiBusBoard.NoLater(next.Hour);
+            if (guests.Held > 0.0 && next.Hour >= 0.0 && !next.Guess)
+                next.Hour = Math.Max(next.Hour, hour + guests.Held);
             return next;
         }
 
-        /// <summary>HomeBy for a bus that sees these guests. While nobody waits yet, one of them may end his day before his plan does. So the hour is no later than HomeFrom or,
-        /// after that, than the wait of a guest who comes now. It moves on in quarters of an hour.</summary>
+        /// <summary>HomeBy for a bus that sees these guests. While nobody waits yet, one of them may end his day before his plan does, but not before the first bus
+        /// of the day can be there. So the hour is no later than that of a guest who comes now.</summary>
         private static double HomeFor(in Day day, in RideTimes times, double hour, in Home home)
         {
             if (!home.Any)
                 return hour;   // all of them sit in another bus at the hill
             double by = SkiBusRideRules.HomeBy(day, times, hour, home);
-            if (home.Ready > 0)
-                return by;
+            return home.Ready > 0 || by <= hour ? by : Math.Min(by, IfOneComes(day, times, hour, Math.Max(hour, day.FirstLeave + times.UpMorning), home));
+        }
+
+        /// <summary>HomeBy when one guest is ready at the hour <paramref name="at"/> and the others ski on. It moves on in quarters of an hour.</summary>
+        private static double IfOneComes(in Day day, in RideTimes times, double hour, double at, in Home home)
+        {
             Home one = home;
-            one.FirstIn = 0.0;
+            one.Skiing = Math.Max(2, home.Skiing);
+            one.FirstIn = at - hour;
+            one.LastIn = 24.0;
             one.Seats = 0;   // one guest fills no bus
-            return Math.Min(by, Math.Max(SkiBusRideRules.HomeFrom, Math.Floor(SkiBusRideRules.HomeBy(day, times, hour, one) * 4.0) / 4.0));
+            return Math.Floor(SkiBusRideRules.HomeBy(day, times, hour, one) * 4.0) / 4.0;
         }
 
         /// <summary>The hour from which on the first bus that is not at the hill can leave there. <paramref name="guests"/>: only one that brings people up. Infinite: none.</summary>
@@ -222,9 +235,9 @@ namespace SkiResortMod.Systems
                 Bus bus = buses[i];
                 if (!bus.Able || bus.Where == At.Hill || guests && (bus.Where != At.Up || bus.Up == 0))
                     continue;
-                double up = bus.Where == At.Up ? Math.Max(0.0, times.Up(hour - bus.Stood) - bus.Stood)
-                    : (bus.Where == At.Down ? bus.Rest : 0.0) + SkiBusRideRules.MinStand + times.Up(hour);   // it turns around at the stop first
-                first = Math.Min(first, hour + up + SkiBusRideRules.MinStand);
+                double starts = hour + (bus.Where == At.Down ? bus.Rest : 0.0) + SkiBusRideRules.MinStand;   // it turns around at the stop first
+                double there = bus.Where == At.Up ? hour + Math.Max(0.0, times.Up(hour - bus.Stood) - bus.Stood) : starts + times.Up(starts);
+                first = Math.Min(first, there + SkiBusRideRules.MinStand);
             }
             return first;
         }
@@ -249,6 +262,7 @@ namespace SkiResortMod.Systems
             Home h = home;
             h.Ready = Math.Max(0, home.Waiting - left);
             h.Covered = left > 0;
+            h.Held = 0.0;   // it drives up first
             return SkiBusRideRules.Due(day, times, hour, ranUp || buses.Count > 0 || !freePlace, asked && freePlace, h);
         }
 

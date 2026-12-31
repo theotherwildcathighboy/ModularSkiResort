@@ -105,11 +105,13 @@ namespace SkiResortMod.Systems
                 up = new SkiBusRideRules.People { Seats = m_Seats };
                 home = new SkiBusRideRules.Home { Seats = m_Seats, Ready = home.Ready - home.Waiting, Longest = home.Longest };
             }
-            if (stop.Route == null)
-                return;
-            ReadCalls(stop.Route);
-            up = SkiBusRouteRules.Combine(m_ByCall, m_OnRoad);
-            home = SkiBusRouteRules.Combine(m_HomeByCall);
+            if (stop.Route != null)
+            {
+                ReadCalls(stop.Route);
+                up = SkiBusRouteRules.Combine(m_ByCall, m_OnRoad);
+                home = SkiBusRouteRules.Combine(m_HomeByCall);
+            }
+            home.Held = stop.Kept.Left(SkiDayRules.HourOf(m_Time.normalizedTime));
         }
 
         /// <summary>The people of one stop. One count of all riders per tick, and one more after a bus has left an end (Drive).</summary>
@@ -305,6 +307,8 @@ namespace SkiResortMod.Systems
             int call = stop?.Route?.CallOf(to) ?? -1;
             bool calls = up ? call > 0 : to != coach.Stop, on = coach.Calls && coach.Up == up;   // on: the same ride
             double leg = stop == null ? double.NaN : !calls && !on && stop.Route == null ? up ? stop.WayH : stop.WayHomeH : coach.AtEnd ? LegHours(coach.Target, to) : double.NaN;
+            if (!up && !on && coach.AtEnd && stop != null && m_Riders.BusLoad(coach.Vehicle) > 0)
+                stop.Kept = default;   // the bus home of that hour leaves now
             coach.DoneH = (on ? coach.DoneH + (up ? SkiBusRouteRules.CallHours : SkiBusRouteRules.CallHomeHours) : 0.0) + leg;
             coach.Call = call > 0 ? call : coach.Call;
             coach.Up = up;
@@ -413,6 +417,10 @@ namespace SkiResortMod.Systems
                 });
             }
             stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader) : new SkiBusBoard.Next { Hour = -1.0 };
+            if (stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station)
+                stop.Kept.Say(stop.NextHome, hour);
+            else
+                stop.Kept = default;
             Entity homeCoach = HomeCoachOf(stop, planned, home, frame, hour);
             bool loads = m_HillLoader >= 0 && homeCoach == m_FleetOf[m_HillLoader].Vehicle;
             var view = new BusView

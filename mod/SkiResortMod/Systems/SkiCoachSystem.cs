@@ -151,6 +151,7 @@ namespace SkiResortMod.Systems
             public SkiBusPlanRules.Offer Loads; // the run of the bus that stands at the stop and takes people, with its own free seats. For the board
             public bool Parks;      // that bus stands there until the next guest comes
             public SkiBusBoard.Next NextHome;   // for the board of its drop-off
+            public SkiBusBoard.Kept Kept;       // the hour that this board has named. Not saved
         }
 
         /// <summary>One coach as the job last saw it.</summary>
