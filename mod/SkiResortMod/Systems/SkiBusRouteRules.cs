@@ -392,5 +392,14 @@ namespace SkiResortMod.Systems
             offer.Night = home.Night * share.Home;
             return offer;
         }
+
+        /// <summary>The next bus for the board of a stop on the way. <paramref name="its"/>: its run, <paramref name="passing"/> when that bus has left the home. Else the bus
+        /// leaves there at <paramref name="leaves"/>, below 0: no run is planned. <paramref name="bus"/>: the one that stands at the stop now, 0 = none.</summary>
+        public static SkiBusBoard.Next NextAt(in Offer its, bool passing, double leaves, double up, Both share, double hour, int bus, ref SkiBusBoard.Kept kept)
+        {
+            double at = bus != 0 ? hour : passing ? its.Ready : leaves < 0.0 ? -1.0 : leaves + up * (1.0 - share.Up);
+            var next = new SkiBusBoard.Next { Hour = at < 0.0 ? -1.0 : SkiBusBoard.NoLater(at), Seats = its.Seats };
+            return kept.Say(next, hour, bus, bus != 0, 0.0);
+        }
     }
 }

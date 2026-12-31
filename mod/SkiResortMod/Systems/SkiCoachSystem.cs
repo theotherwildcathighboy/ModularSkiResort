@@ -149,10 +149,10 @@ namespace SkiResortMod.Systems
             public uint Undecided;   // a new stop, since then without a route
             public Entity LoadsUp, LoadsHome;   // the coach that took people at each end at the last look
             public SkiBusPlanRules.Offer Offer; // what the people were told last
-            public SkiBusPlanRules.Offer Loads; // the run of the bus that stands at the stop and takes people, with its own free seats. For the board
-            public bool Parks;      // that bus stands there until the next guest comes
-            public SkiBusBoard.Next NextHome;   // for the board of its drop-off
-            public SkiBusBoard.Kept Kept;       // the hour that this board has named for the bus there. Not saved
+            public SkiBusPlanRules.Offer Loads; // the run of the bus that stands at the stop and takes people, with its own free seats
+            public SkiBusBoard.Next NextUp = new SkiBusBoard.Next { Hour = -1.0 };     // for its own board and card. Hour -1: no run is planned, or nothing is known
+            public SkiBusBoard.Next NextHome = new SkiBusBoard.Next { Hour = -1.0 };   // for the board of its drop-off
+            public SkiBusBoard.Kept KeptUp, Kept;   // the hours that the two boards have named for the bus there. Not saved
         }
 
         /// <summary>One coach as the job last saw it.</summary>

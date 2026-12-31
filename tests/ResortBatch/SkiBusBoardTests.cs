@@ -41,10 +41,47 @@ namespace ResortBatch
 
         private static void Town(Func<bool, string, string, bool> check)
         {
-            check(Board.LeavesAt(5.25, 5.75, 4.0, false) == 5.25 && Board.LeavesAt(5.25, 5.75, 5.5, false) == 5.75 && Board.LeavesAt(5.25, 5.75, 5.8, false) == 5.75, W,
-                "in town: the hour of the card, then the hour by which the bus that loads leaves, also when it waits a little longer for the last guest");
-            check(Board.LeavesAt(6.08, 6.5, 5.83, true) == 6.25 && Board.LeavesAt(6.25, 6.5, 6.0, true) == 6.25 && Board.LeavesAt(6.26, 6.5, 6.01, true) == 6.5, W,
-                "a bus that waits for its first guest: the next quarter of an hour");
+            check(Math.Abs(Board.NoLater(5.99) - 5.0 - 55.0 / 60.0) < 1e-9 && Board.NoLater(6.0) == 6.0 && Board.NoLater(6.0 - 1e-6) == 6.0, W, "the hour in town is never rounded up");
+            Rides.RideTimes t = Rides.FromRoad(1.5 * Rides.DriveSecondsPerHour);
+            Rides.Day d = Rides.DayOf(true, 9.0, 21.0, t, true);
+            double by = Board.NoLater(Rides.LatestLeave(d, t, d.FirstLeave)), stands = 20.0;
+            var kept = new Board.Kept();
+            Plan.Offer loads = default;
+            // one bus at the stop, since the hour `stands`. A stand without a guest starts again
+            double Up(double hour, bool ranUp, Rides.People people, int aboard = 0)
+            {
+                people.Seats = 80;
+                people.Named = kept.For(hour, 7);
+                var bus = new Fleet.Bus { Where = Plan.At.Stop, Able = true, Loads = true, HasPlace = true, CanStand = true, Up = aboard, Stood = hour - stands + (hour < stands ? 24.0 : 0.0) };
+                Rides.Order order = Fleet.Decide(d, t, hour, ranUp, people, default, All(bus), 0, true, out bool parks);
+                if (parks)
+                    stands = hour;
+                bus.Stood = hour - stands + (hour < stands ? 24.0 : 0.0);
+                loads = Plan.OfferOf(d, t, hour, Plan.At.Stop, hour - bus.Stood, 0.0, 0.0, 80);
+                Plan.Offer offer = loads;
+                double shows = Fleet.NextUp(d, t, hour, ranUp, people, All(bus), 0, 7, 0, ref offer, ref loads, ref kept).Hour;
+                check(offer.Latest == loads.Latest && (order != Rides.Order.Go || people.Waiting + people.Coming + aboard > 0), W, $"{Rides.Clock(hour)}: the people are told the hour of the board, and no bus leaves without one");
+                return shows;
+            }
+            bool Is(double got, double want) => Math.Abs(got - want) < 1e-6;
+            Rides.People Coming(params double[] hours) => new Rides.People { Coming = hours.Length, Comes = hours };
+            bool steady = Is(Up(23.0, true, default), 24.0 + by);
+            for (double hour = 0.05; hour < by; hour += 0.05)
+                steady &= Is(Up(hour, false, default), by);
+            check(steady, W, $"in town: the first bus has one hour from the evening before, {Rides.Clock(by)}, also while it waits for its first guest");
+            check(Up(by + 0.1, false, default) < 0.0 && Up(by + 1.0, false, default) < 0.0, W, "nobody has come by then: no run is planned, the board is dark");
+            double at = by + 1.5, named = Up(at, false, Coming(0.4));
+            check(Is(named, Board.NoLater(Rides.LatestLeave(d, t, by + 1.0 + Rides.MinStand))), W, $"the first guest sets out at {Rides.Clock(at)}: the bus leaves by {Rides.Clock(named)}");
+            check(Is(Up(at + 0.5, false, Coming(0.1, 0.9), 1), named) && Is(Up(named + 0.12, false, Coming(0.08), 30), named), W, "that hour stays while people come, and in the quarter of an hour in which the bus waits for the last one");
+            check(loads.Latest < named + 0.12 && !loads.Runs, W, "nobody else is told then that he can still catch it");
+            // the first guest comes shortly before the hour of the first bus
+            kept = default;
+            stands = 20.0;
+            Up(1.0, false, default);
+            Up(by - 0.6, false, default);
+            check(Is(Up(by - 0.55, false, Coming(0.3)), by) && Is(Up(by - 0.2, false, new Rides.People { Coming = 1, Comes = new[] { 1.0 } }, 1), by) && loads.Latest < by + 0.1, W, "a first guest who comes late does not move the hour");
+            check(Fleet.NextUp(default, t, 6.0, false, default, All(), -1, 0, -1, ref loads, ref loads, ref kept).Hour < 0.0, W, "no bus today: dark");
+
             // a stop that works has the verdict NoBusRun, never None: a board that asks for None stays dark
             string file = Path.Combine("mod", "SkiResortMod", "Systems", "SkiCoachSystem.Desk.cs");
             check(File.Exists(file) && !File.ReadAllText(file).Contains("LodgeReject.None"), W, "the board and the card do not ask for a verdict that a bus stop never has");

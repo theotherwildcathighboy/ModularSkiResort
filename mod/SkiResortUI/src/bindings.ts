@@ -777,7 +777,7 @@ export const CARD_FACT = {
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7 } as const;
 /** How the time of a stop's next bus reads. C# BusDay. */
-export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2, Powder: 3 } as const;
+export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2, Powder: 3, WithGuests: 4 } as const;
 /** May a stop share the buses of another one. C# BusJoin. */
 export const BUS_JOIN = { Can: 0, Unknown: 1, Full: 2, NoDay: 3 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
@@ -2222,7 +2222,7 @@ export interface BusStopRow {
   /** The city has the money and the stop has room; a bus can go. */
   canBuy: boolean;
   canSell: boolean;
-  /** Minutes since midnight, and BUS_DAY. */
+  /** Minutes since midnight, and BUS_DAY. WithGuests: no run is planned, nextMin is -1. */
   nextMin: number;
   nextDay: number;
   lastMin: number;

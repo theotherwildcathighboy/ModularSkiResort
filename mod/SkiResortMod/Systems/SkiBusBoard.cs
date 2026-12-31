@@ -20,16 +20,11 @@ namespace SkiResortMod.Systems
         public static int MinuteOf(double hour) =>
             !(hour >= 0.0) || hour > 72.0 ? -1 : (int)Math.Round(hour * 60.0 / StepMin, MidpointRounding.AwayFromZero) * StepMin % 1440;
 
-        /// <summary>The next full quarter of an hour. For a departure that waits for somebody: its hour moves on in quarters, not with every look.</summary>
-        public static double Quarter(double hour) => Math.Ceiling(hour * 4.0 - 1e-6) / 4.0;
-
-        /// <summary>The hour that the board in town shows for a bus. Until its time comes that is <paramref name="ready"/>, as on the hub's card, which says "Due now" after
-        /// that. Then it is <paramref name="latest"/>, by when it leaves, also while it waits a little longer for the last guest (SkiBusRideRules.WaitsForLast).
-        /// <paramref name="parks"/>: it stands there and leaves with the next guest.</summary>
-        public static double LeavesAt(double ready, double latest, double hour, bool parks) => parks ? Quarter(ready) : hour < ready ? ready : latest;
-
         /// <summary>The full StepMin at or after an hour. The board at the hill names no hour before the one at which the bus can leave.</summary>
         public static double NoSooner(double hour) => Math.Ceiling(hour * 60.0 / StepMin - 0.01) * StepMin / 60.0;
+
+        /// <summary>The full StepMin at or before an hour. The board in town names no hour after the one by which the bus leaves.</summary>
+        public static double NoLater(double hour) => Math.Floor(hour * 60.0 / StepMin + 0.01) * StepMin / 60.0;
 
         /// <summary>The tile prefabs: SkiNumTile, the size, N and the digit.</summary>
         public static readonly string[] Sizes = { "T6", "T7" };
@@ -99,8 +94,8 @@ namespace SkiResortMod.Systems
             public int Seats;
         }
 
-        /// <summary>The hour that the board of a drop-off has named for the bus that stands there. It stays until the bus has left, or goes to an earlier one. Before it the
-        /// bus leaves only when it is full or when all its guests are ready (SkiBusRideRules.GoesHome).</summary>
+        /// <summary>The hour that a board has named for the bus that stands there. It stays until the bus has left, or goes to an earlier one. Before it the bus leaves only when
+        /// it is full or has all its guests (SkiBusRideRules.GoesHome, AtStop).</summary>
         public struct Kept
         {
             /// <summary>An earlier hour is at least this far away: a guest who has read the later one can still walk to the bus.</summary>
@@ -113,12 +108,15 @@ namespace SkiResortMod.Systems
             private bool m_Set;
 
             /// <summary>The hour to show. <paramref name="bus"/>: which one stands there and takes people, 0 = none. <paramref name="ready"/>: a guest is ready for it.
-            /// The hour of a bus without one passes, and nothing is named.</summary>
-            public Next Say(Next next, double hour, int bus, bool ready)
+            /// The hour of a bus without one passes, and nothing is named. <paramref name="can"/>: from this hour on the bus can leave. A bus that has just come keeps the
+            /// hour that was shown for it then, unless that was more than Drift too early.</summary>
+            public Next Say(Next next, double hour, int bus, bool ready, double can = double.PositiveInfinity)
             {
                 if (m_Set && m_At - hour > 12.0)
                     m_Hour -= 24.0;   // midnight
                 m_At = hour;
+                if (m_Set && m_Bus == 0 && bus != 0 && m_Hour >= can && (next.Hour < 0.0 || next.Hour > m_Hour && next.Hour - m_Hour < Drift))
+                    next.Hour = m_Hour;
                 if (m_Set && bus == m_Bus && (m_Hour > hour || bus != 0 && ready))
                 {
                     if (bus != 0)
@@ -135,6 +133,9 @@ namespace SkiResortMod.Systems
                     next.Hour += 24.0;   // named before midnight
                 return next;
             }
+
+            /// <summary>The hour on the clock at which this bus leaves as named. 0: none.</summary>
+            public double For(double hour, int bus) => m_Set && bus != 0 && bus == m_Bus ? m_Hour - (m_At - hour > 12.0 ? 24.0 : 0.0) : 0.0;
 
             /// <summary>The hours until this bus leaves as named. 0: the hour has come (<paramref name="due"/>), or there is none.</summary>
             public double Left(double hour, int bus, out bool due)

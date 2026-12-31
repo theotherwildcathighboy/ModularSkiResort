@@ -50,13 +50,15 @@ namespace SkiResortMod.Systems
         public int Seats;
         /// <summary>Money for one more bus, and what a sold one brings back.</summary>
         public int BuyPrice, SellPrice;
-        /// <summary>When the next bus leaves the stop for the hill, and when the last bus of the day leaves the hill lodge. Hours on the clock,
+        /// <summary>The hour by which the next bus leaves the stop for the hill, as on the board of a station, and when the last bus of the day leaves the hill lodge. Hours on the clock,
         /// counted from the midnight that today began with: 8.5 = today 08:30, 32.5 = tomorrow 08:30, 24.25 = 00:15 in the coming night.</summary>
         public double NextUpHour, LastHomeHour;
         /// <summary>The trips to the hill that one of its buses can make in a day.</summary>
         public int DayTrips;
         /// <summary>Seats on the next bus that nobody has yet, also not somebody on the way to the stop.</summary>
         public int FreeSeats;
+        /// <summary>No run to the hill is planned: a bus leaves when guests come. NextUpHour is below 0.</summary>
+        public bool OnDemand;
         /// <summary>The next bus is the early one of a powder day.</summary>
         public bool PowderRun;
         /// <summary>People on this stop's buses now, both ways together.</summary>
@@ -89,7 +91,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>bindings.ts BUS_DAY: how the time of the next bus reads. APPEND ONLY.</summary>
-    public enum BusDay : byte { Today = 0, Tomorrow = 1, Now = 2, Powder = 3 }
+    public enum BusDay : byte { Today = 0, Tomorrow = 1, Now = 2, Powder = 3, WithGuests = 4 }
 
     public static class SkiBusCardRules
     {
@@ -193,7 +195,7 @@ namespace SkiResortMod.Systems
             };
             row.Free = row.NextMin >= 0 ? Shown(card.FreeSeats) : -1;
             row.AllSeats = row.OnBoard >= 0 ? card.Buses * card.Seats : -1;
-            row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : card.PowderRun ? BusDay.Powder : BusDay.Today;
+            row.NextDay = row.NextMin < 0 ? runs && card.OnDemand ? BusDay.WithGuests : BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : card.PowderRun ? BusDay.Powder : BusDay.Today;
             return true;
         }
 
@@ -225,7 +227,7 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.BusShared);
             if (r.RouteStops > 0)
                 card.Add(CardSlot.Now, CardFact.BusRouteStops, r.RouteStops);
-            if (r.NextMin >= 0)
+            if (r.NextMin >= 0 || r.NextDay == BusDay.WithGuests)
                 card.Add(CardSlot.Now, CardFact.BusNext, r.NextMin, (int)r.NextDay);
             if (r.Free >= 0)
                 card.Add(CardSlot.Now, CardFact.BusFree, r.Free);

@@ -79,10 +79,11 @@ namespace SkiResortMod.Systems
                 card.OneBusMonthly = (int)Math.Round(one);
                 card.BusesMonthly = SkiBusRules.IsBilled(view.Verdict) && !shares ? (int)Math.Round(one * SkiBusStationPlan.Billed(owned, view.Station, view.DropOff)) : 0;
             }
-            if (its != null && NextUp(its, out SkiBusBoard.Next next))
+            if (its != null && its.Working && its.Known && (its.Home ?? its).Times.Known && its.Day.Runs)
             {
-                card.NextUpHour = next.Hour;
-                card.FreeSeats = next.Seats;
+                card.NextUpHour = its.NextUp.Hour;
+                card.OnDemand = its.NextUp.Hour < 0.0 && !m_Riders.CustodyOff;
+                card.FreeSeats = its.NextUp.Seats;
                 card.PowderRun = !shares && its.Offer.Runs && its.Offer.Ready < its.Day.FirstLeave;
                 card.LastHomeHour = its.Day.LastBus;
                 if (!shares)
@@ -91,33 +92,11 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The next bus to the hill from this stop, and its seats that nobody has yet. False: not known, or no bus drives today.</summary>
-        private bool NextUp(Stop its, out SkiBusBoard.Next next)
-        {
-            next = new SkiBusBoard.Next { Hour = -1.0 };
-            Stop home = its.Home ?? its;
-            if (!its.Working || !its.Known || !home.Times.Known || !its.Day.Runs)
-                return false;
-            next.Hour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave + (home.Route == null ? 0.0 : (1.0 - home.Route.Share(home.Route.CallOf(its.Entity)).Up) * home.Times.UpMorning);
-            next.Seats = its.Offer.Runs ? its.Offer.Seats : m_Seats;
-            return true;
-        }
-
-        /// <summary>The board in town: the bus that stands there with its own free seats, else the next bus as on the hub's card.</summary>
-        private SkiBusBoard.Next BoardUp(Stop its, double hour)
-        {
-            SkiBusPlanRules.Offer bus = its.Loads.Runs ? its.Loads : its.Offer;
-            if (NextUp(its, out SkiBusBoard.Next next) && bus.Runs)
-                next = new SkiBusBoard.Next { Hour = SkiBusBoard.LeavesAt(bus.Ready, bus.Latest, hour, its.Parks && its.Loads.Runs), Seats = bus.Seats };
-            return next;
-        }
-
         /// <summary>What the board of every Ski Bus Station shows: in town the next bus to the hill, at a drop-off the first bus home of all stops whose buses end
         /// there.</summary>
         internal void Boards(Dictionary<Entity, SkiBusBoard.Next> into)
         {
             into.Clear();
-            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             foreach (SkiDaySystem.DepotView view in m_Views)
             {
                 if (!view.Station || !Alive(view.Depot))
@@ -126,7 +105,7 @@ namespace SkiResortMod.Systems
                 if (!view.DropOff)
                 {
                     if (m_Stops.TryGetValue(view.Depot, out Stop its))
-                        next = BoardUp(its, hour);
+                        next = its.NextUp;
                 }
                 else
                     foreach (Stop stop in m_Stops.Values)

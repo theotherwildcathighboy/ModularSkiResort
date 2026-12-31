@@ -111,11 +111,13 @@ namespace SkiResortMod.Systems
                 up = SkiBusRouteRules.Combine(m_ByCall, m_OnRoad);
                 home = SkiBusRouteRules.Combine(m_HomeByCall);
             }
-            home.Held = stop.Kept.Left(SkiDayRules.HourOf(m_Time.normalizedTime), LoaderId, out home.Due);
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+            home.Held = stop.Kept.Left(hour, IdOf(m_HillLoader), out home.Due);
+            up.Named = stop.Home == null ? stop.KeptUp.For(hour, IdOf(m_StopLoader)) : 0.0;
         }
 
-        /// <summary>The bus that loads at the hill, for SkiBusBoard.Kept. 0: none.</summary>
-        private int LoaderId => m_HillLoader >= 0 ? m_FleetOf[m_HillLoader].Vehicle.Index : 0;
+        /// <summary>The bus that loads at an end, for SkiBusBoard.Kept. 0: none.</summary>
+        private int IdOf(int loader) => loader >= 0 ? m_FleetOf[loader].Vehicle.Index : 0;
 
         private static readonly List<double> s_NobodyComes = new List<double>();   // stays empty
 
@@ -156,10 +158,7 @@ namespace SkiResortMod.Systems
             if (m_Riders.IsAdopting)
                 return;
             foreach (Stop stop in m_Stops.Values)
-            {
-                stop.Parks = false;
                 SendSold(stop, frame);
-            }
             m_Turns.Clear();
             m_Turns.AddRange(m_Coaches.Values);
             foreach (Coach coach in m_Turns)
@@ -239,7 +238,6 @@ namespace SkiResortMod.Systems
                 Order order = SkiBusFleetRules.Decide(stop.Day, stop.Times, hour, stop.RanUp, people, home, m_Fleet, its, place, out bool parks);
                 if (parks)
                     coach.Since = frame;
-                stop.Parks |= parks && its == m_StopLoader;
                 if (order == Order.Remove && load == 0)
                     Remove(coach, !stop.Day.Open ? "its ski area is closed, it leaves the hill" : coach.Place < 0 ? "no place is free at the hill, it waits in the lodge" : "no more rides now, it leaves the hill");
                 if (order != Order.Go)
@@ -399,8 +397,10 @@ namespace SkiResortMod.Systems
             ReadFleet(stop, frame);
             PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
             stop.Offer = stop.Loads = default;
+            stop.NextUp = new SkiBusBoard.Next { Hour = -1.0 };
             At at = At.None;
             int next = -1;   // the bus of the next run up
+            double calls = -1.0;   // the hour at which that run leaves for the stops on the way
             bool open = false;
             Entity lodge = LodgeOf(stop);
             int free = 0;   // seats, for the whole route
@@ -422,6 +422,9 @@ namespace SkiResortMod.Systems
                 // the coach that loads now may be full with those on their way: they still get on, and later people take the next run
                 if (m_StopLoader >= 0)
                     stop.Loads = OfferBy(stop, m_StopLoader, At.Stop, SkiBusRouteRules.SeatsHere(people) - m_Fleet[m_StopLoader].Up - people.Waiting - people.Coming, frame, hour);
+                stop.NextUp = SkiBusFleetRules.NextUp(stop.Day, stop.Times, hour, stop.RanUp, people, m_Fleet, m_StopLoader, IdOf(m_StopLoader), next, ref stop.Offer, ref stop.Loads, ref stop.KeptUp);
+                people.Named = stop.KeptUp.For(hour, IdOf(m_StopLoader));
+                calls = m_StopLoader >= 0 && next != m_StopLoader && stop.Offer.Runs ? stop.Offer.Latest : stop.NextUp.Hour;
                 open = stop.Offer.Runs || stop.Loads.Runs || SkiBusFleetRules.WaitsForLast(stop.Day, stop.Times, hour, people, m_Fleet, m_StopLoader);
                 m_Offers.Add(new SkiDaySystem.BusStop
                 {
@@ -430,7 +433,7 @@ namespace SkiResortMod.Systems
             }
             stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader) : new SkiBusBoard.Next { Hour = -1.0 };
             if (stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station)
-                stop.NextHome = stop.Kept.Say(stop.NextHome, hour, LoaderId, home.Ready > 0);
+                stop.NextHome = stop.Kept.Say(stop.NextHome, hour, IdOf(m_HillLoader), home.Ready > 0);
             else
                 stop.Kept = default;
             Entity homeCoach = HomeCoachOf(stop, planned, home, frame, hour);
@@ -450,12 +453,12 @@ namespace SkiResortMod.Systems
             };
             Views.Add(view);
             for (int i = 1; stop.Route != null && i < stop.Route.Calls.Count; i++)
-                TellCall(stop, i, view, planned, free, frame, hour);
+                TellCall(stop, i, view, planned, free, calls, frame, hour);
         }
 
         /// <summary>A stop that rides along: the run of the home's bus as it comes there, and a bus that is on the way to it now. At the hill its people are
-        /// guests of the home's buses.</summary>
-        private void TellCall(Stop home, int call, in BusView its, bool planned, int free, uint frame, double hour)
+        /// guests of the home's buses. <paramref name="leaves"/>: the hour at which that run leaves the home, below 0 when none is planned.</summary>
+        private void TellCall(Stop home, int call, in BusView its, bool planned, int free, double leaves, uint frame, double hour)
         {
             Route route = home.Route;
             Stop stop = route.Calls[call];
@@ -471,6 +474,7 @@ namespace SkiResortMod.Systems
                     bay = BayOf(stop.Entity, coach, frame);
                 }
             stop.Offer = stop.Loads = default;
+            stop.NextUp = new SkiBusBoard.Next { Hour = -1.0 };
             planned &= stop.Working && stop.Known;
             if (planned)
             {
@@ -489,6 +493,8 @@ namespace SkiResortMod.Systems
                     Stop = stop.Entity, Home = home.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = home.EndXz, Offer = run, Passing = passing, Closes = home.Closes,
                 });
                 stop.Offer = passing.Runs ? passing : run;
+                if (home.Day.Runs)
+                    stop.NextUp = SkiBusRouteRules.NextAt(stop.Offer, passing.Runs, leaves, leaves >= 24.0 ? home.Times.UpMorning : home.Offer.Up, share, hour, there.Index, ref stop.KeptUp);
             }
             BusView view = its;
             view.Stop = stop.Entity;

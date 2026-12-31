@@ -40,11 +40,12 @@ export function BusClock({ min }: { min: number }): JSX.Element {
   return <>{clockText(min, useTwelveHour())}</>;
 }
 
-/** The next bus up, true also with a bus at the stop: when it leaves, or that its time has come. */
+/** The next bus up, true also with a bus at the stop: when it leaves, that its time has come, or that it waits for guests. */
 export function NextBus({ min, day }: { min: number; day: number }): JSX.Element {
   const t = useT();
   const TIME = clockText(min, useTwelveHour()) ?? "";
   if (day === BUS_DAY.Now) return <>{t(HUB_LOC.busNow)}</>;
+  if (day === BUS_DAY.WithGuests) return <>{t(HUB_LOC.busWithGuests)}</>;
   if (day === BUS_DAY.Powder) return <LocText entry={HUB_FMT.busPowder} args={{ TIME }} />;
   return day === BUS_DAY.Tomorrow ? <LocText entry={HUB_FMT.busTomorrow} args={{ TIME }} /> : <LocText entry={HUB_FMT.busToday} args={{ TIME }} />;
 }
@@ -152,7 +153,7 @@ export function BusStopFold({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t
       <BusRoute s={s} nameOf={nameOf} t={t} />
       {s.routeStops > 0 && <InfoLine sub label={t(HUB_LOC.busRouteStops)} value={n(s.routeStops)} tip={t(HUB_LOC.busRouteStopsTip)} />}
       {s.rideMin >= 0 && <InfoLine sub label={t(HUB_LOC.busRide)} value={<LocText entry={HUB_FMT.liftRideMin} args={{ MIN: n(s.rideMin) }} />} tip={t(HUB_LOC.busRideTip)} />}
-      {s.nextMin >= 0 && <InfoLine sub label={t(HUB_LOC.busNext)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={t(s.nextDay === BUS_DAY.Powder ? HUB_LOC.busPowderTip : HUB_LOC.busNextTip)} />}
+      {(s.nextMin >= 0 || s.nextDay === BUS_DAY.WithGuests) && <InfoLine sub label={t(HUB_LOC.busNext)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={t(s.nextDay === BUS_DAY.Powder ? HUB_LOC.busPowderTip : HUB_LOC.busNextTip)} />}
       {s.free >= 0 && <InfoLine sub label={t(HUB_LOC.busFree)} value={n(s.free)} tip={t(HUB_LOC.busFreeTip)} />}
       {s.lastMin >= 0 && <InfoLine sub label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(HUB_LOC.busLastTip)} />}
       {s.onBoard >= 0 && <InfoLine sub label={t(HUB_LOC.busOnBoard)} value={ofMax(s.onBoard, s.allSeats)} />}
