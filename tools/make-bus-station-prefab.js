@@ -201,8 +201,14 @@ function model(MODEL, glow) {
     });
     for (const k of c.keys()) if (!known.includes(k)) die(`${MODEL}: the import made ${k}, this script does not know it`);
     const lods = (c.get("LodProperties") || "").match(/[0-9a-f]{32}/g) || [];
-    if (lods.join() !== levels.slice(1).map((m) => m.cid).join()) die(`${MODEL}: the import did not list its two lower levels in order`);
-    const lod = c.get("LodProperties");
+    // A middle level over half of the first one saves nothing (tools/lod-policy.json): the far level takes its place
+    const lower = levels.slice(1), used = want[1] > 0.5 * want[0] ? lower.slice(1) : lower, ids = (list) => list.map((m) => m.cid).join();
+    if (lods.join() !== ids(lower) && lods.join() !== ids(used)) die(`${MODEL}: the import did not list its two lower levels in order`);
+    let lod = c.get("LodProperties");
+    if (lods.join() !== ids(used)) {
+        lod = lod.replace(new RegExp(`\\n *\\$fstrref:"CID:${lower[0].cid}",`), "").replace('"$rlength": 2', '"$rlength": 1');
+        if ((lod.match(/[0-9a-f]{32}/g) || []).join() !== ids(used) || !lod.includes('"$rlength": 1')) die(`${MODEL}: could not take its middle level out`);
+    }
     c.clear();                                         // no recolor: the control mask is black, as at the small stop
     if (glow) c.set("EmissiveProperties", light(glow));
     c.set("LodProperties", lod);
