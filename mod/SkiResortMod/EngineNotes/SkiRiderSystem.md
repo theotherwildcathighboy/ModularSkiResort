@@ -73,6 +73,10 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   - The new way is handed over as `ResidentAISystem.CurrentVehicleDisembarking` does it: other elements, `m_ElementIndex` 0, `PathFlags.Updated`.
   - `HumanNavigationSystem` first ends his step on the lane he is on. So the new way starts at `HumanCurrentLane.m_CurvePosition.y`.
   - The new way replaces the rest of his path only when he is on it and all of it is on foot. His bus must still be in that bay.
+  - An access mark is a part of the way of its own. The owner of its path edge is the mark, a `TakeoffLocation` and no lane (`RoutesModifiedSystem.cs:163`, 1.7.0f1). People
+    pass over it (`HumanNavigationSystem.cs:1168-1172`). In r472 the code took it for a way that is not on foot. So guests were asked only when they had passed the last mark, and
+    1 of 86 walked on. `IsWalk` allows a mark now when both of its sides are for people on foot.
+  - A guest whose own way ends in the area of his bay gets no search.
   - His `Target` does not change.
   - `PathFlags.Updated` then makes the game look at the way as at its own (`ResidentAISystem.CheckPath`). That also picks a random place in the area.
   - His path stays as it was in these cases: no way found, no answer in 1,500 frames, the bus gone, another bay by then. The same when a car or a city bus is
@@ -80,7 +84,7 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   - The bus leaves while he walks to its platform: custody takes him at the end of his way. He gets on the next bus from there.
   - The station goes away while he walks: its lanes go too. The game looks for a new way or sends him home, as on every other walk.
   - At most 2 searches start and 2 new ways are handed over in one step, and at most 16 searches run. The others ask again after 64 frames, while they still walk.
-  - The log line is `SkiBus [bay]`, at most one an hour.
+  - The log line is `SkiBus [bay]`, at most one an hour. It counts each reason why a guest does not walk on (`BayEnd`).
 - Waiting: on a holding anchor whose host is the stop, or the lodge on the way home. Riding: on a holding anchor whose host is the coach. `Rider.Host` is
   the stop in every state. `Rider.Home` says that the ski day is over, and `ReadyAt` says since when.
 - `m_BusUp` holds the guests who got off at the hill, until their day ends. There are two ways into the wait at the lodge:

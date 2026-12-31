@@ -40,11 +40,22 @@ namespace SkiResortMod.Systems
             public int Bay;
         }
 
+        /// <summary>What came of a way that was found. All but Led keep the way they had.</summary>
+        private enum BayEnd { Led, Gone, OtherBay, NotWalking, NotOnIt, NotOnFoot, EndsElsewhere, Count }
+
+        private static readonly string[] s_BayEnds =
+        {
+            "do", "are gone, or their station is", "had their bus in another bay by then", "no longer walked to the station", "were not on the new way when it came",
+            "got a way that is not all on foot", "got a way that ends outside the platform",
+        };
+
         private readonly List<BayWay> m_BayWays = new List<BayWay>(BayWaysMost);
         private PathfindSetupSystem m_BayPaths;
         private EntityArchetype m_BayArchetype;
         private uint m_BaySince;
-        private int m_BayAsked, m_BayLed, m_BayNone, m_BayLate;   // for the log: searches, new ways, no way found, and a guest who was elsewhere by then
+        private int m_BayAsked, m_BayNone;   // for the log: searches, and those without a way
+        private readonly int[] m_BayEnds = new int[(int)BayEnd.Count];
+        private Entity m_BayPart;            // the last part of a way that was no walk
 
         private void ForgetBays()
         {
@@ -52,7 +63,14 @@ namespace SkiResortMod.Systems
                 if (EntityManager.Exists(way.Search) && EntityManager.GetChunk(way.Search).Archetype == m_BayArchetype)   // after a load the number may belong to another entity
                     EntityManager.DestroyEntity(way.Search);   // perf-sync-ok: at a load
             m_BayWays.Clear();
-            m_BayAsked = m_BayLed = m_BayNone = m_BayLate = 0;
+            ForgetBayCounts();
+        }
+
+        private void ForgetBayCounts()
+        {
+            m_BayAsked = m_BayNone = 0;
+            System.Array.Clear(m_BayEnds, 0, m_BayEnds.Length);
+            m_BayPart = Entity.Null;
         }
 
         /// <summary>A guest near his stop who still walks: a search for him, when his bus is at a bay with a platform of its own.</summary>
@@ -68,8 +86,9 @@ namespace SkiResortMod.Systems
                 return;   // the others of a walking group follow their leader
             w.BayAsked = true;
             Entity area = PlatformOf(w.Stop, bay);
-            if (area == Entity.Null)
-                return;
+            DynamicBuffer<PathElement> his = EntityManager.GetBuffer<PathElement>(c, true);
+            if (area == Entity.Null || IsIn(his[his.Length - 1].m_Target, area))
+                return;   // the second: his own way ends there
             asked++;
             if (m_BayAsked++ == 0)
                 m_BaySince = now;
@@ -96,10 +115,21 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private bool IsWalk(Entity lane) =>
-            Live(lane) && (EntityManager.HasComponent<Game.Net.PedestrianLane>(lane) ||
-                           EntityManager.TryGetComponent(lane, out Game.Net.ConnectionLane link) && (link.m_Flags & ConnectionLaneFlags.Pedestrian) != 0 &&
-                           (link.m_Flags & ConnectionLaneFlags.Parking) == 0);
+        /// <summary>A part of a way that people walk on, or an access mark between two of them. The mark itself is a part of the way (RoutesModifiedSystem.cs:163),
+        /// and people pass over it (HumanNavigationSystem.cs:1168-1172, 1.7.0f1).</summary>
+        private bool IsWalk(Entity part)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(part))
+                return false;
+            if (em.HasComponent<Game.Routes.TakeoffLocation>(part))
+                return em.TryGetComponent(part, out Game.Prefabs.PrefabRef mark) && em.TryGetComponent(mark.m_Prefab, out Game.Prefabs.RouteConnectionData joins) &&
+                       joins.m_AccessConnectionType == Game.Prefabs.RouteConnectionType.Pedestrian && joins.m_RouteConnectionType == Game.Prefabs.RouteConnectionType.Pedestrian;
+            return em.HasComponent<Game.Net.PedestrianLane>(part) ||
+                   em.TryGetComponent(part, out Game.Net.ConnectionLane link) && (link.m_Flags & (ConnectionLaneFlags.Pedestrian | ConnectionLaneFlags.Parking)) == ConnectionLaneFlags.Pedestrian;
+        }
+
+        private bool IsIn(Entity lane, Entity area) => EntityManager.TryGetComponent(lane, out Owner its) && its.m_Owner == area;
 
         /// <summary>The area of the station where people wait for a bus in this bay (SkiBusStationPlan.WaitAt). The order of the areas in the prefab is free.</summary>
         private Entity PlatformOf(Entity station, int bay)
@@ -162,13 +192,12 @@ namespace SkiResortMod.Systems
                     continue;
                 if (!there || (answer.m_State & PathFlags.Pending) != 0 || answer.m_Origin == Entity.Null)
                     m_BayNone++;
-                else if (Lead(way))
-                {
-                    m_BayLed++;
-                    led++;
-                }
                 else
-                    m_BayLate++;
+                {
+                    BayEnd end = Lead(way);
+                    m_BayEnds[(int)end]++;
+                    led += end == BayEnd.Led ? 1 : 0;
+                }
                 if (there)
                     EntityManager.DestroyEntity(way.Search);   // perf-sync-ok: once per search
                 m_BayWays.RemoveAt(i);
@@ -176,13 +205,16 @@ namespace SkiResortMod.Systems
             SayBays(now);
         }
 
-        /// <summary>He goes on by the new way, from the lane he is on now. False: he is not on it, or something changed, and he keeps his own.</summary>
-        private bool Lead(in BayWay way)
+        /// <summary>He goes on by the new way, from the lane he is on now. Else he keeps his own.</summary>
+        private BayEnd Lead(in BayWay way)
         {
             EntityManager em = EntityManager;
-            if (!Live(way.Creature) || !Live(way.Area) || !Live(way.Stop) || ViewOf(way.Stop).UpBay != way.Bay || m_BusAboard.Contains(way.Citizen) || GroupLeaderOf(em, way.Creature) != way.Creature ||
-                !WalksToTheEnd(way.Creature, way.Stop, out HumanCurrentLane lane, out PathOwner owner))
-                return false;
+            if (!Live(way.Creature) || !Live(way.Area) || !Live(way.Stop))
+                return BayEnd.Gone;
+            if (ViewOf(way.Stop).UpBay != way.Bay)
+                return BayEnd.OtherBay;
+            if (m_BusAboard.Contains(way.Citizen) || GroupLeaderOf(em, way.Creature) != way.Creature || !WalksToTheEnd(way.Creature, way.Stop, out HumanCurrentLane lane, out PathOwner owner))
+                return BayEnd.NotWalking;
             var found = new NativeList<PathElement>(16, Allocator.Temp);
             try
             {
@@ -192,7 +224,10 @@ namespace SkiResortMod.Systems
                 {
                     PathElement e = all[i];
                     if (!IsWalk(e.m_Target))
-                        return false;
+                    {
+                        m_BayPart = e.m_Target;
+                        return BayEnd.NotOnFoot;
+                    }
                     if (!on && e.m_Target != lane.m_Lane)
                         continue;
                     if (!on)
@@ -200,15 +235,17 @@ namespace SkiResortMod.Systems
                     on = true;
                     found.Add(e);
                 }
-                if (found.Length < 2 || !em.TryGetComponent(found[found.Length - 1].m_Target, out Owner last) || last.m_Owner != way.Area)
-                    return false;
+                if (!on)
+                    return BayEnd.NotOnIt;
+                if (!IsIn(found[found.Length - 1].m_Target, way.Area))
+                    return BayEnd.EndsElsewhere;
                 DynamicBuffer<PathElement> his = em.GetBuffer<PathElement>(way.Creature);   // perf-sync-ok: at most BayWaysPerStep guests a step, once each
                 his.Clear();
                 his.AddRange(found.AsArray());
                 owner.m_ElementIndex = 0;
                 owner.m_State |= PathFlags.Updated;   // as after a search of the game: it looks at the way, and picks a random place in the area
                 em.SetComponentData(way.Creature, owner);   // perf-sync-ok: the same guest
-                return true;
+                return BayEnd.Led;
             }
             finally
             {
@@ -221,9 +258,13 @@ namespace SkiResortMod.Systems
         {
             if (m_BayAsked == 0 || m_BayWays.Count > 0 || now - m_BaySince < SkiDayRules.FramesPerHour)
                 return;
-            Mod.Log.Info($"SkiBus [bay] {m_BayAsked} guests near a station were to walk on to the bay of their bus: {m_BayLed} do, {m_BayNone} without a way there, " +
-                         $"{m_BayLate} were elsewhere when the answer came, or their bus was. These people keep the way they had");
-            m_BayAsked = m_BayLed = m_BayNone = m_BayLate = 0;
+            var ends = new System.Text.StringBuilder();
+            for (int i = 0; i < m_BayEnds.Length; i++)
+                if (m_BayEnds[i] > 0 || i == (int)BayEnd.Led)
+                    ends.Append(m_BayEnds[i]).Append(' ').Append(s_BayEnds[i]).Append(", ");
+            Mod.Log.Info($"SkiBus [bay] {m_BayAsked} guests near a station were to walk on to the bay of their bus: {ends}{m_BayNone} got no way there. Those who do not walk on keep the way they had" +
+                         (m_BayPart == Entity.Null ? "" : $". The last part of a way that was not on foot: {SkiLog.Ent(m_BayPart)}"));
+            ForgetBayCounts();
         }
     }
 }

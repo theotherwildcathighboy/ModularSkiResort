@@ -398,6 +398,7 @@ type Game.Objects.ValidationHelpers class 2b126593b0
 type Game.OrbitCameraController class b7ac942b53
 type Game.Pathfind.ParkingLaneDataSystem class 67ff0adc99
 type Game.Pathfind.PathAccess enum e341c777cf None=0 Entry=1 Exit=2
+type Game.Pathfind.PathAccessRequirement enum 4c7f4f7248 None=0 RequireEntryAccess=1 RequireExitAccess=2
 type Game.Pathfind.PathElement struct 47d795b39b burst:r:SkiBusRoadOverlaySystem,SkiCoachSystem,SkiCustodyHeal m_Target:Entity m_TargetDelta:float2 m_Flags:PathElementFlags
 type Game.Pathfind.PathElementFlags enum c3af46c3ed burst:r:SkiBusRoadOverlaySystem,SkiCoachSystem,SkiCustodyHeal Secondary=1 PathStart=2 Action=4 Return=8 Reverse=16 WaitPosition=32 Leader=64 Hangaround=128
 type Game.Pathfind.PathFlags enum 30e547f563 burst:r:SkiCoachSystem,SkiDaySystem Pending=1 Failed=2 Obsolete=4 Scheduled=8 Append=16 Updated=32 Stuck=64 WantsEvent=128 AddDestination=256 Debug=512 Divert=1024 DivertObsolete=2048 CachedObsolete=4096
@@ -603,6 +604,7 @@ type Game.Prefabs.ResourceSystem class 7f352064a6
 type Game.Prefabs.RoadComposition struct 9b349a4478 burst:r:TrackSweepBurst m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Priority:float m_Flags:RoadFlags
 type Game.Prefabs.RoadData struct 09ac6f45d8 burst:r:PanoramaSystem m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Flags:RoadFlags
 type Game.Prefabs.RoadFlags enum d8b6b0ca48 burst:r:PanoramaSystem EnableZoning=1 SeparatedCarriageways=2 PreferTrafficLights=4 DefaultIsForward=8 UseHighwayRules=16 DefaultIsBackward=32 HasStreetLights=64
+type Game.Prefabs.RouteConnectionData struct 1a8bc21a81 m_AccessConnectionType:RouteConnectionType m_RouteConnectionType:RouteConnectionType m_AccessTrackType:TrackTypes m_RouteTrackType:TrackTypes m_AccessRoadType:RoadTypes m_RouteRoadType:RoadTypes m_RouteSizeClass:SizeClass m_StartLaneOffset:float m_EndMargin:float m_RequireAuthorization:bool m_PathAccessRequirement:PathAccessRequirement
 type Game.Prefabs.RouteConnectionType enum 09a2d2d393 None=0 Road=1 Pedestrian=2 Track=3 Cargo=4 Air=5 Parking=6 Offroad=7
 type Game.Prefabs.ServiceBudget struct 15143e5255 m_Budget:int
 type Game.Prefabs.ServiceChirpPrefab class 2947a5bce8
