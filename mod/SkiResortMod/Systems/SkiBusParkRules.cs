@@ -1,10 +1,11 @@
-// Park and ride at a Ski Bus Station: who drives there, how many cars, and which homes are asked. The rest of his day is a bus guest's
-// (SkiBusPlanRules), with the drive in place of the walk to the stop.
-// CarAnswer: how far each person around a station got today, for the log.
+// Park and ride at a Ski Bus Station. The rest of the day is a bus guest's (SkiBusPlanRules), with the drive in place of the walk to the stop.
+// - Judge / DriverAnswer: a driver who already goes skiing today. Some of those who live far from the hill park at the station.
+// - CarAnswer, IsAsked: the homes from where nobody can drive to the hill today. How far each person there got, for the log.
 // One person per car and household: the guests get off the evening bus one by one, and the game would send the family of the driver home on foot.
 // Pure file: System only, Burst-safe (tests/ResortBatch SkiBusParkTests).
 // Engine notes: EngineNotes/SkiCoachSystem.md
 
+using System;
 using System.Text;
 
 namespace SkiResortMod.Systems
@@ -33,8 +34,105 @@ namespace SkiResortMod.Systems
         Count = 17,
     }
 
+    /// <summary>What came of one driver on the way to a ski day, at the station nearest his home. In the order of the tests.</summary>
+    public enum DriverAnswer : byte
+    {
+        Near = 0,        // lives at most FromLodgeM from his lodge
+        Walks = 1,       // lives within the walk of a stop
+        NotOnWay = 2,    // the station is not near enough to his home (OnWayShare)
+        OneGoes = 3,     // another one of the household drives to a station today
+        NoTimeUp = 4,
+        NoTimeHome = 5,
+        Early = 6,       // no bus leaves soon after he could be there
+        NoSpace = 7,
+        NoSeat = 8,      // no free seat, or people who walk to the stop want it
+        ToHill = 9,      // could park here, and is not among the ParkShare
+        Parks = 10,
+        Count = 11,
+    }
+
     public static class SkiBusParkRules
     {
+        /// <summary>Drivers who live farther than this (m, straight line) from their lodge may park at a station. To be tuned.</summary>
+        public const float FromLodgeM = 4000f;
+
+        /// <summary>The way to the station is less than this part of the way to the lodge.</summary>
+        public const float OnWayShare = 0.5f;
+
+        /// <summary>This part of the drivers who could park at a station do it while the lots at the hill have room. With full lots all of them do. To be tuned.</summary>
+        public const double ParkShare = 1.0 / 3.0;
+
+        /// <summary>Hours from the decision at home to the stop, by car: to leave the house and to walk at both ends, and a km of straight line on the road.
+        /// Measured in one city for 48 drivers to the hill. The learned time of a car trip does not fit: it holds the people whose car stayed at home.</summary>
+        public const double SetOutHours = 1.3, HoursPerKm = 0.25;
+
+        public static double DriveHours(double meters) => SetOutHours + Math.Max(0.0, meters) / 1000.0 * HoursPerKm;
+
+        /// <summary>One roll per household and game day, by the same saved key as the wish for a day by bus (SkiBusPlanRules.DayRoll), and not equal to it.</summary>
+        public static double DayRoll(ulong household, int dayKey)
+            => SkiDayRules.UnitOf(SkiDayRules.Mix64(SkiDayRules.Mix64(household ^ DaySalt) ^ (uint)dayKey));
+
+        private const ulong DaySalt = 0x534B495041524B31UL;   // "SKIPARK1"
+
+        /// <summary>A driver who goes skiing today, and the next bus of the station nearest his home.</summary>
+        public struct Driver
+        {
+            public float LodgeM, StationM;     // from his home, straight lines
+            public bool Walks, OneGoes;
+            public bool LotsFull;              // no lodge in reach has a parking space
+            public BusAnswer Bus;              // SkiBusPlanRules.Judge
+            public int Spaces, Seats;          // for one more driver (Room, SeatsLeft)
+            public double Roll;                // DayRoll
+        }
+
+        /// <summary>Does he park at the station? Whatever the answer is, he goes skiing: all but Parks travel as they would without the station.</summary>
+        public static DriverAnswer Judge(in Driver d)
+        {
+            if (!(d.LodgeM > FromLodgeM))
+                return DriverAnswer.Near;
+            if (d.Walks)
+                return DriverAnswer.Walks;
+            if (!(d.StationM < d.LodgeM * OnWayShare))
+                return DriverAnswer.NotOnWay;
+            if (d.OneGoes)
+                return DriverAnswer.OneGoes;
+            switch (d.Bus)
+            {
+                case BusAnswer.NoTimeUp: return DriverAnswer.NoTimeUp;
+                case BusAnswer.NoTimeHome: return DriverAnswer.NoTimeHome;
+                case BusAnswer.Early: return DriverAnswer.Early;
+            }
+            if (d.Spaces <= 0)
+                return DriverAnswer.NoSpace;
+            if (d.Bus != BusAnswer.Planned || d.Seats <= 0)
+                return DriverAnswer.NoSeat;
+            return d.LotsFull || d.Roll < ParkShare ? DriverAnswer.Parks : DriverAnswer.ToHill;
+        }
+
+        /// <summary>The seats for drivers: those that the people who walk to the stops of this bus leave free. <paramref name="walkers"/>: how many of them want
+        /// a ride and have none yet. Below 0: not all homes are asked yet, so no seat.</summary>
+        public static int SeatsLeft(int seats, int walkers) => walkers < 0 ? 0 : Math.Max(0, seats - walkers);
+
+        private static readonly string[] s_Drivers =
+        {
+            "live near the hill", "live within the walk of a stop", "for whom the station is not on the way", "with another driver of the household here", "too late for the bus",
+            "not home in time for bed or work", "with no bus at that hour", "without a parking space here", "without a seat", "drove to the hill all the same", "chosen",
+        };
+
+        /// <summary>For the log: what came of the drivers. <paramref name="count"/>: by DriverAnswer.</summary>
+        public static string Drivers(int[] count)
+        {
+            var text = new StringBuilder();
+            int looked = 0;
+            for (int i = 0; i < (int)DriverAnswer.Count; i++)
+            {
+                looked += count[i];
+                if (count[i] > 0 || i == (int)DriverAnswer.Parks)
+                    text.Append(text.Length > 0 ? ", " : "").Append(count[i]).Append(' ').Append(s_Drivers[i]);
+            }
+            return looked + " drivers to the hill were looked at: " + text;
+        }
+
         private static readonly string[] s_Why =
         {
             "can drive to the hill", "with somebody of the household who goes", "children", "no car", "a lodge is within a walk", "not at home", "asleep", "work or school", "busy",
@@ -103,7 +201,7 @@ namespace SkiResortMod.Systems
         /// mirror (test-hub-rules T-units.3).</summary>
         public const float SpacesM = 150f;
 
-        /// <summary>People up to this far (m) from a station drive there. Who lives within SkiBusPlanRules.WalkM of a stop walks.</summary>
+        /// <summary>People up to this far (m) from a station who cannot drive to the hill drive there. Who lives within SkiBusPlanRules.WalkM of a stop walks.</summary>
         public const float DriveM = 3000f;
 
         /// <summary>After a load: a parked car this near (m) to a stop brought its keeper to the bus. Wider than SpacesM, because the game parks him

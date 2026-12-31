@@ -1,6 +1,7 @@
 // SkiDaySystem.Bus - who takes the Ski Bus this morning (rules: SkiBusPlanRules, notes: EngineNotes/SkiCoachSystem.md).
 // BusHomesJob finds the homes and hotels within the walk of each stop. ClaimJob step D looks at one slice of them per pass and asks each
-// household once a day. From farther away, one person of a household drives to a Ski Bus Station (park and ride, SkiBusParkRules).
+// household once a day. From farther away, one person of a household drives to a Ski Bus Station (park and ride, SkiBusParkRules): out of the homes
+// that cannot drive to the hill (step D), and out of the drivers whom steps B and C send to the hill (ParksAtStation).
 // Who goes becomes a plan like a pass holder's (HandPlans): the game's own Leisure and trip, aimed at the stop.
 // The claim is on the way to the stop (Bus 1) until SkiRiderSystem lets the guest off at the hill. Then it aims at the lodge (Bus 2), and from
 // there it is a ski day like any other: counted, paid and in the room of the day at the lodge, once.
@@ -40,6 +41,8 @@ namespace SkiResortMod.Systems
             public Offer Passing;      // a bus that left the home before and still comes by. Runs false: none
             public double Closes;      // the lifts, hours on the clock
             public int Asking;         // out: people who want to go, but later
+            public int Wanting;        // out: people within the walk who want to go and have no seat yet
+            public int Walkers;        // the Wanting of all stops of this bus at the last look at each home. Below 0: not all homes were looked at yet
             public byte Parks;         // a Ski Bus Station in town with parking spaces near it
             public int Cars;           // people who may still set out by car (SkiBusParkRules.Room)
 
@@ -72,6 +75,13 @@ namespace SkiResortMod.Systems
             public CarAnswer Answer;
         }
 
+        /// <summary>A driver to the hill, and what came of the look at the station nearest his home. Parks also keeps the others of his household away.</summary>
+        private struct DriverSeen
+        {
+            public Entity Station;
+            public DriverAnswer Answer;
+        }
+
         /// <summary>The homes around a station with parking, at the last search. For the log only.</summary>
         private struct CarHomes
         {
@@ -97,7 +107,14 @@ namespace SkiResortMod.Systems
             public int CarsOut, CarsUp;                          // of SetOut and Arrived: by car to the station
             public double CarsFrom = -1.0;                       // the hour from which on the homes around the station were known. -1: not today
             public readonly int[] Asking = new int[SkiBusPlanRules.Turns];   // per slice of homes, at its last look
+            public readonly int[] Wanting = new int[SkiBusPlanRules.Turns];   // the same, BusStop.Wanting. Below 0: no look with a bus to come yet
             public bool Said;
+
+            public BusMorning()
+            {
+                for (int i = 0; i < Wanting.Length; i++)
+                    Wanting[i] = -1;
+            }
         }
 
         /// <summary>Passes between two searches for homes (about three hours on the clock).</summary>
@@ -119,7 +136,9 @@ namespace SkiResortMod.Systems
         private NativeParallelHashMap<Entity, Entity> m_BusHomeStop;   // building -> stop
         private NativeParallelHashMap<Entity, BusSeen> m_BusSeen;      // everybody within the walk, at his answer of the day (SkiBusPlanRules.Replaces)
         private NativeParallelHashMap<Entity, CarSeen> m_CarSeen;      // everybody in the homes that are asked by car
+        private NativeParallelHashMap<Entity, DriverSeen> m_DriverSeen;   // the drivers of the day
         private NativeList<CarHomes> m_CarHomes;
+        private NativeList<Entity> m_NewDrivers;                       // out of ClaimJob: the station of each driver whom it sent there itself
         private BufferLookup<Renter> m_RenterLookup;
 
         /// <summary>Raised when BusGuests changed.</summary>
@@ -136,7 +155,9 @@ namespace SkiResortMod.Systems
             m_BusHomeStop = new NativeParallelHashMap<Entity, Entity>(64, Allocator.Persistent);
             m_BusSeen = new NativeParallelHashMap<Entity, BusSeen>(256, Allocator.Persistent);
             m_CarSeen = new NativeParallelHashMap<Entity, CarSeen>(256, Allocator.Persistent);
+            m_DriverSeen = new NativeParallelHashMap<Entity, DriverSeen>(256, Allocator.Persistent);
             m_CarHomes = new NativeList<CarHomes>(2, Allocator.Persistent);
+            m_NewDrivers = new NativeList<Entity>(16, Allocator.Persistent);
             m_RenterLookup = GetBufferLookup<Renter>(isReadOnly: true);
         }
 
@@ -147,7 +168,9 @@ namespace SkiResortMod.Systems
             if (m_BusHomeStop.IsCreated) m_BusHomeStop.Dispose();
             if (m_BusSeen.IsCreated) m_BusSeen.Dispose();
             if (m_CarSeen.IsCreated) m_CarSeen.Dispose();
+            if (m_DriverSeen.IsCreated) m_DriverSeen.Dispose();
             if (m_CarHomes.IsCreated) m_CarHomes.Dispose();
+            if (m_NewDrivers.IsCreated) m_NewDrivers.Dispose();
         }
 
         private void ResetBus()
@@ -163,7 +186,9 @@ namespace SkiResortMod.Systems
             m_BusHomeStop.Clear();
             m_BusSeen.Clear();
             m_CarSeen.Clear();
+            m_DriverSeen.Clear();
             m_CarHomes.Clear();
+            m_NewDrivers.Clear();
             m_BusDay = SkiDayRules.NoMonth;
             m_BusHomesAge = BusHomePasses;
             m_BusClaims = 0;
@@ -248,6 +273,12 @@ namespace SkiResortMod.Systems
                     FindBusGuests(m_BusOffers[i]);
             if (m_BusUpDue && m_BusStopsKnown && !m_BeforeLoadDue && m_BusHomesAge < BusHomePasses && m_RiderSys != null && !m_RiderSys.IsAdopting)
                 FindBusUp();
+            for (int i = 0; i < m_NewDrivers.Length; i++)
+            {
+                m_BusClaims++;
+                m_BusNew.Add(m_NewDrivers[i], BusGuestsRevision + 1);   // as in HandPlans
+            }
+            m_NewDrivers.Clear();
             if (m_BusClaims > 0 || m_BusArrivals.Count > 0 || m_BusGuests.Count > 0)
                 ReadBusClaims();
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
@@ -260,6 +291,7 @@ namespace SkiResortMod.Systems
                 m_BusMornings.Clear();
                 m_BusSeen.Clear();
                 m_CarSeen.Clear();
+                m_DriverSeen.Clear();
                 m_BusSinceLoad = m_BusDay == SkiDayRules.NoMonth;
                 m_BusDay = day;
             }
@@ -267,6 +299,7 @@ namespace SkiResortMod.Systems
             {
                 BusMorning its = MorningOf(m_BusStops[i].Stop);
                 its.Asking[m_BusTurn] = m_BusStops[i].Asking;
+                its.Wanting[m_BusTurn] = m_BusStops[i].Runs ? m_BusStops[i].Wanting : -1;
                 if (its.CarsFrom < 0.0 && CarHomesOf(m_BusStops[i].Stop).Station != Entity.Null)
                     its.CarsFrom = hour;
             }
@@ -353,6 +386,7 @@ namespace SkiResortMod.Systems
                 SkiDayClaim c = BusClaim(citizen, stop.Stop, stop.Sign, Entity.Null, m_Simulation.frameIndex, leisure.m_LastPossibleFrame, stop.Xz, float.NaN,
                                          m_Time.normalizedTime, SkiDayRules.GuestKind.Resident);
                 c.BusOut = 1;
+                c.BusCar = (byte)(EntityManager.HasComponent<CarKeeper>(citizen) && EntityManager.IsComponentEnabled<CarKeeper>(citizen) ? 1 : 0);   // perf-sync-ok: once per stop and load
                 c.Flags |= ClaimFlag.Departed;
                 m_Claims.Add(c);
                 m_BusClaims++;
@@ -472,6 +506,12 @@ namespace SkiResortMod.Systems
                 seen.Answer = BusAnswer.Early;
                 m_BusSeen[citizen] = seen;
             }
+            if (m_CarSeen.TryGetValue(citizen, out CarSeen car))
+            {
+                car.Answer = CarAnswer.Early;
+                m_CarSeen[citizen] = car;
+            }
+            m_DriverSeen.Remove(citizen);
         }
 
         private static readonly string[] s_BusWhy =
@@ -516,11 +556,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The park and ride of a station that morning, and what stopped the others. Each person counts once, at the last test that he reached.</summary>
-        private void SayCars(Entity station, BusMorning m, int drivers)
+        private void SayCars(Entity station, BusMorning m, int others)
         {
             if (m_Parking == null || !m_Parking.TryGetStation(station, out LodgeParking near))
                 return;
-            string who = "No home was asked: the searches for homes today found no parking space here";
+            var drivers = new int[(int)DriverAnswer.Count];
+            foreach (var seen in m_DriverSeen)
+                if (seen.Value.Station == station)
+                    drivers[(int)seen.Value.Answer]++;
+            string who = "no home was asked: the searches for homes today found no parking space here";
             if (m.CarsFrom >= 0.0)
             {
                 CarHomes homes = CarHomesOf(station);
@@ -528,11 +572,12 @@ namespace SkiResortMod.Systems
                 foreach (var seen in m_CarSeen)
                     if (seen.Value.Station == station)
                         count[(int)seen.Value.Answer]++;
-                who = Invariant($"Too near a stop, they walk: {homes.Walkers} people within {SkiBusPlanRules.WalkM:F0} m. The others: {homes.Asked} of {homes.Found} buildings are asked today, ") +
+                who = Invariant($"{others} wanted to come. Too near a stop, they walk: {homes.Walkers} people within {SkiBusPlanRules.WalkM:F0} m. The others: {homes.Asked} of {homes.Found} buildings are asked today, ") +
                       Invariant($"from {SkiBusRideRules.Clock(m.CarsFrom)} on, {homes.People} people live there. What came of them: {SkiBusParkRules.Why(count, homes.People)}");
             }
-            Mod.Log.Info(Invariant($"SkiBus [cars] station {SkiLog.Ent(station)}: {drivers} drivers from up to {SkiBusParkRules.DriveM:F0} m away wanted to come today, {m.CarsOut} set out, {m.CarsUp} arrived at the hill. ") +
-                         Invariant($"Within {SkiBusParkRules.SpacesM:F0} m there are {near.CarSpaces} parking spaces, {near.Parked} taken at the last count. {who}"));
+            Mod.Log.Info(Invariant($"SkiBus [cars] station {SkiLog.Ent(station)}: {SkiBusParkRules.Drivers(drivers)}. In all, {m.CarsOut} set out by car to the station and {m.CarsUp} of them arrived at the hill. ") +
+                         Invariant($"Within {SkiBusParkRules.SpacesM:F0} m there are {near.CarSpaces} parking spaces, {near.Parked} taken at the last count. ") +
+                         Invariant($"Homes within {SkiBusParkRules.DriveM:F0} m that cannot drive to the hill: {who}"));
         }
 
         private CarHomes CarHomesOf(Entity station)
@@ -562,6 +607,7 @@ namespace SkiResortMod.Systems
                     bool parks = m_Parking != null && m_Parking.TryGetStation(stop.Stop, out near) && near.CarSpaces > 0;
                     stop.Parks = (byte)(parks ? 1 : 0);
                     stop.Cars = parks ? SkiBusParkRules.Room(near.CarSpaces, near.Parked, CarsComing(stop.Stop)) : 0;
+                    stop.Walkers = parks ? WalkersWanting(stop.Home) : 0;
                     m_BusStops.Add(stop);
                 }
             if (m_BusStops.Length == 0)
@@ -582,6 +628,24 @@ namespace SkiResortMod.Systems
             h = job.Schedule(JobHandle.CombineDependencies(h, objects));
             m_BusObjects.AddStaticSearchTreeReader(h);
             return h;
+        }
+
+        /// <summary>BusStop.Walkers for the stops whose bus is <paramref name="home"/>'s.</summary>
+        private int WalkersWanting(Entity home)
+        {
+            int people = 0;
+            foreach (BusStop stop in m_BusOffers)
+            {
+                if (stop.Home != home || !stop.Runs)
+                    continue;
+                foreach (int slice in MorningOf(stop.Stop).Wanting)
+                {
+                    if (slice < 0)
+                        return -1;
+                    people += slice;
+                }
+            }
+            return people;
         }
 
         /// <summary>The guests of this station who come by car and are not at the hill yet.</summary>
@@ -723,7 +787,7 @@ namespace SkiResortMod.Systems
             }
 
             /// <summary>Step D: one slice of the homes within the walk of a stop that still has a run today, and of those from where one drives to a station.</summary>
-            private void StepD(int areaCount, NativeArray<int> active, NativeArray<SkiDayWays> ways, NativeParallelHashMap<Entity, int> promised)
+            private void StepD(int areaCount, NativeArray<int> active, NativeParallelHashMap<Entity, int> promised)
             {
                 if (LiveKnown == 0 || TimeOfDay * 24.0 < SkiBusPlanRules.FromHour)
                     return;
@@ -739,7 +803,7 @@ namespace SkiResortMod.Systems
                     if (a < 0)
                         continue;
                     bool allTheWay = home.DriveM > 0f && DrivesToHill(home.Xz), nearLodge = NearLodge(home.Xz);
-                    double way = home.DriveM > 0f ? ways[a].Car.Hours(home.DriveM) : SkiBusPlanRules.WalkHours(home.WalkM);
+                    double way = home.DriveM > 0f ? SkiBusParkRules.DriveHours(home.DriveM) : SkiBusPlanRules.WalkHours(home.WalkM);
                     for (int k = 0; k < renters.Length; k++)
                     {
                         Entity r = renters[k].m_Renter;
@@ -911,6 +975,8 @@ namespace SkiResortMod.Systems
                         p.Answer = p.Child != 0 && adults == 0 ? BusAnswer.ChildAlone : all;
                     if (p.Answer == BusAnswer.Early)
                         stop.Asking++;
+                    if (!drives && (p.Answer == BusAnswer.Early || p.Answer == BusAnswer.NoSeat))
+                        stop.Wanting++;
                     if (p.Answer == BusAnswer.Planned)
                     {
                         uint until = Now + (uint)(math.max(0.0, p.Until - hour) * SkiDayRules.FramesPerHour);
@@ -933,14 +999,70 @@ namespace SkiResortMod.Systems
                         BusSeen[p.Citizen] = new BusSeen { Stop = stop.Stop, Answer = p.Answer, Drives = (byte)(drives ? 1 : 0) };
                 }
                 BusStops[s] = stop;
-                for (int k = 0; k < BusStops.Length && planned > 0; k++)
-                    if (BusStops[k].Home == stop.Home)
+                TakeSeats(stop.Home, planned);
+            }
+
+            private void TakeSeats(Entity home, int people)
+            {
+                for (int k = 0; k < BusStops.Length && people > 0; k++)
+                    if (BusStops[k].Home == home)
                     {
                         BusStop its = BusStops[k];
-                        its.Offer.Seats = math.max(0, its.Offer.Seats - planned);
-                        its.Passing.Seats = math.max(0, its.Passing.Seats - planned);
+                        its.Offer.Seats = math.max(0, its.Offer.Seats - people);
+                        its.Passing.Seats = math.max(0, its.Passing.Seats - people);
                         BusStops[k] = its;
                     }
+            }
+
+            /// <summary>Steps B and C, for a driver who goes skiing today at area <paramref name="a"/>: he parks at the station nearest his home and takes the bus,
+            /// when SkiBusParkRules.Judge says so. Then his seat and his space are taken and <paramref name="claim"/> replaces the one for the lodge. The caller
+            /// sends him, and counts him as it would have. False: he travels as if there were no station. <paramref name="lotsFull"/>: no lot in his reach has
+            /// room.</summary>
+            private bool ParksAtStation(int a, Entity hh, Entity e, Entity home, float2 origin, float lodgeM, bool lotsFull, uint ownDeadline, bool tourist, in TouristHousehold th,
+                                        out SkiDayClaim claim)
+            {
+                claim = default;
+                int s = -1;
+                float stationM = float.PositiveInfinity;
+                for (int k = 0; k < BusStops.Length; k++)
+                {
+                    float m = SkiDayRules.DistanceXZ(origin, BusStops[k].Xz);
+                    if (BusStops[k].Parks == 0 || BusStops[k].Sign != Areas[a].Sign || !(m < stationM))
+                        continue;
+                    s = k;
+                    stationM = m;
+                }
+                if (s < 0 || !HouseholdCitizens.TryGetBuffer(hh, out DynamicBuffer<HouseholdCitizen> people) || people.Length == 0)
+                    return false;
+                BusStop stop = BusStops[s];
+                double hour = TimeOfDay * 24.0, way = SkiBusParkRules.DriveHours(stationM);
+                double homeBy = hour + math.max(0, (int)(ownDeadline - Now)) / SkiDayRules.FramesPerHour;
+                Offer offer = stop.For(1, hour, way);
+                BusAnswer bus = SkiBusPlanRules.Judge(offer, hour, way, homeBy, stop.Closes);
+                if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= Now + (uint)((homeBy - hour) * SkiDayRules.FramesPerHour))
+                    bus = BusAnswer.NoTimeHome;
+                bool oneGoes = false;
+                for (int k = 0; k < people.Length && !oneGoes; k++)
+                    oneGoes = DriverSeen.TryGetValue(people[k].m_Citizen, out DriverSeen other) && other.Answer == DriverAnswer.Parks ||
+                              CarSeen.TryGetValue(people[k].m_Citizen, out CarSeen asked) && asked.Answer == CarAnswer.Planned;
+                DriverAnswer answer = SkiBusParkRules.Judge(new SkiBusParkRules.Driver
+                {
+                    LodgeM = lodgeM, StationM = stationM, Walks = BusHomeStop.ContainsKey(home), OneGoes = oneGoes, LotsFull = lotsFull, Bus = bus,
+                    Spaces = stop.Cars, Seats = SkiBusParkRules.SeatsLeft(offer.Seats, stop.Walkers), Roll = SkiBusParkRules.DayRoll(FirstKey(people, 0UL), DayKey),
+                });
+                if (!DriverSeen.TryGetValue(e, out DriverSeen seen) || seen.Answer != DriverAnswer.Parks)
+                    DriverSeen[e] = new DriverSeen { Station = stop.Stop, Answer = answer };
+                if (answer != DriverAnswer.Parks)
+                    return false;
+                uint until = Now + (uint)(math.max(0.0, math.min(stop.Closes, SkiBusPlanRules.SkiUntil(offer, way, homeBy)) - hour) * SkiDayRules.FramesPerHour);
+                claim = BusClaim(e, stop.Stop, stop.Sign, home, Now, until, stop.Xz, SkiDayRules.DistanceXZ(origin, stop.EndXz), TimeOfDay,
+                                 tourist ? SkiDayRules.GuestKind.Tourist : SkiDayRules.GuestKind.Resident);
+                claim.BusCar = 1;
+                stop.Cars--;
+                BusStops[s] = stop;
+                TakeSeats(stop.Home, 1);
+                HolderSent.Add(e);   // step D asks nobody else of his household to drive
+                return true;
             }
 
             private ulong FirstKey(DynamicBuffer<HouseholdCitizen> people, ulong otherwise)

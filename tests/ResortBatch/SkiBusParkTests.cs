@@ -1,6 +1,9 @@
-// Park and ride at a Ski Bus Station: the homes that are asked, the cars that still have room, and the smaller circle of the parking census.
+// Park and ride at a Ski Bus Station: which drivers park there, the homes that are asked, the cars that still have room, and the smaller circle of the
+// parking census.
 
 using System;
+using System.Collections.Generic;
+using System.IO;
 using SkiResortMod.Systems;
 using Park = SkiResortMod.Systems.SkiBusParkRules;
 using V = SkiResortMod.Systems.ParkingLaneVerdict;
@@ -13,6 +16,8 @@ namespace ResortBatch
 
         public static void Run(Func<bool, string, string, bool> check)
         {
+            Drivers(check);
+            Day(check);
             int Asked(int found, int day)
             {
                 int n = 0;
@@ -64,6 +69,100 @@ namespace ResortBatch
             check(Park.Why(people, 960) == "900 can drive to the hill, 40 no car, 7 not free (5 not at home, 2 busy), 3 no parking space left, 10 not looked at", W, "the reasons: " + Park.Why(people, 960));
 
             check(Park.DriveM > SkiBusPlanRules.WalkM && Park.CarAtStopM >= Park.SpacesM, W, "who drives lives farther away than who walks");
+        }
+
+        /// <summary>A driver who lives 6 km from his lodge and 1 km from a station with room, and whose household is among those who park.</summary>
+        private static Park.Driver Good => new Park.Driver { LodgeM = 6000f, StationM = 1000f, Bus = BusAnswer.Planned, Spaces = 5, Seats = 5, Roll = 0.0 };
+
+        private static void Drivers(Func<bool, string, string, bool> check)
+        {
+            void Is(Park.Driver d, DriverAnswer answer, string what) => check(Park.Judge(d) == answer, W, $"{what}: {Park.Judge(d)}, expected {answer}");
+            Park.Driver With(Func<Park.Driver, Park.Driver> change) => change(Good);
+            Is(Good, DriverAnswer.Parks, "a far home with the station on the way");
+            Is(With(d => { d.LodgeM = Park.FromLodgeM; return d; }), DriverAnswer.Near, "a home at the limit is near");
+            Is(With(d => { d.LodgeM = Park.FromLodgeM + 1f; return d; }), DriverAnswer.Parks, "a home a meter farther is not");
+            Is(With(d => { d.LodgeM = float.NaN; return d; }), DriverAnswer.Near, "an unknown distance is no far home");
+            Is(With(d => { d.StationM = 3000f; return d; }), DriverAnswer.NotOnWay, "a station half as far as the lodge is not on the way");
+            Is(With(d => { d.StationM = 2999f; return d; }), DriverAnswer.Parks, "a station less than half as far is");
+            Is(With(d => { d.StationM = 8000f; return d; }), DriverAnswer.NotOnWay, "a station beyond the lodge");
+            Is(With(d => { d.Walks = true; return d; }), DriverAnswer.Walks, "a home within the walk of a stop");
+            Is(With(d => { d.OneGoes = true; return d; }), DriverAnswer.OneGoes, "one adult per household");
+            Is(With(d => { d.Bus = BusAnswer.NoTimeUp; return d; }), DriverAnswer.NoTimeUp, "too late for the bus, or less than two hours to ski");
+            Is(With(d => { d.Bus = BusAnswer.NoTimeHome; return d; }), DriverAnswer.NoTimeHome, "not home in time");
+            Is(With(d => { d.Bus = BusAnswer.Early; return d; }), DriverAnswer.Early, "no bus at that hour");
+            Is(With(d => { d.Bus = BusAnswer.NoSeat; return d; }), DriverAnswer.NoSeat, "a full bus");
+            Is(With(d => { d.Seats = 0; return d; }), DriverAnswer.NoSeat, "seats that the walkers want");
+            Is(With(d => { d.Spaces = 0; return d; }), DriverAnswer.NoSpace, "no parking space at the station");
+            Is(With(d => { d.Roll = Park.ParkShare; return d; }), DriverAnswer.ToHill, "the others drive to the hill while its lots have room");
+            Is(With(d => { d.Roll = 0.999; d.LotsFull = true; return d; }), DriverAnswer.Parks, "with full lots at the hill all of them park at the station");
+            foreach (Func<Park.Driver, Park.Driver> no in new Func<Park.Driver, Park.Driver>[]
+                     { d => { d.LodgeM = 3000f; return d; }, d => { d.Seats = 0; return d; }, d => { d.Spaces = 0; return d; }, d => { d.OneGoes = true; return d; } })
+                check(Park.Judge(With(d => { d.LotsFull = true; return no(d); })) != DriverAnswer.Parks, W, "full lots at the hill change no other test");
+
+            check(Park.SeatsLeft(10, 0) == 10 && Park.SeatsLeft(10, 4) == 6 && Park.SeatsLeft(10, 10) == 0 && Park.SeatsLeft(10, 900) == 0, W, "people who walk to the stop get their seats first");
+            check(Park.SeatsLeft(80, -1) == 0, W, "no seat for a driver before all homes near the stop were asked");
+            check(Park.DriveHours(0.0) == Park.SetOutHours && Park.DriveHours(2000.0) > Park.DriveHours(1000.0) && Park.DriveHours(-5.0) == Park.SetOutHours, W, "the drive takes longer from farther away");
+
+            // the third: one roll per household and day, others on other days, and no link to the roll for a day by bus
+            const int Homes = 30000;
+            int today = 0, both = 0, bus = 0, linked = 0;
+            for (ulong home = 1; home <= Homes; home++)
+            {
+                bool parks = Park.DayRoll(home, 700) < Park.ParkShare, rides = SkiBusPlanRules.DayRoll(home, 700) < Park.ParkShare;
+                today += parks ? 1 : 0;
+                bus += rides ? 1 : 0;
+                both += parks && Park.DayRoll(home, 701) < Park.ParkShare ? 1 : 0;
+                linked += parks && rides ? 1 : 0;
+            }
+            check(Math.Abs(today / (double)Homes - Park.ParkShare) < 0.01, W, $"{today} of {Homes} households are among the third");
+            check(Math.Abs(both / (double)today - Park.ParkShare) < 0.02, W, $"{both} of these {today} again on the next day");
+            check(Math.Abs(linked / (double)bus - Park.ParkShare) < 0.02, W, $"{linked} of the {bus} households that would go by bus");
+
+            var people = new int[(int)DriverAnswer.Count];
+            check(Park.Drivers(people) == "0 drivers to the hill were looked at: 0 chosen", W, "no drivers: " + Park.Drivers(people));
+            for (int i = 0; i < people.Length; i++)
+                people[i] = 1;
+            check(Park.Drivers(people).StartsWith("11 drivers", StringComparison.Ordinal) && Park.Drivers(people).Split(',').Length == people.Length, W, "each test has its words: " + Park.Drivers(people));
+        }
+
+        /// <summary>A morning with 600 drivers of 400 households. With a station the same people ski. The walkers get what they get without the drivers.</summary>
+        private static void Day(Func<bool, string, string, bool> check)
+        {
+            foreach (bool full in new[] { false, true })
+                foreach (int wanting in new[] { 0, 30, 500 })
+                {
+                    const int Drivers = 600, Homes = 400, Seats = 80, Spaces = 40;
+                    int hill = 0, parked = 0, seats = Seats, spaces = Spaces;
+                    var gone = new HashSet<int>();
+                    bool twice = false;
+                    for (int i = 0; i < Drivers; i++)
+                    {
+                        int home = i % Homes;
+                        DriverAnswer answer = Park.Judge(new Park.Driver
+                        {
+                            LodgeM = 1000f + 6000f * home / Homes, StationM = 200f + home * 7919 % 4000, Bus = seats > 0 ? BusAnswer.Planned : BusAnswer.NoSeat, OneGoes = gone.Contains(home),
+                            LotsFull = full, Spaces = spaces, Seats = Park.SeatsLeft(seats, wanting), Roll = Park.DayRoll((ulong)home + 1UL, 700),
+                        });
+                        if (answer != DriverAnswer.Parks)
+                        {
+                            hill++;
+                            continue;
+                        }
+                        twice |= !gone.Add(home);
+                        parked++;
+                        seats--;
+                        spaces--;
+                    }
+                    string day = $"lots {(full ? "full" : "with room")}, {wanting} walkers want a seat: {parked} park, {hill} go to the hill as before";
+                    check(hill + parked == Drivers, W, "as many skiers as without a station, " + day);
+                    check(!twice && spaces >= 0 && seats >= 0, W, "one adult per household, no space and no seat twice, " + day);
+                    check(parked == 0 || seats >= wanting, W, "the walkers find their seats, " + day);
+                    check(parked == 0 == wanting > Seats, W, "drivers get the seats that are left, " + day);
+                }
+            // the wish to ski is decided before the station is looked at
+            string claims = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiDaySystem.Jobs.cs"));
+            int roll = claims.IndexOf("!SkiDayRules.Hit(roll, bestP)", StringComparison.Ordinal), look = claims.IndexOf("ParksAtStation(", StringComparison.Ordinal);
+            check(roll > 0 && look > roll && claims.IndexOf("ParksAtStation(", look + 1, StringComparison.Ordinal) < 0, W, "the job asks for the station once, after the roll for a ski day");
         }
     }
 }

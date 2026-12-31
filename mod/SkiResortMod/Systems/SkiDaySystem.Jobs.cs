@@ -1869,6 +1869,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeParallelHashMap<Entity, Entity> BusHomeStop;
             public NativeParallelHashMap<Entity, BusSeen> BusSeen;
             public NativeParallelHashMap<Entity, CarSeen> CarSeen;
+            public NativeParallelHashMap<Entity, DriverSeen> DriverSeen;
+            public NativeList<Entity> NewDrivers;
             [ReadOnly] public BufferLookup<Renter> Renters;
             public int BusTurn;
             [ReadOnly] public ComponentLookup<LodgingSeeker> LodgingSeekers;
@@ -1967,7 +1969,7 @@ namespace SkiResortMod.Systems
                 if (Turn >= 0)
                     StepC(areaCount, active, ways, promised);
                 if (bus && Knobs.LocalsPct + Knobs.TouristsPct > 0)
-                    StepD(areaCount, active, ways, promised);
+                    StepD(areaCount, active, promised);
                 promised.Dispose();
                 ways.Dispose();
                 active.Dispose();
@@ -2465,11 +2467,25 @@ namespace SkiResortMod.Systems
                 // The claim: LeisureSystem's own two writes (LeisureSystem.cs:398-405, 1.6.2 :392-399), the
                 // deadline = min(own, closing), own being vanilla's or bedtime on a day off. Nothing else. No structural change.
                 Entity lodge = Lodges[bestLi].Lodge;
+                uint deadline = SkiDayRules.ClaimDeadline(ownDeadline, won.ClosingFrame);
+                SkiDayClaim byBus = default;
+                bool parks = (bestCls == (byte)SkiDayRules.TravelClass.Car || bestRides) &&
+                             ParksAtStation(bestA, hh, e, cb, origin, (float)bestD, bestRides, ownDeadline, tourist, th, out byBus);
+                if (parks)
+                {
+                    lodge = byBus.Lodge;
+                    deadline = leisure.m_LastPossibleFrameSkippingWork = byBus.Deadline;
+                    bestCls = byBus.Class;
+                    bestD = byBus.DistanceM;
+                    bestLine = bestRedirected = bestRides = false;
+                    byBus.Planned = (byte)(planned ? 1 : 0);
+                    NewDrivers.Add(lodge);
+                    won.SentBus++;
+                }
                 if (bestLine)
                     won.SentLine++;
                 if (bestOffDayOnly)
                     won.SentOffDay++;
-                uint deadline = SkiDayRules.ClaimDeadline(ownDeadline, won.ClosingFrame);
                 leisure.m_TargetAgent = lodge;
                 leisure.m_LastPossibleFrame = deadline;
                 leisures[index] = leisure;
@@ -2491,9 +2507,14 @@ namespace SkiResortMod.Systems
                     Promise(promised, hh);
                     won.CarsEnqueued++;
                 }
+                if (parks && !holdsParkedCar)
+                {
+                    CarReserve.Enqueue(e);
+                    Promise(promised, hh);
+                }
                 if (bestA < active.Length)
                     active[bestA]++;   // in-job countdown: one pass cannot overshoot
-                Claims.Add(new SkiDayClaim
+                Claims.Add(parks ? byBus : new SkiDayClaim
                 {
                     Citizen = e,
                     Lodge = lodge,

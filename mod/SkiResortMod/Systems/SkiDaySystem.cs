@@ -4533,6 +4533,8 @@ namespace SkiResortMod.Systems
                     BusHomeStop = m_BusHomeStop,
                     BusSeen = m_BusSeen,
                     CarSeen = m_CarSeen,
+                    DriverSeen = m_DriverSeen,
+                    NewDrivers = m_NewDrivers,
                     Renters = m_RenterLookup,
                     BusTurn = m_BusTurn,
                     Now = now,

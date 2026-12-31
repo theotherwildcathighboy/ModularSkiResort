@@ -184,7 +184,7 @@ Notes...
 - Up to four stops can share the buses of one stop or station. Each stop on the way makes the ride to the hill about 15 minutes longer, plus the detour.
 - While you place a stop, a line at the cursor says how long the ride takes, or how many minutes the stop adds to a shared route.
 - The departure board of the station shows the hour of the next bus and its free seats.
-- Park and ride: people who live too far away to walk can drive to the station, park within 150 m of it and take the bus.
+- Park and ride: people who live far from the hill can park within 150 m of the station and take the bus. That leaves more parking spaces free at the hill.
 - The station costs 100,000 to build and 6,000 a month. Its first bus is included.
 - The station is built for right-hand traffic.
 

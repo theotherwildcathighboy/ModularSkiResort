@@ -345,6 +345,7 @@ namespace SkiResortMod.Systems
                 if (WalkToStop(m_BusWalkers[i], now))
                     m_BusWalkers.RemoveAt(i);
             LookAtGuests(now);
+            LookAtCars(now);
             if (m_BusRiders.Count == 0)
                 return;
             m_BusScratch.Clear();
@@ -663,6 +664,7 @@ namespace SkiResortMod.Systems
             double walkH = at == view.DropOff ? view.WalkH : 0.0;
             EntityManager em = EntityManager;
             Entity stop = r.Host, citizen = r.Citizen;
+            NoteCar(citizen, stop);
             if (view.Closed || view.Settled && !SkiBusRideRules.SkisStill(SkiDayRules.HourOf(m_Time.normalizedTime) + walkH, view.Closes) || !LodgeStands(view.Lodge) ||
                 !em.Exists(citizen) || !em.TryGetComponent(citizen, out Leisure leisure) || leisure.m_TargetAgent != stop || !em.HasComponent<Target>(r.Body))
             {
