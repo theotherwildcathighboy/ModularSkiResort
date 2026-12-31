@@ -3,7 +3,7 @@
 //   waits    his day ends in custody (EndDay), or the game leads him away, home or elsewhere (LookAtGuests): hidden, on a holding anchor at the lodge
 //            a bus at the drop-off: he sets out from the lodge, hidden, and gets on when he has had the time to walk there
 //   rides    as on the way up. At the stop he gets off, and the game walks him home
-// No coach for him: out of custody at the lodge, home by the ways of the city. Nobody waits longer than MostHomeWait.
+// No coach for him: out of custody at the lodge, home by the ways of the city. Nobody waits longer than MostHomeWait (EndsWait).
 // Nothing new is saved: an anchor at a lodge is a guest who waits. Who still skis is found again by his home (SkiDaySystem.FindBusUp).
 
 using System.Collections.Generic;
@@ -402,7 +402,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>One guest who waits at the lodge. When no coach comes for him he goes home by the ways of the city.</summary>
+        /// <summary>One guest who waits at the lodge. When no coach comes for him he goes home by the ways of the city. Not on his way to one that stands there.</summary>
         private void HomeStep(Rider r, in BusView view, uint now)
         {
             if (view.HomeCoach == Entity.Null)
@@ -411,8 +411,8 @@ namespace SkiResortMod.Systems
                 GetOn(r, view.HomeCoach, view.Seats, now);
             if (r.Riding)
                 return;
-            bool over = IsOver(m_BusNoCoach, r.Host, view.Drives, now);
-            if (!over && (now - r.ReadyAt) / SkiDayRules.FramesPerHour < SkiBusRideRules.MostHomeWait)
+            bool over = IsOver(m_BusNoCoach, r.Host, view.Drives, now), walks = r.WalksTo != Entity.Null && !SkiLiftDayRules.AtOrAfter(now, r.ThereAt);
+            if (!over && !SkiBusRideRules.EndsWait((now - r.ReadyAt) / SkiDayRules.FramesPerHour, walks, walks && m_Coaches.CanDrive(view.HomeCoach)))
             {
                 Hide(r);
                 return;

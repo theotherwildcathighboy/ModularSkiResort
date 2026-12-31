@@ -390,7 +390,8 @@ namespace SkiResortMod.Systems
         {
             CoachOf(r, out bool atStop, out bool atHill, out Entity building);
             Entity hill = building == view.DropOff && building != Entity.Null ? building : view.Lodge;   // where he gets off there
-            bool tooLong = (now - (r.Home ? r.ReadyAt : r.HeldSince)) / SkiDayRules.FramesPerHour >= SkiBusRideRules.MostHomeWait;
+            double waited = (now - (r.Home ? r.ReadyAt : r.HeldSince)) / SkiDayRules.FramesPerHour;
+            bool tooLong = waited >= SkiBusRideRules.MostHomeWait;
             if (atStop && (building == r.Host && (r.Home || view.Closed || m_Coaches.CallsOnWayHome(AnchorHost(r))) || tooLong))
             {
                 if (off >= BusOffPerStep)
@@ -405,7 +406,7 @@ namespace SkiResortMod.Systems
                 off++;
                 GetOff(r, view, hill, now);
             }
-            else if (atHill && r.Home && tooLong)
+            else if (atHill && r.Home && SkiBusRideRules.EndsWait(waited, true, m_Coaches.CanDrive(AnchorHost(r))))
             {
                 WalksOf(r.Host, now).FromHill++;
                 DayOfStop(r.Host).Missed++;

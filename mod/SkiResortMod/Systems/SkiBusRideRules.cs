@@ -45,8 +45,11 @@ namespace SkiResortMod.Systems
         public const double MostEveningWait = 4.0;
         /// <summary>A guest whose coach was late still gets off for this much skiing (on time it is SkiDayRules.MinStayHours).</summary>
         public const double LeastSki = 1.0;
-        /// <summary>A guest who has waited this long at the hill for a coach goes home by the ways of the city.</summary>
+        /// <summary>A guest who has waited this long at the hill for a coach goes home by the ways of the city (EndsWait). A coach that stands there leaves with
+        /// him then (GoesHome).</summary>
         public const double MostHomeWait = 8.0;
+        /// <summary>That coach waits for those who are on the way to it, so its guests stay for so much longer. The walk takes less than an hour.</summary>
+        public const double LeavesWithin = 2.0;
         /// <summary>The coach starts its day at the hill no earlier than this.</summary>
         private const double EarliestStart = 0.25;
 
@@ -282,17 +285,24 @@ namespace SkiResortMod.Systems
 
         /// <summary>The coach at the hill leaves for home now: every guest who is up is ready, or it is full. With somebody to fetch the others later it also
         /// goes when the first guest has waited HomeHold, and when the lifts have been closed for a while. Else it is the last ride, and it waits for
-        /// all of them: CallsAll ends their day, and who does not come within CallHold no longer counts as Skiing. Never without a guest.</summary>
+        /// all of them: CallsAll ends their day, and who does not come within CallHold no longer counts as Skiing. After MostHomeWait of the first guest
+        /// it leaves in any case, and the others take the next one. Never without a guest.</summary>
         public static bool GoesHome(in Day day, in RideTimes times, double hour, in Home home)
         {
             if (home.Ready == 0)
                 return false;
             return home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats ||
-                   home.Covered && (!day.Open || IsNight(day, hour)) || home.Longest >= HomeHold && (home.Covered || BackForLast(day, times, hour));
+                   home.Covered && (!day.Open || IsNight(day, hour)) || home.Longest >= HomeHold && (home.Covered || BackForLast(day, times, hour)) || home.Longest >= MostHomeWait;
         }
 
+        /// <summary>A guest who waits at the hill goes home by the ways of the city now. <paramref name="hasBus"/>: he sits in a coach there or walks to it. While
+        /// that coach can drive (<paramref name="drives"/>) his wait goes on, because it is about to leave with him. One that has not left within LeavesWithin
+        /// keeps nobody.</summary>
+        public static bool EndsWait(double waited, bool hasBus, bool drives) => waited >= MostHomeWait + (hasBus && drives ? LeavesWithin : 0.0);
+
         /// <summary>For the board: the first hour from now on at which GoesHome or CallsAll holds when the guests end their day as planned. After the last call the
-        /// bus can leave at any time, so that is the hour of the call. The rules change their answer only at the hours below. -1: nobody is up.</summary>
+        /// bus can leave at any time, so that is the hour of the call. The rules change their answer only at the hours below (one of them holds long before
+        /// MostHomeWait). -1: nobody is up.</summary>
         public static double HomeBy(in Day day, in RideTimes times, double hour, in Home home)
         {
             if (!home.Any)

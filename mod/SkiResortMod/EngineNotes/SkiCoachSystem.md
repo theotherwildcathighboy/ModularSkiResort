@@ -80,7 +80,7 @@ learned rides of the stop:
 | Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way. The first run of a day waits the 1.5 hours when it has free seats, because most people still sleep |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
-| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour, and this coach can be back before `Day.LastBus` or another one takes the rest. Without either it is the last ride, and it waits for everybody |
+| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour, and this coach can be back before `Day.LastBus` or another one takes the rest. Without either it is the last ride, and it waits for everybody. When the first guest has waited 8 hours (`MostHomeWait`), it leaves in any case |
 | Last call (`CallsAll`) | On the last ride only: when the first guest has waited 3 hours, and at once at night or in a closed area. The day of the others ends, and all go home together. The coach waits up to 5 more hours for each of them (`CallHold`). In the game a called guest needed 3 to 3.8 hours on the clock for the lift, the trail and the way to the lodge. With the 2 hours of before, a coach left 22 of 40 guests behind |
 | Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on a coach leaves with the first guest who is ready when another one is there for the rest. The last one calls the rest and waits for them. Also when the area closes early |
 | Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
@@ -151,7 +151,9 @@ The way home:
 1. **The day ends.** `Leisure.m_LastPossibleFrame` is the earlier of the lifts' closing and bedtime less the way home (`SkiUntil`). A guest in custody whose day has less
    than 1 hour left goes to the lodge and waits. A guest in the lodge is led out by the game, and there custody takes him. It does not matter where the
    game leads him (notes of SkiRiderSystem).
-2. **Wait.** Hidden, on a holding anchor of the lodge. Nobody waits longer than 8 hours (`MostHomeWait`).
+2. **Wait.** Hidden, on a holding anchor of the lodge. Nobody waits longer than 8 hours (`MostHomeWait`). There is one exception (`EndsWait`): a guest who sits in a bus at the hill, or walks to it.
+   That bus leaves after the 8 hours, when those on the way to it are aboard. The guests who are ready later take the next one. If the bus cannot drive, or has not left
+   2 hours later (`LeavesWithin`), its guests go home by the ways of the city.
 3. **Ride.** The same coach, up to its number of seats. The rest waits for the next one.
 4. **Off.** At the stop, 4 people per step. They have no `Target`, so the game sends them home (`ResidentAISystem.ReturnHome`).
 
