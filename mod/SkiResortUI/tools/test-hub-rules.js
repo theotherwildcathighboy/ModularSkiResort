@@ -4555,7 +4555,7 @@ function run(srcDir) {
           [["busNextHome)", "busFreeHomeTip)", "busLastHereTip)", "busFromStops)", "busNoBillTip)"].filter((k) => !ofDropOff.includes("HUB_LOC." + k)),
             /busNext\)|busUnits|BusRoute|busSpaces|busBrought|busesMonthly/.test(ofDropOff), /if \(s\.dropOff\) return <DropOffFold /.test(busTsx)], [[], false, true]);
         eq("TB.22 a traffic jam: the row under a stop says it, one bus without a number",
-          [/s\.why === BUS_WHY_NOT\.None && !\(s\.stuck > 0\)/.test(busTsx), /of > 1 \? <LocText entry=\{HUB_FMT\.busStuckOf\}/.test(busTsx), busTsx.includes("t(HUB_LOC.busStuck)")], [true, true, true]);
+          [/s\.why === BUS_WHY_NOT\.None && !\(s\.stuck > 0\) && !\(s\.slowHome > 0\)/.test(busTsx) && /s\.stuck > 0 \? <BusStuck/.test(busTsx), /of > 1 \? <LocText entry=\{HUB_FMT\.busStuckOf\}/.test(busTsx), busTsx.includes("t(HUB_LOC.busStuck)")], [true, true, true]);
         eq("TB.20 every reason why a stop cannot share a bus has its text", Object.keys(BIND.BUS_JOIN).filter((k) => k !== "Can" && !busTsx.includes("[BUS_JOIN." + k + "]:")), []);
         eq("TB.19 every reason why no bus runs has its text, and one text says where a bus spends the night",
           [Object.keys(BIND.BUS_WHY_NOT).filter((k) => k !== "None" && !busTsx.includes("[BUS_WHY_NOT." + k + "]:")),

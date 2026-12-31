@@ -236,7 +236,6 @@ namespace ResortBatch
             public bool Aboard, Quiet, Called;    // Quiet: nothing went wrong while he was up. Called: his day ended for the coach
         }
 
-        /// <summary>One stop for a week, a tick per clock minute, as SkiCoachSystem plays it, with its guests from the hill to their stop.</summary>
         /// <summary>When the hub speaks of a traffic jam.</summary>
         private static void Lateness()
         {
@@ -250,6 +249,7 @@ namespace ResortBatch
                     "not after a first run, with a run that still comes, without a late bus, in the night, or while the ski area is closed");
         }
 
+        /// <summary>One stop for a week, a tick per clock minute, as SkiCoachSystem plays it, with its guests from the hill to their stop.</summary>
         private static void Weeks()
         {
             const string w = "bus weeks";

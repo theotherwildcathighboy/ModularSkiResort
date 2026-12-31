@@ -16,7 +16,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import styles from "./hub.module.scss";
 import { hintEntry, nameEntry } from "./buildTiles";
-import { BusClock, BusStuck, BusWhy, NextBus } from "./BusStop";
+import { BusClock, BusSlowHome, BusStuck, BusWhy, NextBus } from "./BusStop";
 import { RULE_DIST_M } from "./hubRules";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
 import { InfoLine, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
@@ -152,6 +152,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.NeedsBus]: plain(HUB_LOC.cardAddBus),
   [CARD_FACT.NoBusWhy]: (l) => <BusWhy why={l.a} month={l.b} />,
   [CARD_FACT.BusStuck]: (l) => <BusStuck n={l.a} of={l.b} />,
+  [CARD_FACT.BusSlowHome]: (l) => <BusSlowHome hours={l.a} />,
   [CARD_FACT.BusShared]: plain(HUB_LOC.cardBusShared),
   [CARD_FACT.BusOneTrip]: plain(HUB_LOC.cardBusOneTrip),
   [CARD_FACT.BusRouteStops]: row(HUB_LOC.busRouteStops, count),
@@ -160,7 +161,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
 
 /** A line in the caution color: something keeps the building from working or the button off. */
 function isWarning(l: BuildingCardLine): boolean {
-  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || l.fact === CARD_FACT.NoBusWhy || l.fact === CARD_FACT.BusStuck || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
+  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || l.fact === CARD_FACT.NoBusWhy || l.fact === CARD_FACT.BusStuck || l.fact === CARD_FACT.BusSlowHome || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
 }
 
 /** Unmerge gives no money back, so the first click arms it and the second one ends the lodge. */

@@ -171,6 +171,11 @@ namespace BindingBatch
             b = Bus();
             b.StuckBuses = 1;
             check(Lines(b).StartsWith("Now:BusStuck(1,2) Now:BusCount(2,4) Now:BusNext(555,0) ") && Of(b).Stuck == 1, W, "one of two buses is in a jam: " + Lines(b));
+            b.SlowHomeHours = 11;
+            check(Of(b).SlowHome == -1 && !Lines(b).Contains("BusSlowHome"), W, "the jam of now is the cause of a slow ride home: one line");
+            b.StuckBuses = 0;
+            check(Lines(b).StartsWith("Now:BusSlowHome(11,0) Now:BusCount(2,4) ") && Of(b).SlowHome == 11, W, "a ride home of 11 h: " + Lines(b));
+            b.StuckBuses = 1;
             b.Why = BusWhyNot.Traffic;
             b.NextUpHour = 24.0 + 7.0 + 50.0 / 60.0;
             b.OnBoard = b.BroughtToday = 0;
@@ -179,7 +184,7 @@ namespace BindingBatch
             b.BroughtToday = 40;
             check(Lines(b, 11.0).Contains(" Now:BusLastHome(1080,0) "), W, "people are up: they need the last bus home: " + Lines(b, 11.0));
             b.Why = BusWhyNot.AreaClosed;
-            check(!Lines(b).Contains("BusStuck"), W, "one reason is enough: " + Lines(b));
+            check(!Lines(b).Contains("BusStuck") && !Lines(b).Contains("BusSlowHome") && Of(b).Stuck == -1 && Of(b).SlowHome == -1, W, "one reason is enough: " + Lines(b));
 
             // money
             b = Bus();

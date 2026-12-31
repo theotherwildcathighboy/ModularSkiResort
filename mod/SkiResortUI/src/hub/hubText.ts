@@ -2335,6 +2335,7 @@ export const HUB_FMT = {
   busSharesTip: ["SkiResort.Hub.BUS_STOP_FMT[SharesTip]", "This stop shares the buses of {NAME}."],
   busKeptTip: ["SkiResort.Hub.BUS_STOP_FMT[KeptTip]", "The {N} buses of this stop are not in use and cost nothing. They return when the stop has its own bus again."],
   busStuckOf: ["SkiResort.Hub.BUS_STOP_FMT[StuckOf]", "Buses stuck in traffic: {N} of {MAX}"],
+  busSlowHome: ["SkiResort.Hub.BUS_STOP_FMT[SlowHome]", "The ride home takes {N} hours, so few people come."],
   busAdds: ["SkiResort.Hub.BUS_STOP_FMT[Adds]", "+{MIN} min"],
   busAddsTip: ["SkiResort.Hub.BUS_STOP_FMT[AddsTip]", "Sharing adds {MIN} minutes to the ride of {NAME}."],
   busWhyClosedUntil: ["SkiResort.Hub.BUS_WHY[ClosedUntil]", "No bus: the ski area is closed until {MONTH}."],

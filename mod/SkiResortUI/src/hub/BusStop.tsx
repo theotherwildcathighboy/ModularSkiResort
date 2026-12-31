@@ -58,10 +58,15 @@ export function BusStuck({ n, of }: { n: number; of: number }): JSX.Element {
   return of > 1 ? <LocText entry={HUB_FMT.busStuckOf} args={{ N: numArg(n, Unit.Integer), MAX: numArg(of, Unit.Integer) }} /> : <>{t(HUB_LOC.busStuck)}</>;
 }
 
-/** Under a stop's row, open or not: why no bus runs, or that one is in a traffic jam. */
+/** The ride home is so long that few people come. */
+export function BusSlowHome({ hours }: { hours: number }): JSX.Element {
+  return <LocText entry={HUB_FMT.busSlowHome} args={{ N: numArg(hours, Unit.Integer) }} />;
+}
+
+/** Under a stop's row, open or not: why no bus runs, that one is in a traffic jam, or why few people come. */
 export function BusWhyLine({ s }: { s: BusStopRow | undefined }): JSX.Element | null {
-  if (!s || (s.why === BUS_WHY_NOT.None && !(s.stuck > 0))) return null;
-  return <div className={styles.opsNote}>{s.why === BUS_WHY_NOT.None ? <BusStuck n={s.stuck} of={s.buses} /> : <BusWhy why={s.why} month={s.openMonth} />}</div>;
+  if (!s || (s.why === BUS_WHY_NOT.None && !(s.stuck > 0) && !(s.slowHome > 0))) return null;
+  return <div className={styles.opsNote}>{s.why !== BUS_WHY_NOT.None ? <BusWhy why={s.why} month={s.openMonth} /> : s.stuck > 0 ? <BusStuck n={s.stuck} of={s.buses} /> : <BusSlowHome hours={s.slowHome} />}</div>;
 }
 
 /** SkiBusFleetRules.MaxBuses. A stop with a lower maximum has a short curb. */

@@ -79,6 +79,8 @@ namespace SkiResortMod.Systems
         public BusWhyNot Why;
         /// <summary>Of its buses, those that are on the road much longer than the ride takes as a rule (SkiBusRideRules.IsStuck).</summary>
         public int StuckBuses;
+        /// <summary>The hours of the ride home when it is so long that few people come (SkiBusPlanRules.SlowHome), below 1 = it is not.</summary>
+        public int SlowHomeHours;
         /// <summary>The stop whose buses serve this one, default = its own. Then Buses is not known, and KeptBuses are those it owns and does not use.</summary>
         public EntityRef Home;
         public int KeptBuses;
@@ -119,6 +121,8 @@ namespace SkiResortMod.Systems
             public BusWhyNot Why;
             /// <summary>Buses in a traffic jam, above 0.</summary>
             public int Stuck;
+            /// <summary>The ride home takes so many hours that few people come. Not next to Why or Stuck: one cause, one line.</summary>
+            public int SlowHome;
             /// <summary>AreaClosed: the month (0..11) the ski area opens in, -1 = not known.</summary>
             public int OpenMonth;
             /// <summary>The stop whose buses serve it, default = its own.</summary>
@@ -142,7 +146,7 @@ namespace SkiResortMod.Systems
                 Stop.Equals(o.Stop) && Buses == o.Buses && MaxBuses == o.MaxBuses && Seats == o.Seats && BuyPrice == o.BuyPrice && SellPrice == o.SellPrice &&
                 CanBuy == o.CanBuy && CanSell == o.CanSell && NextMin == o.NextMin && LastMin == o.LastMin && NextDay == o.NextDay && OnBoard == o.OnBoard &&
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
-                OneBusMonthly == o.OneBusMonthly && Why == o.Why && Stuck == o.Stuck && OpenMonth == o.OpenMonth &&
+                OneBusMonthly == o.OneBusMonthly && Why == o.Why && Stuck == o.Stuck && SlowHome == o.SlowHome && OpenMonth == o.OpenMonth &&
                 Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free &&
                 Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && DropOff == o.DropOff && FromStops == o.FromStops && OneTrip == o.OneTrip && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
@@ -217,7 +221,8 @@ namespace SkiResortMod.Systems
                 BusesMonthly = Shown(card.BusesMonthly),
                 OneBusMonthly = Shown(card.OneBusMonthly),
                 Why = card.Why,
-                Stuck = card.StuckBuses > 0 ? card.StuckBuses : -1,
+                Stuck = rides && card.StuckBuses > 0 ? card.StuckBuses : -1,
+                SlowHome = rides && card.StuckBuses <= 0 && card.SlowHomeHours > 0 ? card.SlowHomeHours : -1,
                 OpenMonth = card.Why == BusWhyNot.AreaClosed && openMonth >= 0 && openMonth < 12 ? openMonth : -1,
                 Home = card.Home,
                 Kept = card.KeptBuses > 1 ? card.KeptBuses : -1,
@@ -253,6 +258,8 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.NoBusWhy, (int)r.Why, r.OpenMonth);
             else if (r.Stuck > 0)
                 card.Add(CardSlot.Now, CardFact.BusStuck, r.Stuck, r.Buses);
+            else if (r.SlowHome > 0)
+                card.Add(CardSlot.Now, CardFact.BusSlowHome, r.SlowHome);
             if (r.Buses >= 0)
                 card.Add(CardSlot.Now, CardFact.BusCount, r.Buses, r.MaxBuses);
             if (r.OneTrip)
@@ -335,6 +342,8 @@ namespace SkiResortMod.Systems
                 writer.Write((int)r.Why);
                 writer.PropertyName("stuck");
                 writer.Write(r.Stuck);
+                writer.PropertyName("slowHome");
+                writer.Write(r.SlowHome);
                 writer.PropertyName("openMonth");
                 writer.Write(r.OpenMonth);
                 writer.PropertyName("home");

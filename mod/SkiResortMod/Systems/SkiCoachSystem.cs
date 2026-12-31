@@ -602,17 +602,27 @@ namespace SkiResortMod.Systems
                 stop.Idle = stop.Working ? 0 : stop.Idle + 1;
         }
 
-        /// <summary>At midnight. A stop whose rides are too long for a day goes back toward the road search's guess.</summary>
+        /// <summary>At midnight. A stop whose rides are too long for a day, or that had no run up on an open day, learns nothing: its times go back toward the road search's guess.
+        /// At HomeFrom the last evening's rides home count for the plans.</summary>
         private void NewDay(double hour)
         {
             foreach (Stop stop in m_Stops.Values)
             {
                 if (hour < stop.LastHour)
                 {
+                    bool idle = stop.Day.Runs && !stop.RanUp;
                     stop.RanUp = stop.Powder = stop.FromHill = stop.LostDay = false;
                     stop.StartSince = 0;
-                    if (stop.TooFar)
+                    if (stop.TooFar || idle)
                         stop.Times = SkiBusRideRules.Relax(stop.Times, stop.FirstTimes);
+                }
+                else if (stop.LastHour < SkiBusRideRules.HomeFrom && hour >= SkiBusRideRules.HomeFrom && stop.Times.Known)
+                {
+                    int rides = stop.Times.HomePlan.Rides;
+                    double was = stop.Times.HomePlan.Hours;
+                    stop.Times = SkiBusPlanRules.EndEvening(stop.Times);
+                    if (stop.Times.HomePlan.Hours != was)
+                        Mod.Log.Info($"SkiBus [plan] stop {SkiLog.Ent(stop.Entity)}: plans allow {SkiBusPlanRules.HomeOf(stop.Times, stop.Times.HomePlan):F1} h for the ride home after {rides} ride(s) in the last evening; the rides take {stop.Times.Home:F1} h now");
                 }
                 stop.LastHour = hour;
             }

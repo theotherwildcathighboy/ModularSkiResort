@@ -71,9 +71,60 @@ namespace SkiResortMod.Systems
         /// <summary>The pace of a coach on the road is read over at least this many hours: a red light is no jam.</summary>
         public const double PaceWindow = 0.5;
 
-        /// <summary>The way home that a plan allows for until a ride taught it: twice the ride up. Never more than MostHome: one evening's jam
-        /// would else end the service.</summary>
+        /// <summary>The way home that a plan allows for until a ride taught it: twice the ride up. Never more than MostHome.</summary>
         public const double HomeFactor = 2.0, MostHome = 8.0;
+
+        /// <summary>One evening makes the way home of a plan longer by at most so many hours. A jam on a single evening (9.6 to 12.8 h for the ride) must
+        /// not empty the stop: with MostHome only 3 % of its guests are left, with half an hour more it is over 60 % (ResortBatch "bus way home").</summary>
+        public const double MostWorse = 0.5;
+
+        /// <summary>From here on the way home keeps most people away: only who goes to bed after about 23:00 has a day that is long enough.</summary>
+        public const double FewComeFrom = 7.0;
+
+        /// <summary>The way home as a plan allows for it, slower than SkiBusRideRules.Learn: all rides of an evening are one lesson. Without a ride it goes back toward the
+        /// guess, because a stop without guests has no ride home that could teach a better one.</summary>
+        public struct WayHome
+        {
+            public double Hours;   // after the last whole evening. 0: only the guess is known
+            public double Sum;     // the rides since then
+            public int Rides;
+
+            public void Add(double hours)
+            {
+                Sum += hours;
+                Rides++;
+            }
+
+            public double With(double guess)
+            {
+                double was = Hours > 0.0 ? Hours : guess;
+                if (Rides == 0)
+                    return was;
+                double mean = Sum / Rides;
+                return mean > was ? Math.Min(mean, was + MostWorse) : Hours > 0.0 ? was + (mean - was) * SkiBusRideRules.LearnWeight : mean;
+            }
+
+            public WayHome EndEvening(double guess) =>
+                new WayHome { Hours = Rides > 0 ? With(guess) : Hours > guess ? Hours + (guess - Hours) * SkiBusRideRules.LearnWeight : Hours };
+        }
+
+        private static double GuessHome(in SkiBusRideRules.RideTimes times) => Math.Min(MostHome, times.UpMorning * HomeFactor);
+
+        /// <summary>Once a day at HomeFrom, when each bus of the last evening is long back and no ride home of today has started.</summary>
+        public static SkiBusRideRules.RideTimes EndEvening(SkiBusRideRules.RideTimes times)
+        {
+            times.HomePlan = times.HomePlan.EndEvening(GuessHome(times));
+            times.NightPlan = times.NightPlan.EndEvening(GuessHome(times));
+            return times;
+        }
+
+        /// <summary>The whole hours of the ride home when it is so long that few people come, else -1. The last rides count, not the shorter time of the plan.
+        /// <paramref name="share"/>: the part of that ride from the hill to this stop.</summary>
+        public static int SlowHome(in SkiBusRideRules.RideTimes times, double share)
+        {
+            double plan = HomeOf(times, times.HomePlan) * share, rides = (times.Learned & SkiBusRideRules.RideTimes.HomeBit) != 0 ? times.Home * share : plan;
+            return times.Known && plan >= FewComeFrom && rides >= FewComeFrom ? (int)Math.Round(rides) : -1;
+        }
 
         /// <summary>A resident gets several leisure decisions a day, each with the chance of a ski day (SkiDayRules.Chance). A bus guest is asked once a
         /// day, so this many decisions count.</summary>
@@ -143,8 +194,8 @@ namespace SkiResortMod.Systems
             offer.Waits = SkiBusRideRules.MostWait(day, times, offer.Latest);
             offer.Runs = offer.Ready + times.Up(offer.Ready) <= day.LastArrive && hour <= offer.Latest;
             offer.NightRide = day.LastBus >= SkiBusRideRules.NightFrom;
-            offer.Home = HomeOf(times, SkiBusRideRules.RideTimes.HomeBit);
-            offer.Night = HomeOf(times, SkiBusRideRules.RideTimes.NightBit);
+            offer.Home = HomeOf(times, times.HomePlan);
+            offer.Night = HomeOf(times, times.NightPlan);
             return offer;
         }
 
@@ -159,11 +210,8 @@ namespace SkiResortMod.Systems
             return offer;
         }
 
-        private static double HomeOf(in SkiBusRideRules.RideTimes times, byte bit)
-        {
-            double home = (times.Learned & bit) == 0 ? times.UpMorning * HomeFactor : bit == SkiBusRideRules.RideTimes.HomeBit ? times.Home : times.Night;
-            return Math.Min(home, MostHome);
-        }
+        /// <summary><paramref name="way"/>: HomePlan or NightPlan of <paramref name="times"/>.</summary>
+        public static double HomeOf(in SkiBusRideRules.RideTimes times, in WayHome way) => Math.Min(way.With(GuessHome(times)), MostHome);
 
         public static double WalkHours(double meters) => Math.Max(0.0, meters) * Detour / WalkMPerHour;
 

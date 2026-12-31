@@ -146,7 +146,16 @@ namespace SkiResortMod.Systems
             times.DownLater = Next(times.DownLater, factor.Home);
             times.Home = Next(times.Home, factor.Home);
             times.Night = Next(times.Night, factor.Home);
+            times.HomePlan = Plan(times.HomePlan);
+            times.NightPlan = Plan(times.NightPlan);
             return times;
+
+            SkiBusPlanRules.WayHome Plan(SkiBusPlanRules.WayHome way)
+            {
+                way.Hours = way.Hours > 0.0 ? Next(way.Hours, factor.Home) : 0.0;
+                way.Sum = way.Rides > 0 ? way.Rides * Next(way.Sum / way.Rides, factor.Home) : 0.0;
+                return way;
+            }
         }
 
         public enum Joining : byte { Joins = 0, Full = 1, Detour = 2, NoDay = 3 }

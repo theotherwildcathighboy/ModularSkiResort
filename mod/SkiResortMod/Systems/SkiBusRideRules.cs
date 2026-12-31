@@ -106,6 +106,7 @@ namespace SkiResortMod.Systems
         {
             public double UpMorning, UpLater, DownMorning, DownLater, Home, Night;
             public byte Learned;   // a bit per number above that a real ride has taught
+            public SkiBusPlanRules.WayHome HomePlan, NightPlan;   // Home and Night as the guests' plans have them
 
             public const byte HomeBit = 16, NightBit = 32;
             public bool Known => UpMorning > 0.0;
@@ -137,8 +138,8 @@ namespace SkiResortMod.Systems
                 case 2: times.UpLater = Next(times.UpLater); break;
                 case 4: times.DownMorning = Next(times.DownMorning); break;
                 case 8: times.DownLater = Next(times.DownLater); break;
-                case RideTimes.HomeBit: times.Home = Next(times.Home); break;
-                default: times.Night = Next(times.Night); break;
+                case RideTimes.HomeBit: times.Home = Next(times.Home); times.HomePlan.Add(Ride(hours)); break;
+                default: times.Night = Next(times.Night); times.NightPlan.Add(Ride(hours)); break;
             }
             return times;
         }

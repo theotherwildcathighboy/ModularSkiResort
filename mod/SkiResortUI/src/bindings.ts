@@ -773,7 +773,7 @@ export const CARD_FACT = {
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
   BusCount: 41, BusNext: 42, BusLastHome: 43, BusOnBoard: 44, BusBrought: 45, BusNoSeat: 46, BusMonthly: 47, NeedsBus: 48, NoBusWhy: 49,
   BusShared: 50, BusRouteStops: 51, BusFree: 52, BusCars: 53, BusSpaces: 54, NeedsBusParking: 55, BusOneTrip: 56,
-  BusNextHome: 57, BusFromStops: 58, BusStuck: 59,
+  BusNextHome: 57, BusFromStops: 58, BusStuck: 59, BusSlowHome: 60,
 } as const;
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7, NoStop: 8, Traffic: 9 } as const;
@@ -2241,6 +2241,8 @@ export interface BusStopRow {
   why: number;
   /** Of its buses, those in a traffic jam, above 0. */
   stuck: number;
+  /** The hours of the ride home when it is so long that few people come. Never next to a reason or a jam. */
+  slowHome: number;
   /** AreaClosed: the month (0..11) the ski area opens in. */
   openMonth: number;
   /** The stop whose buses serve it. Null = its own. */

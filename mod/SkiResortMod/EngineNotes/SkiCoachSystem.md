@@ -113,6 +113,15 @@ learned rides of the stop:
   10:00 and later, home from 14:00 on, and home from 20:00 on. So a ride at 23:00 says nothing about one at 16:00.
 - One ride moves a number to at most twice its value (`MostLesson`). A ride with an accident or a missing road teaches nothing, and a lost coach teaches nothing.
 - A ride up before 05:15 teaches nothing. It is for guests who are still at the hill, in the night's traffic.
+- **The ride home in the plans** (`SkiBusPlanRules.WayHome`) is a slower number than the one of the timetable. In the game test r484 one jam made four rides home take 9.6 to 12.8 hours.
+  On the next day the plans allowed 8 hours for the way home. Such a day fits only people who go to bed late, and they get up late too. On the day before, 767 people had wanted a seat.
+  Now about 25 did.
+  - All rides home of one evening are one lesson. It makes the plan longer by at most half an hour (`MostWorse`). A better evening counts by half. The evening ends at 14:00 on the next day.
+  - A day without a ride home teaches nothing, so the plan goes halfway back to the guess. Without that, a stop without guests would stay without guests.
+  - A jam each evening still ends the service: after five evenings the plan has its 8 hours. From 7 hours on (`FewComeFrom`) the hub says "The ride home takes 11 hours, so few people come."
+    That line does not show next to "The bus is stuck in traffic.", because the cause is the same.
+  - The cost: guests can come home after their bedtime while the jam lasts. On the day of the test they did so too, and nobody was lost.
+- A day without one run up (`RanUp`) moves all six numbers halfway back to the guess (`Relax`), like a ride that is too long for a day.
 - Memory only. A load starts with the guess again.
 - A later day had normal wind and no accident. The rides home after 14:00 took 1.5 to 2.9 times the hours of the road search. The first guess is 4 times. The rides
   up before 10:00 took 0.8 to 1.5 times these hours, and one ride home at 21:16 took 1.05 times.
@@ -127,8 +136,8 @@ The way from home to the hill:
    stands at the stop, or that is on the way down and in time (`Offer.Sure`, below). `BusHomesJob` finds the buildings with
    renters within 500 m. `ClaimJob` step D looks at one fifth of them per pass, from 04:00 on. A household or a tourist party has one roll a day. The free
    people who are awake go together. A child goes only with an adult of the household.
-2. **Tests.** `SkiBusPlanRules.Judge`: reaches the coach, skis 2 hours, and is home by bedtime, work or school. The way home counts as learned, at most
-   8 hours. Before the first lesson it counts as twice the ride up.
+2. **Tests.** `SkiBusPlanRules.Judge`: reaches the coach, skis 2 hours, and is home by bedtime, work or school. The way home counts as `WayHome` has
+   it, at most 8 hours. Before the first lesson it counts as twice the ride up.
 3. **Walk.** The plan is handed over like the plan of a pass holder: `Leisure` and `TripNeeded`, both aimed at the stop. The game walks the guest there.
 4. **Wait and ride.** At the door of the stop the guest comes into custody (notes of SkiRiderSystem). The guest boards while the coach stands there.
 5. **Off.** At most 4 people per step leave the coach at the hill. `Leisure`, `Target` and the claim now aim at the lodge. The guest walks to its door and is an
@@ -580,6 +589,7 @@ system removes a dummy bus whose owner no longer exists.
 - `Coach [end]`: the hill end and why. `SkiBus [road]`: the first road search. `SkiBus [stop]`: today's hours, or why there is no coach.
 - `SkiBus [late]`: a bus is on the road much longer than its learned time (`IsStuck`: half as much again, and at least an hour). Or that has cost today's first run (`LosesDay`). The hub says
   both (`BusStuck`, `BusWhyNot.Traffic`).
+- `SkiBus [plan]`: at 14:00, the ride home that the plans allow for, when it has changed.
 - `Coach [spawn]`: at the stop with its place, or from the hill.
 - `SkiBus [run]` (each ride with its hours, what was expected, its jams, the people and their longest wait), `SkiBus [removed]`, `SkiBus [lost]`.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why

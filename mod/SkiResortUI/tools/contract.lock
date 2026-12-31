@@ -267,6 +267,7 @@ shape BusStopRow.rideMin : number
 shape BusStopRow.routeStops : number
 shape BusStopRow.seats : number
 shape BusStopRow.sellPrice : number
+shape BusStopRow.slowHome : number
 shape BusStopRow.spaces : number
 shape BusStopRow.station : boolean
 shape BusStopRow.stop : Entity

@@ -146,7 +146,11 @@ namespace SkiResortMod.Systems
             card.Home = its.Home == null ? default : LiftCensusSystem.Ref(its.Home.Entity);
             card.RouteStops = its.Home == null && route != null ? route.Calls.Count - 1 : 0;
             if (home.Times.Known)
-                card.RideHours = home.Times.UpMorning * (route == null ? 1.0 : route.Share(route.CallOf(its.Entity)).Up);
+            {
+                Routes.Both share = route == null ? new Routes.Both(1.0, 1.0) : route.Share(route.CallOf(its.Entity));
+                card.RideHours = home.Times.UpMorning * share.Up;
+                card.SlowHomeHours = SkiBusPlanRules.SlowHome(home.Times, share.Home);
+            }
             if (!its.Working || its.Route != null)
                 return;   // others ride along with it: they choose, it does not
             card.Choices = new List<BusChoice>(2);
