@@ -1,11 +1,11 @@
 {
   "name": "SkiBusStationA",
-  "written_utc": "2026-12-31T00:50:02Z",
+  "written_utc": "2026-12-31T01:07:24Z",
   "blender": "5.3.1",
   "files": {
     "SkiBusStationA.fbx": {
       "bytes": 535932,
-      "sha1": "cfe3d811fee2448dc2e6a25b4dc953bf354c9ecf"
+      "sha1": "ec30c460fe760ea8a2df4efcc1c4c920dc5b951a"
     },
     "SkiBusStationA_BaseColor.png": {
       "bytes": 14100851,
@@ -21,19 +21,19 @@
     },
     "SkiBusStationA_Gls.fbx": {
       "bytes": 14108,
-      "sha1": "e1e4fabe8ae7f36351117a9ffff575fad6a24b41"
+      "sha1": "85db71bebf3904e99f826519001b9e292ef680da"
     },
     "SkiBusStationA_LOD1.fbx": {
       "bytes": 249068,
-      "sha1": "59a1aece022336fd111cff0c9b9d106924cf153a"
+      "sha1": "c7fcc08e3a5a9febf5f866f365f7af8b17c92981"
     },
     "SkiBusStationA_LOD1_Gls.fbx": {
       "bytes": 14108,
-      "sha1": "7843923f20e0823be28694ccff89444f95a98064"
+      "sha1": "3794f086e68368dea943877943b7df982a93bc7c"
     },
     "SkiBusStationA_LOD2.fbx": {
-      "bytes": 54236,
-      "sha1": "14f8c85905b802ff7f7ea69f1bf8b44965958c2a"
+      "bytes": 54412,
+      "sha1": "e2eea27c2925bd20d131c87022403e4c92d37c9a"
     },
     "SkiBusStationA_MaskMap.png": {
       "bytes": 3676967,
@@ -98,7 +98,7 @@
     "glass": "329602d0c901",
     "lod0_shipped": "af05b6d05250",
     "lod1": "ed6112d5b874",
-    "lod2": "62f66c403040"
+    "lod2": "772f500e9243"
   },
   "engine_base": {
     "lod0": "OK",

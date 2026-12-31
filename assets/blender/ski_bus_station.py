@@ -852,6 +852,28 @@ def tris(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 
+def lod_levels(obj, name, table):
+    """LOD1 and LOD2. The reduction can press a thin part flat, so that two faces stand on the same corners. An importer that drops such
+    a double leaves a hole and another triangle count than the manifest, so the second face gets corners of its own."""
+    like = types.SimpleNamespace(budget=BUDGET, ground_prefixes=GROUND)
+    goals, _plan = K.plan_lod_targets(obj, table, like, delete_lists=(DELETE1, DELETE2), protect_prefixes=PROTECT)
+    lods, _infos = K.lod_chain(obj, name, goals, (DELETE1, DELETE2), PROTECT)
+    for lod in lods:
+        bm = bmesh.new()
+        bm.from_mesh(lod.data)
+        seen, twice = set(), []
+        for f in bm.faces:
+            k = frozenset(v.index for v in f.verts)
+            twice += [f] if k in seen else []
+            seen.add(k)
+        if twice:
+            bmesh.ops.split(bm, geom=twice)
+            bm.to_mesh(lod.data)
+        bm.free()
+        print(f"[station] {lod.name}: {len(twice)} doubled faces got their own corners")
+    return lods
+
+
 def solids(parts):
     """What a coach can touch, for the swept-path check: footprints as (name, z from, z to, [(y, d), ...])."""
     out = [["slab_plaza", 0.0, SLAB, PLAZA], ["slab_lift", 0.0, SLAB, LIFT_PAD]]
@@ -917,9 +939,7 @@ def main():
     glass = cs2_submesh.split_submesh(obj, table, ("glass_",), "Gls")
     n0, ng = K.assert_budget(obj, BUDGET, 0), tris(glass)
     K.check_base_mode(obj, table, "engine", GROUND)
-    (t1, t2), plan = K.plan_lod_targets(obj, table, types.SimpleNamespace(budget=BUDGET, ground_prefixes=GROUND),
-                                        delete_lists=(DELETE1, DELETE2), protect_prefixes=PROTECT)
-    lods, _i = K.lod_chain(obj, NAME, (t1, t2), (DELETE1, DELETE2), PROTECT)
+    lods = lod_levels(obj, NAME, table)
     t = [n0] + [tris(o) for o in lods]
     zs = [v.co for v in obj.data.vertices]
     rep = dict(name=NAME, lot_cells=LOT, tris=t, glass=ng, parts=len(table),

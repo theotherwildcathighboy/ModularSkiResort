@@ -583,10 +583,7 @@ def run(a):
     box = {k: [round(float(v), 3) for v in q] for k, q in (("min", (-hi[0], lo[2], -hi[1])), ("max", (-lo[0], hi[2], -lo[1])))}
     cs2_asset.export_fbx(obj, os.path.join(folder, f"{name}.fbx"))
     cs2_submesh.export_submeshes(glass, name, "Gls", folder, lods=(1,))
-    like = types.SimpleNamespace(budget=S.BUDGET, ground_prefixes=S.GROUND)
-    lists, keep = (S.DELETE1, S.DELETE2), S.PROTECT
-    (t1, t2), _plan = K.plan_lod_targets(obj, table, like, delete_lists=lists, protect_prefixes=keep)
-    lods, _infos = K.lod_chain(obj, name, (t1, t2), lists, keep)
+    lods = S.lod_levels(obj, name, table)
     for i, lod in enumerate(lods, 1):
         tris[f"lod{i}"] = tris_of(lod)
         base[f"lod{i}"] = K.check_base_mode(lod, table, "engine", S.GROUND)["verdict"]
@@ -603,9 +600,12 @@ def run(a):
     obj.name = obj.data.name = name + "Src"
     for lod in lods:
         bpy.data.objects.remove(lod, do_unlink=True)
-    findings, _summary = cs2_validate.validate_asset_folder_ex(folder, name, {
+    findings, summary = cs2_validate.validate_asset_folder_ex(folder, name, {
         "kind": "building", "lod0_cap": S.BUDGET.lod0_cap, "lod2_cap": S.BUDGET.lod2_cap, "hero": True, "expected_lods": (1, 2),
         "expected_submeshes": ("Gls",), "max_texture": A, "base_mode": "engine", "lot_m": (8 * S.LOT[0], 8 * S.LOT[1])})
+    back = {f"lod{k}": v for k, v in summary["tris"].items()}
+    if back != {k: v for k, v in tris.items() if k != "glass"}:          # make-bus-station-prefab.js stops on another count
+        raise RuntimeError(f"the FBX files hold {back} triangles, the model has {tris}")
     bad = [f for f in findings if f[0] in ("ERROR", "WARN")]
     for f in bad:
         print("   ", f)
