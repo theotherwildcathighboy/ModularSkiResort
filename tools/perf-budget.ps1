@@ -63,6 +63,7 @@ if (-not $Out) {
     $Out = Join-Path (Get-DocsRoot) ("research\field\{0}\perf-budget-{1}" -f (Get-Date -Format 'yyyy-MM-dd'), (Get-Date -Format 'HHmmss'))
 }
 
+$mirrored = $Method -eq 'toggle' -and $sittings.Count % 2 -eq 0   # sittings in couples over the same steps, on and off swapped in the second
 $badOrder = @($sittings | Where-Object { $_ -ne 'in' -and $_ -ne 'out' })
 $nIn = @($sittings | Where-Object { $_ -eq 'in' }).Count
 $nOut = @($sittings | Where-Object { $_ -eq 'out' }).Count
@@ -117,20 +118,32 @@ function Get-T95([int]$df) { if ($df -lt 1) { return [double]::PositiveInfinity 
 # Toggle: the pairs judge themselves. The limit is fixed before the run by the expected noise and the planned count, so a noisy run or dropped
 # pairs never raise it; the 95 % bounds around the cost come from the spread of the pairs that were measured.
 # $all: every pair at full speed, the dropped ones too. They can take a PASS away, not give one.
+# Mirrored sittings (rows with a couple) run the same steps with on and off swapped: the k-th pairs of a couple count as one, their mean, so
+# a slow moment of the city cancels. The limit stays the one of the planned pairs.
+function Get-MirrorMeans($rows) {
+    $means = @()
+    foreach ($g in @($rows | Group-Object { "$($_.couple)#$($_.pair)" })) {
+        $two = @($g.Group)
+        if ($two.Count -eq 2 -and [bool]$two[0].onFirst -ne [bool]$two[1].onFirst) { $means += ([double]$two[0].cost + [double]$two[1].cost) / 2 }
+    }
+    return , $means
+}
 function Get-PairVerdict($rows, [int]$planned) {
     $limit = $BaselineMs + 2 * $z95 * $PairSd / [math]::Sqrt([math]::Max(1, $planned))
     $all = @($rows | Where-Object { -not $_.offSpeed }); $kept = @($all | Where-Object { -not $_.lowN })
     $v = [ordered]@{ verdict = 'NO MEASUREMENT'; why = ''; count = $kept.Count; planned = $planned; dropped = @($rows).Count - $kept.Count; cost = $null; margin = $null; limit = [math]::Round($limit, 3); spread = $null
         allPairsCost = $null; nOnMinusOff = $null }
     $need = [math]::Max(8, [math]::Ceiling(0.75 * $planned))
+    $costs = @($kept | ForEach-Object { [double]$_.cost }); $unit = 'valid pairs'; $of = $planned
+    if (@($rows | Where-Object { $_.couple }).Count) { $costs = @(Get-MirrorMeans $kept | ForEach-Object { $_ }); $unit = 'mirrored pairs'; $of = $planned / 2; $need = [math]::Max(8, [math]::Ceiling(0.75 * $of)); $v.count = $costs.Count }
     if ($all.Count -gt 1) {
         $a = Get-MeanSpread @($all | ForEach-Object { $_.cost }); $dn = Get-MeanSpread @($all | ForEach-Object { $_.nOn - $_.nOff })
         $tAll = Get-T95 ($all.Count - 1)
         $v.allPairsCost = [math]::Round($a.mean, 3); $v.nOnMinusOff = [math]::Round($dn.mean, 3)
     }
-    if ($kept.Count -lt $need) { $v.why = "$($kept.Count) valid pairs, at least $need of $planned needed (dropped: fewer than $MinN steps per frame, or not at speed 3)"; return [pscustomobject]$v }
-    $s = Get-MeanSpread @($kept | ForEach-Object { $_.cost })
-    $margin = (Get-T95 ($kept.Count - 1)) * $s.se
+    if ($costs.Count -lt $need) { $v.why = "$($costs.Count) $unit, at least $need of $of needed (dropped: fewer than $MinN steps per frame, or not at speed 3)"; return [pscustomobject]$v }
+    $s = Get-MeanSpread $costs
+    $margin = (Get-T95 ($costs.Count - 1)) * $s.se
     $v.cost = [math]::Round($s.mean, 3); $v.spread = [math]::Round($s.sd, 3); $v.margin = [math]::Round($margin, 3)
     if ($s.mean - $margin -gt $limit) { $v.verdict = 'FAIL'; $v.why = 'over the limit with 95 % confidence' }
     elseif ($s.mean + 2 * $margin -lt 0) { $v.why = 'the mod reads as a gain far beyond the noise: the pairs are not a fair comparison' }
@@ -200,6 +213,7 @@ if ($Replay) {
             $how = 'toggle'
             if (-not $r.pairs) { Write-Output "$(Split-Path $dir -Leaf) (then: $($r.verdict)): toggle, no on/off pairs in result.json"; $hows += $how; continue }
             $rows = @($r.pairs); $n = [int]$r.pairsPlanned
+            foreach ($row in $rows) { if ($row.couple) { $row.couple = "$($hows.Count + 1).$($row.couple)" } }
             $v = Get-PairVerdict $rows $n
         } else {
             $how = 'launch'
@@ -212,6 +226,7 @@ if ($Replay) {
         Write-Output "$(Split-Path $dir -Leaf) (then: $($r.verdict)): $(Format-Verdict $how $v)"
     }
     if (@($hows | Select-Object -Unique).Count -gt 1) { Write-Output 'perf-budget: runs of two methods are not pooled'; exit 2 }
+    if ($hows[0] -eq 'toggle' -and @($all | ForEach-Object { [bool]$_.couple } | Select-Object -Unique).Count -gt 1) { Write-Output 'perf-budget: mirrored and plain runs are not pooled'; exit 2 }
     if ($hows.Count -gt 1) {
         $v = if ($hows[0] -eq 'toggle') { Get-PairVerdict $all $planned } else { Get-LaunchVerdict $all $planned }
         Write-Output "pooled: $(Format-Verdict $hows[0] $v)"
@@ -440,11 +455,14 @@ function Measure-Alternation([string]$tag, [int]$index) {
     if (-not (Set-Speed 3 $tag)) { Write-Log "$tag : speed 3 not taken"; return $null }
     if ((Get-GameAffinity) -ne $Affinity) { Write-Log ('{0} : affinity {1:X}' -f $tag, (Get-GameAffinity)); return $null }
     $most = [int][math]::Ceiling(1.5 * $Pairs)
-    $seed = [int]((Get-Date).ToString('MMddHHmm')) + $index
-    $start = Invoke-Bridge "{`"op`":`"perf`",`"action`":`"abStart`",`"half`":$HalfSteps,`"guard`":$GuardSteps,`"pairs`":$most,`"seed`":$seed}"
+    $mirror = $mirrored -and $index % 2 -eq 1   # the second game of a couple: the same seed, on and off swapped
+    if (-not $mirror) { $script:seed = [int]((Get-Date).ToString('MMddHHmm')) + $index }
+    $seed = $script:seed
+    $start = Invoke-Bridge "{`"op`":`"perf`",`"action`":`"abStart`",`"half`":$HalfSteps,`"guard`":$GuardSteps,`"pairs`":$most,`"seed`":$seed,`"mirror`":$($mirror.ToString().ToLower())}"
     Save-Reply "$tag-ab-start.json" $start
     if (-not $start.ok) { Write-Log "$tag : the alternation did not start ($($start.error))"; return $null }
-    Write-Log "$tag : on/off pairs of 2 x $HalfSteps steps, seed $seed, $($start.enabled) of $($start.modSystems) mod systems on"
+    if ([bool]$start.mirror -ne $mirror) { Write-Log "$tag : this bridge has no mirrored order: build and deploy tools/testbridge"; return $null }
+    Write-Log "$tag : on/off pairs of 2 x $HalfSteps steps, seed $seed$(if ($mirror) { ' mirrored' }), $($start.enabled) of $($start.modSystems) mod systems on"
     $halves = @(); $rows = @(); $failed = ''; $lastNew = Get-Date; $polls = 0
     while ($true) {
         Start-Sleep -Seconds $PollSec
@@ -704,6 +722,25 @@ if ($SelfTest) {
     Test-Pairs 'fewer steps per frame only with the mod on' (@(New-Pairs 34 0.13 1.0) + @(New-Pairs 14 0.5 1.0 5.5 6.0)) 40 'NO MEASUREMENT' 'fewer steps'
     Test-Pairs 'the cost sits in the dropped pairs' (@(New-Pairs 34 0.13 1.0) + @(New-Pairs 14 6.0 1.0 5.5 5.5)) 40 'NO MEASUREMENT' 'dropped ones'
     Test-Case 'toggle verdict: dropped pairs do not raise the limit' ((Get-PairVerdict (New-Pairs 31 0.13 2.6) 40).limit -eq (Get-PairVerdict (New-Pairs 40 0.13 2.6) 40).limit)
+    # Two mirrored sittings: a slow moment of the city in the same half of both, on once with the mod on and once with it off
+    function New-Couple([double]$cost, [double]$width, [int]$count = 30, [double]$city = 14.0) {
+        $two = @()
+        foreach ($m in 0, 1) {
+            $k = 0
+            foreach ($p in @(New-Pairs $count $cost $width)) {
+                $first = ($k % 2 -eq 0) -ne ($m -eq 1)
+                if ($k -eq 25) { $p.cost += $(if ($first) { $city } else { -$city }) }
+                $two += ($p | Add-Member -NotePropertyMembers @{ onFirst = $first; couple = 1 } -PassThru); $k++
+            }
+        }
+        return $two
+    }
+    $plain = @(New-Couple 0.13 2.6 | ForEach-Object { if ($_.pair -eq 25) { $_.cost = 14.0 }; $_ | Select-Object -Property * -ExcludeProperty couple })
+    Test-Pairs 'a slow moment of the city, with the mod on both times' $plain 60 'NO MEASUREMENT' 'bounds'
+    Test-Pairs 'mirrored: the same slow moment cancels' (New-Couple 0.13 2.6) 60 'PASS'
+    Test-Pairs 'mirrored: 2 ms per step' (New-Couple 2.0 2.6) 60 'FAIL' 'over the limit'
+    Test-Pairs 'mirrored: one sitting lost' (@(New-Couple 0.13 2.6) | Select-Object -First 38) 60 'NO MEASUREMENT' '8 mirrored pairs'
+    Test-Case 'mirrored: the limit is the one of the plain pairs' ((Get-PairVerdict (New-Couple 0.13 2.6) 60).limit -eq (Get-PairVerdict (New-Pairs 60 0.13 2.6) 60).limit)
     # Halves as the bridge sends them
     function New-Half([int]$i, [bool]$on, [double]$msStep, [double]$n = 6.0, [double]$guardExtra = 0) {
         [pscustomobject]@{ half = $i; on = $on; offSpeed = $false; guardMs = 256 * $msStep + $guardExtra; guardSteps = 256; earlyMs = 384 * $msStep; earlySteps = 384; lateMs = 384 * $msStep; lateSteps = 384
@@ -846,6 +883,7 @@ try {
         if ($script:foreignGame -or -not $win) { $all = $false; break }
         if ($Method -eq 'toggle') {
             $pairRows += @($win | ForEach-Object { $_ | Add-Member -NotePropertyName sitting -NotePropertyValue $tag -PassThru })
+            if ($mirrored) { foreach ($row in $win) { $row | Add-Member -NotePropertyName couple -NotePropertyValue ([int][math]::Floor($i / 2) + 1) } }
             Write-Log "$tag : $(@($win | Where-Object { -not $_.offSpeed -and -not $_.lowN }).Count) valid pairs of $(@($win).Count); $(Get-PairNotes $win)"
             $ins += $tag
             continue

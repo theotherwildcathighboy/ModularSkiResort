@@ -84,6 +84,11 @@ every system with a shorter interval.
 **The bridge does the switching** (`perf abStart`, ref/ops.md), on a fixed grid of simulation steps and inside the game loop. The script only waits and
 saves every frame (`<sitting>-ab.jsonl`: ms, steps, pathfinding lead), so a run can be judged again offline.
 
+**Sittings come in couples.** The second game runs the same simulation steps with on and off swapped (same seed, `mirror`). The test city has slow
+moments of its own at fixed steps (one half costs 42 ms per step where its neighbors cost 27, with the mod on or off); in one sitting such a moment
+reads as cost or gain of the mod. The k-th pairs of the two games count as one, their mean, so it cancels. The limit stays the one of the plain
+pairs. With an odd number of sittings (`-Order in`) every pair counts for itself.
+
 **The bias of a short switch.** Two effects, both reported in the log:
 - After a switch the mod does what it missed (a pass that is due, changed entities). Most of its systems run again within 256 steps,
   so this falls in the guard. What leaks past it reads as cost, so it can cause a FAIL but not a PASS. "first minus second part of a half"

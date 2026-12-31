@@ -20,6 +20,8 @@ namespace ResortBatch
             int firstOn = Enumerable.Range(1, 2000).Count(s => PerfAbRun.OnFirst(1, s)[0]);
             check(firstOn > 850 && firstOn < 1150, W, $"on comes first in about half of the runs, got {firstOn} of 2000");
 
+            check(PerfAbRun.OnFirst(40, 7, true).Zip(order, (a, b) => a != b).All(x => x), W, "mirrored: the opposite order of the same seed");
+
             // Six steps per frame; on costs 12 ms per frame more, the first frames of an on half 100 ms more, frame time drifts.
             var run = new PerfAbRun(1024, 256, 8, 3, 5000, 3f);
             uint step = 5000;

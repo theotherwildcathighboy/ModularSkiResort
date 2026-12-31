@@ -40,7 +40,7 @@ namespace SkiTestBridge
         /// <summary>The state the mod's systems must have from now on. On again when the run is over.</summary>
         public bool WantOn => Finished || StateOf(Done.Count);
 
-        public PerfAbRun(int halfSteps, int guardSteps, int pairs, int seed, uint startStep, float speed)
+        public PerfAbRun(int halfSteps, int guardSteps, int pairs, int seed, uint startStep, float speed, bool mirror = false)
         {
             if (guardSteps < 0 || halfSteps < guardSteps + 2 * FullSteps || pairs < 1)
                 throw new ArgumentException($"perf abStart: half {halfSteps}, guard {guardSteps}, pairs {pairs}");
@@ -48,13 +48,14 @@ namespace SkiTestBridge
             m_GuardSteps = guardSteps;
             m_Speed = speed;
             m_Start = m_Last = startStep;
-            m_OnFirst = OnFirst(pairs, seed);
+            m_OnFirst = OnFirst(pairs, seed, mirror);
             m_Now = new PerfAbHalf { On = WantOn };
         }
 
         /// <summary>For each pair, whether its on half comes first: random, but two of every four. A fixed order would put the same half on
-        /// every run of a vanilla system whose interval is a multiple of the pair.</summary>
-        public static bool[] OnFirst(int pairs, int seed)
+        /// every run of a vanilla system whose interval is a multiple of the pair. mirror: the opposite order of the same seed, for a second game
+        /// over the same steps; a slow moment of the city then falls once on each state.</summary>
+        public static bool[] OnFirst(int pairs, int seed, bool mirror = false)
         {
             bool[] order = new bool[pairs];
             uint state = unchecked((uint)seed * 2654435761u + 1u);
@@ -66,7 +67,7 @@ namespace SkiTestBridge
                 state = unchecked(state * 1664525u + 1013904223u);
                 int pick = k + (int)((state >> 16) % (uint)left);
                 (four[k], four[pick]) = (four[pick], four[k]);
-                order[at] = four[k];
+                order[at] = four[k] != mirror;
             }
             return order;
         }

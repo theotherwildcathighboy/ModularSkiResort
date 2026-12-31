@@ -107,7 +107,8 @@ namespace SkiTestBridge
                 throw new InvalidOperationException("perf abStart: no system of the mod is on");
             int half = (int?)args["half"] ?? 1024, guard = (int?)args["guard"] ?? 256;
             int pairs = (int?)args["pairs"] ?? 20, seed = (int?)args["seed"] ?? 1;
-            m_Ab = new PerfAbRun(half, guard, pairs, seed, m_Simulation.frameIndex, m_Simulation.selectedSpeed);
+            bool mirror = (bool?)args["mirror"] ?? false;
+            m_Ab = new PerfAbRun(half, guard, pairs, seed, m_Simulation.frameIndex, m_Simulation.selectedSpeed, mirror);
             m_AbMs ??= new float[AbCapacity];
             m_AbSteps ??= new byte[AbCapacity];
             m_AbLead ??= new short[AbCapacity];
@@ -120,8 +121,8 @@ namespace SkiTestBridge
             ReadAbLead();
             m_AbFrame.Restart();
             m_AbOn = true;
-            Mod.Log.Info($"Perf: alternation of {pairs} pairs, {half} steps per half, guard {guard}, seed {seed}, {on} of {m_AbSystems.Count} mod systems on");
-            return new JObject { ["pairs"] = pairs, ["half"] = half, ["guard"] = guard, ["seed"] = seed, ["modSystems"] = m_AbSystems.Count, ["enabled"] = on, ["startStep"] = m_AbLastStep };
+            Mod.Log.Info($"Perf: alternation of {pairs} pairs, {half} steps per half, guard {guard}, seed {seed}{(mirror ? " mirrored" : "")}, {on} of {m_AbSystems.Count} mod systems on");
+            return new JObject { ["pairs"] = pairs, ["half"] = half, ["guard"] = guard, ["seed"] = seed, ["mirror"] = mirror, ["modSystems"] = m_AbSystems.Count, ["enabled"] = on, ["startStep"] = m_AbLastStep };
         }
 
         /// <summary>The finished halves from index `from` on, each with its frames (ms, steps, pathfinding lead).</summary>
