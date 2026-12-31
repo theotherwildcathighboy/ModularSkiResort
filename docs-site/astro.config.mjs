@@ -98,6 +98,7 @@ export default defineConfig({
             { slug: 'guides/hazards' },
             { slug: 'guides/migration' },
             { slug: 'guides/lodges-school-patrol' },
+            { slug: 'guides/ski-bus' },
             { slug: 'guides/passes-and-lessons' },
             { slug: 'guides/hub-panel' },
             { slug: 'guides/trail-map' },
