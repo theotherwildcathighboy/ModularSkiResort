@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
         private SkiCoachSystem m_Coaches;
         private PrefabSystem m_PrefabSystem;
         private TimeSystem m_Time;
-        private EntityQuery m_UpdatedBuildings;
+        private EntityQuery m_UpdatedBuildings, m_ObjectPrefabs;
         private readonly Entity[] m_Tiles = new Entity[SkiBusBoard.Sizes.Length * 10];
         private readonly Dictionary<Entity, int> m_KeyOf = new Dictionary<Entity, int>();
         private readonly Dictionary<Entity, SkiBusBoard.Next> m_Next = new Dictionary<Entity, SkiBusBoard.Next>();
@@ -55,6 +55,7 @@ namespace SkiResortMod.Systems
             m_Coaches = World.GetOrCreateSystemManaged<SkiCoachSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_ObjectPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_UpdatedBuildings = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<Updated>(), ComponentType.ReadOnly<SubObject>() },
@@ -147,16 +148,16 @@ namespace SkiResortMod.Systems
         private void FindTiles()
         {
             m_Looked = true;
+            var names = new string[m_Tiles.Length];
+            for (int key = 0; key < names.Length; key++)
+                names[key] = SkiBusBoard.PrefabName(key / 10, key % 10);
             int missing = 0;
-            for (int key = 0; key < m_Tiles.Length; key++)
+            Entity[] found = PrefabLookup.Resolve(m_PrefabSystem, m_ObjectPrefabs, nameof(StaticObjectPrefab), names);
+            for (int key = 0; key < found.Length; key++)
             {
-                m_Tiles[key] = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID("StaticObjectPrefab", SkiBusBoard.PrefabName(key / 10, key % 10)), out PrefabBase prefab) &&
-                    m_PrefabSystem.TryGetEntity(prefab, out Entity tile) && EntityManager.TryGetComponent(tile, out ObjectData data) && data.m_Archetype.Valid)
-                {
-                    m_Tiles[key] = tile;
-                    m_KeyOf[tile] = key;
-                }
+                m_Tiles[key] = found[key];
+                if (EntityManager.TryGetComponent(found[key], out ObjectData data) && data.m_Archetype.Valid)
+                    m_KeyOf[found[key]] = key;
                 else
                     missing++;
             }

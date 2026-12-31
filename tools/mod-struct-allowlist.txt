@@ -10,7 +10,9 @@ LiftCorridorRefellSystem.cs Pass 1 | one batched Deleted add per refell pass, af
 LiftReconnectSystem.cs ApplyPoke 1 | one Updated poke per reconnect, after a lift edit; the next phase reads it this frame
 LiftTowerFitSystem.cs Write 6 | tower fit writes after a lift edit: elevation add / remove and the Updated tags vanilla's net update reads this frame
 TowerLeanSystem.cs Pass 1 | one Updated tag per leaned tower, at a census build (load, edits)
-TowerNumberTileSystem.cs ReconcileTower 6 | number tiles made and deleted per tower at a census build; the tile entities are kept in lists at once
+TowerNumberTileSystem.cs ReconcileTower 2 | number tiles deleted per tower at a census build; the tile entities are kept in lists at once
+TowerNumberTileSystem.cs CreateTile 4 | one number tile of a tower (census build) or of a bus station's board (its shown bus changed)
+SkiBusBoardSystem.cs Place 2 | recurring: the digits of a station whose shown bus changed, seats at most every 15 minutes on the clock
 MidStationSystem.cs Feed 1 | one Updated tag per upper base that gains or loses its power from the lower lift (edit, once per load)
 MidStationSystem.cs KeepFeeds 1 | the feed of a mid station that ended, or a doubled one, deleted this frame (edit, once per load)
 PowerBridgeSystem.cs MakeValve 2 | the electricity valve node of a stub that got a wire: one batched create plus its link
