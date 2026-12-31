@@ -151,6 +151,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.NeedsBus]: plain(HUB_LOC.cardAddBus),
   [CARD_FACT.NoBusWhy]: (l) => <BusWhy why={l.a} month={l.b} />,
   [CARD_FACT.BusShared]: plain(HUB_LOC.cardBusShared),
+  [CARD_FACT.BusOneTrip]: plain(HUB_LOC.cardBusOneTrip),
   [CARD_FACT.BusRouteStops]: row(HUB_LOC.busRouteStops, count),
 };
 

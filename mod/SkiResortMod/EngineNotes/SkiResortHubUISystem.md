@@ -597,7 +597,7 @@ Appended fields and bindings by contract:
   `regradeEarth`, `regradeDepth`, `regradeCost` and `regradeWhy`. `pickedRefund` and a trail row's `refund` = what its delete gives back. `setDrawRun "regrade"` writes 1 = show the plan, 2 = build it, 0 = back.
 - 176 (delete a lift): the trigger `deleteLift` (lift, top): the whole line and its stations (`SkiLiftDeleteSystem`).
 - 177 (ski bus): the binding `busStops` (`BusStopRow`, one row per Ski Bus Stop with known data) and the trigger `busUnits` (stop, buy).
-- 180 (park and ride): `BusStopRow` gains `cars`, `spaces` and `station`. New card facts: `BusCars`, `BusSpaces` and `NeedsBusParking`.
+- 180 (park and ride): `BusStopRow` gains `cars`, `spaces` and `station`. New card facts: `BusCars`, `BusSpaces`, `NeedsBusParking` and `BusOneTrip`.
 - 179 (ski bus board): `BusStopRow` gains `free`, the free seats on the next bus, and the card fact `BusFree` shows it.
 - 178 (ski bus routes): `BusStopRow` gains `home`, `kept`, `routeStops`, `rideMin` and `choices` (`BusChoice`). New: the trigger `busRoute` (stop, home:
   Null = its own buses), and the card facts `BusShared` and `BusRouteStops`.

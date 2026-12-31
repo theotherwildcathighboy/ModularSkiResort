@@ -101,6 +101,18 @@ namespace BindingBatch
             b.RouteStops = 2;
             check(Lines(b).Contains(" Now:BusRouteStops(2,0) "), W, "two stops ride along: " + Lines(b));
 
+            // a stop so far away that its only bus makes one trip a day
+            b = Bus();
+            b.DayTrips = 1;
+            check(!Lines(b).Contains("BusOneTrip"), W, "two buses: nothing to say about one trip: " + Lines(b));
+            b.Buses = 1;
+            check(Lines(b).StartsWith("Now:BusCount(1,4) Now:BusOneTrip(0,0) "), W, "one bus, one trip a day: " + Lines(b));
+            b.DayTrips = 2;
+            check(!Lines(b).Contains("BusOneTrip"), W, "one bus, two trips: " + Lines(b));
+            b.DayTrips = 1;
+            b.Why = BusWhyNot.AreaClosed;
+            check(!Lines(b).Contains("BusOneTrip"), W, "not while no bus drives: " + Lines(b));
+
             // park and ride at a station in town
             b = Bus();
             b.Station = true;
@@ -157,7 +169,7 @@ namespace BindingBatch
                 object v = f.GetValue(boxed);
                 f.SetValue(boxed, v is int i ? i + 1 : v is bool t ? !t : v is BusDay ? BusDay.Now : v is BusWhyNot ? BusWhyNot.TooLong : v is SkiBusCardRules.Choice[] ? new SkiBusCardRules.Choice[1] : (object)new EntityRef(9, 9));
                 check(!Of(Bus()).Equals((Row)boxed), W, "Equals does not see " + f.Name);
-                check(text.Contains("." + char.ToLowerInvariant(f.Name[0]) + f.Name.Substring(1)), W, "not on the wire: " + f.Name);
+                check(f.Name == nameof(Row.OneTrip) || text.Contains("." + char.ToLowerInvariant(f.Name[0]) + f.Name.Substring(1)), W, "not on the wire: " + f.Name);
             }
             foreach (FieldInfo f in typeof(SkiBusCardRules.Choice).GetFields())
             {

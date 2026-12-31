@@ -121,6 +121,7 @@ export const HUB_LOC = {
   cardAddGroomer: ["SkiResort.Hub.CARD_LINE[AddGroomer]", "Add a groomer."],
   cardAddBus: ["SkiResort.Hub.CARD_LINE[AddBus]", "Add a bus."],
   cardBusShared: ["SkiResort.Hub.CARD_LINE[BusShared]", "Shares the buses of another stop."],
+  cardBusOneTrip: ["SkiResort.Hub.CARD_LINE[BusOneTrip]", "One bus makes one trip to the hill a day here."],
   cardAddPump: ["SkiResort.Hub.CARD_LINE[AddPump]", "Add a pump."],
   cardGuestsElsewhere: ["SkiResort.Hub.CARD_LINE[GuestsElsewhere]", "Guests still arrive at the lodges with a road."],
   cardSizeLowered: ["SkiResort.Hub.CARD_LINE[SizeLowered]", "The lot got smaller, so the lodge size went down."],

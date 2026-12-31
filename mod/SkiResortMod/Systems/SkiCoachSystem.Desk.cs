@@ -85,6 +85,8 @@ namespace SkiResortMod.Systems
                 card.FreeSeats = next.Seats;
                 card.PowderRun = !shares && its.Offer.Runs && its.Offer.Ready < its.Day.FirstLeave;
                 card.LastHomeHour = its.Day.LastBus;
+                if (!shares)
+                    card.DayTrips = SkiBusRideRules.RunsUp(its.Day, its.Times);
             }
             return true;
         }

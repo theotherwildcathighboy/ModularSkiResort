@@ -53,6 +53,8 @@ namespace SkiResortMod.Systems
         /// <summary>When the next bus leaves the stop for the hill, and when the last bus of the day leaves the hill lodge. Hours on the clock,
         /// counted from the midnight that today began with: 8.5 = today 08:30, 32.5 = tomorrow 08:30, 24.25 = 00:15 in the coming night.</summary>
         public double NextUpHour, LastHomeHour;
+        /// <summary>The trips to the hill that one of its buses can make in a day.</summary>
+        public int DayTrips;
         /// <summary>Seats on the next bus that nobody has yet, also not somebody on the way to the stop.</summary>
         public int FreeSeats;
         /// <summary>The next bus is the early one of a powder day.</summary>
@@ -82,7 +84,7 @@ namespace SkiResortMod.Systems
         {
             Buses = -1, MaxBuses = -1, Seats = -1, BuyPrice = -1, SellPrice = -1, NextUpHour = -1.0, LastHomeHour = -1.0, OnBoard = -1, BroughtToday = -1,
             LeftToday = -1, StopMonthly = -1, BusesMonthly = -1, OneBusMonthly = -1,
-            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1, CarsToday = -1, FreeSpaces = -1,
+            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1, CarsToday = -1, FreeSpaces = -1, DayTrips = -1,
         };
     }
 
@@ -116,6 +118,8 @@ namespace SkiResortMod.Systems
             /// <summary>Of Brought: by car to the station. The free parking spaces near it.</summary>
             public int Cars, Spaces;
             public bool Station;
+            /// <summary>Its only bus is away with the first trip for the whole day. For the card's line only, not sent.</summary>
+            public bool OneTrip;
             /// <summary>Never null.</summary>
             public Choice[] Choices;
 
@@ -125,7 +129,7 @@ namespace SkiResortMod.Systems
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
                 OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth &&
                 Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free &&
-                Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && Same(Choices, o.Choices);
+                Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && OneTrip == o.OneTrip && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
             public override int GetHashCode() => Stop.GetHashCode();
 
@@ -174,6 +178,7 @@ namespace SkiResortMod.Systems
                 Cars = day ? Shown(card.CarsToday) : -1,
                 Spaces = Shown(card.FreeSpaces),
                 Station = card.Station,
+                OneTrip = runs && card.Buses == 1 && card.DayTrips == 1,
                 Left = card.LeftToday > 0 ? card.LeftToday : -1,
                 StopMonthly = Shown(card.StopMonthly),
                 BusesMonthly = Shown(card.BusesMonthly),
@@ -214,6 +219,8 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.NoBusWhy, (int)r.Why, r.OpenMonth);
             if (r.Buses >= 0)
                 card.Add(CardSlot.Now, CardFact.BusCount, r.Buses, r.MaxBuses);
+            if (r.OneTrip)
+                card.Add(CardSlot.Now, CardFact.BusOneTrip);
             if (!r.Home.Equals(default(EntityRef)))
                 card.Add(CardSlot.Now, CardFact.BusShared);
             if (r.RouteStops > 0)
