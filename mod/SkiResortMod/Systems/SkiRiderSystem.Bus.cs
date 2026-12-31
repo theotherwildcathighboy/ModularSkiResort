@@ -487,7 +487,7 @@ namespace SkiResortMod.Systems
                 w.Mark = at;
                 w.MarkAt = now;
             }
-            DoorStep step = SkiLiftDayRules.DoorStepOf(toStop, StopDoorDistance(w.Stop, at), ArrivedAt(w.Citizen, w.Stop), at, w.SeenAt, now, ref w.Mark, ref w.MarkAt);
+            DoorStep step = SkiLiftDayRules.DoorStepOf(toStop, StopDoorDistance(w.Stop, c, at), ArrivedAt(w.Citizen, w.Stop), at, w.SeenAt, now, ref w.Mark, ref w.MarkAt);
             if (step == DoorStep.Wait)
                 return false;
             if (step == DoorStep.Stalled && now - w.SeenAt < SkiLiftDayRules.DoorWatchFrames && WaitsOnTheWay(c))
@@ -507,7 +507,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private float StopDoorDistance(Entity stop, float2 at)
+        /// <summary>Meters to the nearest walk-in spot of the stop. The Ski Bus Station has none, only areas to stand in: there the guest is at the door when
+        /// the game leads him over the last meters of his way.</summary>
+        private float StopDoorDistance(Entity stop, Entity creature, float2 at)
         {
             if (!m_StopDoors.TryGetValue(stop, out float2[] doors))
             {
@@ -515,10 +517,22 @@ namespace SkiResortMod.Systems
                 AddWalkInSpots(stop, m_DoorScratch);
                 m_StopDoors[stop] = doors = m_DoorScratch.ToArray();
             }
+            if (doors.Length == 0)
+                return EndsHisWay(creature, stop) ? 0f : float.MaxValue;
             float best = float.MaxValue;
             foreach (float2 d in doors)
                 best = math.min(best, math.distance(d, at));
             return best;
+        }
+
+        /// <summary>He, or the leader of his walking group, is about 2 m from the end of a way to this stop, or there (HumanNavigationSystem :960-977,
+        /// 1.7.0f1).</summary>
+        private bool EndsHisWay(Entity creature, Entity stop)
+        {
+            EntityManager em = EntityManager;
+            Entity first = GroupLeaderOf(em, creature);
+            return Live(first) && em.TryGetComponent(first, out Target target) && target.m_Target == stop &&
+                   em.TryGetComponent(first, out HumanCurrentLane lane) && (lane.m_Flags & CreatureLaneFlags.EndOfPath) != 0;
         }
 
         /// <summary>At the door of the stop, or on the way home on his first steps at the hill. False: looked at again (his family's record is not whole

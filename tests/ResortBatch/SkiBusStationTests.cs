@@ -56,6 +56,7 @@ namespace ResortBatch
             WholeEvenings(check);
             LongWaits(check);
             Lanes(check);
+            WaysIn(check);
             Ground(check);
         }
 
@@ -75,6 +76,84 @@ namespace ResortBatch
             Match size = Regex.Match(volume.Value, "\"x\": ([0-9.]+).*?\"z\": ([0-9.]+)", RegexOptions.Singleline);
             check(size.Success && double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture) <= 39.0 && double.Parse(size.Groups[2].Value, CultureInfo.InvariantCulture) <= 39.0, w,
                   "its volume ends 0.5 m inside the lot, so no road at the edge hides it");
+        }
+
+        /// <summary>
+        /// People get from the street to every place where they wait. An access mark joins the two nearest of: the street, a piece of the walk (not two that touch)
+        /// and an area (WaypointConnectionSystem.FindLane, 1.7.0f1: 10 m at most, and only what is nearer than the street, from a mark that starts on the lot).
+        /// </summary>
+        private static void WaysIn(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station ways in";
+            string plan = File.ReadAllText(Path.Combine("assets", "blender", "ski_bus_station.data.json"));
+            const double half = 20.0, walkHalf = 1.0;
+            List<double[]> walk = Points(plan, "walk"), marks = Points(plan, "access");
+            var stands = new List<List<double[]>>();
+            Match all = Regex.Match(plan, "\"stand\": \\[(.*?)\\n \\]", RegexOptions.Singleline);
+            foreach (string line in all.Groups[1].Value.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                stands.Add(Triples(line));
+            int pieces = walk.Count - 1, places = 1 + pieces + stands.Count;
+            var root = new int[places];   // 0 the street, then the pieces of the walk, then the areas
+            for (int i = 0; i < places; i++)
+                root[i] = i > 1 && i <= pieces ? 1 : i;
+            foreach (double[] m in marks)
+            {
+                var near = new List<KeyValuePair<double, int>> { new KeyValuePair<double, int>(half - m[1], 0) };
+                double best = double.PositiveInfinity;
+                int piece = 0;
+                for (int i = 0; i < pieces; i++)
+                {
+                    double d = Math.Max(0.0, ToLine(m, walk[i], walk[i + 1]) - walkHalf);
+                    if (d < best)
+                        (best, piece) = (d, 1 + i);
+                }
+                near.Add(new KeyValuePair<double, int>(best, piece));
+                for (int i = 0; i < stands.Count; i++)
+                    near.Add(new KeyValuePair<double, int>(ToArea(m, stands[i]), 1 + pieces + i));
+                near.Sort((a, b) => a.Key.CompareTo(b.Key));
+                if (near[1].Key > 10.0 || near[0].Value != 0 && near[1].Key > half - m[1])
+                    continue;
+                int from = root[near[0].Value], to = root[near[1].Value];
+                for (int i = 0; i < places; i++)
+                    if (root[i] == from)
+                        root[i] = to;
+            }
+            check(stands.Count == Station.Bays.Length, w, $"{stands.Count} areas to wait in: the plaza at bay 1 and an island for each other bay");
+            for (int i = 0; i < stands.Count; i++)
+                check(root[1 + pieces + i] == root[0], w, $"people get from the street to area {i + 1}");
+            check(root[1] == root[0], w, "the walk begins at the street");
+            check(!plan.Contains("\"spawn\""), w, "no walk-in spots: there the game takes a guest into the building before the bus code sees him");
+        }
+
+        private static List<double[]> Points(string plan, string name) => Triples(Regex.Match(plan, "\"" + name + "\": \\[(.*?)\\n \\]", RegexOptions.Singleline).Groups[1].Value);
+
+        /// <summary>x and z of each [x, y, z].</summary>
+        private static List<double[]> Triples(string text)
+        {
+            var points = new List<double[]>();
+            foreach (Match p in Regex.Matches(text, "\\[(-?[0-9.]+), -?[0-9.]+, (-?[0-9.]+)\\]"))
+                points.Add(new[] { double.Parse(p.Groups[1].Value, CultureInfo.InvariantCulture), double.Parse(p.Groups[2].Value, CultureInfo.InvariantCulture) });
+            return points;
+        }
+
+        private static double ToLine(double[] p, double[] a, double[] b)
+        {
+            double dx = b[0] - a[0], dz = b[1] - a[1], t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / Math.Max(1e-9, dx * dx + dz * dz);
+            t = Math.Max(0.0, Math.Min(1.0, t));
+            return Math.Sqrt((a[0] + t * dx - p[0]) * (a[0] + t * dx - p[0]) + (a[1] + t * dz - p[1]) * (a[1] + t * dz - p[1]));
+        }
+
+        private static double ToArea(double[] p, List<double[]> ring)
+        {
+            bool inside = false;
+            double best = double.PositiveInfinity;
+            for (int i = 0, k = ring.Count - 1; i < ring.Count; k = i++)
+            {
+                best = Math.Min(best, ToLine(p, ring[k], ring[i]));
+                if (ring[i][1] > p[1] != ring[k][1] > p[1] && p[0] < (ring[k][0] - ring[i][0]) * (p[1] - ring[i][1]) / (ring[k][1] - ring[i][1]) + ring[i][0])
+                    inside = !inside;
+            }
+            return inside ? 0.0 : best;
         }
 
         /// <summary>The prefab has a lane through each bay of the table.</summary>

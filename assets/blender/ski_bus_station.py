@@ -718,9 +718,10 @@ def prefab_data(parts):
     ring = lambda pts, z: [at(y, d, z) for y, d in pts]
     return dict(lot=LOT, flush=FLUSH, objects=obj, asphalt=ring(lot, 0.0),
                 stand=[ring(STAND, SLAB)] + [ring([(y, curb_d(k) + d) for y, d in STAND_BAY], SLAB) for k in range(1, BAYS)],
-                walk=[at(WALK_Y, d, z) for d, z in [(4.0, SLAB), (8.2, SLAB), (10.6, FLUSH)] + [(curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)] + [(39.5, FLUSH)]],
-                spawn=[at(y, d, SLAB) for y, d in ((-3.0, 7.4), (1.4, 8.6), (4.4, 8.8))] + [at(2.4, curb_d(k) - 0.9, SLAB) for k in range(1, BAYS)],
-                access=[at(y, d, 0.0) for y, d in ((-4.0, 0.4), (1.6, 0.4), (9.6, 0.6), (9.6, 39.6))] + [at(WALK_Y, curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)],
+                walk=[at(WALK_Y, d, z) for d, z in [(0.9, SLAB), (4.0, SLAB), (8.2, SLAB), (10.6, FLUSH)] + [(curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)] + [(39.5, FLUSH)]],
+                # each joins the two nearest of street, walk and stands: three from the street, one from the back, one between walk and plaza, one per platform
+                access=[at(y, d, 0.0) for y, d in ((-4.0, 0.4), (1.6, 0.4), (WALK_Y, 0.6), (WALK_Y, 39.6))] + [at(WALK_Y - 0.6, 4.8, SLAB)]
+                + [at(WALK_Y, curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)],
                 board=board_table())
 
 
