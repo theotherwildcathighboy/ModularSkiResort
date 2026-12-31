@@ -457,7 +457,7 @@ namespace BuildingBatch
             new Gate("SkiLodgeSummit", 400, 0, true),
             new Gate("SkiLodgeGrand", 400, 5, false),
             new Gate("SkiBusDepot", 60, 3, false),
-            new Gate("SkiBusStation", 60, 6, false),
+            new Gate("SkiBusStation", 60, 0, false),   // its waiting areas take the place of the doors
             new Gate("SkiSchool", 150, 4, false),
             new Gate("SkiPatrolHut", 50, 0, true),
             new Gate("SkiPatrolHQ", 50, 0, true),
