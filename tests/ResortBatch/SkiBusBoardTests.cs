@@ -75,17 +75,17 @@ namespace ResortBatch
             check(none.Hour == Rides.HomeFrom && none.Seats == 80 && none.Guess && over.Hour == 24.0 + Rides.HomeFrom && over.Guess && shut.Hour < 0.0, W,
                 "nobody up: the earliest hour of a ride home, today or tomorrow. A closed area: dark");
             var guests = new List<Fleet.Bus> { new Fleet.Bus { Where = Plan.At.Up, Able = true, Stood = 0.5, Up = 30 } };
-            check(Fleet.NextHome(d, t, 7.0, Of(0, 0, 0), guests, -1).Hour == Rides.HomeFrom && Math.Abs(Fleet.NextHome(d, t, 14.1, Of(0, 0, 0), guests, -1).Hour - 16.0 - 50.0 / 60.0) < 1e-9 &&
-                  !Fleet.NextHome(d, t, 7.0, Of(0, 0, 0), guests, -1).Guess, W, "guests on the way up: 14:00, or when they can be there");
+            check(Fleet.NextHome(d, t, 7.0, Of(0, 0, 0), guests, -1).Hour == 11.25 && Math.Abs(Fleet.NextHome(d, t, 14.1, Of(0, 0, 0), guests, -1).Hour - 16.0 - 50.0 / 60.0) < 1e-9 &&
+                  !Fleet.NextHome(d, t, 7.0, Of(0, 0, 0), guests, -1).Guess, W, "guests on the way up: three hours after they can be there, from 14:00 on as soon as they can be there");
             Board.Next saved = Fleet.NextHome(d, t, 5.75, Of(0, 0, 1, 0.0, 15.25, 15.25), empty, 0), town1 = Fleet.NextHome(d, t, 5.75, Of(0, 0, 1, 0.0, 15.25, 15.25), road, -1);
-            check(saved.Hour == Rides.HomeFrom && town1.Hour == Rides.HomeFrom && !saved.Guess, W, "one guest of the last day who may ski until the lifts close: still 14:00, not 21:00");
+            check(saved.Hour == 11.5 && town1.Hour == 11.5 && !saved.Guess, W, "one guest of the last day who may ski until the lifts close: three hours after the first bus can be there, not 21:00");
             Board.Next skiing = Fleet.NextHome(d, t, 12.0, Of(0, 0, 30, 0.0, 3.0, 5.0), road, -1), overdue = Fleet.NextHome(d, t, 17.1, Of(0, 0, 30), empty, 0);
             check(Math.Abs(skiing.Hour - 15.0) < 1e-9 && skiing.Seats == 80 && !skiing.Guess && !skiing.Due && Math.Abs(overdue.Hour - 17.0 - 5.0 / 60.0) < 1e-9 && overdue.Due, W,
                 "everybody still skis: one of them may come now, and the last call is three hours later. They are overdue: now");
             check(Math.Abs(Rides.HomeBy(d, t, 12.0, Of(0, 0, 30, 0.0, 3.0, 5.0)) - 17.0) < 1e-9 && Math.Abs(Rides.HomeBy(d, t, 12.0, Of(0, 0, 30, 0.0, 3.0, 9.0)) - 18.0) < 1e-9 &&
                   Math.Abs(Rides.HomeBy(d, t, 12.0, Of(20, 0, 70, 0.5, 1.0, 9.0)) - 13.0) < 1e-9, W, "as planned: the last guest is ready, the last call, or the bus is full");
             var two = new List<Fleet.Bus> { empty[0], new Fleet.Bus { Where = Plan.At.Hill, Able = true, HasPlace = true, CanStand = true, Stood = 1.0 } };
-            check(Fleet.NextHome(d, t, 12.0, Of(0, 0, 30, 0.0, 3.0, 9.0), two, 0).Hour == Rides.HomeFrom && Math.Abs(Fleet.NextHome(d, t, 14.0, Of(5, 5, 30, 0.25, 1.0, 7.0), two, 0).Hour - 14.75) < 1e-9, W,
+            check(Fleet.NextHome(d, t, 12.0, Of(0, 0, 30, 0.0, 3.0, 9.0), two, 0).Hour == 13.0 && Math.Abs(Fleet.NextHome(d, t, 14.0, Of(5, 5, 30, 0.25, 1.0, 7.0), two, 0).Hour - 14.75) < 1e-9, W,
                 "with another bus for the rest: an hour after the first one is ready");
             Board.Next all = Fleet.NextHome(d, t, 17.0, Of(25, 5, 0), hill, 0), first = Fleet.NextHome(d, t, 17.0, Of(25, 5, 40, 2.0, 0.5, 1.5), hill, 0);
             check(all.Hour == 17.0 && all.Seats == 55 && first.Hour > 17.0 && first.Hour <= 18.5 && first.Hour <= d.LastBus, W, $"all are ready: now, 55 seats free. Some still ski: by {Rides.Clock(first.Hour)}");
@@ -94,6 +94,26 @@ namespace ResortBatch
             check(Math.Abs(comes.Hour - (17.0 + t.Up(16.0) - 1.0 + Rides.MinStand)) < 1e-9 && comes.Seats == 75, W, "no bus at the hill: the one that comes up");
             var town = new List<Fleet.Bus> { new Fleet.Bus { Where = Plan.At.Stop, Able = true, Stood = 1.0 }, new Fleet.Bus { Where = Plan.At.Down, Able = true, Rest = 0.5, Stood = 1.0 } };
             check(Math.Abs(Fleet.NextHome(d, t, 17.0, Of(5, 5, 0), town, -1).Hour - (17.0 + t.Up(17.0) + 2.0 * Rides.MinStand)) < 1e-9, W, "or the one that can be there first from the town");
+
+            // the bus waits for the hour on its board, but not with a guest of 8 hours, and not on the next day. A run for people in town is over by then
+            var kept = new Board.Kept();
+            kept.Say(new Board.Next { Hour = 17.5 }, 15.0);
+            Rides.Home Held(int skiing, double longest, double hour)
+            {
+                Rides.Home h = Of(5, 0, skiing, longest);
+                h.Held = kept.Left(hour);
+                return h;
+            }
+            Rides.Order At(double hour, double longest) => Fleet.Decide(d, t, hour, true, new Rides.People { Seats = 80 }, Held(0, longest, hour), hill, 0, true, out _);
+            Board.Next still = Fleet.NextHome(d, t, 16.4, Held(0, 1.0, 16.4), hill, 0);
+            check(At(16.4, 1.0) == Rides.Order.Hold && At(17.5, 2.1) == Rides.Order.Go && At(16.4, Rides.MostHomeWait) == Rides.Order.Go && Math.Abs(still.Hour - 17.5) < 1e-9 && !still.Due && kept.Left(0.5) == 0.0 &&
+                  !Rides.CallsAll(d, t, 16.4, Held(3, 3.5, 16.4)) && Rides.CallsAll(d, t, 17.5, Held(3, 3.5, 17.5)) && Rides.CallsAll(closed, t, 16.4, Held(3, 0.1, 16.4)), W, "the shown hour is kept");
+            int runs = 0;
+            for (double way = 0.1; way < 4.0; way += 0.1)
+                for (double closes = 12.0; closes <= 24.0; closes += 1.0)
+                    for (double hour = Rides.HomeFrom; hour < 24.0; hour += 0.25)
+                        runs += Rides.Worth(Rides.DayOf(true, 6.0, closes, Rides.FromRoad(way * Rides.DriveSecondsPerHour), true), Rides.FromRoad(way * Rides.DriveSecondsPerHour), hour) ? 1 : 0;
+            check(runs == 0, W, $"from 14:00 on no bus leaves the hill for people in town: {runs}");
 
             // the board never says an hour after the one at which the bus leaves, and that hour never moves back while nothing else changes
             int late = 0, moved = 0;
@@ -115,12 +135,14 @@ namespace ResortBatch
             Evenings(check);
         }
 
-        /// <summary>Whole days at the hill, with a guest who may end his day hours before his plan does. From 14:00 on, and from the first guest who waits on, no board
+        /// <summary>Whole days at the hill, with a guest who may end his day hours before his plan does, or all of them together. No look at the board from 06:00 on
         /// shows an hour after that at which the bus leaves or calls the last guests.</summary>
         private static void Evenings(Func<bool, string, string, bool> check)
         {
             var random = new Random(20291);
-            int days = 0, late = 0, early = 0;
+            int days = 0, late = 0, looks = 0;
+            int waits = 0;
+            double hours = 0.0, most = 0.0;
             string worst = "";
             for (int i = 0; i < 1500; i++)
             {
@@ -129,18 +151,21 @@ namespace ResortBatch
                 var ends = new double[2 + random.Next(90)];
                 for (int g = 0; g < ends.Length; g++)
                     ends[g] = 14.0 + random.NextDouble() * 7.0;
+                var kept = new Board.Kept();
+                double was = -1.0;   // the hour at which the bus would leave without a board
                 double bird = random.Next(5) < 3 ? Math.Min(ends[0], 10.0 + random.NextDouble() * 8.0) : ends[0], leaves = -1.0;
                 bool other = random.Next(3) == 0;
+                double together = random.Next(4) == 0 ? 11.0 + random.NextDouble() * 9.0 : 24.0;   // everybody ends the day at this hour
                 var buses = new List<Fleet.Bus> { new Fleet.Bus { Where = Plan.At.Hill, Able = true, Loads = true, HasPlace = true, CanStand = true } };
                 if (other)
                     buses.Add(new Fleet.Bus { Where = Plan.At.Hill, Able = true, HasPlace = true, CanStand = true });
                 var shown = new List<double[]>();
-                for (double hour = 10.0; hour < 24.0 && leaves < 0.0; hour += 0.02)
+                for (double hour = 6.0; hour < 24.0 && leaves < 0.0; hour += 0.02)
                 {
                     var h = new Rides.Home { Seats = 80, Covered = false };
                     for (int g = 0; g < ends.Length; g++)
                     {
-                        double end = g == 0 ? bird : ends[g], left = ends[g] - hour;
+                        double end = Math.Min(together, g == 0 ? bird : ends[g]), left = ends[g] - hour;
                         if (end <= hour)
                         {
                             h.Ready++;
@@ -152,22 +177,32 @@ namespace ResortBatch
                         h.Skiing++;
                     }
                     h.Waiting = h.Ready;
-                    shown.Add(new[] { hour, Fleet.NextHome(d, t, hour, h, buses, 0).Hour, h.Ready });
+                    h.Held = kept.Left(hour);
+                    Board.Next next = Fleet.NextHome(d, t, hour, h, buses, 0);
+                    kept.Say(next, hour);
+                    shown.Add(new[] { hour, next.Hour });
                     h.Covered = other && h.Skiing <= 80;
+                    Rides.Home free = h;
+                    free.Held = 0.0;
+                    was = was < 0.0 && (Rides.GoesHome(d, t, hour, free) || Rides.CallsAll(d, t, hour, free)) ? hour : was;
                     leaves = Rides.GoesHome(d, t, hour, h) || Rides.CallsAll(d, t, hour, h) ? hour : leaves;
                 }
                 days += leaves > 0.0 ? 1 : 0;
+                waits += leaves > was ? 1 : 0;
+                hours += leaves - was;
+                most = Math.Max(most, leaves - was);
                 foreach (double[] at in shown)
                 {
                     bool after = leaves > 0.0 && at[1] > leaves + 1e-6;
-                    early += after && at[0] < 14.0 && at[2] == 0.0 ? 1 : 0;
-                    if (!after || at[0] < 14.0 && at[2] == 0.0)
+                    looks++;
+                    if (!after)
                         continue;
                     late++;
                     worst = $", at {Rides.Clock(at[0])} it showed {Rides.Clock(at[1])}, the bus left at {Rides.Clock(leaves)}";
                 }
             }
-            check(days == 1500 && late == 0, W, $"{days} days at the hill: {late} looks with an hour after that of the bus{worst} ({early} in the morning before anybody waits, where the board says 14:00)");
+            check(days == 1500 && late == 0, W, $"{days} days at the hill, {looks} looks: {late} with an hour after that of the bus{worst}");
+            check(waits > 0 && most <= Rides.CallAfter, W, $"{waits} of these days the bus waits for the hour on its board, {hours / waits:F1} hours on average and at most {most:F1}");
         }
 
         /// <summary>The table against the model's data file.</summary>

@@ -246,6 +246,7 @@ namespace SkiResortMod.Systems
             public int Seats;
             public double Longest;  // the hours the first one has been ready
             public bool Covered;    // other buses of the stop take those who are not ready yet (SkiBusFleetRules)
+            public double Held;     // the hours until the one that the board at the drop-off has named (SkiBusBoard.Kept), 0 = it has come, or there is no board
             public double FirstIn, LastIn;   // the hours until the first and the last of Skiing can end their day as planned, 0 = overdue. For the board
             public bool Any => Ready + Skiing > 0;
         }
@@ -286,10 +287,10 @@ namespace SkiResortMod.Systems
         /// <summary>The coach at the hill leaves for home now: every guest who is up is ready, or it is full. With somebody to fetch the others later it also
         /// goes when the first guest has waited HomeHold, and when the lifts have been closed for a while. Else it is the last ride, and it waits for
         /// all of them: CallsAll ends their day, and who does not come within CallHold no longer counts as Skiing. After MostHomeWait of the first guest
-        /// it leaves in any case, and the others take the next one. Never without a guest.</summary>
+        /// it leaves in any case, and the others take the next one. Never without a guest, and never before the hour on the board.</summary>
         public static bool GoesHome(in Day day, in RideTimes times, double hour, in Home home)
         {
-            if (home.Ready == 0)
+            if (home.Ready == 0 || home.Held > 0.0 && home.Longest < MostHomeWait)
                 return false;
             return home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats ||
                    home.Covered && (!day.Open || IsNight(day, hour)) || home.Longest >= HomeHold && (home.Covered || BackForLast(day, times, hour)) || home.Longest >= MostHomeWait;
@@ -345,9 +346,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The coach would leave the last guests behind for a whole round trip: their day ends now, and all go home together. At night and in a closed
-        /// area at once.</summary>
+        /// area at once, else not before the hour on the board.</summary>
         public static bool CallsAll(in Day day, in RideTimes times, double hour, in Home home) =>
-            !home.Covered && home.Ready > 0 && home.Skiing > 0 && (home.Longest >= CallAfter || !day.Open || IsNight(day, hour)) && !BackForLast(day, times, hour);
+            !home.Covered && home.Ready > 0 && home.Skiing > 0 && (home.Longest >= CallAfter && home.Held <= 0.0 || !day.Open || IsNight(day, hour)) && !BackForLast(day, times, hour);
 
         /// <summary>The guests that one coach takes home in an evening. Everybody can be ready at once, so the second load waits for a round trip, the
         /// third for two. The way back up counts like the way home. One load until a real ride home taught its time.</summary>

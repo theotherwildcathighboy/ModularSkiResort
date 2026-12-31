@@ -100,6 +100,21 @@ namespace SkiResortMod.Systems
             public bool Due;     // the way home: the hour has come, and the bus still stands there
         }
 
+        /// <summary>The hour that the board of a drop-off has named for the next bus home. That bus does not leave before it.</summary>
+        public struct Kept
+        {
+            private double m_Hour, m_At;
+
+            public void Say(in Next next, double hour)
+            {
+                m_Hour = next.Guess ? 0.0 : next.Hour;
+                m_At = hour;
+            }
+
+            /// <summary>The hours until then. 0 on the next day.</summary>
+            public double Left(double hour) => hour >= m_At ? Math.Max(0.0, m_Hour - hour) : 0.0;
+        }
+
         /// <summary>What a board shows now.</summary>
         public struct Shown
         {
