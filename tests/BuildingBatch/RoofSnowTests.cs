@@ -2,7 +2,7 @@
 // - RW1: the ground's depth to the cover. RW2: the step per pass. RW3: the game's own value wins when it is higher
 // - RW4: a melt in a city below 0 degrees C. RW5: a warm city against deep snow on the mountain (the game's write rule, simulated)
 // - RW6: the second value and the season dress. RW7: no prop rebuild from noise at the limit. RW8: summer writes nothing
-// - RW9: the wiring in the source. RW10: a load without a measured ground or without another building. RW11: the lot
+// - RW9: the wiring in the source. RW10: a load without a measured ground or without another building. RW11: the lot. RW12: the plowed ground
 // The game's write rule is a copy of WetnessSystem.cs:75-80 and :160-190 (1.7.0f1).
 
 using System;
@@ -210,6 +210,20 @@ namespace BuildingBatch
                   R.OnLot(new Unity.Mathematics.float2(5f, 20f), turned, half) && !R.OnLot(new Unity.Mathematics.float2(20f, 5f), turned, half), "RW11",
                   "a texel beside the lot does not count, and the lot turns with the building");
 
+            // RW12: a station with its ground among other sub-objects, and a building without one
+            const int ground = 77;
+            byte Left(int prefab, int plowed, byte value)
+            {
+                byte snow = value, accumulated = value;
+                if (R.IsPlowed(prefab, plowed))
+                    R.Plow(ref snow, ref accumulated);
+                return Math.Max(snow, accumulated);
+            }
+            check(Left(ground, ground, 255) == 0 && Left(ground, ground, 0) == 0, "RW12", "both snow values of the ground object are cleared");
+            check(Left(12, ground, 255) == 255 && Left(0, ground, 255) == 255, "RW12b", "the other sub-objects keep theirs");
+            check(Left(ground, 0, 255) == 255 && Left(0, 0, 255) == 255, "RW12c", "without the ground prefab nothing is cleared");
+            check(R.PlowedPrefab == SkiCatalog.Names.BusStation + "Ground", "RW12d", "the name of the station's ground object");
+
             // RW9
             string sys = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiRoofSnowSystem.cs"));
             string mod = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Mod.cs"));
@@ -219,6 +233,9 @@ namespace BuildingBatch
                 check(sys.Contains("Add(m_Catalog." + set + "PrefabSet);"), "RW9b", set + " prefabs get roof snow");
             check(sys.Contains("TrySampleLotDepthM(") && sys.Contains("m_City[0] = m_City[1] = -1;") && sys.Contains("if (snow.Length > 0)"), "RW9c",
                   "it reads the snow on the lot, and an empty sample keeps the last city value");
+            check(sys.Contains("RoofSnowRules.Plow(ref s.m_SnowAmount, ref s.m_AccumulatedSnow);") && !sys.Contains("m_Wetness") &&
+                  sys.IndexOf("m_Jobs = new PlowJob", StringComparison.Ordinal) > sys.IndexOf("m_Jobs = new ScanJob", StringComparison.Ordinal), "RW9d",
+                  "the plowed ground is cleared with the list of the same pass, and its wetness stays the game's");
         }
     }
 }

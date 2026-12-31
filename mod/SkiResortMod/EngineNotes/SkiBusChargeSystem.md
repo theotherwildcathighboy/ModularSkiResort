@@ -7,6 +7,9 @@ Its guests are planned by `SkiDaySystem.Bus.cs`. They ski, count and pay at the 
 The stop is a road-side building in town (`SkiBusDepot`, `SkiCatalog.Depots`, deliberately not a row of `SkiCatalog.Lodges`). It has
 no capacity, no score weight, no lodge spend, no lodge count and no lodge problem line.
 
+A Ski Bus Station has the same verdict. Its upkeep pays its first bus, so the bill counts from the second one. As a drop-off at the hill it owns no buses
+and has no bill (`SkiBusStationPlan.Billed`).
+
 ## Link
 
 `SkiResortAttractivenessSystem.LinkTopLevel`, kind `SchoolLinkRules.KindDepot`: the nearest live Welcome Sign at any distance

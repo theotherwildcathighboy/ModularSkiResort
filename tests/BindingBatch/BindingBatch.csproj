@@ -39,6 +39,7 @@
     <Compile Include="BuildingRowTests.cs" />
     <Compile Include="ResortCardTests.cs" />
     <Compile Include="SkiBusCardTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusBoard.cs" Link="SkiBusBoard.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusCardData.cs" Link="SkiBusCardData.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ResortCardRules.cs" Link="ResortCardRules.cs" />
     <Compile Include="LiftTypeTests.cs" />

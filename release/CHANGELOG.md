@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, News 1, AvalancheCannon 1, Record 1, TrailLoad 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, News 1, AvalancheCannon 1, Record 1, TrailLoad 1, BusRoute 1
 - Do not load in older versions: yes
 
 **New lift: T-bar:**
@@ -172,6 +172,7 @@ Notes...
 **Ski Bus Stop:**
 - The Ski Bus Depot is now the Ski Bus Stop. You build it in a neighborhood far from the hill. The depots in your saves become stops when you load the city.
 - People who live within about 500 m of the stop ride the ski bus to the nearest hill lodge. The bus picks them up early in the morning and brings them home in the afternoon or evening. Until now the bus drove empty.
+- While you place a stop, the map shows how far people walk to it and which homes count. A line at the cursor says how many people live there.
 - The bus drives on the roads of your city, so traffic slows it down. The ride is free.
 - Each stop has its own bus with 80 seats, and you can buy up to three more. The ski bus needs no bus depot and no bus line.
 - The prices stay: 60,000 to build the stop and 2,000 a month. Each bus costs 1,500 a month, plus 300 a month for each km to the lodge.

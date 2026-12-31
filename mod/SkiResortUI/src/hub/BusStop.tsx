@@ -8,12 +8,14 @@ import { useState } from "react";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BUS_DAY, BUS_WHY_NOT, hubTriggers } from "../bindings";
-import type { BusStopRow } from "../bindings";
+import type { Entity } from "cs2/utils";
+import { BUS_DAY, BUS_JOIN, BUS_WHY_NOT, NULL_ENTITY, entityId, hubTriggers, isNullEntity } from "../bindings";
+import type { BusChoice, BusStopRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
+import { RULE_DIST_M } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { InfoLine, LocText, TipLines, cx, numArg, useResetAfter, useTwelveHour } from "./parts";
+import { Caption, CheckBox, InfoLine, LocText, Tip, TipLines, cx, numArg, useResetAfter, useTwelveHour } from "./parts";
 import { clockText } from "./trailMapRules";
 import styles from "./hub.module.scss";
 
@@ -43,6 +45,7 @@ export function NextBus({ min, day }: { min: number; day: number }): JSX.Element
   const t = useT();
   const TIME = clockText(min, useTwelveHour()) ?? "";
   if (day === BUS_DAY.Now) return <>{t(HUB_LOC.busNow)}</>;
+  if (day === BUS_DAY.Powder) return <LocText entry={HUB_FMT.busPowder} args={{ TIME }} />;
   return day === BUS_DAY.Tomorrow ? <LocText entry={HUB_FMT.busTomorrow} args={{ TIME }} /> : <LocText entry={HUB_FMT.busToday} args={{ TIME }} />;
 }
 
@@ -55,8 +58,61 @@ export function BusWhyLine({ s }: { s: BusStopRow | undefined }): JSX.Element | 
 /** SkiBusFleetRules.MaxBuses. A stop with a lower maximum has a short curb. */
 const MOST_BUSES = 4;
 
-/** The facts of a Ski Bus Stop, while its row's fold is open. */
-export function BusStopFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Element {
+const NO_JOIN: Readonly<Record<number, LocEntry>> = {
+  [BUS_JOIN.Unknown]: HUB_LOC.busJoinUnknown,
+  [BUS_JOIN.Full]: HUB_LOC.busJoinFull,
+  [BUS_JOIN.NoDay]: HUB_LOC.busJoinNoDay,
+};
+
+type NameOf = (e: Entity) => JSX.Element | string;
+
+/** One choice of whose buses serve the stop. */
+function RouteChoice({ label, value, on, disabled, tip, onSelect }: {
+  label: JSX.Element | string; value?: JSX.Element; on: boolean; disabled?: boolean; tip: JSX.Element | string; onSelect: () => void;
+}): JSX.Element {
+  return (
+    <Tip tip={tip}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.lodgeRow) }} disabled={!!disabled} selected={on} onSelect={onSelect}>
+        <CheckBox on={on} />
+        <div className={styles.lodgeNameLabel}>{label}</div>
+        <div className={styles.infoValue}>{value}</div>
+      </Button>
+    </Tip>
+  );
+}
+
+/** Whose buses serve the stop: its own, or those of another one. Nothing while it has no choice. */
+function BusRoute({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t: Translate }): JSX.Element | null {
+  const own = isNullEntity(s.home);
+  if (own && s.choices.length === 0) return null;
+  const choice = (c: BusChoice): JSX.Element => {
+    const NAME = nameOf(c.home);
+    const MIN = numArg(c.addMin, Unit.Integer);
+    return (
+      <RouteChoice key={entityId(c.home)} on={false} disabled={c.can !== BUS_JOIN.Can} label={<LocText entry={HUB_FMT.busShares} args={{ NAME }} />}
+        value={c.addMin >= 0 ? <LocText entry={HUB_FMT.busAdds} args={{ MIN }} /> : undefined}
+        tip={NO_JOIN[c.can] ? t(NO_JOIN[c.can]) : <LocText entry={HUB_FMT.busAddsTip} args={{ MIN, NAME }} />}
+        onSelect={() => hubTriggers.busRoute(s.stop, c.home)} />
+    );
+  };
+  return (
+    <>
+      <Caption text={t(HUB_LOC.busService)} />
+      <RouteChoice on={own} label={t(HUB_LOC.busOwn)} tip={own && s.station ? <TipLines lines={[t(HUB_LOC.busOwnTip), t(HUB_LOC.busStationTip)]} /> : t(HUB_LOC.busOwnTip)} onSelect={() => { if (!own) hubTriggers.busRoute(s.stop, NULL_ENTITY); }} />
+      {!own && (
+        <RouteChoice on label={<LocText entry={HUB_FMT.busShares} args={{ NAME: nameOf(s.home) }} />} onSelect={() => undefined}
+          tip={<TipLines lines={[
+            <LocText key="shares" entry={HUB_FMT.busSharesTip} args={{ NAME: nameOf(s.home) }} />,
+            s.kept > 0 && <LocText key="kept" entry={HUB_FMT.busKeptTip} args={{ N: numArg(s.kept, Unit.Integer) }} />,
+          ]} />} />
+      )}
+      {s.choices.filter((c) => entityId(c.home) !== entityId(s.home)).map(choice)}
+    </>
+  );
+}
+
+/** The facts of a Ski Bus Stop, while its row's fold is open. nameOf: the name of another stop of the ski area. */
+export function BusStopFold({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t: Translate }): JSX.Element {
   const [armed, setArmed] = useState(false);
   useResetAfter(armed, () => setArmed(false), 4000);
   const n = (v: number): JSX.Element | string => numArg(v, Unit.Integer);
@@ -93,10 +149,22 @@ export function BusStopFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Elem
           )}
         </div>
       )}
-      {s.nextMin >= 0 && <InfoLine sub label={t(HUB_LOC.busNext)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={t(HUB_LOC.busNextTip)} />}
+      <BusRoute s={s} nameOf={nameOf} t={t} />
+      {s.routeStops > 0 && <InfoLine sub label={t(HUB_LOC.busRouteStops)} value={n(s.routeStops)} tip={t(HUB_LOC.busRouteStopsTip)} />}
+      {s.rideMin >= 0 && <InfoLine sub label={t(HUB_LOC.busRide)} value={<LocText entry={HUB_FMT.liftRideMin} args={{ MIN: n(s.rideMin) }} />} tip={t(HUB_LOC.busRideTip)} />}
+      {s.nextMin >= 0 && <InfoLine sub label={t(HUB_LOC.busNext)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={t(s.nextDay === BUS_DAY.Powder ? HUB_LOC.busPowderTip : HUB_LOC.busNextTip)} />}
+      {s.free >= 0 && <InfoLine sub label={t(HUB_LOC.busFree)} value={n(s.free)} tip={t(HUB_LOC.busFreeTip)} />}
       {s.lastMin >= 0 && <InfoLine sub label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(HUB_LOC.busLastTip)} />}
       {s.onBoard >= 0 && <InfoLine sub label={t(HUB_LOC.busOnBoard)} value={ofMax(s.onBoard, s.allSeats)} />}
       {s.brought >= 0 && <InfoLine sub label={t(HUB_LOC.busBrought)} value={n(s.brought)} tip={t(HUB_LOC.busBroughtTip)} />}
+      {s.cars >= 0 && <InfoLine sub label={t(HUB_LOC.busCars)} value={n(s.cars)} tip={t(HUB_LOC.busCarsTip)} />}
+      {s.spaces >= 0 && (
+        <InfoLine sub label={t(HUB_LOC.busSpaces)} value={n(s.spaces)}
+          tip={<TipLines lines={[
+            <LocText key="spaces" entry={HUB_FMT.busSpacesTip} args={{ DIST: numArg(RULE_DIST_M.busParking, Unit.Length) }} />,
+            s.spaces === 0 && <LocText key="build" entry={HUB_FMT.busParkingTip} args={{ DIST: numArg(RULE_DIST_M.busParking, Unit.Length) }} />,
+          ]} />} />
+      )}
       {s.left > 0 && <InfoLine sub label={t(HUB_LOC.busNoSeat)} value={n(s.left)} tip={s.buses < s.maxBuses ? t(HUB_LOC.busNoSeatTip) : undefined} />}
       {s.stopMonthly >= 0 && s.busesMonthly >= 0 && (
         <InfoLine sub label={t(HUB_LOC.liftCost)} value={monthly(s.stopMonthly + s.busesMonthly)}

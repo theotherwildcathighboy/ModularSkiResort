@@ -9,11 +9,13 @@ targets are:
 - Our lift LINES: every found `SkiCatalog.Lifts` row with `CloseElectricityView`.
 - Our STATIONS: every found `SkiCatalog.Stations` row (base and top of every lift type, the tram terminals included). There is no mid
   station yet. A new station row is a target by being in that list.
-- Our LODGES, the ski SCHOOL and the PATROL buildings (T242, 2026-11-17): every found `SkiCatalog.Lodges`, `Schools` and `Patrols` row. Their
+- Our LODGES, the ski SCHOOL, the PATROL buildings and the ski BUS STOP: every found row of `SkiCatalog.ParkViewBuildings`. Their
   building prefabs carry `Park`, so `InfoviewInitializeSystem` scores the vanilla Happiness (parks) view for them
   (InfoviewInitializeSystem.cs:303, `CheckBuildingType(... BuildingType.Park ...)`) and the object tool opens it on placement
   (ToolBaseSystem.UpdateInfoview, :477-504). Same rule as a station: close it once per activation, keep it when the player had it open.
-  `SkiPrefabCatalogSystem.BuildingPrefabBase(name)` gives the PrefabBase.
+  `SkiPrefabCatalogSystem.BuildingPrefabBase(name)` gives the PrefabBase. BuildingBatch PV fails when a shipped building carries `Park` and is
+  not in that list. The Welcome Sign carries `Park` too and keeps its view: the test names it as the exception.
+- Moving a building opens the view as well. In Move, `GetPrefab` is null, so the system reads the `prefab` property of the object tool.
 
 Targets come from `SkiCatalog` and their `PrefabBase` from `SkiPrefabCatalogSystem` (`LinePrefabBase`, `StationPrefabBase`: PrefabID
 fast path, then its one name scan). The system writes `!!! Infoview: ... not found` only for an expected row

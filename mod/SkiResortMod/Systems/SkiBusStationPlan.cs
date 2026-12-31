@@ -1,0 +1,55 @@
+// The Ski Bus Station: a bus stop with four bays on its own lanes. In town it owns buses like a Ski Bus Stop. Next to a hill lodge it is the
+// drop-off: it owns none, every ski bus of the area ends there, and the people walk to the lodge and back.
+// - Bays: where the buses stand, in the coordinates of the prefab. The model, its lanes and the board use the same numbers and places.
+// - IsDropOff, Bay, Billed: what a station is, which bay fills first, what its buses cost.
+// - Boards: who sets out from the lodge for a bus that stands at the drop-off.
+// Pure file: System only (tests/ResortBatch "bus station"). Engine notes: EngineNotes/SkiCoachSystem.md
+
+using System;
+
+namespace SkiResortMod.Systems
+{
+    public static class SkiBusStationPlan
+    {
+        /// <summary>The middle of a bus that stands in a bay. Front of the lot = +Z. Heading: degrees clockwise from +Z, seen from above.</summary>
+        public readonly struct Bay
+        {
+            public readonly float X, Z, Heading;
+
+            public Bay(float x, float z, float heading)
+            {
+                X = x;
+                Z = z;
+                Heading = heading;
+            }
+        }
+
+        /// <summary>By number, bay 1 first: the one next to the street. The code finds each bay's lane by these points (LaneM, LaneTurn), so the
+        /// order of the lanes in the prefab is free.</summary>
+        public static readonly Bay[] Bays =
+        {
+            new Bay(-0.95f, 6.6f, 270f), new Bay(-0.95f, -0.6f, 270f), new Bay(-0.95f, -7.8f, 270f), new Bay(-0.95f, -15f, 270f),
+        };
+
+        /// <summary>A bay's lane passes its point within this many meters and degrees.</summary>
+        public const float LaneM = 0.5f, LaneTurn = 5f;
+
+        /// <summary>A station this near to a hill lodge, in a straight line, is the drop-off. 100 m on foot cost about 25 minutes on the clock.</summary>
+        public const float DropOffM = 200f;
+
+        public static bool IsDropOff(bool hillLodge, float distanceM) => hillLodge && distanceM >= 0f && distanceM <= DropOffM;
+
+        /// <summary>The place that the <paramref name="i"/>th look takes: in town bay 1 first, next to the street. At the hill the last bay first, next to the
+        /// way to the lodge.</summary>
+        public static int PlaceAt(int i, int count, bool atHill) => atHill ? count - 1 - i : i;
+
+        /// <summary>The buses with a bill of their own (SkiBusRules.MonthlyBill). The upkeep of a station pays its first one. A drop-off runs none.</summary>
+        public static int Billed(int owned, bool station, bool dropOff) => dropOff ? 0 : station ? Math.Max(0, owned - 1) : owned;
+
+        /// <summary>May more people set out from the lodge for the bus at the drop-off? Not when it is about to leave without the skiers who are still up:
+        /// then it waits only for those who are on the way, and the next guests take the next bus. <paramref name="leaves"/>: SkiBusRideRules.GoesHome.
+        /// <paramref name="aboardOrComing"/> 0: it leaves with nobody, so the next one may come.</summary>
+        public static bool Boards(bool leaves, double stood, int skiing, int aboardOrComing) =>
+            !leaves || skiing == 0 || aboardOrComing == 0 || stood < SkiBusRideRules.MinStand;
+    }
+}

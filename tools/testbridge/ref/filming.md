@@ -153,6 +153,10 @@ The lift carriers sway with the wind map (`WindSystem`), which the wind simulati
 `force: true` writes the velocity into every cell, so the next map update shows it. Both values are saved with the city: put the
 default (0.275, 0.275) back before a save, or do not save.
 
+**A city whose `constantWind` is (0, 0) has a broken wind map.** The game normalizes that value, so every cell becomes NaN. Then the position of
+a hail storm is NaN too, and the storm wrecks cars in the whole city at once. Check a test city once: `{op:"wind",wx:0,wz:0}`. When `at` is NaN,
+`{op:"wind",x:0.275,y:0.275,force:true}` repairs it (velocity and pressure of every cell).
+
 Measured on 2026-11-10 at the Summit Express (a detachable quad chair, tilt from plumb sampled for 6 s): with the save's own wind
 (strength 0.23) the chair swung over 2.1 degrees across the line and 5.0 degrees along it. After `{op:"wind",x:0.5,y:0.5,force:true}`
 the map read 0.71 within 11 s, and the chair leaned 2.5 degrees with a swing of 2.4 degrees across and 6.2 degrees along. The forced

@@ -52,15 +52,16 @@ namespace ResortBatch
             const string w = "bus coach end";
             const SkiBusRules.CoachEndKind Hill = SkiBusRules.CoachEndKind.HillLodge, Road = SkiBusRules.CoachEndKind.RoadNearHill,
                 Other = SkiBusRules.CoachEndKind.OtherLodge, None = SkiBusRules.CoachEndKind.None;
-            s_Check(SkiBusRules.CoachEnd(true, true, float.PositiveInfinity, true) == Hill, w, "the hill lodge has a road: it is the end (as before)");
-            s_Check(SkiBusRules.CoachEnd(true, false, 120f, true) == Road, w, "a roadless hill lodge with a road 120 m away: that road, not a far lodge");
-            s_Check(SkiBusRules.CoachEnd(true, false, SkiBusRules.CoachRoadRadiusM, false) == Road, w, "a road at exactly 400 m counts, also with no other lodge");
-            s_Check(SkiBusRules.CoachEnd(true, false, SkiBusRules.CoachRoadRadiusM + 0.5f, true) == Other, w, "a road past 400 m: the old rule, the nearest billed lodge with a road");
-            s_Check(SkiBusRules.CoachEnd(true, false, float.PositiveInfinity, false) == None && SkiBusRules.CoachEnd(true, false, float.NaN, false) == None, w,
+            s_Check(SkiBusRules.CoachEnd(false, true, true, float.PositiveInfinity, true) == Hill, w, "the hill lodge has a road: it is the end (as before)");
+            s_Check(SkiBusRules.CoachEnd(false, true, false, 120f, true) == Road, w, "a roadless hill lodge with a road 120 m away: that road, not a far lodge");
+            s_Check(SkiBusRules.CoachEnd(false, true, false, SkiBusRules.CoachRoadRadiusM, false) == Road, w, "a road at exactly 400 m counts, also with no other lodge");
+            s_Check(SkiBusRules.CoachEnd(false, true, false, SkiBusRules.CoachRoadRadiusM + 0.5f, true) == Other, w, "a road past 400 m: the old rule, the nearest billed lodge with a road");
+            s_Check(SkiBusRules.CoachEnd(false, true, false, float.PositiveInfinity, false) == None && SkiBusRules.CoachEnd(false, true, false, float.NaN, false) == None, w,
                     "no road in reach and no lodge with a road: no coach (+inf and NaN alike)");
-            s_Check(SkiBusRules.CoachEnd(false, false, 50f, true) == Other && SkiBusRules.CoachEnd(false, false, 50f, false) == None, w,
+            s_Check(SkiBusRules.CoachEnd(false, false, false, 50f, true) == Other && SkiBusRules.CoachEnd(false, false, false, 50f, false) == None, w,
                     "no hill lodge: a road distance means nothing");
-            s_Check(SkiBusRules.CoachEnd(true, false, -1f, true) == Other, w, "a negative distance is no road");
+            s_Check(SkiBusRules.CoachEnd(true, true, true, 0f, true) == SkiBusRules.CoachEndKind.Station && (byte)SkiBusRules.CoachEndKind.Station == 4, w, "a station next to a hill lodge comes before the lodge itself");
+            s_Check(SkiBusRules.CoachEnd(false, true, false, -1f, true) == Other, w, "a negative distance is no road");
         }
 
         private static void Placing()
@@ -73,6 +74,9 @@ namespace ResortBatch
                     Rules.DepotSpotOf(double.NaN, 1) == Rules.DepotSpot.InTown, w, "placing: past the walk, no road lodge and NaN are in town");
             s_Check(Rules.DepotSpotOf(double.PositiveInfinity, 0) == Rules.DepotSpot.NoLodge && Rules.DepotSpotOf(100.0, 0) == Rules.DepotSpot.NoLodge, w,
                     "placing: no lodge in the depot's area wins");
+            s_Check(Rules.DepotSpotOf(150.0, 1, dropOff: true) == Rules.DepotSpot.DropOff && Rules.DepotSpotOf(double.PositiveInfinity, 1, dropOff: true) == Rules.DepotSpot.DropOff &&
+                    Rules.DepotSpotOf(150.0, 0, dropOff: true) == Rules.DepotSpot.NoLodge && (byte)Rules.DepotSpot.DropOff == 4, w,
+                    "placing: a station next to a lodge of its area is the drop-off, also when that lodge has no road");
             s_Check(Rules.DepotShownM(424.0) == 400 && Rules.DepotShownM(426.0) == 450 && Rules.DepotShownM(900.0) == 900 && Rules.DepotShownM(3.0) == 50 &&
                     Rules.DepotShownM(double.NaN) == 0 && Rules.DepotShownM(double.PositiveInfinity) == 0, w, "placing: the distance in 50 m steps");
         }

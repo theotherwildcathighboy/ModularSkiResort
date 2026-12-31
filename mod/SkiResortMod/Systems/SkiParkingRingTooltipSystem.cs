@@ -17,8 +17,20 @@ namespace SkiResortMod.Systems
         public const string KeyOffRoad = "SkiResort.Tooltip.LODGE_OFF_ROAD";
         public const string KeySupplied = "SkiResort.Tooltip.LODGE_SUPPLIED";
         public const string KeyDepotNear = "SkiResort.Tooltip.DEPOT_NEAR_LODGE";
-        public const string KeyDepotTown = "SkiResort.Tooltip.DEPOT_IN_TOWN";
+        public const string KeyDepotPeople = "SkiResort.Tooltip.DEPOT_PEOPLE";
+        public const string KeyDepotOne = "SkiResort.Tooltip.DEPOT_PEOPLE_ONE";
+        public const string KeyDepotNobody = "SkiResort.Tooltip.DEPOT_PEOPLE_NONE";
         public const string KeyDepotNoLodge = "SkiResort.Tooltip.DEPOT_NO_LODGE";
+        public const string KeyDepotDropOff = "SkiResort.Tooltip.DEPOT_DROP_OFF";
+        public const string KeyRideWaits = "SkiResort.Tooltip.DEPOT_RIDE_WAITS";
+        public const string KeyRideMeasuring = "SkiResort.Tooltip.DEPOT_RIDE_MEASURING";
+        public const string KeyRideShares = "SkiResort.Tooltip.DEPOT_RIDE_SHARES";
+        public const string KeyRideOwn = "SkiResort.Tooltip.DEPOT_RIDE_OWN";
+        public const string KeyRideOwnStation = "SkiResort.Tooltip.DEPOT_RIDE_OWN_STATION";
+        public const string KeyRideTooLong = "SkiResort.Tooltip.DEPOT_RIDE_TOO_LONG";
+        public const string KeyRideNoRoad = "SkiResort.Tooltip.DEPOT_RIDE_NO_ROAD";
+        public const string KeyRuns = "SkiResort.Tooltip.DEPOT_RUNS";
+        public const string KeyRunsOne = "SkiResort.Tooltip.DEPOT_RUNS_ONE";
 
         public const string KeyCannon = "SkiResort.Tooltip.CANNON_COVERS";
         public const string KeyCannonOne = "SkiResort.Tooltip.CANNON_COVERS_ONE";
@@ -30,7 +42,7 @@ namespace SkiResortMod.Systems
 
         private SkiAreaRingOverlaySystem m_Rings;
         private SkiCoverageOverlaySystem m_Coverage;
-        private StringTooltip m_Cannon, m_CannonPatrol, m_CannonBehind;
+        private StringTooltip m_Cannon, m_CannonPatrol, m_CannonBehind, m_DropOff;
         private int m_CannonUnits = -1;
         private SkiCoverageOverlaySystem.CannonGhost m_CannonShown;
         private StringTooltip m_Line;
@@ -40,6 +52,13 @@ namespace SkiResortMod.Systems
         private StringTooltip m_Depot;
         private int m_DepotUnits = -1, m_DepotShownM;
         private SkiDayRules.DepotSpot m_DepotShown;
+        private SkiBusWalkOverlaySystem m_Walk;
+        private StringTooltip m_DepotPeople;
+        private int m_PeopleUnits = -1, m_PeopleShown = -1;
+        private SkiCoachSystem m_Coaches;
+        private StringTooltip m_DepotRide, m_DepotRuns;
+        private SkiBusPreviewRules.Answer m_RideShown;
+        private bool m_RideOfStation;
 
         protected override void OnCreate()
         {
@@ -49,12 +68,18 @@ namespace SkiResortMod.Systems
             m_Cannon = new StringTooltip { path = "skiCannon" };
             m_CannonPatrol = new StringTooltip { path = "skiCannonPatrol", color = TooltipColor.Warning, value = LocalizedString.Id(KeyCannonPatrol) };
             m_CannonBehind = new StringTooltip { path = "skiCannonBehind", color = TooltipColor.Warning, value = LocalizedString.Id(KeyCannonBehind) };
+            m_DropOff = new StringTooltip { path = "skiDepotDropOff", color = TooltipColor.Info, value = LocalizedString.Id(KeyDepotDropOff) };
             m_Line = new StringTooltip
             {
                 path = "skiParkingRing",
                 color = TooltipColor.Info,
             };
-            m_Depot = new StringTooltip { path = "skiDepot" };
+            m_Walk = World.GetOrCreateSystemManaged<SkiBusWalkOverlaySystem>();
+            m_Depot = new StringTooltip { path = "skiDepot", color = TooltipColor.Warning };
+            m_DepotPeople = new StringTooltip { path = "skiDepotPeople", color = TooltipColor.Info };
+            m_Coaches = World.GetOrCreateSystemManaged<SkiCoachSystem>();
+            m_DepotRide = new StringTooltip { path = "skiDepotRide" };
+            m_DepotRuns = new StringTooltip { path = "skiDepotRuns", color = TooltipColor.Warning };
             Mod.Log.Info($"{nameof(SkiParkingRingTooltipSystem)} created");
         }
 
@@ -80,6 +105,11 @@ namespace SkiResortMod.Systems
                 if (cannon.Shown)
                 {
                     ShowCannon(cannon);
+                    return;
+                }
+                if (spot == SkiDayRules.DepotSpot.DropOff)
+                {
+                    AddMouseTooltip(m_DropOff);   // nobody gets on there in the morning: no line about the people nearby
                     return;
                 }
                 if (spot != SkiDayRules.DepotSpot.None)
@@ -130,7 +160,67 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_CannonBehind);
         }
 
+        /// <summary>The lines at a Ski Bus Stop: what is wrong with the place, who lives near it, and the ride to the hill.</summary>
         private void ShowDepot(SkiDayRules.DepotSpot spot, int nearM)
+        {
+            if (spot != SkiDayRules.DepotSpot.InTown)
+                ShowDepotSpot(spot, nearM);
+            ShowDepotPeople(SkiBusWalkRules.LineOf(spot, m_Walk.People), m_Walk.People);
+            if (spot == SkiDayRules.DepotSpot.InTown && m_Rings.Depot.Road != Unity.Entities.Entity.Null)
+                ShowRide(m_Coaches.PreviewAnswer);
+        }
+
+        /// <summary>Whose buses the stop would have, how long the ride takes, and what a longer route costs each bus.</summary>
+        private void ShowRide(in SkiBusPreviewRules.Answer ride)
+        {
+            if (ride.Line == SkiBusPreviewRules.Line.None)
+                return;
+            bool station = m_Rings.Depot.Station;
+            if (!ride.Same(m_RideShown) || station != m_RideOfStation)
+            {
+                m_RideShown = ride;
+                m_RideOfStation = station;
+                m_DepotRide.color = ride.Line == SkiBusPreviewRules.Line.TooLong || ride.Line == SkiBusPreviewRules.Line.NoRoad ? TooltipColor.Warning : TooltipColor.Info;
+                m_DepotRide.value = LocalizedString.Id(KeyOf(ride.Line, station), ("N", new LocalizedNumber<int>(ride.Minutes, "integer")));
+                if (ride.FewerRuns)
+                    m_DepotRuns.value = LocalizedString.Id(ride.Runs == 1 ? KeyRunsOne : KeyRuns, ("N", new LocalizedNumber<int>(ride.Runs, "integer")), ("WAS", new LocalizedNumber<int>(ride.RunsBefore, "integer")));
+            }
+            AddMouseTooltip(m_DepotRide);
+            if (ride.FewerRuns)
+                AddMouseTooltip(m_DepotRuns);
+        }
+
+        private static string KeyOf(SkiBusPreviewRules.Line line, bool station)
+        {
+            switch (line)
+            {
+                case SkiBusPreviewRules.Line.Waits: return KeyRideWaits;
+                case SkiBusPreviewRules.Line.Shares: return KeyRideShares;
+                case SkiBusPreviewRules.Line.Own: return station ? KeyRideOwnStation : KeyRideOwn;
+                case SkiBusPreviewRules.Line.TooLong: return KeyRideTooLong;
+                case SkiBusPreviewRules.Line.NoRoad: return KeyRideNoRoad;
+                default: return KeyRideMeasuring;
+            }
+        }
+
+        private void ShowDepotPeople(SkiBusWalkRules.Line line, int people)
+        {
+            if (line == SkiBusWalkRules.Line.None)
+                return;
+            int units = DisplayState.Packed;
+            if (units != m_PeopleUnits || people != m_PeopleShown)
+            {
+                m_PeopleUnits = units;
+                m_PeopleShown = people;
+                ILocElement dist = DisplayText.Length(SkiBusPlanRules.WalkM);
+                m_DepotPeople.value = line == SkiBusWalkRules.Line.Nobody ? LocalizedString.Id(KeyDepotNobody, ("DIST", dist))
+                    : line == SkiBusWalkRules.Line.One ? LocalizedString.Id(KeyDepotOne, ("DIST", dist))
+                    : LocalizedString.Id(KeyDepotPeople, ("N", new LocalizedNumber<int>(people, "integer")), ("DIST", dist));
+            }
+            AddMouseTooltip(m_DepotPeople);
+        }
+
+        private void ShowDepotSpot(SkiDayRules.DepotSpot spot, int nearM)
         {
             int units = DisplayState.Packed;
             if (units != m_DepotUnits || spot != m_DepotShown || nearM != m_DepotShownM)
@@ -139,9 +229,7 @@ namespace SkiResortMod.Systems
                 m_DepotShown = spot;
                 m_DepotShownM = nearM;
                 m_Depot.value = spot == SkiDayRules.DepotSpot.NearLodge ? LocalizedString.Id(KeyDepotNear, ("DIST", DisplayText.Length(nearM)))
-                    : spot == SkiDayRules.DepotSpot.InTown ? LocalizedString.Id(KeyDepotTown, ("DIST", DisplayText.Length(SkiBusPlanRules.WalkM)))
                     : LocalizedString.Id(KeyDepotNoLodge);
-                m_Depot.color = spot == SkiDayRules.DepotSpot.InTown ? TooltipColor.Info : TooltipColor.Warning;
             }
             AddMouseTooltip(m_Depot);
         }

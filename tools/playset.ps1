@@ -11,8 +11,7 @@
   -Action Ensure -Name <n>     Activate only if <n> is not active already. Exit 0 = it was active, 3 = switched, restart needed.
   -Action Clone -From <n> -Name "SRM Test ..."   copy an existing playset into a new one (an existing "SRM Test ..." of that name is reused)
   -Action Create -Name "SRM Test ..."            an empty playset
-  -Action Enable -ModId <id> -On true|false    enable or disable ONE mod in the ACTIVE playset (only an "SRM Test ..." playset)
-  -Action Subscribe -ModId <id>          add ONE mod to the ACTIVE playset and download it (only an "SRM Test ..." playset, only a mod the owner asked for)
+  -Action Enable -ModId <id> -On true|false | Subscribe -ModId <id>   ONE mod of the ACTIVE "SRM Test ..." playset: on or off | add and download it
   The bridge refuses to create anything not named "SRM Test ..." and has no delete, rename or edit: the owner's playsets are never touched.
   Activate and Enable are refused unless the game is at the main menu (T293: a switch under a loaded city deletes its prefabs live).
   A new playset syncs to the owner's Paradox account like any playset made in the Paradox Mods screen.

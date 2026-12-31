@@ -1951,6 +1951,8 @@ export const RULE_DIST_M = {
   regradeDepth: 12,
   /** people who live within this walk of a Ski Bus Stop take the bus (C# SkiBusCardRules.WalkM) */
   busWalk: 500,
+  /** parking spaces within this of a Ski Bus Station count for people who drive to it (C# SkiBusParkRules.SpacesM) */
+  busParking: 150,
 } as const;
 
 /** The gas an avalanche cannon burns for one trail on one morning (C# AvalancheCannonRules.GasPerTrail). */

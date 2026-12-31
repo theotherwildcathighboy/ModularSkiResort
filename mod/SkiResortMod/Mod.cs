@@ -372,6 +372,9 @@ namespace SkiResortMod
             // navigation. A coach that stands therefore has its EndOfPath cleared before the AI's delete check of the same frame
             // (EngineNotes/SkiCoachSystem.md). The Editor never arms it.
             updateSystem.UpdateBefore<SkiCoachSystem, Game.Simulation.TransportCarAISystem>(SystemUpdatePhase.GameSimulation);
+            // The Ski Bus's guests in the lodge. Anchor AND interval (16) are load-bearing: it sees every trip home between the game's pass that
+            // asks for the route and the one that acts on it.
+            updateSystem.UpdateBefore<SkiBusHomeTripSystem, Game.Simulation.TripNeededSystem>(SystemUpdatePhase.GameSimulation);
             // Ski days. Anchor AND interval (64) are load-bearing: it follows LeisureSystem and inherits its offset
             // (UpdateSystem.cs:431-436). Every pass therefore runs on its frames, before TripNeededSystem. NEVER override GetUpdateOffset.
             // ONE registration only. It is registered before SkiResortStatsSystem, so this line creates it (UpdateSystem.cs:178-181). Pause
@@ -673,6 +676,9 @@ namespace SkiResortMod
             // Created tile into its tower's SubObject buffer (SystemOrder.cs:206). Writes nothing while the SkiNumTile prefabs are not loaded.
             updateSystem.UpdateAfter<TowerNumberTileSystem, LiftCensusSystem>(SystemUpdatePhase.Modification4B);
 
+            // The digits on the board of every Ski Bus Station. Before Modification5 for the same reason. ONE anchor only.
+            updateSystem.UpdateAfter<SkiBusBoardSystem, TowerNumberTileSystem>(SystemUpdatePhase.Modification4B);
+
             // Sheave train pitch (lift alignment Phase 2). AFTER the census at 4B so the rope lanes LaneSystem built at Modification4 are
             // this frame's. The phase must stay Modification4B or the anchor is skipped. The bone writer runs at Rendering right AFTER
             // InitializeBonesSystem, which (re)allocates skeletons at rest, and before ProceduralUploadSystem uploads them
@@ -872,12 +878,21 @@ namespace SkiResortMod
             // Ski area ring (the radius option on the ground). Before OverlayRenderSystem (same reason as the snow line). ONE anchor only.
             // Gated by ShowSkiAreaRadius inside. Game mode only.
             updateSystem.UpdateBefore<SkiAreaRingOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // Who lives near a Ski Bus Stop on the cursor. Before OverlayRenderSystem (same reason). ONE anchor only. It reads the area ring's
+            // Depot: a frame of lag at most. Game mode only. Writes nothing.
+            updateSystem.UpdateBefore<SkiBusWalkOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // The ride of a Ski Bus Stop on the cursor. ModificationEnd: paused or not, after the frame's barriers (it makes and removes entities for
+            // its road searches). It reads the area ring's Depot of the last frame. Game mode only. Saves nothing.
+            updateSystem.UpdateAt<SkiBusRidePreviewSystem>(SystemUpdatePhase.ModificationEnd);
             // Base area outlines and names while the hub is open. Before OverlayRenderSystem (same reason). ONE anchor only.
             updateSystem.UpdateBefore<SkiBaseAreaOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
             // Coverage colors of a grooming shed or pump house. Before OverlayRenderSystem (same reason), after the piste map (its lines lie
             // under them). ONE anchor only. Game mode only. Writes nothing.
             updateSystem.UpdateBefore<SkiCoverageOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+
+            // The road of a selected Ski Bus Stop's buses. Before OverlayRenderSystem (same reason). ONE anchor only. Game mode only. Writes nothing.
+            updateSystem.UpdateBefore<SkiBusRoadOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
             // The avalanche paths of the whole map (option, off by default): scans in jobs, draws while the game's Disaster Control view is open.
             // Before OverlayRenderSystem (same reason). Its own system, so the layout guard can switch it off alone. ONE anchor only.

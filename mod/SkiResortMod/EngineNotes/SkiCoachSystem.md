@@ -16,6 +16,8 @@ Four files: `SkiCoachSystem.cs` (the stops, the job, accidents, jams, roads, spa
   the city's money only, with no line in the ledger, like the purchase of a groomer (`SkiOperationsSystem.ChangeUnits`).
 - The stop never owns more than its curb has places (`MostOwned`). The hub shows that number as the maximum, and says why when it is below 4.
 - A bought coach comes when one is needed (`SkiBusFleetRules.Due`), at the hill. A sold one goes when it stands empty at an end (`Leaves`).
+- A stop that rides along with another one owns no buses. Its own bus leaves at an end like a sold one, or on the road when it is empty and 1000 m from the camera
+  (`SendUnseen`). In the game test r464 two such buses drove 7.6 and 9 hours to stops that had joined a route just after the start.
 - **Each coach sleeps at the stop** (`GoesToSleep`). A coach that is not on the road starts for the stop when the curb has a place. The other coaches at the hill must have seats
   for each guest there. That holds at each hour, also in the evening, across midnight and for a coach bought at noon. The coaches start 0.25 h apart. In the
   first test they started at 02:10 and stood 4 h in the jam of the only road. So they arrived after the first run.
@@ -43,6 +45,10 @@ That middle is on the sidewalk, and a vehicle stops there with the heading it co
   `AccessLane`: `PathfindTargetSeeker.FindTargets` takes exactly that lane and curve position. The job makes the marker the `Target` in the tick in which the AI
   searches (`RequireNewPath`), and the building again in the next tick. The search keeps the entity that it was given. A coach that leaves has the marker as
   its lane, so its road starts beside it. A save in that one tick has no target: the job then sends the coach to its stop.
+- **The aim of the last tick.** The navigation takes a new `m_TargetPosition` only near the last one (`CarNavigationSystem.UpdateNavigationTarget`, `num6 < num8`).
+  While a coach stands, its aim is the front of the building until `Pose` writes over it. In the tick of an order no pose runs. So the coach drove to the
+  front first, came back to its place, and only then took its road. In a station this went through the platforms and the building. The job
+  now holds the coach in that tick (`Stay`), so the next aim is its own place.
 - When no road leads to that lane, the coach's own search takes the building, so either side. Such a coach stands parallel to the curb too, against the traffic.
 - **The pose.** `PullOver` ends the last lane 14 m before the place. From there `Pose` writes `CarNavigation` each tick, after the navigation and before
   `CarMoveSystem`. With a `m_TargetRotation` that system takes the rotation as it is and moves straight to `m_TargetPosition` at `m_MaxSpeed`. The game parks
@@ -51,6 +57,13 @@ That middle is on the sidewalk, and a vehicle stops there with the heading it co
 - **Parked cars.** The game keeps a parking lane free where it has a `LaneOverlap` (a driveway). `TendCurbs` adds one per place that the stop's buses need,
   and `PathfindUpdated` for the free space. The game makes the overlaps new with the lanes and after each load, so nothing stays in a save. A car that is
   already there gets `FixParkingLocation`: the game moves it to the next free space, as after work on a road.
+- The curb is kept free for a stop that works and whose area is open. The same holds under a coach that is there or on its way. All other curbs go back to
+  the parked cars. The job runs until that is done, also when no stop works (`HoldsCurbs`).
+- **Two buildings on one curb.** A place is not free while a coach of another building has its place within one coach length on the same lane (`Holds`).
+  The number on the card leaves out the places that the other stop's coaches need (`PlacesFor`).
+- **A place that moves** (the building moved, or a new crossing split the road). A coach that stands takes the nearest free place within 20 m, and moves over
+  along the curb. With a longer way it drives there: `Again` tells the navigation to look for its lane. When no place is free, it stays where it is
+  until it leaves (`Stay`). The game would drive it onto the sidewalk.
 - A lodge with a car entrance (a `Road` spawn location) has the game's own place only: the game leads the coach to that entrance.
 
 ## The day of a coach
@@ -62,13 +75,16 @@ learned rides of the stop:
 | --- | --- |
 | A stop without a coach: made at the hill, drives empty to the stop | `Day.Start` = the first leave less half an hour less the ride down |
 | Leaves the stop with the first ride up | From `Day.FirstLeave` on = half an hour before the lifts open, less the ride up, never before 05:15 |
-| Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way |
+| Leaves early on a powder day | The first of two or more buses, when two can stand at the stop and there is time for one more run of that bus. Not on a route with more stops (`HasEarlyRun`). From `Day.EarlyLeave` on: 1.5 hours before the lifts open, less the ride up, never before 05:15 (`SkiBusFleetRules.IsEarly`). It waits for people until `Day.FirstLeave` at most. An empty bus waits for the usual hour |
+| After the early run | The other buses wait for people up to 3 hours, not 1.5 (`Day.Hold`). The early bus goes down again empty when no other one is at the hill or on the way down (`GoesAgain`). Without these two rules a village of 450 people lost 5 % of its guests on a powder day: the later buses left half full |
+| Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way. The first run of a day waits the 1.5 hours when it has free seats, because most people still sleep |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
-| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour and the coach can be back before `Day.LastBus`. When the first guest has waited 6 hours (`MostHomeHold`) |
-| Last call (`CallsAll`) | The first guest has waited 3 hours and the coach cannot be back in time. The day of the others ends, and all go home together |
-| Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on it leaves with the first guest who is ready. Also when the area closes early |
-| Parks by day (`Parks`) | After the first run it stays at the stop while nobody is at the hill and nobody wants a ride. The same when the first run comes too late. Its stand counts from the next guest on |
+| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour, and this coach can be back before `Day.LastBus` or another one takes the rest. Without either it is the last ride, and it waits for everybody |
+| Last call (`CallsAll`) | On the last ride only: when the first guest has waited 3 hours, and at once at night or in a closed area. The day of the others ends, and all go home together. The coach waits up to 5 more hours for each of them (`CallHold`). In the game a called guest needed 3 to 3.8 hours on the clock for the lift, the trail and the way to the lodge. With the 2 hours of before, a coach left 22 of 40 guests behind |
+| Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on a coach leaves with the first guest who is ready when another one is there for the rest. The last one calls the rest and waits for them. Also when the area closes early |
+| Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
+| The first run, and nobody comes yet | It waits. For a guest who still skis at the hill it leaves at the first run's latest hour. For one who waits there it leaves at once |
 | Drives up again in the evening | After a quarter of an hour when people wait at the lodge |
 | The night | At the stop, from the last ride home until the first ride up |
 
@@ -97,6 +113,10 @@ learned rides of the stop:
 - One ride moves a number to at most twice its value (`MostLesson`). A ride with an accident or a missing road teaches nothing, and a lost coach teaches nothing.
 - A ride up before 05:15 teaches nothing. It is for guests who are still at the hill, in the night's traffic.
 - Memory only. A load starts with the guess again.
+- A later day had normal wind and no accident. The rides home after 14:00 took 1.5 to 2.9 times the hours of the road search. The first guess is 4 times. The rides
+  up before 10:00 took 0.8 to 1.5 times these hours, and one ride home at 21:16 took 1.05 times.
+- A guess that is too long only makes the first evening after a load careful. The last call then comes 3 hours after the first ready guest. That matters for ways of about
+  0.6 to 1.0 h by the road search (estimate). A longer way has no second ride home in any case (`BackForLast`).
 
 ## The people
 
@@ -232,8 +252,107 @@ In the second game test, three coaches went this way, each about 1.3 h after its
 - When it is at rest and 0.5 h (`AccidentStand`) have passed since the accident, a replacement takes over there: same ride, same target, same people. This holds for
   each ride, with people or without.
 - The replacement is the same entity. The job does what `StartVehicle` and `ClearAccident` do, and it also takes `Damaged`, `Destroyed` and `OnFire` away.
-  The navigation then finds the nearest lane and asks for a new path. So no seat, anchor or save changes.
+  So no seat, anchor or save changes.
+- **It goes on from the lane it drove on** (`Coach.Road`, `BackOnRoad`), at the point nearest to the wreck. The navigation takes the nearest lane, whatever its
+  direction (`CarNavigationHelpers.FindLaneIterator`). On 2026-12-30 two coaches slid over the median and then drove kilometers the other way to the next
+  turn. The same holds for an undamaged coach that the police let go. After a load in the accident the lane is not known, and the nearest lane holds.
 - The accident site then has no car of ours. The game ends it, and a police car on its way turns back (`PoliceEmergencyDispatchSystem.ValidateSite`).
+
+## The Ski Bus Station
+
+The station (`SkiBusStation`, `SkiBusStationPlan`) is a stop with four bays on its own lanes. Its catalog name is pending, so the hub shows no tile until the
+prefab is there. Without the prefab `m_StationPrefab` is Null and nothing of this part runs. The first test in the game (block model): buses find their bays,
+stand in them and leave by the side lane.
+
+- **Bays.** `FindBays` looks through the lanes of the building's own nets (`SubNet`, `SubLane`). A bay's lane passes the point of the table within 0.5 m and
+  5 degrees. So the order of the nets in the prefab is free. A bay is a place like one at the curb, but with a lane of its own.
+  There is no pull-in, no curb and no parked car.
+- The game makes the lanes after the building. Until each bay has its lane, the buses use the street as at a stop. The system looks again after 512 frames. The
+  second look without a lane writes one line (`SkiBus [places]`).
+- **Two roles.** A station within 200 m of a hill lodge is the drop-off (`DepotView.DropOff`). It owns no buses, takes no guests and pays no bus bill. Every other
+  station is a stop in town with up to four buses. The role follows the lodges: a new lodge beside a station makes it a drop-off. Its buses then leave when
+  they are empty, and the saved number stays for the day when it is a stop again.
+- **The hill end.** A drop-off with a road comes before the hill lodge (`CoachEndKind.Station`). All stops of the ski area end there: at the one next to their own
+  hill lodge, else at the nearest one. With every bay taken, a bus goes to the curb of the lodge (`HillPlace`).
+- **Order.** In town bay 1 fills first, next to the street. At the hill bay 4 fills first, next to the way to the lodge.
+- **A new bus at the drop-off** starts in a free bay (`SearchStartOf`). The game places it at the start of its path (`InitializeSystem.CalculatePathTransform`).
+  With no free bay, or no road out of the bays, it starts on the street in front.
+- **The walk.** The distance to the lodge counts in the plan, both ways (`Offer.Walk`). A guest who gets off walks to the lodge like any guest. For the way home, see
+  EngineNotes/SkiRiderSystem.md.
+- The upkeep of a station pays its first bus. The bus bill counts from the second one (`SkiBusStationPlan.Billed`).
+
+## Park and ride
+
+People who live too far away to walk to a stop drive to a station in town, park there and take the bus (`SkiBusParkRules`). Not tested in the game yet.
+
+- **Who.** Homes within 3 km of a station that are not within the walk of a stop. A home from where one can drive to the hill today is not asked
+  (`DrivesToHill`). That takes a road lodge within the longest trip in Options, with a parking space. At most 400 buildings a day are asked for each station.
+- **One adult of a household a day.** Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
+- **The trip** is that of a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
+  The game picks the road and the space. The claim has `BusCar`, for the numbers on the card only.
+- **The spaces** are the game's own within 150 m, from the census of the lodge parking (`SkiLodgeParkingSystem.TryGetStation`). Drivers on the way count
+  until they are at the hill. So a parked car counts twice for a while, and the station gets a car too few rather than one too many.
+- **The evening.** The guest gets off without a target and the game sends him home. That search starts at his parked car (`ResidentAISystem.cs:3303-3320`).
+  If he comes home another way, the game returns the car while he sleeps (`CitizenBehaviorSystem.ReleaseCar`).
+- **After a load.** The game saves who keeps which car. A guest whose car is parked within 600 m of a stop belongs to that stop (`SkiRiderSystem.StopOfCar`).
+- The log line is `SkiBus [cars]`, with the morning lines.
+
+## Routes
+
+`SkiBusRouteRules`: up to three more stops ride along with the buses of one stop, the home. The home's fleet and timetable stay as they are. A call at a stop
+on the way is a part of the ride, so such a bus reads `Up` or `Down`.
+
+- **What the home's buses see.** `People.OnWay` is the number of people at the other stops for whom no bus on the way up has a seat. With them the bus is
+  full earlier, another bus is due earlier, and the next run has fewer seats. Without other stops it is 0.
+  Then each answer is the one from before (`bus answers`: a hash over 200,000 states, made on the build before the routes).
+- **Seats.** One pool, so nobody is told to come without a seat. The bus comes later to a stop near the hill, so people there are asked last. In the first
+  simulation four stops shared one bus, and 35, 22, 17 and 4 people got a seat. So each stop keeps an equal part of the seats while people
+  ask there (`SeatsAt`). Now they are 21, 19, 20 and 18.
+- **The wait at the home** is 0.5 h on a route with more stops (`Day.Hold`), not 1.5 h. With 1.5 h up to 6 percent of the people waited over 2 hours further on.
+- **A bus that is on its way** still has seats for the stops ahead of it (`Passing`). People there who can walk to their stop in time take it, others get the
+  next run from the home. This brought up to 21 percent more people than the next run alone (four stops, three buses: 207 a day, not 171).
+  Longer waits at the home for later buses did not help. A bus drives past a stop where nobody waits or comes (`NextUp`, `NextDown`).
+- **What people are told** (`OfferAt`): the bus is at a stop on the way when the home's part of the ride is over. The share of the way (`Share`) splits all learned
+  times, so one ride teaches the times of all its stops.
+- **The cost of a call:** 15 minutes on the way up (`CallHours`) and 2 minutes on the way home (`CallHomeHours`). The first estimate was 12 minutes for both. The log measures it
+  (`SkiBus [call]`, `MeasureCall`): from 100 m before a stop to 100 m after it, less the time of these meters at the pace before. The game test r464 had normal wind. A call there
+  cost 0.18 to 0.33 h on the way up and up to 0.06 h on the way home. In the next test it was 0.12 to 0.31 h up. The streets of the village were full that evening.
+  So its numbers for the way home say nothing (-0.36 to 0.68 h, with a stand of 0.05 h at most). The way now has two lengths (`Both`), and the learned times of each direction grow by their own part.
+
+`SkiCoachSystem.Route.cs` uses the rules in the game:
+
+- **Saved:** `SkiBusRoute` on the stop that rides along, with the home and two flags. Without it a stop has its own buses, as in every save before 1.2. The order
+  of the stops, the roads and the hours are memory only. A home that is gone, off the area or itself a rider does not count (`Resolve`).
+- **A new station** has its own bus from the start: the price of the station includes it. Its link has no flag, so it never joins a route by itself.
+- **A new stop** gets the flag `FlagUndecided`, once. Its roads to the other stops are searched one at a time (`TendLegs`). Then it joins the route that grows least,
+  by half an hour at most, or it has its own bus (`DecideRoutes`). It gets no bus before that. After 4096 frames the known roads decide.
+- **The player** can choose on the card (`ChooseRoute`). A detour of more than half an hour is allowed there, a fifth stop or a day without skiing is not.
+- **A stop that rides along** owns no bus on the road. Its bought buses stay saved, cost nothing, and return when it has its own bus again.
+- **A bus on its way** has a stop as its target (`Coach.Calls`) and its direction in `Coach.Up`. After a load the people aboard say the direction (`ReadWay`). A guest
+  whose Leisure aims at a stop rides up. An empty bus goes home.
+- **People who only ask** count for the next call too (`NextUp`). Far from the home nobody sets out before the bus has left there. A bus that calls only where
+  people wait would drive past them.
+- **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
+  digits are flat objects of the building, as on the lift towers. New seats show every quarter of an hour. No bus today or tomorrow: no digits.
+  - **In town** (`BoardUp`) it is the bus that stands at the stop and takes people, with its own free seats. Before its time the board has the hour of the hub's card. After
+    that the card says "Due now". The board then has the hour by which the bus leaves. A bus that waits for its first guest shows the next quarter of an hour. With no
+    bus at the stop it is the next one, as on the card. A stop that works has the verdict `NoBusRun`, never `None`: do not ask for `None`.
+  - **At a drop-off** (`NextHome`) it is the first bus home of all stops whose buses end there. Its hour is the expected one: when the last
+    guest ends his day as planned (`BusWalker.Until`), or after the longest wait of the first one. With nobody at the hill it is `HomeFrom` (14:00), today or
+    tomorrow. No plan has a ride home before that hour. A stop with guests at the hill comes before one without.
+  - The log has one line `SkiBus [board]` for each station after a load, and one each time a board goes dark or comes back.
+- **The digits of the board.** The board has a 24-hour clock. The digits glow: their archetype has the light buffers because their mesh has `EmissiveProperties`
+  (`ObjectGeometryPrefab.GetArchetypeComponents`). Without power at the station they are dark (`ObjectInterpolateSystem.RequireElectricity`).
+- **Before a stop is placed** (`SkiCoachSystem.Preview`, `SkiBusRidePreviewSystem`, `SkiBusPreviewRules`). A line at the cursor says whose buses the new stop would
+  have and how long the ride is. The stop on the cursor is a `Stop` without an entity. Its road searches end at the street in front of it. They come from the hill
+  and from the stops of the two nearest routes, at most 7 in one batch. The next batch waits for the answers of the last one. The same street is never searched twice. The
+  decision is that of `DecideRoutes`. A second line comes when a longer route costs each bus a run (`SkiBusRideRules.RunsUp`). The number is the most that the
+  timetable allows, without waits. The path search also runs while the game is paused, but the roads between standing stops need a running game. The first 40 answers
+  of a session have a log line `SkiBus [preview]`.
+- **On the map** (`SkiBusRoadOverlaySystem`). While a stop is selected, a turquoise line shows the lanes that the road searches found (`RoadOf`). A dot marks each stop,
+  and the large dot is the home. A bus in traffic can take another road. The stops have no numbers: the game's overlay draws no text.
+- **A stop that is removed.** Who waits there walks home. Who rides, skis or waits for the way home gets off at the next stop of the bus (`HeirOf`). A guest on the way home in a save
+  does not know his stop. He gets off at the stop of the route that is nearest to his home.
 
 ## No road to the target
 
@@ -253,10 +372,18 @@ search for its bus lines ignores this rule (`RoutePathSystem`), the search of a 
   after 1.32 h at the latest, and the coach drives on.
 - During that wait the coach is not in time for anybody (`CanDrive`), and the jam rule leaves it on the road.
 - When this search has no answer either, the coach stands on a lane that leads nowhere. After an accident the game takes the nearest lane within 100 m, and
-  that can be a parking lot or another private net. So `TendRoad` searches from the 6 nearest road pieces within 100 m, nearest first. With an answer
-  the coach goes on from the start of that road (`Seat`), with its people, at most 3 times in a ride.
+  that can be a parking lot or another private net. So `TendRoad` first searches from the last lane that the coach drove on (`Coach.Road`). The job writes that lane down
+  while the coach has a road ahead. It is the lane of the whole direction, since a search knows no other. The game empties the lane of a vehicle
+  out of control (`CarNavigationSystem.UpdateOutOfControl`). So after a load in the accident this lane is not known, and the next point holds.
+- After that the search starts from the 6 nearest road pieces within 100 m, nearest first, highways included. A piece on a bridge above the lane it drove
+  on, or below it, comes last (`IsLevel`). Before, highways and those pieces did not count. A coach that slid 35 m into a field then had no piece at all.
+- With an answer the coach goes on from the start of that road (`Seat`), with its people, at most 3 times in a ride. A new accident starts that count again.
+- **A new lane never by an empty `CarCurrentLane`.** The navigation takes a vehicle off a lane's `LaneObject` list only when it sees the old lane there. With an
+  empty one the list kept the coach, and cars waited for a coach that was gone. The job keeps the lanes and sets `Obsolete` (`Again`).
+- A stop whose curb lane has no road to it gets each ride by the second search, to the other side of the street. Such a ride teaches the timetable.
 - Without an answer from those pieces too, the road is really missing. The coach looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the
-  system removes it. Its people wait at their stop, or get off there when they ride home.
+  system removes it. Its people wait at their stop, or get off there when they ride home. Nobody comes out where the coach stood. The next coach is a new one
+  from the hill, and it does not go to that place.
 - An accident during `Pending` clears the mark (nobody would search after it).
 - The road search of a new coach ignores wrecks too.
 
@@ -315,14 +442,18 @@ system removes a dummy bus whose owner no longer exists.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why
   the others did not go. Each person counts once, at the last test that person reached.
   It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
+- `SkiBus [cars]`: one per station and morning. How many drivers wanted to come, set out and arrived, and the parking spaces near the station.
 - `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
 - `SkiBus [road]` with a bus: a wreck closes its road, it waits behind the wreck, or the road is free again.
 - `SkiBus [places]`: how many buses have room at a building. `SkiBus [buy]`, `[sell]`, `[refused]`: a change of the number of buses.
 - `SkiBus [stopped]`: the coach is there without the parts it drives with.
+- `SkiBus [route]`: whose buses call where, a road between two stops, what a new stop chose, and what the player chose. `SkiBus [call]`: the time that a call cost.
 - `SkiBus [day]`: one per stop, at 06:00. How many got off at the hill, stayed 2 hours and waited for the coach home. How many came home with it and without it. In
   brackets: what the game had planned for those who waited, and how the others left.
 - `SkiBus [people]`: a coach, a stop or a lodge is gone, or no coach comes, and what its people do.
-- `SkiBus [last call]`: how many guests end their day for the coach home.
+- `SkiBus [last call]`: how many guests end their day for the coach home. The mod also sets their `LeisureSeekerCooldown`. Without it the game can look for
+  a new leisure for them right there. A coach with 78 people once waited 6 hours, long after the call.
+- `SkiBus [left]`: a guest who leaves the hill without the coach, and the hours since he got off and since the last call. At most five for each stop and day.
 - `SkiBus [turn]`: a coach with a new target, and why.
 - `SkiBus [jam]`: the clock, the place, the blocked vehicles ahead and whether there is a ring. There are three lines. The game wants to remove
   the coach (again only after 100 m). It leaves the traffic. It is back on the road.

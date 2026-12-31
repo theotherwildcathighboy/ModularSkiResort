@@ -2,6 +2,7 @@
 //   bus fleet    one bus gets the answers of SkiBusRideRules, in every state; the numbers of a sale
 //   bus lead     the next run with seats, by hand
 //   bus places   four buses at the curb of a road piece, never over its ends, never into each other; the way from the lane to the curb
+//   bus powder   the early run of a powder day: its hours, and only the first of two buses takes it
 //   bus village  weeks of a village with 1 to 4 buses: everybody comes home, no bus too many, and more buses bring more people
 
 using System;
@@ -25,11 +26,54 @@ namespace ResortBatch
             OneBus();
             Evening();
             AtLodge();
+            Neighbors();
             Sale();
             Leads();
             AtTheCurb();
             ToTheCurb();
+            Powder();
             Village();
+            PowderVillages();
+        }
+
+        private static void Powder()
+        {
+            const string w = "bus powder";
+            Rides.RideTimes t = Rides.FromRoad(1.5 * 182.0), far = Rides.FromRoad(4.0 * 182.0);
+            t.UpMorning = t.DownMorning = 1.5;
+            Rides.Day usual = Rides.DayOf(true, 9.0, 16.5, t, true), day = Rides.DayOf(true, 9.0, 16.5, t, true, powder: true), early = Rides.Early(day);
+            s_Check(usual.EarlyLeave == usual.FirstLeave && Rides.Early(usual).FirstLeave == usual.FirstLeave && day.FirstLeave == 7.0 && day.EarlyLeave == 6.0 && early.FirstLeave == 6.0 && early.Hold == 1.0 && day.Start == usual.Start - 1.0,
+                    w, "the lifts open at 09:00, the ride takes 1.5 h: the first of two buses leaves at 06:00, the other at 07:00 as on every day");
+            Rides.Day long1 = Rides.DayOf(true, 9.0, 16.5, far, true, powder: true);
+            s_Check(long1.EarlyLeave == Rides.EarliestLeave && long1.FirstLeave == Rides.EarliestLeave, w, "a ride of 4 h: nobody leaves before 05:15");
+            Rides.Day after = Rides.DayOf(true, 9.0, 16.5, t, true, powder: true, ranUp: true), late = Rides.DayOf(true, 9.0, 16.5, Rides.FromRoad(2.5 * 182.0), true, powder: true);
+            s_Check(after.Hold == 3.0 && after.EarlyLeave == 6.0 && Rides.DayOf(true, 9.0, 16.5, t, true, ranUp: true).Hold == 1.5 && late.EarlyLeave == late.FirstLeave && late.Hold == 1.5, w,
+                    "after the early run the others wait twice as long. With a ride of 2.5 h its bus could not go again, so there is none");
+            s_Check(Fleet.HasEarlyRun(2, 4) && Fleet.HasEarlyRun(4, 2) && !Fleet.HasEarlyRun(1, 4) && !Fleet.HasEarlyRun(4, 1) && !Fleet.HasEarlyRun(4, 4, 2), w, "one bus, one place or a route of two stops: no early run");
+
+            Fleet.Bus first = new Fleet.Bus { Where = Plan.At.Stop, Able = true, Loads = true, HasPlace = true, CanStand = true, Up = 10, Stood = 5.0 }, second = first;
+            second.Loads = false;
+            second.Up = 0;
+            var one = new List<Fleet.Bus> { first };
+            var two = new List<Fleet.Bus> { first, second };
+            var nobody = new Rides.People { Seats = 80 };
+            var coming = new Rides.People { Seats = 80, Coming = 5 };
+            Order At(Rides.Day d, double hour, Rides.People people, List<Fleet.Bus> buses, int its, bool ranUp = false) => Fleet.Decide(d, t, hour, ranUp, people, default, buses, its, true, out _);
+            s_Check(At(day, 5.9, nobody, two, 0) == Order.Hold && At(day, 6.0, nobody, two, 0) == Order.Go && At(day, 6.5, coming, two, 0) == Order.Hold && At(day, 7.0, coming, two, 0) == Order.Go, w,
+                    "it leaves when all are aboard, and waits for the others until 07:00 at most");
+            s_Check(At(usual, 6.5, nobody, two, 0) == Order.Hold && At(day, 6.5, nobody, one, 0) == Order.Hold && At(day, 6.5, nobody, two, 1) == Order.Hold, w, "not on another day, not a lone bus, not the second one");
+            first.Up = 0;
+            two[0] = first;
+            s_Check(At(day, 6.5, nobody, two, 0) == Order.Hold && At(day, 7.0, nobody, two, 0) == Order.Hold && At(day, 7.0, new Rides.People { Seats = 80, Waiting = 1 }, two, 0) == Order.Hold, w, "an empty one does not leave early, and never without a guest");
+            first.Up = 0;
+            first.Where = Plan.At.Hill;
+            two[0] = first;
+            second.Loads = true;
+            two[1] = second;
+            Order Hill(Rides.Day d, double hour, bool ranUp, Rides.Home home) => Fleet.Decide(d, t, hour, ranUp, nobody, home, two, 0, true, out _);
+            var skiing = new Rides.Home { Skiing = 40, Seats = 80 };
+            s_Check(Hill(after, 8.0, true, skiing) == Order.Go && Hill(usual, 8.0, true, skiing) == Order.Hold && Hill(after, 10.0, true, skiing) == Order.Hold && Hill(after, 8.0, true, new Rides.Home { Skiing = 40, Ready = 1, Waiting = 1, Seats = 80 }) == Order.Hold, w,
+                    "the early bus goes down again at once, but not on another day, not after 10:00 and not while a guest waits for the way home");
         }
 
         private static void OneBus()
@@ -62,7 +106,7 @@ namespace ResortBatch
                 Rides.People alone = people;
                 alone.Aboard = atStop ? aboard : 0;
                 bool parksAlone = atStop && Rides.Parks(d, t, hour, ranUp, alone);
-                want = parksAlone ? Order.Hold : atStop ? Rides.AtStop(d, t, hour, stood, alone) : Rides.AtHill(d, t, hour, stood, canStand, asked, home);
+                want = parksAlone ? Order.Hold : atStop ? Rides.AtStop(d, t, hour, stood, alone, ranUp) : Rides.AtHill(d, t, hour, stood, canStand, asked, home);
                 wrong += got != want || parks != parksAlone || Fleet.CallsAll(d, t, hour, home, buses, 0) != Rides.CallsAll(d, t, hour, home) ? 1 : 0;
                 parked += parks ? 1 : 0;
                 go += got == Order.Go ? 1 : 0;
@@ -138,6 +182,13 @@ namespace ResortBatch
             bool Due(Rides.Day day, int guests, bool free, params Fleet.Bus[] on) => Fleet.Due(day, near, 12.0, true, none, new Rides.Home { Skiing = guests, Seats = 80 }, on, free);
             s_Check(Due(open, 0, true) && Due(open, 80, true, At(Plan.At.Hill)) && Due(open, 150, true, At(Plan.At.Hill), At(Plan.At.Up)), w, "bought at noon: it starts at once when the other buses have seats for all guests at the hill");
             s_Check(!Due(open, 81, true, At(Plan.At.Hill)) && !Due(open, 10, true, At(Plan.At.Stop)) && !Due(open, 0, false) && !Due(closed, 0, true), w, "not when a guest needs it, without a place at the stop, or in a closed area");
+        }
+
+        private static void Neighbors()
+        {
+            const string w = "bus places";
+            s_Check(Places.Overlap(0f, 12f) && Places.Overlap(12.5f, 12f) && !Places.Overlap(12f + Places.GapM, 12f), w, "two buildings on one curb: no bus in another one, and the next place is free");
+            s_Check(Places.IsLevel(0f, 3f) && Places.IsLevel(90f, -12f) && !Places.IsLevel(0f, 6f) && !Places.IsLevel(5f, -8f), w, "a street on a slope is a way on, a bridge overhead or a road below is not");
         }
 
         private static void AtLodge()
@@ -316,17 +367,40 @@ namespace ResortBatch
                             $"{owned} bus(es), {places} place(s): {brought / 60} people a day, {noSeat / 60} without a seat, at most {most} on the road, {stay} not home at the end, {own} went home by other ways, {left} walked home from the stop, " +
                             $"{together} left less than a quarter of an hour after another with people, {overlap} buses too many at the stop, {full} too full");
                     s_Check(late == 0 && block == 0, w, $"{owned} bus(es), {places} place(s): {late} are not at the stop when the first one can leave, {block} came as a block");
+                    int snow = 0;
+                    stay = own = full = late = 0;
+                    for (int city = 0; city < 12; city++)
+                        Week(new Random(4300 + city), owned, places, ref most, ref snow, ref left, ref stay, ref together, ref overlap, ref noSeat, ref own, ref full, ref late, ref block, powder: true);
+                    s_Check(stay == 0 && full == 0 && late == 0 && own * 50 <= snow && snow >= brought, w,
+                            $"{owned} bus(es), {places} place(s) on powder days: {snow / 60} people a day (else {brought / 60}), {stay} not home at the end, {own} went home by other ways, {late} buses are not at the stop in time");
                 }
             s_Check(byBuses[2] > byBuses[1] * 1.7 && byBuses[3] > byBuses[2] * 1.2 && byBuses[4] > byBuses[3], w, $"more buses bring more people: {byBuses[1] / 60}, {byBuses[2] / 60}, {byBuses[3] / 60} and {byBuses[4] / 60} a day");
         }
 
-        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block)
+        /// <summary>Other villages on powder days: a short, a middle and a long ride, few people and many.</summary>
+        private static void PowderVillages()
+        {
+            const string w = "bus village";
+            foreach (double ride in new[] { 0.7, 1.5, 2.5 })
+                foreach (int people in new[] { 150, 300 })
+                    for (int owned = 2; owned <= 4; owned++)
+                    {
+                        int[] brought = new int[2];
+                        int most = 0, left = 0, stay = 0, together = 0, overlap = 0, noSeat = 0, own = 0, full = 0, late = 0, block = 0;
+                        for (int powder = 0; powder < 2; powder++)
+                            for (int city = 0; city < 12; city++)
+                                Week(new Random(4300 + city), owned, 4, ref most, ref brought[powder], ref left, ref stay, ref together, ref overlap, ref noSeat, ref own, ref full, ref late, ref block, powder == 1, ride, people);
+                        s_Check(stay == 0 && full == 0 && late == 0 && brought[1] * 100 >= brought[0] * 99, w, $"a ride of {ride} h, {people} people, {owned} buses: {brought[1] / 60.0:F1} people a day on powder days (else {brought[0] / 60.0:F1})");
+                    }
+        }
+
+        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block, bool powder = false, double ride = 1.5, int villagers = 450)
         {
             const int days = 5, seats = 80;
             const double close = 16.5;
-            Rides.RideTimes times = Rides.FromRoad(1.5 * 182.0);
+            Rides.RideTimes times = Rides.FromRoad(ride * 182.0);
             var men = new List<Man>();
-            for (int i = 0; i < 450; i++)
+            for (int i = 0; i < villagers; i++)
                 men.Add(new Man { Walk = Plan.WalkHours(500.0 * Math.Sqrt(random.NextDouble())), State = 7 });
             var cars = new List<Car>();
             var buses = new List<Fleet.Bus>();
@@ -355,7 +429,7 @@ namespace ResortBatch
                             m.Bed = 21.0 + 4.8 * random.NextDouble();
                         }
                 }
-                Rides.Day day = Rides.DayOf(open, 9.0, close, times, cars.Count > 0);
+                Rides.Day day = Rides.DayOf(open, 9.0, close, times, cars.Count > 0, powder: powder && Fleet.HasEarlyRun(owned, places), ranUp: ranUp);
                 // the rides
                 foreach (Car c in cars)
                     if (!c.AtEnd && now >= c.Arrives)
@@ -470,7 +544,7 @@ namespace ResortBatch
                     }
                     cars.Add(new Car { Id = ids++, Down = true, HasPlace = free, Since = now, Arrives = now + times.Down(hour) });
                 }
-                if (open && day.Runs && Math.Abs(hour - Math.Floor(day.FirstLeave * 20.0) / 20.0) < 1e-6)
+                if (open && day.Runs && Math.Abs(hour - Math.Floor(day.EarlyLeave * 20.0) / 20.0) < 1e-6)
                     late += Math.Max(0, Math.Min(owned, places) - cars.FindAll(c => c.Down && c.AtEnd).Count);
                 most = Math.Max(most, cars.Count);
                 // who gets on
@@ -510,7 +584,9 @@ namespace ResortBatch
                 Fleet.Lead lead = Fleet.LeadOf(people, buses, owned, stop, room, Rides.Worth(day, times, hour) && free);
                 double since = lead.Bus < 0 ? hour : hour - (lead.Where == Plan.At.Stop ? buses[lead.Bus].Stood : now - cars[lead.Bus].Since);
                 double rest = lead.Bus >= 0 ? buses[lead.Bus].Rest : 0.0;
-                Plan.Offer offer = Plan.OfferOf(day, times, hour, lead.Where, since, rest, rest, lead.Seats);
+                Plan.Offer offer = lead.Where == Plan.At.Stop && Fleet.IsEarly(day, ranUp, buses, lead.Bus) ? Plan.OfferOf(Rides.Early(day), times, hour, lead.Where, since, rest, rest, lead.Seats) : default;
+                if (!offer.Runs)
+                    offer = Plan.OfferOf(day, times, hour, lead.Where, since, rest, rest, lead.Seats);
                 offer.MoreSeats = lead.MoreSeats;
                 foreach (Man m in men)
                 {

@@ -216,6 +216,7 @@ namespace SkiResortMod.Systems
         private NativeList<float2> m_SiteRingPoints;
         private NativeList<float2> m_RoomTargets;   // RoomPass: TryCopyPresaleInputs' target positions (not read)
         private SkiRunCatalogSystem m_Catalog;
+        private SkiPrefabCatalogSystem m_PrefabCatalog;
         private NativeList<SkiDayRules.ClassTrack> m_Tracks;   // RW in ResolveJob, RO in ClaimJob
         private NativeList<ClaimOut> m_ClaimOut;
         private NativeList<ResolveOut> m_ResolveOut;           // areas + 1 (orphan row)
@@ -223,8 +224,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_DepotScratch = new List<Entity>(2);
         private readonly List<bool> m_DepotRoadScratch = new List<bool>(2);
         private readonly List<DepotView> m_DepotViews = new List<DepotView>(2);
-        private readonly List<float2> m_HillXzScratch = new List<float2>(4);
-        private readonly List<Entity> m_HillScratch = new List<Entity>(4);
+        private readonly List<HillView> m_Hills = new List<HillView>(8);
         private NativeList<int> m_LodgeCarFails;
         private NativeList<byte> m_LodgePresale;   // ClaimJob.LodgePresale, aligned with m_Lodges
         private readonly System.Collections.Generic.List<SkiResortAttractivenessSystem.LodgeInfo> m_PresaleInactive =
@@ -853,6 +853,7 @@ namespace SkiResortMod.Systems
             m_Stars = World.GetOrCreateSystemManaged<ResortStarSystem>();
             m_SeasonOpen = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_Ticket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
@@ -1312,6 +1313,8 @@ namespace SkiResortMod.Systems
             m_State.Clear();
             m_Views.Clear();
             m_DepotViews.Clear();
+            m_Hills.Clear();
+            HillsKnown = false;
             m_CarFailsByLodge.Clear();
             m_TravelingSince.Clear();
             m_OccupantsByLodge.Clear();
@@ -1471,6 +1474,7 @@ namespace SkiResortMod.Systems
             m_PassInFlight = m_CensusInFlight = m_NearInFlight = false;
             m_Armed = false;
             m_DepotViews.Clear();   // no pass, no coach
+            m_Hills.Clear();
             Revision++;
             return true;
         }
@@ -3768,6 +3772,10 @@ namespace SkiResortMod.Systems
             public SkiDayRules.LodgeReject Verdict;
             /// <summary>ScoreKnown: the area's score is known and released. AreaOpen: trails count this season. NightRunOpen: a lit one is open.</summary>
             public bool ScoreKnown, AreaOpen, NightRunOpen;
+            /// <summary>A powder day, with the powder-day rush on in Options.</summary>
+            public bool Powder;
+            /// <summary>Station: a Ski Bus Station. DropOff: it stands at a hill lodge, so it owns no buses and the area's buses end there.</summary>
+            public bool Station, DropOff;
         }
 
         /// <summary>Every active Ski Bus Stop of the last applied pass, in area order. Clears <paramref name="into"/>. Returns the count.
@@ -3780,45 +3788,80 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
+        /// <summary>A hill lodge of the last applied pass that takes guests.</summary>
+        private struct HillView
+        {
+            public Entity Sign, Lodge;
+            public float2 Xz;
+            public bool HasRoad;
+        }
+
+        /// <summary>A pass has listed the hill lodges since the load.</summary>
+        internal bool HillsKnown { get; private set; }
+
+        /// <summary>The nearest hill lodge of this ski area in a straight line, for a stop at <paramref name="xz"/>. Null: none. <paramref name="withRoad"/>: the
+        /// nearest one with a road.</summary>
+        internal Entity HillFor(Entity sign, float2 xz, out Entity withRoad, out float distanceM)
+        {
+            Entity nearest = withRoad = Entity.Null;
+            float roadM = distanceM = float.PositiveInfinity;
+            for (int i = 0; i < m_Hills.Count; i++)
+            {
+                HillView hill = m_Hills[i];
+                float d = hill.Sign == sign ? math.distance(xz, hill.Xz) : float.PositiveInfinity;
+                if (d < distanceM)
+                {
+                    distanceM = d;
+                    nearest = hill.Lodge;
+                }
+                if (hill.HasRoad && d < roadM)
+                {
+                    roadM = d;
+                    withRoad = hill.Lodge;
+                }
+            }
+            return nearest;
+        }
+
+        private void ListHills()
+        {
+            m_Hills.Clear();
+            HillsKnown = true;
+            for (int i = 0; i < m_DumpLodges.Count; i++)
+            {
+                DumpLodge hill = m_DumpLodges[i];
+                if (!hill.IsDepot && hill.HasPosition && hill.Reject == (byte)SkiDayRules.LodgeReject.None && hill.Area >= 0 && hill.Area < m_Areas.Length)
+                    m_Hills.Add(new HillView
+                    {
+                        Sign = m_Areas[hill.Area].Sign, Lodge = hill.Lodge, Xz = hill.Xz,
+                        HasRoad = EntityManager.HasComponent<Game.Buildings.Building>(hill.Lodge) && EntityManager.GetComponentData<Game.Buildings.Building>(hill.Lodge).m_RoadEdge != Entity.Null,
+                    });
+            }
+        }
+
         /// <summary>m_DepotViews from this pass's m_DumpLodges. Revision of the views' fields is the caller's business: the bill reads them per
         /// charge pass, the stats system per rebuild.</summary>
         private void PublishDepots()
         {
             m_DepotViews.Clear();
+            ListHills();
+            Entity stationPrefab = m_DumpLodges.Exists(l => l.IsDepot) ? m_PrefabCatalog.EntityOf(SkiCatalog.Names.BusStation) : Entity.Null;
             for (int di = 0; di < m_DumpLodges.Count; di++)
             {
                 DumpLodge depot = m_DumpLodges[di];
                 if (!depot.IsDepot || depot.Area < 0 || depot.Area >= m_Areas.Length)
                     continue;
-                m_HillXzScratch.Clear();
-                m_HillScratch.Clear();
                 Entity coachLodge = Entity.Null;
-                float coachDistance = float.PositiveInfinity;
-                for (int li = 0; li < m_DumpLodges.Count; li++)
-                {
-                    DumpLodge hill = m_DumpLodges[li];
-                    if (hill.IsDepot || hill.Area != depot.Area || !hill.HasPosition || hill.Reject != (byte)SkiDayRules.LodgeReject.None)
-                        continue;
-                    m_HillXzScratch.Add(hill.Xz);
-                    m_HillScratch.Add(hill.Lodge);
-                    if (depot.HasPosition && EntityManager.HasComponent<Game.Buildings.Building>(hill.Lodge) && EntityManager.GetComponentData<Game.Buildings.Building>(hill.Lodge).m_RoadEdge != Entity.Null)
-                    {
-                        float roadDistance = math.distance(depot.Xz, hill.Xz);
-                        if (roadDistance < coachDistance)
-                        {
-                            coachDistance = roadDistance;
-                            coachLodge = hill.Lodge;
-                        }
-                    }
-                }
                 float distance = float.PositiveInfinity;
-                int nearest = depot.HasPosition ? SkiBusRules.NearestIndex(depot.Xz, m_HillXzScratch, out distance) : -1;
+                Entity hillLodge = depot.HasPosition ? HillFor(m_Areas[depot.Area].Sign, depot.Xz, out coachLodge, out distance) : Entity.Null;
                 AreaJob area = m_Areas[depot.Area];
+                bool station = stationPrefab != Entity.Null && EntityManager.HasComponent<PrefabRef>(depot.Lodge) &&
+                               EntityManager.GetComponentData<PrefabRef>(depot.Lodge).m_Prefab == stationPrefab;   // perf-sync-ok: no simulation job writes a PrefabRef, once per stop and pass
                 m_DepotViews.Add(new DepotView
                 {
                     Depot = depot.Lodge,
                     Sign = area.Sign,
-                    HillLodge = nearest >= 0 ? m_HillScratch[nearest] : Entity.Null,
+                    HillLodge = hillLodge,
                     CoachLodge = coachLodge,
                     Xz = depot.Xz,
                     DistanceM = distance,
@@ -3826,8 +3869,12 @@ namespace SkiResortMod.Systems
                     ScoreKnown = area.ScoreKnown != 0 && area.WriteHeld == 0,
                     AreaOpen = area.RunsCounted > 0,
                     NightRunOpen = area.NightRunOpen != 0,
+                    Powder = SkiDayRules.PowderMark(area.Powder) && SkiResortSettings.PowderRushOn,
+                    Station = station,
+                    DropOff = station && SkiBusStationPlan.IsDropOff(hillLodge != Entity.Null, distance) && SkiBusRules.IsBilled((SkiDayRules.LodgeReject)depot.Reject),
                 });
             }
+            m_Parking?.SetStations(m_DepotViews);
         }
 
         private static LodgeJob LodgeJobOf(Entity lodge, int area, in SkiResortAttractivenessSystem.LodgeInfo info)

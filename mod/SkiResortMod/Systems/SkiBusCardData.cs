@@ -23,6 +23,23 @@ namespace SkiResortMod.Systems
         TooLong = 7,       // the ride takes so long that no ski day is left
     }
 
+    /// <summary>bindings.ts BUS_JOIN: may this stop share the buses of another one? APPEND ONLY.</summary>
+    public enum BusJoin : byte
+    {
+        Can = 0,
+        Unknown = 1,   // the roads are still measured
+        Full = 2,      // that bus calls at as many stops as it can
+        NoDay = 3,     // the longer ride leaves no time to ski, or no road leads there
+    }
+
+    /// <summary>Another stop whose buses could serve this one. AddHours: what that adds to the ride from there, below 0 = not known.</summary>
+    public struct BusChoice
+    {
+        public EntityRef Home;
+        public double AddHours;
+        public BusJoin Can;
+    }
+
     /// <summary>One Ski Bus Stop as the bus system knows it. Start from <see cref="Unknown"/>, set <see cref="Known"/> and what is known.</summary>
     public struct SkiBusCard
     {
@@ -36,30 +53,46 @@ namespace SkiResortMod.Systems
         /// <summary>When the next bus leaves the stop for the hill, and when the last bus of the day leaves the hill lodge. Hours on the clock,
         /// counted from the midnight that today began with: 8.5 = today 08:30, 32.5 = tomorrow 08:30, 24.25 = 00:15 in the coming night.</summary>
         public double NextUpHour, LastHomeHour;
+        /// <summary>The trips to the hill that one of its buses can make in a day.</summary>
+        public int DayTrips;
+        /// <summary>Seats on the next bus that nobody has yet, also not somebody on the way to the stop.</summary>
+        public int FreeSeats;
+        /// <summary>The next bus is the early one of a powder day.</summary>
+        public bool PowderRun;
         /// <summary>People on this stop's buses now, both ways together.</summary>
         public int OnBoard;
         /// <summary>Since midnight: people its buses took to the hill, and people who wanted to go and found no seat all day.</summary>
         public int BroughtToday, LeftToday;
+        /// <summary>A Ski Bus Station in town: those of BroughtToday who drove to it, and the free parking spaces near it.</summary>
+        public int CarsToday, FreeSpaces;
+        public bool Station;
         /// <summary>Money a month: the building's upkeep, all its buses together, and one bus.</summary>
         public int StopMonthly, BusesMonthly, OneBusMonthly;
         public BusWhyNot Why;
+        /// <summary>The stop whose buses serve this one, default = its own. Then Buses is not known, and KeptBuses are those it owns and does not use.</summary>
+        public EntityRef Home;
+        public int KeptBuses;
+        /// <summary>Other stops that ride along with the buses of this one.</summary>
+        public int RouteStops;
+        /// <summary>The ride to the hill in the morning.</summary>
+        public double RideHours;
+        /// <summary>The other stops with their own buses in the ski area. Null: this one cannot choose.</summary>
+        public List<BusChoice> Choices;
 
         /// <summary>Nothing known: every number is below 0.</summary>
         public static SkiBusCard Unknown => new SkiBusCard
         {
             Buses = -1, MaxBuses = -1, Seats = -1, BuyPrice = -1, SellPrice = -1, NextUpHour = -1.0, LastHomeHour = -1.0, OnBoard = -1, BroughtToday = -1,
             LeftToday = -1, StopMonthly = -1, BusesMonthly = -1, OneBusMonthly = -1,
+            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1, CarsToday = -1, FreeSpaces = -1, DayTrips = -1,
         };
     }
 
     /// <summary>bindings.ts BUS_DAY: how the time of the next bus reads. APPEND ONLY.</summary>
-    public enum BusDay : byte { Today = 0, Tomorrow = 1, Now = 2 }
+    public enum BusDay : byte { Today = 0, Tomorrow = 1, Now = 2, Powder = 3 }
 
     public static class SkiBusCardRules
     {
-        /// <summary>The minutes a shown time is rounded to.</summary>
-        public const int StepMin = 5;
-
         /// <summary>One stop as the hub shows it: only what is known and says something now. A number below 0 = no row.</summary>
         public struct Row : IEquatable<Row>
         {
@@ -76,14 +109,45 @@ namespace SkiResortMod.Systems
             public BusWhyNot Why;
             /// <summary>AreaClosed: the month (0..11) the ski area opens in, -1 = not known.</summary>
             public int OpenMonth;
+            /// <summary>The stop whose buses serve it, default = its own.</summary>
+            public EntityRef Home;
+            /// <summary>The buses it owns and does not use, the stops that ride along with it, and the ride to the hill in minutes.</summary>
+            public int Kept, RouteStops, RideMin;
+            /// <summary>Seats that nobody has yet on the next bus.</summary>
+            public int Free;
+            /// <summary>Of Brought: by car to the station. The free parking spaces near it.</summary>
+            public int Cars, Spaces;
+            public bool Station;
+            /// <summary>Its only bus is away with the first trip for the whole day. For the card's line only, not sent.</summary>
+            public bool OneTrip;
+            /// <summary>Never null.</summary>
+            public Choice[] Choices;
 
             public bool Equals(Row o) =>
                 Stop.Equals(o.Stop) && Buses == o.Buses && MaxBuses == o.MaxBuses && Seats == o.Seats && BuyPrice == o.BuyPrice && SellPrice == o.SellPrice &&
                 CanBuy == o.CanBuy && CanSell == o.CanSell && NextMin == o.NextMin && LastMin == o.LastMin && NextDay == o.NextDay && OnBoard == o.OnBoard &&
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
-                OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth;
+                OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth &&
+                Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free &&
+                Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && OneTrip == o.OneTrip && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
             public override int GetHashCode() => Stop.GetHashCode();
+
+            private static bool Same(Choice[] a, Choice[] b)
+            {
+                bool same = a.Length == b.Length;
+                for (int i = 0; same && i < a.Length; i++)
+                    same = a[i].Home.Equals(b[i].Home) && a[i].AddMin == b[i].AddMin && a[i].Can == b[i].Can;
+                return same;
+            }
+        }
+
+        /// <summary>A BusChoice as it shows. AddMin -1 = not known.</summary>
+        public struct Choice
+        {
+            public EntityRef Home;
+            public int AddMin;
+            public BusJoin Can;
         }
 
         /// <summary>What shows of a stop that is switched on. False: nothing is known.
@@ -107,27 +171,46 @@ namespace SkiResortMod.Systems
                 SellPrice = Shown(card.SellPrice),
                 CanBuy = buses && card.Buses < card.MaxBuses && card.BuyPrice >= 0 && (card.BuyPrice == 0 || money >= card.BuyPrice),
                 CanSell = buses && card.Buses > 1 && card.SellPrice >= 0,
-                NextMin = runs ? MinuteOf(card.NextUpHour) : -1,
-                LastMin = day ? MinuteOf(card.LastHomeHour) : -1,
+                NextMin = runs ? SkiBusBoard.MinuteOf(card.NextUpHour) : -1,
+                LastMin = day ? SkiBusBoard.MinuteOf(card.LastHomeHour) : -1,
                 OnBoard = day && buses && card.Seats > 0 ? Shown(card.OnBoard) : -1,
                 Brought = day ? Shown(card.BroughtToday) : -1,
+                Cars = day ? Shown(card.CarsToday) : -1,
+                Spaces = Shown(card.FreeSpaces),
+                Station = card.Station,
+                OneTrip = runs && card.Buses == 1 && card.DayTrips == 1,
                 Left = card.LeftToday > 0 ? card.LeftToday : -1,
                 StopMonthly = Shown(card.StopMonthly),
                 BusesMonthly = Shown(card.BusesMonthly),
                 OneBusMonthly = Shown(card.OneBusMonthly),
                 Why = card.Why,
                 OpenMonth = card.Why == BusWhyNot.AreaClosed && openMonth >= 0 && openMonth < 12 ? openMonth : -1,
+                Home = card.Home,
+                Kept = card.KeptBuses > 1 ? card.KeptBuses : -1,
+                RouteStops = card.RouteStops > 0 ? card.RouteStops : -1,
+                RideMin = Minutes(card.RideHours),
+                Choices = Shown(card.Choices),
             };
+            row.Free = row.NextMin >= 0 ? Shown(card.FreeSeats) : -1;
             row.AllSeats = row.OnBoard >= 0 ? card.Buses * card.Seats : -1;
-            row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : BusDay.Today;
+            row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : card.PowderRun ? BusDay.Powder : BusDay.Today;
             return true;
         }
 
         private static int Shown(int n) => Math.Max(-1, n);
 
-        /// <summary>A clock hour as minutes since midnight, rounded to StepMin. -1 = not known.</summary>
-        public static int MinuteOf(double hour) =>
-            !(hour >= 0.0) || hour > 72.0 ? -1 : (int)Math.Round(hour * 60.0 / StepMin, MidpointRounding.AwayFromZero) * StepMin % 1440;
+        private static Choice[] Shown(List<BusChoice> choices)
+        {
+            if (choices == null || choices.Count == 0)
+                return Array.Empty<Choice>();
+            var shown = new Choice[choices.Count];
+            for (int i = 0; i < shown.Length; i++)
+                shown[i] = new Choice { Home = choices[i].Home, AddMin = Minutes(choices[i].AddHours), Can = choices[i].Can };
+            return shown;
+        }
+
+        /// <summary>A length of time in minutes, rounded to SkiBusBoard.StepMin. -1 = not known.</summary>
+        private static int Minutes(double hours) => hours >= 0.0 && hours <= 72.0 ? (int)Math.Round(hours * 60.0 / SkiBusBoard.StepMin, MidpointRounding.AwayFromZero) * SkiBusBoard.StepMin : -1;
 
         /// <summary>The card's lines about its buses. The building's own upkeep is not one of them (SkiResortHubUISystem.OwnCard).</summary>
         internal static void AddLines(ResortCard card, in Row r)
@@ -136,20 +219,34 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.NoBusWhy, (int)r.Why, r.OpenMonth);
             if (r.Buses >= 0)
                 card.Add(CardSlot.Now, CardFact.BusCount, r.Buses, r.MaxBuses);
+            if (r.OneTrip)
+                card.Add(CardSlot.Now, CardFact.BusOneTrip);
+            if (!r.Home.Equals(default(EntityRef)))
+                card.Add(CardSlot.Now, CardFact.BusShared);
+            if (r.RouteStops > 0)
+                card.Add(CardSlot.Now, CardFact.BusRouteStops, r.RouteStops);
             if (r.NextMin >= 0)
                 card.Add(CardSlot.Now, CardFact.BusNext, r.NextMin, (int)r.NextDay);
+            if (r.Free >= 0)
+                card.Add(CardSlot.Now, CardFact.BusFree, r.Free);
             if (r.LastMin >= 0)
                 card.Add(CardSlot.Now, CardFact.BusLastHome, r.LastMin);
             if (r.OnBoard >= 0)
                 card.Add(CardSlot.Now, CardFact.BusOnBoard, r.OnBoard, r.AllSeats);
             if (r.Brought >= 0)
                 card.Add(CardSlot.Now, CardFact.BusBrought, r.Brought);
+            if (r.Cars >= 0)
+                card.Add(CardSlot.Now, CardFact.BusCars, r.Cars);
+            if (r.Spaces >= 0)
+                card.Add(CardSlot.Now, CardFact.BusSpaces, r.Spaces);
             if (r.Left > 0)
                 card.Add(CardSlot.Now, CardFact.BusNoSeat, r.Left);
             if (r.BusesMonthly >= 0)
                 card.Add(CardSlot.Costs, CardFact.BusMonthly, r.BusesMonthly);
             if (r.Left > 0 && r.Buses >= 0 && r.Buses < r.MaxBuses)
                 card.Add(CardSlot.Helps, CardFact.NeedsBus);
+            if (r.Spaces == 0 && r.Why == BusWhyNot.None)
+                card.Add(CardSlot.Helps, CardFact.NeedsBusParking);
         }
 
         /// <summary>`busStops` (bindings.ts BusStopRow): every field on every row.</summary>
@@ -200,6 +297,36 @@ namespace SkiResortMod.Systems
                 writer.Write((int)r.Why);
                 writer.PropertyName("openMonth");
                 writer.Write(r.OpenMonth);
+                writer.PropertyName("home");
+                entity(writer, r.Home);
+                writer.PropertyName("kept");
+                writer.Write(r.Kept);
+                writer.PropertyName("routeStops");
+                writer.Write(r.RouteStops);
+                writer.PropertyName("rideMin");
+                writer.Write(r.RideMin);
+                writer.PropertyName("free");
+                writer.Write(r.Free);
+                writer.PropertyName("cars");
+                writer.Write(r.Cars);
+                writer.PropertyName("spaces");
+                writer.Write(r.Spaces);
+                writer.PropertyName("station");
+                writer.Write(r.Station);
+                writer.PropertyName("choices");
+                writer.ArrayBegin((uint)r.Choices.Length);
+                foreach (Choice c in r.Choices)
+                {
+                    writer.TypeBegin("SkiResortMod.BusChoice");
+                    writer.PropertyName("home");
+                    entity(writer, c.Home);
+                    writer.PropertyName("addMin");
+                    writer.Write(c.AddMin);
+                    writer.PropertyName("can");
+                    writer.Write((int)c.Can);
+                    writer.TypeEnd();
+                }
+                writer.ArrayEnd();
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

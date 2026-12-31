@@ -3,7 +3,7 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, isNullEntity, sameEntity } from "../bindings";
 import type { BuildingRow, BusStopRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
@@ -93,7 +93,7 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
 
 /** Something of the stop is known that its fold shows (the reason why no bus runs stands under the row). */
 export function busStopFolds(s: BusStopRow): boolean {
-  return s.buses >= 0 || s.nextMin >= 0 || s.lastMin >= 0 || s.onBoard >= 0 || s.brought >= 0 || s.left > 0;
+  return s.buses >= 0 || !isNullEntity(s.home) || s.nextMin >= 0 || s.lastMin >= 0 || s.onBoard >= 0 || s.brought >= 0 || s.left > 0;
 }
 
 /** Why an avalanche cannon that is switched on fires for no trail (CANNON_IDLE). None: it works, or that is not known. */

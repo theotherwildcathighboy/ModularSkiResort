@@ -73,6 +73,11 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   take him. A building within 500 m of the lodge, and nearer to it than the stop, does not cost the ride (`ComesBack`). His `Leisure` there ends at once.
   When he comes out on foot, custody takes him. The coaches wait for one hour. After that he waits at the lodge, and a coach comes for him. After 8 h
   he counts as gone another way.
+- **Inside the lodge** (`SkiBusHomeTripSystem`). When the `Leisure` of a guest ends in the lodge, the game plans `GoingHome`. On foot the way costs more than the
+  game accepts, so the path search finds no route. `TripNeededSystem` (1.7.0f1) then moves a citizen with the purpose GoingHome into his home at once. He never
+  comes out of the door. In the game test r464 5 of 5 guests who left "in another building" were at home, 3 to 7 km away. The system gives each such trip of a bus guest the purpose
+  `SendMail` before the game acts on it. For that purpose the game makes a body at the lodge, also without a route, and `LookAtGuest` takes him.
+  The `[day]` line counts these guests as "led out of the lodge". Without a bus or a lodge for the guest the trip stays as the game planned it.
 - Not taken: a guest in a vehicle or in a building farther away. The same for one on the way to a doctor, a shelter or out of the city. The
   same for one who got no place for one hour. The `[day]` line
   counts each of these ways.
@@ -80,6 +85,13 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   When the lodge is gone, its people wait at the new lodge of the stop. When the stop is gone, everybody is released at that place.
 - A release sets the creature's `Target` to null and ends the `Leisure`. Then `ResidentAISystem.TickWalking` (:1422, 1.7.0f1)
   sends the citizen home. A release at the hill clears `Rider.Host` first. Else a lodge without a walk lane would release him at the stop.
+- **A bus at a drop-off** (Ski Bus Station, EngineNotes/SkiCoachSystem.md). On the way up the guest gets off at the station, and vanilla walks him to the lodge. His
+  two hours of skiing start after that walk.
+- On the way home he waits at the lodge. While the bus still waits for more people (`BusView.HomeBoards`), as many set out as the bus has seats (`IsAtCoach`).
+  They stay hidden, in custody at the lodge, for the time of the walk (`Rider.WalksTo`, `ThereAt`). Then they get on. The bus waits for those on the way
+  (`BusCount.HomeComing`), but not for the others when it must leave: they take the next one.
+- So nobody is on foot between the lodge and the bus. When the bus is gone, all of them wait at the lodge as before. The walk is memory only: after a load
+  they set out again.
 - A load reads the state from the host of the anchor: a stop, a lodge, or a bus with a stop as its `Owner`.
 - A guest who walks into the stop's building (the load forgot his plan, or his group cannot be split) is not lost. All from 1.7.0f1. The arrival removes
   his `TravelPurpose` (`CitizenTravelPurposeSystem`). `LeisureSystem` finds no provider at the stop and looks for another place. It finds one, or it

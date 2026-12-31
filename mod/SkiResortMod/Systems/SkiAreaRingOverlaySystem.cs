@@ -91,6 +91,21 @@ namespace SkiResortMod.Systems
         /// <summary>The bus depot ghost's verdict, and in NearLodge the shown distance in meters.</summary>
         public SkiDayRules.DepotSpot DepotSpot { get; private set; }
         public int DepotLodgeM { get; private set; }
+
+        /// <summary>The Ski Bus Stop on the cursor, new or being moved, for SkiBusWalkOverlaySystem.</summary>
+        internal struct DepotInHand
+        {
+            public bool Shown;
+            public float2 At;
+            public Entity Moved;   // the standing one that is being moved, else Null
+            public Entity Sign;    // of its ski area
+            public Entity Road;    // the street in front of it. Null: none
+            public bool Station;   // a Ski Bus Station
+        }
+
+        internal DepotInHand Depot { get; private set; }
+        /// <summary>Every lodge with a road, as DecideDepot saw them last.</summary>
+        internal List<float2> DepotRoadLodges { get; } = new List<float2>(8);
         public int Draws, Scans, ParkingDraws;
 
         public string StateText()
@@ -144,6 +159,7 @@ namespace SkiResortMod.Systems
             Mode = RingMode.None;
             ParkingMode = ParkingRingMode.None;
             DepotSpot = SkiDayRules.DepotSpot.None;
+            Depot = default;
             Draws = Scans = ParkingDraws = 0;
             if (m_Game)
                 SkiLog.Armed("SkiAreaRing", $"SkiAreaRing: ARMED — draws the ski area radius ({SkiRunOwnershipSystem.TetherMeters:F0} m, option " +
@@ -196,6 +212,7 @@ namespace SkiResortMod.Systems
                 Mode = RingMode.None;
                 ParkingMode = ParkingRingMode.None;
                 DepotSpot = SkiDayRules.DepotSpot.None;
+                Depot = default;
                 m_Error.Fail(nameof(SkiAreaRingOverlaySystem), " — the ski area and parking rings are off until the next game load", e);
             }
         }
@@ -304,41 +321,66 @@ namespace SkiResortMod.Systems
         private SkiDayRules.DepotSpot DecideDepot(out int shownM)
         {
             shownM = 0;
-            if (m_ToolSystem.activeTool != m_ObjectTool || !m_Ownership.PrefabSetsReady)
+            Depot = default;
+            if (m_ToolSystem.activeTool != m_ObjectTool || !m_Ownership.PrefabSetsReady || !TryDepotPrefab(out Entity prefab) ||
+                !m_Attractiveness.IsActive || !m_Attractiveness.HasSnapshot || !TryGhost(prefab, out Entity ghost, out float2 at))
                 return SkiDayRules.DepotSpot.None;
-            RefreshObjectPrefab();
-            if (!m_ObjectIsDepot || !m_Attractiveness.IsActive || !m_Attractiveness.HasSnapshot ||
-                !TryGhost(m_ObjectPrefabEntity, out _, out float2 at))
-                return SkiDayRules.DepotSpot.None;
+            var depot = new DepotInHand { Shown = true, At = at, Moved = EntityManager.GetComponentData<Temp>(ghost).m_Original, Road = StreetOf(ghost), Station = IsStationInHand() };
+            DepotRoadLodges.Clear();
             float nearest = float.PositiveInfinity, signDistance = float.PositiveInfinity;
             int areaLodges = 0;
             m_Attractiveness.CopySigns(m_DepotSigns);
+            float areaLodgeM = float.PositiveInfinity;
             for (int s = 0; s < m_DepotSigns.Count; s++)
             {
                 Entity sign = m_DepotSigns[s];
                 if (!EntityManager.Exists(sign) || !EntityManager.TryGetComponent(sign, out Game.Objects.Transform signAt))
                     continue;
                 int serving = 0;
+                float servingM = float.PositiveInfinity;
                 m_Attractiveness.CopyActiveLodgeInfo(sign, m_DepotLodges);
-                ReadDepotLodges(at, ref nearest, ref serving);
+                ReadDepotLodges(at, ref nearest, ref serving, ref servingM);
                 m_Attractiveness.CopyInactiveLodgeInfo(sign, m_DepotLodges);
-                ReadDepotLodges(at, ref nearest, ref serving);
+                ReadDepotLodges(at, ref nearest, ref serving, ref servingM);
                 float d = SkiDayRules.DistanceXZ(at, signAt.m_Position.xz);
                 if (d < signDistance)
                 {
                     signDistance = d;
+                    depot.Sign = sign;
                     areaLodges = serving;
+                    areaLodgeM = servingM;
                 }
             }
-            SkiDayRules.DepotSpot spot = SkiDayRules.DepotSpotOf(nearest, areaLodges);
+            Depot = depot;
+            SkiDayRules.DepotSpot spot = SkiDayRules.DepotSpotOf(nearest, areaLodges, IsStationInHand() && SkiBusStationPlan.IsDropOff(areaLodges > 0, areaLodgeM));
             if (spot == SkiDayRules.DepotSpot.NearLodge)
                 shownM = SkiDayRules.DepotShownM(nearest);
             return spot;
         }
 
+        /// <summary>The road edge that the game connects this building to. While the edge itself is being changed, the standing one.</summary>
+        private Entity StreetOf(Entity building)
+        {
+            Entity edge = EntityManager.GetComponentData<Game.Buildings.Building>(building).m_RoadEdge;
+            return EntityManager.TryGetComponent(edge, out Temp changed) ? changed.m_Original : edge;
+        }
+
+        /// <summary>The stop that is being placed or moved. The object tool names no prefab in Move, but still holds the moved one's.</summary>
+        private bool TryDepotPrefab(out Entity prefab)
+        {
+            if (m_ObjectTool.actualMode == ObjectToolSystem.Mode.Move)
+            {
+                prefab = Entity.Null;
+                return m_ObjectTool.prefab != null && m_PrefabSystem.TryGetEntity(m_ObjectTool.prefab, out prefab) && m_Catalog.DepotPrefabSet.Contains(prefab);
+            }
+            RefreshObjectPrefab();
+            prefab = m_ObjectPrefabEntity;
+            return m_ObjectIsDepot;
+        }
+
         /// <summary>Over m_DepotLodges: the nearest road lodge (the ski days' target and the parking census' row), and how many lodges
         /// can serve a depot (at a road, or needing none).</summary>
-        private void ReadDepotLodges(float2 at, ref float nearest, ref int serving)
+        private void ReadDepotLodges(float2 at, ref float nearest, ref int serving, ref float servingM)
         {
             for (int i = 0; i < m_DepotLodges.Count; i++)
             {
@@ -348,11 +390,22 @@ namespace SkiResortMod.Systems
                 int li = info.LodgeIndex;
                 bool noRoadNeeded = li >= 0 && li < SkiCatalog.Lodges.Count &&
                                     LodgeSupplyRule.NoRoadNeeded(SkiCatalog.Lodges[li].RoadRule, info.HasRoad, info.Supplied);
-                if (info.HasRoad || info.Merged || noRoadNeeded)
+                bool serves = info.HasRoad || info.Merged || noRoadNeeded;
+                servingM = serves ? SkiDayRules.NearestOf(servingM, SkiDayRules.DistanceXZ(at, t.m_Position.xz)) : servingM;
+                if (serves)
                     serving++;
-                if (SkiLodgeParkingSystem.IsRoadLodge(info))
-                    nearest = SkiDayRules.NearestOf(nearest, SkiDayRules.DistanceXZ(at, t.m_Position.xz));
+                if (!SkiLodgeParkingSystem.IsRoadLodge(info))
+                    continue;
+                DepotRoadLodges.Add(t.m_Position.xz);
+                nearest = SkiDayRules.NearestOf(nearest, SkiDayRules.DistanceXZ(at, t.m_Position.xz));
             }
+        }
+
+        /// <summary>The object tool holds a Ski Bus Station. Its prefab property names the building in Move too.</summary>
+        private bool IsStationInHand()
+        {
+            Entity station = m_Catalog.EntityOf(SkiCatalog.Names.BusStation);
+            return station != Entity.Null && !ReferenceEquals(m_ObjectTool.prefab, null) && m_PrefabSystem.TryGetEntity(m_ObjectTool.prefab, out Entity held) && held == station;
         }
 
         /// <summary>The object tool's ghost of <paramref name="prefab"/> (a Temp building) and its plan position. False when there is none.</summary>

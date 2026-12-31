@@ -1,6 +1,6 @@
 // The coach bill of the Ski Bus Stops. Every stop that SkiDaySystem reads as working (SkiBusRules.IsBilled) bills
 // SkiBusRules.MonthlyBill(straight-line distance to its area's nearest hill lodge) per month for each bus it owns, on an AccrualMeter, from
-// PlayerMoney. A stop that is closed (off-season, or by the player) is not working: its buses cost nothing.
+// PlayerMoney. A stop that is closed (off-season, or by the player) or shares the buses of another one pays for none.
 // Each stop's share is booked in the ledger under its ski area (SkiResortLedger.AddBusCharge). SkiCoachSystem drives the coach and adds
 // no cost of its own.
 // Phase: GameSimulation, UpdateAfter<SkiBusChargeSystem, SkiLiftChargeSystem> (Mod.cs): keeps the monthly debits together, not
@@ -27,6 +27,7 @@ namespace SkiResortMod.Systems
         private TimeSystem m_TimeSystem;
         private SkiDaySystem m_SkiDays;
         private SkiGuestCounterSystem m_Counter;
+        private SkiCoachSystem m_Coaches;
         private readonly List<SkiDaySystem.DepotView> m_Depots = new List<SkiDaySystem.DepotView>(2);
         private readonly Dictionary<Entity, float> m_RateBySign = new Dictionary<Entity, float>(2);
         private readonly AccrualMeter m_Meter = new AccrualMeter("Bus");   // the bill's gate, carry, idle state and [charge] lines
@@ -46,6 +47,7 @@ namespace SkiResortMod.Systems
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_Counter = World.GetOrCreateSystemManaged<SkiGuestCounterSystem>();
+            m_Coaches = World.GetOrCreateSystemManaged<SkiCoachSystem>();
             Mod.Log.Info($"{nameof(SkiBusChargeSystem)} created");
         }
 
@@ -134,7 +136,7 @@ namespace SkiResortMod.Systems
                 SkiDaySystem.DepotView depot = m_Depots[i];
                 if (!SkiBusRules.IsBilled(depot.Verdict))
                     continue;
-                int owned = SkiCoachSystem.OwnedBy(EntityManager, depot.Depot);
+                int owned = m_Coaches.RidesAlong(depot.Depot) ? 0 : SkiBusStationPlan.Billed(SkiCoachSystem.OwnedBy(EntityManager, depot.Depot), depot.Station, depot.DropOff);
                 float rate = owned * SkiBusRules.MonthlyBill(depot.DistanceM);
                 total += rate;
                 billed++;

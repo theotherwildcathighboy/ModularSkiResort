@@ -29,7 +29,8 @@ namespace BindingBatch
         private static SkiBusCard Bus() => new SkiBusCard
         {
             Known = true, Buses = 2, MaxBuses = 4, Seats = 80, BuyPrice = 45000, SellPrice = 22500, NextUpHour = 9.25, LastHomeHour = 18.0, OnBoard = 31, BroughtToday = 118,
-            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300,
+            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300, KeptBuses = -1, RouteStops = 0, RideHours = 1.52, FreeSeats = 49, CarsToday = -1, FreeSpaces = -1,
+            Choices = new List<BusChoice> { new BusChoice { Home = new EntityRef(446, 1), AddHours = 0.24, Can = BusJoin.Can }, new BusChoice { Home = new EntityRef(447, 1), AddHours = -1.0, Can = BusJoin.Unknown } },
         };
 
         private static Row Of(SkiBusCard card, double hour = 8.0, long money = 1000000, int month = 10) =>
@@ -52,11 +53,11 @@ namespace BindingBatch
             SkiBusCard blank = SkiBusCard.Unknown;
             blank.Known = true;
             check(Lines(blank) == "", W, "a known stop without one known number: no line: " + Lines(blank));
-            check(Lines(Bus()) == "Now:BusCount(2,4) Now:BusNext(555,0) Now:BusLastHome(1080,0) Now:BusOnBoard(31,160) Now:BusBrought(118,0) Costs:BusMonthly(6600,0)", W, "two buses: " + Lines(Bus()));
+            check(Lines(Bus()) == "Now:BusCount(2,4) Now:BusNext(555,0) Now:BusFree(49,0) Now:BusLastHome(1080,0) Now:BusOnBoard(31,160) Now:BusBrought(118,0) Costs:BusMonthly(6600,0)", W, "two buses: " + Lines(Bus()));
 
             // a field that is not known takes its line and no other
             string all = Lines(Bus());
-            foreach ((string field, string line) in new[] { ("Buses", "BusCount"), ("NextUpHour", "BusNext"), ("LastHomeHour", "BusLastHome"), ("OnBoard", "BusOnBoard"), ("Seats", "BusOnBoard"),
+            foreach ((string field, string line) in new[] { ("Buses", "BusCount"), ("NextUpHour", "BusNext"), ("LastHomeHour", "BusLastHome"), ("FreeSeats", "BusFree"), ("OnBoard", "BusOnBoard"), ("Seats", "BusOnBoard"),
                          ("BroughtToday", "BusBrought"), ("BusesMonthly", "BusMonthly") })
             {
                 object boxed = Bus();
@@ -69,12 +70,15 @@ namespace BindingBatch
             // the next bus
             SkiBusCard b = Bus();
             check(Of(b, 9.25).NextDay == BusDay.Now && Of(b, 9.5).NextDay == BusDay.Now && Of(b, 9.2).NextDay == BusDay.Today, W, "its time has come: it loads, or it is late");
+            b.PowderRun = true;
+            check(Of(b, 9.2).NextDay == BusDay.Powder && Of(b, 9.25).NextDay == BusDay.Now, W, "the early bus of a powder day");
+            b = Bus();
             b.NextUpHour = 32.5;
             check(Of(b, 20.0).NextDay == BusDay.Tomorrow && Of(b, 20.0).NextMin == 510, W, "tomorrow at 08:30");
             b.LastHomeHour = 24.25;
             check(Of(b, 20.0).LastMin == 15, W, "a last bus after midnight");
-            check(SkiBusCardRules.MinuteOf(8.99) == 540 && SkiBusCardRules.MinuteOf(23.99) == 0 && SkiBusCardRules.MinuteOf(0.0) == 0 && SkiBusCardRules.MinuteOf(-1.0) == -1 &&
-                  SkiBusCardRules.MinuteOf(double.PositiveInfinity) == -1, W, "times in steps of 5 minutes; midnight is known, -1 is not");
+            check(SkiBusBoard.MinuteOf(8.99) == 540 && SkiBusBoard.MinuteOf(23.99) == 0 && SkiBusBoard.MinuteOf(0.0) == 0 && SkiBusBoard.MinuteOf(-1.0) == -1 &&
+                  SkiBusBoard.MinuteOf(double.PositiveInfinity) == -1, W, "times in steps of 5 minutes; midnight is known, -1 is not");
 
             // people left behind
             b = Bus();
@@ -83,7 +87,46 @@ namespace BindingBatch
             b.Buses = 4;
             check(Lines(b).Contains("BusNoSeat(57") && !Lines(b).Contains("NeedsBus"), W, "a stop with all its buses gets no advice to buy one: " + Lines(b));
 
+            // routes
+            check(Of(Bus()).RideMin == 90 && Of(Bus()).Choices[0].AddMin == 15 && Of(Bus()).Choices[1].AddMin == -1 && Of(blank).Choices.Length == 0 && Of(blank).RideMin == -1, W, "the ride and what sharing adds, in steps of 5 minutes");
+            b = Bus();
+            b.Home = new EntityRef(446, 1);
+            b.Buses = b.MaxBuses = b.OnBoard = -1;
+            b.KeptBuses = 2;
+            b.BusesMonthly = 0;
+            check(Lines(b) == "Now:BusShared(0,0) Now:BusNext(555,0) Now:BusFree(49,0) Now:BusLastHome(1080,0) Now:BusBrought(118,0) Costs:BusMonthly(0,0)" && Of(b).Kept == 2 && !Of(b).CanBuy && !Of(b).CanSell, W, "it shares another stop's buses: " + Lines(b));
+            b.KeptBuses = 1;
+            check(Of(b).Kept == -1, W, "the first bus is no bought one: nothing to say");
+            b = Bus();
+            b.RouteStops = 2;
+            check(Lines(b).Contains(" Now:BusRouteStops(2,0) "), W, "two stops ride along: " + Lines(b));
+
+            // a stop so far away that its only bus makes one trip a day
+            b = Bus();
+            b.DayTrips = 1;
+            check(!Lines(b).Contains("BusOneTrip"), W, "two buses: nothing to say about one trip: " + Lines(b));
+            b.Buses = 1;
+            check(Lines(b).StartsWith("Now:BusCount(1,4) Now:BusOneTrip(0,0) "), W, "one bus, one trip a day: " + Lines(b));
+            b.DayTrips = 2;
+            check(!Lines(b).Contains("BusOneTrip"), W, "one bus, two trips: " + Lines(b));
+            b.DayTrips = 1;
+            b.Why = BusWhyNot.AreaClosed;
+            check(!Lines(b).Contains("BusOneTrip"), W, "not while no bus drives: " + Lines(b));
+
+            // park and ride at a station in town
+            b = Bus();
+            b.Station = true;
+            b.CarsToday = 14;
+            b.FreeSpaces = 36;
+            check(Lines(b).Contains(" Now:BusBrought(118,0) Now:BusCars(14,0) Now:BusSpaces(36,0) ") && !Lines(b).Contains("NeedsBusParking"), W, "cars and spaces: " + Lines(b));
+            b.FreeSpaces = 0;
+            check(Lines(b).EndsWith(" Helps:NeedsBusParking(0,0)"), W, "no free space: a parking lot helps: " + Lines(b));
+            b.Why = BusWhyNot.AreaClosed;
+            check(!Lines(b).Contains("NeedsBusParking"), W, "not while no bus drives: " + Lines(b));
+
             // money
+            b = Bus();
+            b.Buses = 4;
             check(Of(Bus(), money: 45000).CanBuy && !Of(Bus(), money: 44999).CanBuy && Of(Bus()).CanSell && !Of(b).CanBuy, W, "the price in the city's money, and room at the stop");
             b.Buses = 1;
             check(!Of(b).CanSell, W, "the last bus stays");
@@ -114,7 +157,7 @@ namespace BindingBatch
             var slot = new HubWriterSlot();
             var shapes = new Dictionary<string, ulong>();
             bool ok = slot.Write(new WireWriter(), w => SkiBusCardRules.Write(w, new[] { Of(Bus()), Of(blank), Of(b) }, WriteEntity), shapes, out string problem, out _);
-            check(ok && problem == null && shapes.Count == 2, W, "one shape for every stop (" + problem + ")");
+            check(ok && problem == null && shapes.Count == 3, W, "one shape for every stop and one for its choices (" + problem + ")");
             ok = slot.Write(new WireWriter(), w => SkiBusCardRules.Write(w, new Row[0], WriteEntity), shapes, out problem, out _);
             check(ok && problem == null, W, "no stop passes (" + problem + ")");
             var wire = new WireWriter();
@@ -124,9 +167,17 @@ namespace BindingBatch
             {
                 object boxed = Of(Bus());
                 object v = f.GetValue(boxed);
-                f.SetValue(boxed, v is int i ? i + 1 : v is bool t ? !t : v is BusDay ? BusDay.Now : v is BusWhyNot ? BusWhyNot.TooLong : (object)new EntityRef(9, 9));
+                f.SetValue(boxed, v is int i ? i + 1 : v is bool t ? !t : v is BusDay ? BusDay.Now : v is BusWhyNot ? BusWhyNot.TooLong : v is SkiBusCardRules.Choice[] ? new SkiBusCardRules.Choice[1] : (object)new EntityRef(9, 9));
                 check(!Of(Bus()).Equals((Row)boxed), W, "Equals does not see " + f.Name);
-                check(text.Contains("." + char.ToLowerInvariant(f.Name[0]) + f.Name.Substring(1)), W, "not on the wire: " + f.Name);
+                check(f.Name == nameof(Row.OneTrip) || text.Contains("." + char.ToLowerInvariant(f.Name[0]) + f.Name.Substring(1)), W, "not on the wire: " + f.Name);
+            }
+            foreach (FieldInfo f in typeof(SkiBusCardRules.Choice).GetFields())
+            {
+                Row other = Of(Bus());
+                object choice = other.Choices[0], v = f.GetValue(choice);
+                f.SetValue(choice, v is int i ? i + 1 : v is BusJoin ? BusJoin.Full : (object)new EntityRef(9, 9));
+                other.Choices[0] = (SkiBusCardRules.Choice)choice;
+                check(!Of(Bus()).Equals(other) && text.Contains("." + char.ToLowerInvariant(f.Name[0]) + f.Name.Substring(1)), W, "a choice: " + f.Name);
             }
             check(Of(Bus()).Equals(Of(Bus())), W, "the same stop");
         }

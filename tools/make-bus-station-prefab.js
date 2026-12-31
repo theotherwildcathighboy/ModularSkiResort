@@ -8,8 +8,7 @@
  * What it writes: the building, its ground (SkiBusStationGround, an object of its own so that the lot can be plowed while the roofs keep
  * their snow), the light and the levels of their meshes, 20 digits (SkiNumTileT6N0..9 for the pylon, SkiNumTileT7N0..9 for the
  * screens) and the two menu pictures. Places of benches, lamps, areas and marks come from assets/blender/ski_bus_station.data.json, which the
- * model's own script writes. Prefab ids are fixed. Every check runs before the first write, a second run changes nothing.
- * --data <ImportedData> and --imports <folder with the manifests> take other places than the game's and assets/import.
+ * model's own script writes. Every check runs before the first write. --data <ImportedData> and --imports <manifests> take other places.
  */
 "use strict";
 const fs = require("fs");

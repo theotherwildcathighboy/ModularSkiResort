@@ -2,9 +2,9 @@
 // - The player starts drawing one of our lift LINES (every found SkiCatalog.Lifts row with CloseElectricityView).
 // - The player starts placing one of our STATIONS (every found SkiCatalog.Stations row: base and top of every lift type, the tram
 //   terminals included).
-// - The player starts placing one of our LODGES, the ski SCHOOL or a PATROL building: those prefabs carry Park, so the tool
+// - The player starts placing one of our LODGES, the ski SCHOOL, a PATROL building or the ski BUS STOP: those prefabs carry Park, so the tool
 //   opens the vanilla Happiness / parks view (InfoviewInitializeSystem.cs:303).
-// There is no mid station yet. A new row is covered by being in that list.
+// A new row is covered by being in that list. Moving one of these buildings counts as placing it.
 // It closes the view once per tool activation, and leaves it open when the player had it open before.
 // The view shows lifts as power lines, which they are not to a player. The base station's missing low-voltage feed keeps its own
 // vanilla icon (LiftLineIconRule), so no station needs the view.
@@ -35,6 +35,7 @@ namespace SkiResortMod.Systems
         // SkiCatalog.Stations (BuildingPrefab).
 
         private ToolSystem m_ToolSystem;
+        private ObjectToolSystem m_ObjectTool;
         private SkiPrefabCatalogSystem m_PrefabCatalog;
 
         // Resolved once per load (OnGameLoadingComplete): a list compared by reference in IsTarget. It never holds null.
@@ -69,6 +70,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
+            m_ObjectTool = World.GetOrCreateSystemManaged<ObjectToolSystem>();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             Mod.Log.Info($"{nameof(SkiPlacementInfoviewSystem)} created");
         }
@@ -150,14 +152,10 @@ namespace SkiResortMod.Systems
                         m_Targets.Add(target);
                     found.Add(def.Prefab + " (BuildingPrefab)");
                 }
-                // The lodge, school and patrol rows. Their prefabs carry Park (the ski areas are parks to the game), so the tool opens
+                // The lodges, the school, the patrol buildings and the bus stop. Their prefabs carry Park (the ski areas are parks to the game), so the tool opens
                 // the Happiness / parks view (InfoviewInitializeSystem.cs:303 scores BuildingType.Park). Same close-once rule as a station.
-                for (int b = 0; b < SkiCatalog.Lodges.Count; b++)
-                    AddBuilding(SkiCatalog.Lodges[b].Prefab, SkiCatalog.Lodges[b].Expected, wanted, found, missing, pending);
-                for (int b = 0; b < SkiCatalog.Schools.Count; b++)
-                    AddBuilding(SkiCatalog.Schools[b].Prefab, SkiCatalog.Schools[b].Expected, wanted, found, missing, pending);
-                for (int b = 0; b < SkiCatalog.Patrols.Count; b++)
-                    AddBuilding(SkiCatalog.Patrols[b].Prefab, SkiCatalog.Patrols[b].Expected, wanted, found, missing, pending);
+                foreach ((string name, bool expected) in SkiCatalog.ParkViewBuildings())
+                    AddBuilding(name, expected, wanted, found, missing, pending);
                 if (m_Targets.Count == 0)
                 {
                     m_Disabled = true;
@@ -225,7 +223,7 @@ namespace SkiResortMod.Systems
             try
             {
                 ToolBaseSystem tool = m_ToolSystem.activeTool;                       // ToolSystem.cs:84-99
-                PrefabBase prefab = tool != null ? tool.GetPrefab() : null;          // = activePrefab (:116)
+                PrefabBase prefab = PrefabInHand(tool);
                 InfoviewPrefab toolView = tool != null ? tool.infoview : null;      // ToolBaseSystem.cs:176
                 InfoviewPrefab view = m_ToolSystem.activeInfoview;                  // ToolSystem.cs:133-143
                 bool prefabChanged = !ReferenceEquals(prefab, m_LastPrefab);
@@ -295,6 +293,15 @@ namespace SkiResortMod.Systems
             {
                 HandleException(e, "OnUpdate");
             }
+        }
+
+        /// <summary>The tool's prefab (= activePrefab, ToolSystem.cs:116). In Move the object tool returns none, but opens the view of the building
+        /// that moves, which its prefab property holds (ObjectToolSystem.StartMoving).</summary>
+        private PrefabBase PrefabInHand(ToolBaseSystem tool)
+        {
+            if (tool == null)
+                return null;
+            return ReferenceEquals(tool, m_ObjectTool) && m_ObjectTool.actualMode == ObjectToolSystem.Mode.Move ? m_ObjectTool.prefab : tool.GetPrefab();
         }
 
         /// <summary>Reference compare over the per-load target list. No allocation. Null is never a target. Reference compares only (no

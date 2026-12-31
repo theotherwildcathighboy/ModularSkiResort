@@ -96,6 +96,7 @@ namespace SkiResortMod.Systems
             public double Up;       // the ride
             public double Home, Night;   // the way home a plan allows for, before and after SkiBusRideRules.NightFrom
             public bool NightRide;       // the last coach leaves the hill at night
+            public double Walk;     // on foot between the hill end and the lodge, each way. 0: the bus stops at the lodge
             public int Seats;       // free, with everybody at the stop and on the way counted
             public int MoreSeats;   // free on a later run of another bus
         }
@@ -157,8 +158,8 @@ namespace SkiResortMod.Systems
         /// is shorter, so a guest who can wait for it skis longer.</summary>
         public static double SkiUntil(in Offer offer, double walkHours, double homeBy)
         {
-            double night = homeBy - walkHours - offer.Night;
-            return offer.NightRide && night >= SkiBusRideRules.NightFrom ? night : Math.Min(SkiBusRideRules.NightFrom, homeBy - walkHours - offer.Home);
+            double night = homeBy - walkHours - offer.Walk - offer.Night;
+            return offer.NightRide && night >= SkiBusRideRules.NightFrom ? night : Math.Min(SkiBusRideRules.NightFrom, homeBy - walkHours - offer.Walk - offer.Home);
         }
 
         /// <summary>One person at home and free: can he take this run, ski long enough and be home in time? <paramref name="closes"/>: the lifts.</summary>
@@ -185,8 +186,8 @@ namespace SkiResortMod.Systems
         /// <summary>The bus cannot take this person today. A season pass holder may still drive.</summary>
         public static bool CannotRide(BusAnswer answer) => answer == BusAnswer.NoTimeUp || answer == BusAnswer.NoTimeHome || answer == BusAnswer.NoSeat;
 
-        /// <summary>The hour at the hill.</summary>
-        public static double Arrives(in Offer offer, double hour, double walkHours) => Math.Max(offer.Ready, hour + walkHours) + offer.Up;
+        /// <summary>The hour at the lodge.</summary>
+        public static double Arrives(in Offer offer, double hour, double walkHours) => Math.Max(offer.Ready, hour + walkHours) + offer.Up + offer.Walk;
 
         /// <summary>What the long way leaves of the wish to go: 1 when the day has as much skiing as traveling, less when it has less, 0 under two hours
         /// of skiing.</summary>

@@ -118,6 +118,7 @@ namespace LiftBatch
             new NameOracle("SkiLodgeSummit", B, CatalogKind.Lodge, "lodgeSummit", true),
             new NameOracle("SkiLodgeGrand", B, CatalogKind.Lodge, "lodgeGrand", true),
             new NameOracle("SkiBusDepot", B, CatalogKind.Depot, "busDepot", true),
+            new NameOracle("SkiBusStation", B, CatalogKind.Depot, "busStation", true),
             new NameOracle("SkiSchool", B, CatalogKind.School, "school", true),
             new NameOracle("SkiPatrolHut", B, CatalogKind.Patrol, "patrolHut", true),
             new NameOracle("SkiPatrolHQ", B, CatalogKind.Patrol, "patrolHQ", true),
@@ -134,7 +135,7 @@ namespace LiftBatch
             new NameOracle("SkiSnowShed24", H, CatalogKind.Shed, "snowShed24", true),
             new NameOracle("SkiGroomingShed", B, CatalogKind.Operations, "groomingShed", true),
             new NameOracle("SkiPumpHouse", B, CatalogKind.Operations, "pumpHouse", true),
-            new NameOracle("SkiAvalancheCannon", B, CatalogKind.Cannon, "avalancheCannon", true),  // 49 names, 38 items
+            new NameOracle("SkiAvalancheCannon", B, CatalogKind.Cannon, "avalancheCannon", true),  // 50 names, 39 items
         };
 
         // ================================================================== CT-1
@@ -157,7 +158,7 @@ namespace LiftBatch
         {
             const string W = "catalog-names";
             IReadOnlyList<CatalogName> all = SkiCatalog.AllPrefabNames();
-            Eq(49, all.Count, W, "AllPrefabNames().Count"); // 30 + SkiRunCatTrackA + SkiSafetyFence + SkiRopeLine + SkiBusDepot + 4 grips + 3 sheds + 2 operations + 5 T-bar + the cannon
+            Eq(50, all.Count, W, "AllPrefabNames().Count"); // 30 + SkiRunCatTrackA + SkiSafetyFence + SkiRopeLine + SkiBusDepot + SkiBusStation + 4 grips + 3 sheds + 2 operations + 5 T-bar + the cannon
             Check(ReferenceEquals(all, SkiCatalog.AllPrefabNames()), W, "AllPrefabNames() is not the cached list (allocates per call)");
             var names = new HashSet<string>(StringComparer.Ordinal);
             var items = new HashSet<string>(StringComparer.Ordinal);
@@ -215,10 +216,10 @@ namespace LiftBatch
                 if (n.Expected)
                     expected++;
             }
-            Eq(38, withItem, W, "names with a build item id (the 38 strip items: 25 + runCatTrack + safetyFence + ropeLine + busDepot + 3 sheds + 2 operations + 3 T-bar + the cannon)");
-            Eq(49, expected, W, "expected names");
+            Eq(39, withItem, W, "names with a build item id (the 39 strip items: 25 + runCatTrack + safetyFence + ropeLine + busDepot + busStation + 3 sheds + 2 operations + 3 T-bar + the cannon)");
+            Eq(50, expected, W, "expected names");
             Eq(0, all.Count - expected, W, "pending names");
-            Eq(49, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
+            Eq(50, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
             Eq(0, SkiCatalog.PendingNameCount, W, "PendingNameCount");
             // The four type constants are the Game type names (the system asserts nameof() at OnCreate. They are literal here).
             Eq("PowerLinePrefab", SkiCatalog.TypeLine, W, "TypeLine");
@@ -668,7 +669,7 @@ namespace LiftBatch
                 Eq(LodgeRoadRule.Base, s.RoadRule, W, "school RoadRule (R9)");
                 Eq(true, s.Expected, W, "school Expected (S1 import flip, 2026-10-13)");
             }
-            Eq(1, SkiCatalog.Depots.Count, W, "Depots.Count");
+            Eq(2, SkiCatalog.Depots.Count, W, "Depots.Count");
             if (SkiCatalog.Depots.Count > 0)
             {
                 DepotDef depot = SkiCatalog.Depots[0];
@@ -678,6 +679,13 @@ namespace LiftBatch
                 Eq(2000, depot.Upkeep, W, "depot Upkeep");
                 Eq(LodgeRoadRule.Base, depot.RoadRule, W, "depot RoadRule (it needs its own road)");
                 Eq(true, depot.Expected, W, "depot Expected");
+            }
+            if (SkiCatalog.Depots.Count > 1)
+            {
+                DepotDef station = SkiCatalog.Depots[1];
+                Check(station.Prefab == "SkiBusStation" && station.BuildItemId == "busStation" && station.RoadRule == LodgeRoadRule.Base && station.Expected, W, "the bus station's row");
+                Eq(100000, station.BuildCost, W, "station BuildCost");
+                Eq(6000, station.Upkeep, W, "station Upkeep (its first bus included)");
             }
             Eq(2, SkiCatalog.Operations.Count, W, "Operations.Count");
             string[] opNames = { "SkiGroomingShed", "SkiPumpHouse" }, opItems = { "groomingShed", "pumpHouse" };
@@ -868,6 +876,7 @@ namespace LiftBatch
             new object[] { "lodgeSummit", "SkiLodgeSummit", BuildItemKind.Lodge, "", -1 },
             new object[] { "lodgeGrand", "SkiLodgeGrand", BuildItemKind.Lodge, "", -1 },
             new object[] { "busDepot", "SkiBusDepot", BuildItemKind.Depot, "", -1 },
+            new object[] { "busStation", "SkiBusStation", BuildItemKind.Depot, "", -1 },
             new object[] { "school", "SkiSchool", BuildItemKind.School, "", -1 },
             new object[] { "patrolHut", "SkiPatrolHut", BuildItemKind.Patrol, "", -1 },
             new object[] { "patrolHQ", "SkiPatrolHQ", BuildItemKind.Patrol, "", -1 },
@@ -1006,7 +1015,7 @@ namespace LiftBatch
                 parsed.Add(m.Groups[1].Value + "|" + m.Groups[2].Value + "|" + (m.Groups[3].Success ? m.Groups[3].Value : "") + "|" +
                            (m.Groups[4].Success ? "pending" : ""));
             }
-            Eq(49, parsed.Count, W, "names between the markers");
+            Eq(50, parsed.Count, W, "names between the markers");
             IReadOnlyList<CatalogName> all = SkiCatalog.AllPrefabNames();
             var expected = new List<string>();
             for (int i = 0; i < all.Count; i++)

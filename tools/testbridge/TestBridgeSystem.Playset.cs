@@ -10,9 +10,7 @@
 //   activate                 switches the ACTIVE playset (any name): the one change world.ps1 needs. Restart the game afterwards: a
 //                            code mod's assembly loads once per run (the game re-reads the mod list at once, but treat the run as tainted).
 //   create / clone           only for a name that starts with "SRM Test ". An existing playset of that name is reused, nothing is created.
-//   enable                   enables or disables ONE mod (modId, enable) in the ACTIVE playset, only when its name starts with "SRM Test ".
-//   subscribe                adds ONE mod (modId) to the ACTIVE playset and downloads it, only when its name starts with "SRM Test ". Only a
-//                            mod the owner asked for: this is a download.
+//   enable / subscribe       ONE mod (modId) of the ACTIVE playset, only when its name starts with "SRM Test ": on or off / add and download.
 //   There is no delete, no rename and no update.
 //   activate, enable and subscribe are refused anywhere but the main menu.
 //
@@ -24,8 +22,7 @@
 //   {op:"playset", action:"activate", name:"Standard Mod Set"}          (or id:"...")
 //   {op:"playset", action:"clone", from:"Standard Mod Set", name:"SRM Test Asset"}
 //   {op:"playset", action:"create", name:"SRM Test Empty"}
-//   {op:"playset", action:"enable", modId:"167215", enable:false}
-//   {op:"playset", action:"subscribe", modId:"148970"}
+//   {op:"playset", action:"enable", modId:"167215", enable:false}     (or action:"subscribe", modId:"148970")
 //   {op:"playset", action:"status"}
 
 using System;
