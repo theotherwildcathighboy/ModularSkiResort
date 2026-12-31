@@ -246,7 +246,10 @@ In the second game test, three coaches went this way, each about 1.3 h after its
 - When it is at rest and 0.5 h (`AccidentStand`) have passed since the accident, a replacement takes over there: same ride, same target, same people. This holds for
   each ride, with people or without.
 - The replacement is the same entity. The job does what `StartVehicle` and `ClearAccident` do, and it also takes `Damaged`, `Destroyed` and `OnFire` away.
-  The navigation then finds the nearest lane and asks for a new path. So no seat, anchor or save changes.
+  So no seat, anchor or save changes.
+- **It goes on from the lane it drove on** (`Coach.Road`, `BackOnRoad`), at the point nearest to the wreck. The navigation takes the nearest lane, whatever its
+  direction (`CarNavigationHelpers.FindLaneIterator`). On 2026-12-30 two coaches slid over the median and then drove kilometers the other way to the next
+  turn. The same holds for an undamaged coach that the police let go. After a load in the accident the lane is not known, and the nearest lane holds.
 - The accident site then has no car of ours. The game ends it, and a police car on its way turns back (`PoliceEmergencyDispatchSystem.ValidateSite`).
 
 ## The Ski Bus Station
@@ -310,6 +313,12 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   digits are flat objects of the building, as on the lift towers. In town it is the same bus as on the hub's card. At a drop-off it is the first bus home of all
   stops whose buses end there (`NextHome`). While people still ski, its hour is the latest one at which it leaves. New seats show every quarter of an hour. No bus:
   no digits. The board has a 24-hour clock.
+- **Before a stop is placed** (`SkiCoachSystem.Preview`, `SkiBusRidePreviewSystem`, `SkiBusPreviewRules`). A line at the cursor says whose buses the new stop would
+  have and how long the ride is. The stop on the cursor is a `Stop` without an entity. Its road searches end at the street in front of it. They come from the hill
+  and from the stops of the two nearest routes, at most 7 in one batch. The next batch waits for the answers of the last one. The same street is never searched twice. The
+  decision is that of `DecideRoutes`. A second line comes when a longer route costs each bus a run (`SkiBusRideRules.RunsUp`). The number is the most that the
+  timetable allows, without waits. The path search also runs while the game is paused, but the roads between standing stops need a running game. The first 40 answers
+  of a session have a log line `SkiBus [preview]`.
 - **On the map** (`SkiBusRoadOverlaySystem`). While a stop is selected, a turquoise line shows the lanes that the road searches found (`RoadOf`). A dot marks each stop,
   and the large dot is the home. A bus in traffic can take another road. The stops have no numbers: the game's overlay draws no text.
 - **A stop that is removed.** Who waits there walks home. Who rides, skis or waits for the way home gets off at the next stop of the bus (`HeirOf`). A guest on the way home in a save

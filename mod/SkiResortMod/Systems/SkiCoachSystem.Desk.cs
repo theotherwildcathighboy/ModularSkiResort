@@ -141,11 +141,10 @@ namespace SkiResortMod.Systems
                 if (!IsChoice(its, other))
                     continue;
                 Routes.Joining may = MayJoin(its, other, true, out double grows, out bool known);
-                double learned = other.WayH > 0.0 && other.Times.Known ? other.Times.UpMorning / other.WayH : 1.0;
                 bool way = known && !double.IsInfinity(grows) && !double.IsNaN(grows);
                 card.Choices.Add(new BusChoice
                 {
-                    Home = LiftCensusSystem.Ref(other.Entity), AddHours = way ? Math.Max(0.0, grows * learned) : -1.0,
+                    Home = LiftCensusSystem.Ref(other.Entity), AddHours = way ? Math.Max(0.0, grows * LearnedOf(other)) : -1.0,
                     Can = may == Routes.Joining.Full ? BusJoin.Full : !known ? BusJoin.Unknown : may == Routes.Joining.Joins ? BusJoin.Can : BusJoin.NoDay,
                 });
             }

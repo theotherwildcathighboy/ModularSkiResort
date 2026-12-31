@@ -1,4 +1,4 @@
-// The road of the ski buses while a Ski Bus Stop or Station is selected: a turquoise line along the lanes from the stop where they sleep, over the
+// The road of the ski buses while a Ski Bus Stop or Station is selected, or while one is on the cursor that would share it: a turquoise line along the lanes from the stop where they sleep, over the
 // other stops of the route, to the hill, and a dot at each stop. The one where the buses sleep has the large dot.
 // The road is that of the road search (SkiCoachSystem.RoadOf). A bus in traffic can take another one.
 // The main thread copies the lanes when the selection or the road changes. The job reads their curves and draws them each frame.
@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
-                Entity selected = m_Tool.selected;
+                Entity selected = m_Coaches.PreviewHome != Entity.Null ? m_Coaches.PreviewHome : m_Tool.selected;
                 if (selected != m_Of || m_Revision != m_Coaches.RoadRevision)
                 {
                     m_Of = selected;

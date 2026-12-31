@@ -878,6 +878,9 @@ namespace SkiResortMod
             // Who lives near a Ski Bus Stop on the cursor. Before OverlayRenderSystem (same reason). ONE anchor only. It reads the area ring's
             // Depot: a frame of lag at most. Game mode only. Writes nothing.
             updateSystem.UpdateBefore<SkiBusWalkOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // The ride of a Ski Bus Stop on the cursor. ModificationEnd: paused or not, after the frame's barriers (it makes and removes entities for
+            // its road searches). It reads the area ring's Depot of the last frame. Game mode only. Saves nothing.
+            updateSystem.UpdateAt<SkiBusRidePreviewSystem>(SystemUpdatePhase.ModificationEnd);
             // Base area outlines and names while the hub is open. Before OverlayRenderSystem (same reason). ONE anchor only.
             updateSystem.UpdateBefore<SkiBaseAreaOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
