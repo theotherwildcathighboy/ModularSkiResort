@@ -8,6 +8,21 @@ using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>What a player can build for a star. The numbers go to the hub (bindings.ts STAR_PART): append only.</summary>
+    internal enum StarPart : byte
+    {
+        None = 0,
+        Lift = 1,
+        Trail = 2,
+        Lodge = 3,
+        RoadFreeLodge = 4,   // a lodge that can stand without a road
+        School = 5,
+        Patrol = 6,
+        Park = 7,
+        Lights = 8,          // on one more trail
+        BusStop = 9,         // sent, not shown yet: the area can become known for its Ski Bus (Specialty.ByBus)
+    }
+
     /// <summary>One thing a star needs. The numbers go to the hub (bindings.ts STAR_NEED): append only.</summary>
     internal enum StarNeedKind : byte
     {
@@ -28,6 +43,7 @@ namespace SkiResortMod.Systems
         Green = 16,          // a trail of the color, one row each: the hub names the one that is missing
         Blue = 17,
         Black = 18,          // black or harder, or a terrain park: a flat map has no ground for a black trail
+        Lit = 19,            // no need of a star: what is missing for the night skiing of Extra (UseOf)
     }
 
     internal struct StarNeed : IEquatable<StarNeed>
@@ -51,6 +67,7 @@ namespace SkiResortMod.Systems
         public int Parks, Lit;              // trails with a terrain park, with lights
         public int Specialties;             // SpecialtyRules.Of
         public int Attraction;              // with everything open
+        public int ShortTrails, ShortLifts; // shorter than CountFromM
         public int Bands;                   // SkiResortScore.VarietyGreen, VarietyBlue and VarietyBlack: the colors of its trails
         public int BestMonth;               // guests, the month in progress too
         public StarRecord Record;
@@ -174,7 +191,9 @@ namespace SkiResortMod.Systems
             f.Green += color == SkiResortScore.VarietyGreen ? 1 : 0;
             f.Blue += color == SkiResortScore.VarietyBlue ? 1 : 0;
             f.Black += color == SkiResortScore.VarietyBlack ? 1 : 0;
-            f.Trails += TrailCounts(false, color != 0 ? 1.0 : 0.0, lengthM) ? 1 : 0;
+            bool counts = TrailCounts(false, color != 0 ? 1.0 : 0.0, lengthM);
+            f.Trails += counts ? 1 : 0;
+            f.ShortTrails += color != 0 && !counts ? 1 : 0;
             if (!groomed)
                 return;
             f.WithGuns += guns ? 1 : 0;
@@ -235,6 +254,44 @@ namespace SkiResortMod.Systems
             }
             else
                 Count(into, StarNeedKind.Hotel, f.Hotels, 1);
+        }
+
+        public const StarPart LastPart = StarPart.BusStop;
+
+        /// <summary>The open need of the next star (<paramref name="needs"/>) that one more <paramref name="part"/> brings nearer. Kind None = it helps no need now:
+        /// the need is met, the star does not ask for it, or there is no next star. A lodge that can stand without a road serves two needs: ask for both parts.
+        /// One lit trail is no extra yet, so the lights count toward LitGoal.</summary>
+        public static StarNeed UseOf(StarPart part, List<StarNeed> needs, in StarFacts f)
+        {
+            switch (part)
+            {
+                case StarPart.Lift: return Open(needs, StarNeedKind.Lift);
+                case StarPart.Trail: return Open(needs, StarNeedKind.Trail, StarNeedKind.Green, StarNeedKind.Blue, StarNeedKind.Black);
+                case StarPart.Lodge: return Open(needs, StarNeedKind.Lodge);
+                case StarPart.RoadFreeLodge: return Open(needs, StarNeedKind.MountainLodge);
+                case StarPart.School: return Open(needs, StarNeedKind.School);
+                case StarPart.Patrol: return Open(needs, StarNeedKind.Patrol);
+                case StarPart.Park: return f.Parks > 0 ? default : Open(needs, StarNeedKind.Black, StarNeedKind.Extra);
+                case StarPart.Lights:
+                    return f.Lit >= LitGoal || SpecialtyRules.Has(f.Specialties, Specialty.Night) || Open(needs, StarNeedKind.Extra).Kind == StarNeedKind.None
+                        ? default : new StarNeed { Kind = StarNeedKind.Lit, Now = f.Lit, Goal = LitGoal };
+                case StarPart.BusStop: return SpecialtyRules.Room(f.Specialties, Specialty.ByBus) ? Open(needs, StarNeedKind.Extra) : default;
+                default: return default;
+            }
+        }
+
+        /// <summary>The lifts or trails of the area that are too short to count for <paramref name="use"/> (UseOf).</summary>
+        public static int TooShort(StarPart part, in StarNeed use, in StarFacts f) =>
+            part == StarPart.Lift && use.Kind == StarNeedKind.Lift ? f.ShortLifts : part == StarPart.Trail && use.Kind == StarNeedKind.Trail ? f.ShortTrails : 0;
+
+        /// <summary>The first of these kinds that is not met.</summary>
+        private static StarNeed Open(List<StarNeed> needs, params StarNeedKind[] kinds)
+        {
+            foreach (StarNeedKind kind in kinds)
+                foreach (StarNeed n in needs)
+                    if (n.Kind == kind && !n.Done)
+                        return n;
+            return default;
         }
 
         /// <summary>The stars the facts are worth, 0..5.</summary>

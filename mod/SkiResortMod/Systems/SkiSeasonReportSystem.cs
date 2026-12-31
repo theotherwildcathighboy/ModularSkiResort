@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
         private SkiDaylightSystem m_Daylight;
         private SkiLiftChargeSystem m_LiftCharge;
         private SkiCarrierSystem m_Carriers;
+        private SkiOperationsSystem m_Operations;
 
         private bool m_Armed, m_Disabled, m_FrameKnown;
         private uint m_LastFrame;
@@ -44,6 +45,7 @@ namespace SkiResortMod.Systems
             public double FullWeight;   // DaylightRules.FullWeight while it is full, else 0
             public SkiDayLimit FullBy;
             public int Lifts, StormHeld, Off, Closed, Rides;   // Closed = of Off, by the player
+            public int GroomDue, Groomed;   // of the night that just ended, once
         }
 
         private readonly List<Entity> m_Signs = new List<Entity>(8);
@@ -52,6 +54,9 @@ namespace SkiResortMod.Systems
         private readonly List<SeasonLift> m_LiftPool = new List<SeasonLift>(32);   // CopyLifts' rows, used again
         private readonly Dictionary<Entity, int> m_Rides = new Dictionary<Entity, int>();   // boarded since the last pass, by base station
         private readonly Dictionary<Entity, int> m_RodeOn = new Dictionary<Entity, int>();   // came on their seat from the lift below a mid station
+        private readonly Dictionary<Entity, int> m_BusGuests = new Dictionary<Entity, int>();   // the Ski Bus brought them since the last pass, by Welcome Sign
+        private readonly Dictionary<Entity, int> m_NightSeen = new Dictionary<Entity, int>();   // the last night that counted, by Welcome Sign
+        private readonly HashSet<Entity> m_Avalanche = new HashSet<Entity>();   // the areas with a trail shut for avalanches now
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => PassFrames;
 
@@ -66,6 +71,7 @@ namespace SkiResortMod.Systems
             m_Season = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_LiftCharge = World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
+            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             Current = this;
             Mod.Log.Info($"{nameof(SkiSeasonReportSystem)} created (what kept a ski area and its lifts from running, per month)");
         }
@@ -90,9 +96,11 @@ namespace SkiResortMod.Systems
             m_FrameKnown = false;
             m_Rides.Clear();
             m_RodeOn.Clear();
+            m_BusGuests.Clear();
+            m_NightSeen.Clear();
             m_Armed = mode == GameMode.Game;
             if (m_Armed)
-                SkiLog.Armed("Season report", $"Season report: ARMED (lift hours, hours without a trail, storm hours, hours without a lift, riders and full billing per month, saved on the " +
+                SkiLog.Armed("Season report", $"Season report: ARMED (lift hours, hours without a trail, storm hours, hours without a lift, riders, full billing, guests by Ski Bus, groomed trails and avalanche closures per month, saved on the " +
                              $"Welcome Sign for {SeasonReportRules.AreaMonths} months and on a lift for {LiftMonths}; a pass every {PassFrames} frames)");
         }
 
@@ -112,6 +120,15 @@ namespace SkiResortMod.Systems
                 return;
             m_RodeOn.TryGetValue(baseStation, out int n);
             m_RodeOn[baseStation] = n + count;
+        }
+
+        /// <summary>SkiDaySystem's pass: guests of this area who came by Ski Bus.</summary>
+        internal void NoteBusGuests(Entity sign, int count)
+        {
+            if (!m_Armed || m_Disabled || count <= 0)
+                return;
+            m_BusGuests.TryGetValue(sign, out int n);
+            m_BusGuests[sign] = n + count;
         }
 
         protected override void OnUpdate()
@@ -140,6 +157,7 @@ namespace SkiResortMod.Systems
                 Store(key, passed);
                 m_Rides.Clear();
                 m_RodeOn.Clear();
+                m_BusGuests.Clear();
             }
             catch (Exception e)
             {
@@ -155,6 +173,7 @@ namespace SkiResortMod.Systems
             m_Attractiveness.CopySigns(m_Signs);
             double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose;
             Daylight today = m_Daylight.Today;
+            SkiHazardSystem.ShutAreas(m_Avalanche, !SkiResortDayRules.InLiftHours(hour, false, dayClose));
             foreach (Entity sign in m_Signs)
             {
                 if (!EntityManager.LiveObject(sign))
@@ -162,8 +181,16 @@ namespace SkiResortMod.Systems
                 m_SkiDays.TryNightRunOpen(sign, out bool night);
                 bool scored = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) && !v.WriteHeld;
                 double weight = m_SkiDays.IsFull(sign, out SkiDayLimit limit) ? DaylightRules.FullWeight(hour, night, today) : 0.0;
+                int due = 0, groomed = 0;
+                if (m_Season.IsOpen(sign) && m_Operations.TryNightEnd(sign, hour, out int ended, out int d, out int g) && (!m_NightSeen.TryGetValue(sign, out int seen) || seen != ended))
+                {
+                    m_NightSeen[sign] = ended;
+                    due = d;
+                    groomed = g;
+                }
                 m_Areas[sign] = new AreaNow
                 {
+                    GroomDue = due, Groomed = groomed,
                     InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, dayClose),
                     NoTrail = scored && v.Result.SeasonRuns == 0,
                     FullWeight = weight, FullBy = weight > 0.0 ? limit : SkiDayLimit.None,
@@ -211,6 +238,10 @@ namespace SkiResortMod.Systems
                 row.Full = (int)Math.Round(day * a.FullWeight);
                 row.FullBy = a.FullBy;
                 row.Rides = a.Rides;
+                row.GroomDue = a.GroomDue;
+                row.Groomed = a.Groomed;
+                row.Avalanche = a.InHours && m_Avalanche.Contains(kv.Key);
+                m_BusGuests.TryGetValue(kv.Key, out row.BusGuests);
                 Add(kv.Key, SeasonReportRules.AreaMonths, Entity.Null, row);
             }
         }
@@ -218,7 +249,7 @@ namespace SkiResortMod.Systems
         private void Add(Entity owner, int keep, Entity area, in SkiSeasonMonthRow add)
         {
             int key = add.Key;
-            if (add.Day == 0 && add.Full == 0 && add.Depot == 0 && add.Rides == 0)
+            if (add.Day == 0 && add.Full == 0 && add.Rides == 0 && add.GroomDue == 0 && add.BusGuests == 0)
                 return;
             if (!EntityManager.HasBuffer<SkiSeasonMonth>(owner))
                 EntityManager.AddBuffer<SkiSeasonMonth>(owner);   // perf-sync-ok: once per owner and city
@@ -256,7 +287,8 @@ namespace SkiResortMod.Systems
                 into.Add(new SkiSeasonMonthRow
                 {
                     Key = m.m_MonthKey, Day = m.m_DayFrames, Snow = m.m_SnowFrames, Storm = m.m_StormFrames, Off = m.m_OffFrames, Closed = m.m_ClosedFrames, Full = m.m_FullFrames,
-                    Depot = m.m_DepotFrames, DepotCents = m.m_DepotCents, Rides = m.m_Rides, FullBy = m.FullBy,
+                    Rides = m.m_Rides, FullBy = m.FullBy,
+                    GroomDue = m.GroomKnown ? m.m_GroomDue : 0, Groomed = m.GroomKnown ? m.m_Groomed : 0, BusGuests = m.BusGuests, Avalanche = m.Avalanche,
                 });
             }
         }

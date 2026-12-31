@@ -189,7 +189,7 @@ namespace SkiResortMod.Systems
             // station, a NEW buffer type. Absent = nothing watched yet. Spare rule: SkiSeasonMonth.Plus adds to the row there is.
             new Layout("SkiSeasonMonth", "SeasonMonth", KindBuffer,
                 new LayoutVersion(1, 49, "m_MonthKey:i32 m_Flags:i32 m_DayFrames:i32 m_SnowFrames:i32 m_StormFrames:i32 m_OffFrames:i32 m_FullFrames:i32 " +
-                                   "m_DepotFrames:i32 m_DepotCents:i32 m_Rides:i32 m_Area:entity m_ClosedFrames:i32")),
+                                   "m_GroomDue:i32 m_Groomed:i32 m_Rides:i32 m_Area:entity m_ClosedFrames:i32")),
             // 1.2 (small settings): one row per value, on the Welcome Sign (map style, lesson price, season months, the avalanche morning's
             // choice), a trail (the opening time under that choice), a Ski Bus Stop (how many buses it owns) or the CITY entity (closed notices, the last free season), a NEW buffer type. No row = the default. A new setting is a new key in SkiSetting.cs, not a new type.
             new Layout("SkiSetting", "Setting", KindBuffer,

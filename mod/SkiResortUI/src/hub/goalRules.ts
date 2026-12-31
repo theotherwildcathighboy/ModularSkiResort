@@ -27,7 +27,7 @@ export function reachedCount(goals: readonly SeasonGoalRow[]): number {
 
 /** A goal about what stands in the area. The others are about the guests, the lift hours and the money of a season. */
 export function buildsNow(g: SeasonGoalRow): boolean {
-  return g.kind <= SEASON_GOAL.Lifts || g.kind >= SEASON_GOAL.Trails;
+  return g.kind <= SEASON_GOAL.Lifts || (g.kind >= SEASON_GOAL.Trails && g.kind <= SEASON_GOAL.Patrol);
 }
 
 /** The goals with the season's result so far for its money goals. C# counts their finished months only, because a month that runs has no result
@@ -36,10 +36,10 @@ export function goalsWithNet(goals: readonly SeasonGoalRow[], net: number | null
   return goals.map((g) => (net !== null && (g.kind === SEASON_GOAL.Profit || g.kind === SEASON_GOAL.Net) ? { ...g, now: net, holds: g.kind === SEASON_GOAL.Profit ? net > 0 : net >= g.goal } : g));
 }
 
-/** The filled part of a goal's bar, 0 to 1. A profit or a season without a loss is either there or not. */
+/** The filled part of a goal's bar, 0 to 1. A profit, a season without a loss or one with few avalanche months is either there or not. */
 export function goalShare(g: SeasonGoalRow): number {
   if (g.holds || g.reached) return 1;
-  if (g.kind === SEASON_GOAL.NoLoss || !(g.goal > 0) || !(g.now > 0)) return 0;
+  if (g.kind === SEASON_GOAL.NoLoss || g.kind === SEASON_GOAL.Avalanches || !(g.goal > 0) || !(g.now > 0)) return 0;
   return Math.min(1, g.now / g.goal);
 }
 

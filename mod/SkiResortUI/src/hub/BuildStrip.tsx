@@ -15,7 +15,7 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
   GRADE_SCHEME, LIFT_TYPE_IDS, NULL_ENTITY, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, isNullEntity, keyHints$, liftLine$,
-  mergeOverlay$, problems$, quickRuns$, resortLive$, resorts$, selectedResort$, signTool$, slopeOverlay$,
+  mergeOverlay$, problems$, quickRuns$, resortLive$, resortStars$, resorts$, selectedResort$, signTool$, slopeOverlay$,
 } from "../bindings";
 import type { BuildItemId } from "../bindings";
 import { useT } from "../l10n";
@@ -32,6 +32,7 @@ import { buildOpen$, buildShown$, cardOff$, dockMore$, fenceLast$, footerShape$,
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { MergeLegend } from "./BuildingCard";
+import { starsOf } from "./starRules";
 import { currentResort, resortEntries } from "./resortData";
 import { Dock, KeyHintsView, ViewToggles, dockCells } from "./BuildDock";
 import type { DockInfo } from "./BuildDock";
@@ -270,7 +271,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     if (typeof tile !== "string") {
       // The shed tile carries the dot of any shed width (the widths share ONE tile)
       const dotHere = info.dot === tile.id || (kindOf(tile.id) === "shed" && !!info.dot && kindOf(info.dot) === "shed");
-      const v = itemTile(tile, t, dotHere, () => (tile.id === "runGroomed" ? trailClick(tile) : launch(tile)), keyOf(tile));
+      const v = itemTile(tile, t, dotHere, () => (tile.id === "runGroomed" ? trailClick(tile) : launch(tile)), keyOf(tile), d?.stars ?? null);
       if (tile.id === "runGroomed" && draw) v.active = draw.active;   // lit in every mode (Trail, Bowl, Park)
       return v;
     }
@@ -461,6 +462,7 @@ export function OkFooter({ family, cardMay }: { family?: BuildFamily; cardMay: b
   const slope = useValue(slopeOverlay$);
   const eu = useValue(gradeScheme$) === GRADE_SCHEME.European;
   const signs = useValue(signTool$);   // the Signs tile and dock
+  const stars = useValue(resortStars$);   // what a tile does for the next star
   // The trail tool closed, also while the hub was closed or on another page: no trail edit any more. A refused Edit ends with the next
   // pick or tile.
   useEffect(() => { if (!draw.active) reshapeRun$.update(NULL_ENTITY); }, [draw.active]);
@@ -492,6 +494,7 @@ export function OkFooter({ family, cardMay }: { family?: BuildFamily; cardMay: b
       draw, keys, glade, quick, liftLine, slope: !!slope, eu,
       mergeTile: hasSign, mergeOverlay,   // the Lodges family's Merge tile
       signs,   // the Safety family's Signs tile
+      stars: starsOf(stars, sign),
     },
   };
   return <BuildStrip info={info} />;

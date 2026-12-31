@@ -132,6 +132,10 @@ namespace BindingBatch
             check(!Lines(b).Contains("NeedsBusParking"), W, "not while no bus drives: " + Lines(b));
 
             // a drop-off at the hill: the buses home of the stops that end there, and no bus of its own
+            var never = new[] { BusWhyNot.StopNoRoad, BusWhyNot.NoLodge, BusWhyNot.LodgeNoRoad, BusWhyNot.NoWay, BusWhyNot.TooLong, BusWhyNot.NoStop };
+            foreach (BusWhyNot reason in System.Enum.GetValues(typeof(BusWhyNot)))
+                check(SkiBusCardRules.CanRun(reason) == (System.Array.IndexOf(never, reason) < 0), W, $"the season goals and the stars: {reason}");
+
             SkiBusCard Hill(SkiBusBoard.Hill hill, BusWhyNot why = BusWhyNot.None, bool carries = true)
             {
                 SkiBusCard card = SkiBusCard.Unknown;

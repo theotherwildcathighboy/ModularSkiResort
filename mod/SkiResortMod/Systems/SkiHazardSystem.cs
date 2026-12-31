@@ -77,6 +77,42 @@ namespace SkiResortMod.Systems
             return s.m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
         }
 
+        /// <summary>The ski areas with a trail that would be open now without avalanche danger or a slide's snow (HazardRules.ShutByAvalanche).
+        /// <paramref name="dark"/>: only lit trails are open now. Clears <paramref name="into"/>.</summary>
+        internal static void ShutAreas(HashSet<Entity> into, bool dark)
+        {
+            into.Clear();
+            SkiHazardSystem s = Current;
+            if (s == null || !s.m_SeenOn)
+                return;
+            foreach (KeyValuePair<Entity, HazardReason> kv in s.m_Reason)
+                if ((kv.Value == HazardReason.Danger || kv.Value == HazardReason.Debris) && s.m_Memo.TryGetValue(kv.Key, out TrailMemo m) && !into.Contains(m.Gate) &&
+                    s.OpenButFor(kv.Key, kv.Value, dark))
+                    into.Add(m.Gate);
+        }
+
+        private SkiSnowInjectionSystem m_BowlSnow;   // lazily: the bowls' measured state
+
+        private bool OpenButFor(Entity trail, HazardReason reason, bool dark)
+        {
+            if (!m_Attraction.TryGetRunScore(trail, out SkiResortAttractivenessSystem.RunScoreView view) || !EntityManager.TryGetComponent(trail, out SkiTrail t))
+                return false;
+            m_BowlSnow ??= World.GetExistingSystemManaged<SkiSnowInjectionSystem>();
+            return HazardRules.ShutByAvalanche(reason, view.Input.Served, dark, (t.m_Flags & TrailRules.FlagLights) != 0, t.m_Kind, t.m_Flags, m_BowlSnow == null || m_BowlSnow.BowlRoutes(trail));
+        }
+
+        /// <summary>The trails of this ski area with an avalanche start zone. 0 on a flat map and with the hazards or the avalanches off.</summary>
+        internal static int TrailsWithZone(Entity sign)
+        {
+            SkiHazardSystem s = Current;
+            if (s == null || !s.m_SeenOn || !SkiResortSettings.AvalanchesOn)
+                return 0;
+            int n = 0;
+            foreach (TrailMemo m in s.m_Memo.Values)
+                n += m.Gate == sign && CanSlide(m) ? 1 : 0;
+            return n;
+        }
+
         private struct TrailMemo
         {
             public Entity Gate;

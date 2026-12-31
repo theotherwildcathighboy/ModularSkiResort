@@ -4,6 +4,7 @@
 //   RS-7 what counts: trails, night skiing, a park, the specialties   RS-8 April with everything closed takes nothing from the counts
 //   RS-9 good months: guests, open lifts, room, at most four of one season   RS-10 all the money on the first day, other winters, two areas
 //   RS-11 a long game: a bad month stays bad when its lift hours fall out of the record   RS-12 what a bulldozed Welcome Sign hands on
+//   RS-13 what one more lift, trail, lodge, school, patrol, park or lit trail does for the next star
 
 using System;
 using System.Collections.Generic;
@@ -293,6 +294,48 @@ namespace ResortBatch
             C(rich.GoodMonths == 15 && rich.GreatMonths == 15 && rich.Season == 2199 && rich.GoodInSeason == 4 && rich.BestMonth == int.MaxValue >> 1 && rich.YearProfit, W12, "large numbers stop at the goals and above");
             C(R.Unpack(0, 0).Equals(default(StarRecord)) && R.Record(older, unwatched, 7, default).Equals(R.Record(older, unwatched, 7)), W12, "no rows, no records");
             C(R.Record(new List<StarMonth> { G(24400, 5) }, unwatched, 7, R.Unpack(0, 1)).YearProfit, W12, "the year with a profit stays");
+
+            const string W13 = "stars RS-13 what a part does";
+            string Use(int star, StarFacts f, StarPart part)
+            {
+                R.Needs(star, f, s_Needs);
+                StarNeed n = R.UseOf(part, s_Needs, f);
+                return n.Kind == K.None ? "" : $"{n.Kind} {n.Now}/{n.Goal}";
+            }
+            string All(int star, StarFacts f) => string.Join(", ", Enumerable.Range(1, (int)R.LastPart).Select(p => ((StarPart)p, use: Use(star, f, (StarPart)p))).Where(x => x.use != "").Select(x => $"{x.Item1}: {x.use}"));
+            C(All(1, default) == "Lift: Lift 0/1, Trail: Trail 0/1, Lodge: Lodge 0/1", W13, "nothing built: " + All(1, default));
+            var three = new StarFacts { Lifts = 2, Trails = 10, Lodges = 1, Bands = SkiResortScore.VarietyGreen };
+            C(All(3, three) == "Lift: Lift 2/3, Trail: Blue 0/1, Lodge: Lodge 1/2, School: School 0/1, Patrol: Patrol 0/1, Park: Black 0/1", W13, "the third star: " + All(3, three));
+            three.Trails = 9;
+            three.Parks = 1;
+            C(Use(3, three, StarPart.Trail) == "Trail 9/10" && Use(3, three, StarPart.Park) == "" && Use(3, three, StarPart.Lights) == "", W13, "the number of trails first; a park stands already; the third star asks for no lights");
+            var four = new StarFacts { Lifts = 5, Trails = 18, Lodges = 3, Bands = 7 };
+            C(All(4, four) == "RoadFreeLodge: MountainLodge 0/1, Park: Extra 0/1, Lights: Lit 0/3, BusStop: Extra 0/1", W13, "the fourth: " + All(4, four));
+            four.Lodges = 2;
+            four.Lit = 1;
+            C(Use(4, four, StarPart.Lodge) == "Lodge 2/3" && Use(4, four, StarPart.RoadFreeLodge) == "MountainLodge 0/1" && Use(4, four, StarPart.Lights) == "Lit 1/3", W13, "a lodge without a road serves two needs; one lit trail is no night skiing");
+            four.Specialties = 1 << (int)Specialty.ByBus;
+            C(Use(5, four, StarPart.BusStop) == "", W13, "known for its ski bus already");
+            four.Specialties = 1 << (int)Specialty.Families;
+            C(Use(5, four, StarPart.BusStop) == "Extra 1/2", W13, "room for a second name");
+            four.Specialties |= 1 << (int)Specialty.Lunches;
+            C(Use(5, four, StarPart.BusStop) == "", W13, "two names are the most");
+            var links = default(GoalFacts);
+            R.AddTrail(ref links, SkiResortScore.BandGreen, 299f, true, false, false, false);
+            R.AddTrail(ref links, SkiResortScore.BandGreen, 300f, true, false, false, false);
+            R.AddTrail(ref links, -1, 100f, true, false, false, false);
+            C(links.Trails == 1 && links.ShortTrails == 1, W13, "a rated trail of 299 m is left out by its length, one without a rating is not");
+            var few = new StarFacts { Lifts = 2, Trails = 9, ShortLifts = 1, ShortTrails = 4 };
+            StarNeed U(StarPart p) => new StarNeed { Kind = p == StarPart.Lift ? K.Lift : K.Trail };
+            C(R.TooShort(StarPart.Lift, U(StarPart.Lift), few) == 1 && R.TooShort(StarPart.Trail, U(StarPart.Trail), few) == 4 && R.TooShort(StarPart.Trail, new StarNeed { Kind = K.Green }, few) == 0 &&
+              R.TooShort(StarPart.Lodge, new StarNeed { Kind = K.Lodge }, few) == 0, W13, "the length says something about the number of lifts and trails only");
+            four.Lit = 2;
+            four.Specialties = 1 << (int)Specialty.Night;
+            C(Use(4, four, StarPart.Lights) == "" && Use(4, four, StarPart.Park) == "", W13, "known for its nights: the extra is there");
+            StarFacts full = Facts(200, 1000, profit: true, good: 4, great: 8);
+            C(All(5, full) == "" && All(6, full) == "" && All(5, new StarFacts { Lit = 3, Parks = 1, Lifts = 8, Trails = 30, Lodges = 5 }) == "", W13, "everything is there, no next star, and guests or months that no building gives");
+            s_Needs.Clear();
+            C(R.UseOf(StarPart.Lift, s_Needs, default).Kind == K.None, W13, "old runs wait for their conversion: no needs, so nothing to say");
 
             const string W10 = "stars RS-10 all the money on the first day";
             C(Fastest(24323, 4) == 12 && Fastest(24323, 5) == 16, W10, "built on December 1: the fourth star after 12 months, the fifth after 16");

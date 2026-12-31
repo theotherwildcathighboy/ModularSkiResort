@@ -3,6 +3,7 @@
 //   SP-2 the factor: 15 % for its own guests, once, nobody less
 //   SP-3 with 9 % of the season goals the whole stays below 20 % more guests
 //   SP-4 every kind of closure: what stands in the area, its stars and what it is known for stay the same   SP-5 a new answer has to hold for a day
+//   SP-6 the Ski Bus: its best month, a stop that stands, guests without a car, and no star needs one thing more
 
 using System;
 using System.Collections.Generic;
@@ -69,15 +70,16 @@ namespace ResortBatch
             C(R.Factor(Bits(S.Experts, S.BigMountain), true, false, true, false, false, 9.0) == 1.15 && R.Factor(Bits(S.Experts, S.BigMountain), false, false, false, false, false, 9.0) == 1.0, "SP-2", "experts and tourists");
 
             // a crowd of 1,000: a third tourists, a quarter young, a fifth experts, two fifths beginners, a fifth in the evening and a fifth at midday, each spread evenly over the others
-            foreach (int mask in new[] { two, Bits(S.SmallHill, S.Families), Bits(S.SmallHill, S.Lunches), Bits(S.SmallHill, S.Night), Bits(S.BigMountain, S.Lunches), Bits(S.Parks, S.Families), Bits(S.Apres, S.Families), Bits(S.Apres, S.SmallHill), Bits(S.Apres, S.BigMountain), Bits(S.Families, S.Experts), Bits(S.Families, S.BigMountain), Bits(S.Experts, S.BigMountain), Bits(S.Night, S.BigMountain), Bits(S.Experts, S.Night) })
+            foreach (int mask in new[] { two, Bits(S.ByBus, S.Families), Bits(S.ByBus, S.BigMountain), Bits(S.ByBus, S.Apres), Bits(S.SmallHill, S.Families), Bits(S.SmallHill, S.Lunches), Bits(S.SmallHill, S.Night), Bits(S.BigMountain, S.Lunches), Bits(S.Parks, S.Families), Bits(S.Apres, S.Families), Bits(S.Apres, S.SmallHill), Bits(S.Apres, S.BigMountain), Bits(S.Families, S.Experts), Bits(S.Families, S.BigMountain), Bits(S.Experts, S.BigMountain), Bits(S.Night, S.BigMountain), Bits(S.Experts, S.Night) })
             {
                 double sum = 0.0;
                 for (int i = 0; i < 900; i++)
-                    sum += R.Factor(mask, i % 3 == 0, i / 3 % 4 == 0, i / 12 % 5 == 0, i / 12 % 5 == 1 || i / 12 % 5 == 2, i / 300 % 3 == 0 && i % 4 == 0, i / 60 % 5 == 0 ? 18.0 : i / 60 % 5 == 1 ? 12.0 : 9.0) / 900.0;
+                    sum += R.Factor(mask, i % 3 == 0, i / 3 % 4 == 0, i / 12 % 5 == 0, i / 12 % 5 == 1 || i / 12 % 5 == 2, i / 300 % 3 == 0 && i % 4 == 0, i / 60 % 5 == 0 ? 18.0 : i / 60 % 5 == 1 ? 12.0 : 9.0, i % 10 < 4) / 900.0;
                 C(sum > 1.02 && sum * (1.0 + SeasonGoalRules.PerGoalPct * SeasonGoalRules.Slots / 100.0) < 1.20, "SP-3", $"mask {mask}: {sum:F3} on its own, below 1.20 with three goals");
             }
             Closures(C);
             Held(C);
+            ByBus(C);
         }
 
         private enum Shut { Nothing, Danger, Control, Debris, TrailByPlayer, NoSnow, Night, Storm, Season, NoPower, PowerPending, LiftForDay, LiftNow, Lodges }
@@ -160,6 +162,48 @@ namespace ResortBatch
             string stock = from >= 0 && to > from ? system.Substring(from, to - from) : "";
             c(stock.Contains("view.ServedBuilt") && stock.Contains("v.BuiltResult.Attraction") &&
               !new[] { ".Open", "Input.Served", "PresaleResult", "v.Result", ".Counted", ".Powered", "FlagClosed", "FlagOpen" }.Any(stock.Contains), "SP-4", "the stock reads no open state, no power and no score of today");
+        }
+
+        private static void ByBus(Action<bool, string, string> c)
+        {
+            const int Now = 24340;
+            StarMonth M(int key, int skiDays) => new StarMonth { Key = key, Guests = Math.Max(0, skiDays), SkiDays = skiDays };
+            SkiSeasonMonthRow W(int key, int bus) => new SkiSeasonMonthRow { Key = key, Day = 100, BusGuests = bus };
+            string Best(List<StarMonth> m, params SkiSeasonMonthRow[] w)
+            {
+                R.BusMonth(m, w.ToList(), Now, out int guests, out int pct);
+                return guests + " " + pct;
+            }
+            var months = new List<StarMonth> { M(Now - 13, 200), M(Now - 12, 400), M(Now - 3, 1000), M(Now - 2, 300), M(Now - 1, -1), M(Now, 500) };
+            c(Best(months) == "0 0" && Best(months, W(Now - 3, 240), W(Now - 2, 90)) == "240 24", "SP-6", "240 of 1,000 is 0.96 of the way, 90 of 300 is 0.9: " + Best(months, W(Now - 3, 240), W(Now - 2, 90)));
+            c(Best(months, W(Now - 3, 240), W(Now - 2, 120)) == "120 40" && Best(months, W(Now - 12, 100)) == "100 25", "SP-6", "120 of 300 is 1.2; twelve months ago counts");
+            c(Best(months, W(Now - 13, 200), W(Now - 1, 300), W(Now, 400), W(Now - 5, 99)) == "0 0", "SP-6", "too old, no guests, the month that runs, no month on record");
+            c(Best(months, W(Now - 2, 900)) == "900 100", "SP-6", "never more than all");
+            // A load in the middle of the month: its ski days start again at 0 (200 of 1,000), its guests and those by bus go on from the save
+            var loaded = new List<StarMonth> { new StarMonth { Key = Now - 1, Guests = 1000, SkiDays = 200 } };
+            c(Best(loaded, W(Now - 1, 140)) == "140 14" && R.Of(new GoalFacts { BusStops = 1, BusGuests = 140, BusPct = 14 }) == 0, "SP-6", "120 of 800 and 20 of 200 are 14 %, not 70 %: " + Best(loaded, W(Now - 1, 140)));
+            var bus = new GoalFacts { BusStops = 1, BusGuests = 100, BusPct = 25 };
+            var none = bus;
+            none.BusStops = 0;
+            c(R.Of(bus) == Bits(S.ByBus) && R.Of(none) == 0 && R.Of(new GoalFacts { BusStops = 1, BusGuests = 99, BusPct = 90 }) == 0 && R.Of(new GoalFacts { BusStops = 1, BusGuests = 9000, BusPct = 24 }) == 0, "SP-6", "100 guests and a quarter, and a stop that stands");
+            c(R.Factor(Bits(S.ByBus), true, false, false, false, false, 10.0, true) == 1.15 && R.Factor(Bits(S.ByBus), true, true, true, true, true, 18.0) == 1.0 && R.Factor(Bits(S.Night), false, false, false, false, false, 18.0, true) == 1.15, "SP-6", "guests without a car, nobody else, and once");
+            c(R.BusFactor(Bits(S.ByBus, S.Night), true) == 1.15 && R.BusFactor(Bits(S.ByBus), false) == 1.0 && R.BusFactor(Bits(S.Night, S.Families), true) == 1.0 && R.BusFactor(0, true) == 1.0, "SP-6", "a household that thinks about the bus");
+            // The new name can take the place of an older one. The extras of the stars never go down with it
+            var hills = new[]
+            {
+                new GoalFacts { School = true, Green = 2, Blue = 4, Lodges = 2 }, new GoalFacts { Blue = 9, Lit = 3 }, new GoalFacts { Blue = 4, Lit = 2 }, new GoalFacts { Blue = 9, Parks = 2 }, new GoalFacts { Blue = 9, Parks = 2, Lit = 3 }, new GoalFacts(),
+                new GoalFacts { Blue = 4, Lit = 2, School = true, Green = 2, Lodges = 5, MountainLodges = 2 }, new GoalFacts { School = true, Green = 8, Lodges = 4, MountainLodges = 1, Blue = 1, Black = 6, VerticalM = 700.0, Lit = 3, Lifts = 9 },
+            };
+            foreach (GoalFacts hill in hills)
+                foreach (int pct in new[] { 0, 25, 60, 100 })
+                {
+                    GoalFacts with = hill;
+                    with.BusStops = 1;
+                    with.BusGuests = 4000;
+                    with.BusPct = pct;
+                    int before = ResortStarRules.Extras(new StarFacts { Parks = hill.Parks, Lit = hill.Lit, Specialties = R.Of(hill) }), after = ResortStarRules.Extras(new StarFacts { Parks = hill.Parks, Lit = hill.Lit, Specialties = R.Of(with) });
+                    c(after >= before, "SP-6", $"extras {before} -> {after} with {pct} % by bus");
+                }
         }
 
         private static void Held(Action<bool, string, string> c)

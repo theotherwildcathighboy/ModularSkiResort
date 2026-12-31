@@ -1743,6 +1743,7 @@ namespace SkiResortMod.Systems
                     mem.NightOpenSeen = aj.RunsCounted > 0 && nightOpen;
                 }
                 mem.This.Add(co, ro, aj.Powder, info.SnowHours, minute, closed, edge == 1);
+                SkiSeasonReportSystem.Current?.NoteBusGuests(sign, ro.ArrivedBus);
                 RushMeasure(mem, sign, co, aj.RushPowder);   // the rush's share of today's claims
                 AddMeasure(mem, a); // this pass's measure rows into the month
                 AddLoad(ro);

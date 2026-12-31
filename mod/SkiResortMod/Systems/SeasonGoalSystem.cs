@@ -135,10 +135,14 @@ namespace SkiResortMod.Systems
             {
                 SkiClimateCalendar.WinterWindow(m_Climate, m_Prefabs, out float from, out float to);
                 int first = SeasonGoalRules.FirstSeason(m_Counter.Ledger.MonthKey, firstMonth, from, to);
+                facts.SeasonMonths = MonthsAhead(sign, first, firstMonth);
                 next = SeasonGoalRules.Next(old, first, facts, default, SeasonAt(first - 1, firstMonth), SeasonAt(first, firstMonth), bestMonth, m_Needs);
             }
             else if (season > old.Season)
+            {
+                facts.SeasonMonths = MonthsAhead(sign, season, firstMonth);
                 next = SeasonGoalRules.Next(old, season, facts, SeasonAt(old.Season, firstMonth), SeasonAt(season - 1, firstMonth), now, bestMonth, m_Needs);
+            }
             bool turned = next.Season != old.Season || !old.Set;
             if (season <= next.Season)
                 next = SeasonGoalRules.Step(next, facts, SeasonAt(next.Season, firstMonth));   // before its season year only the goal to build can be there
@@ -231,6 +235,13 @@ namespace SkiResortMod.Systems
         {
             firstMonth = SkiClimateCalendar.SeasonFirstMonth(m_Climate, m_Prefabs);
             return m_Counter.IsArmed ? SeasonReportRules.SeasonOfKey(m_Counter.Ledger.MonthKey, firstMonth) : int.MinValue;
+        }
+
+        // The area's own dates say only which goals fit. The season year is the climate's
+        private int MonthsAhead(Entity sign, int season, int firstMonth)
+        {
+            m_Stars.DatesOf(sign, out int open, out int close);
+            return SeasonGoalRules.MonthsAhead(m_Counter.Ledger.MonthKey, season, firstMonth, open, close);
         }
 
         private GoalSeason SeasonAt(int season, int firstMonth) => SeasonGoalRules.Season(SeasonReportRules.FirstKey(season, firstMonth), m_Months, m_Watched);

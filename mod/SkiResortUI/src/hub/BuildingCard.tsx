@@ -21,6 +21,7 @@ import { RULE_DIST_M } from "./hubRules";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
 import { InfoLine, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
+import { NEED_NAME, StarLine } from "./StarLine";
 import { areaHa } from "./units";
 
 /** SkiCatalog.Lodges order: tier index -> its build item id (the LODGE_TIER word). */
@@ -157,6 +158,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.BusOneTrip]: plain(HUB_LOC.cardBusOneTrip),
   [CARD_FACT.BusRouteStops]: row(HUB_LOC.busRouteStops, count),
   [CARD_FACT.BusFromStops]: row(HUB_LOC.busFromStops, count),
+  [CARD_FACT.StarNeed]: (l) => (NEED_NAME[l.a % 100] ? <StarLine kind={l.a % 100} now={l.b} goal={l.c} star={Math.floor(l.a / 100)} /> : null),
 };
 
 /** A line in the caution color: something keeps the building from working or the button off. */

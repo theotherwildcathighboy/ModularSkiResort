@@ -1130,7 +1130,9 @@ namespace SkiResortMod.Systems
                 bool onPass = holder || tourist && DestPassAt(hh, aj, co.PriceTolerance);
                 double p = SkiDayRules.Chance(who, aj.Attraction, 0.0, aj.OpenShare, aj.Powder, aj.Ticket, co.PriceTolerance, aj.SchoolFactor, 1.0, Knobs, onPass, aj.GroomFactor, aj.Worth,
                                               SkiBudgetRules.GuestWorth(aj.Worth, BudgetOf(hh, tourist)));
-                p = SkiDayRules.WithRush(SkiDayRules.WithWordOfMouth(p, aj.WordOfMouth * aj.StarDraw), RushOf(who, aj));
+                // Of the specialties only the bus's own counts here: the others look at one skier, and here a whole household decides
+                double word = aj.WordOfMouth * aj.StarDraw * SpecialtyRules.BusFactor(aj.Specialties, FreeCars(hh) == 0);
+                p = SkiDayRules.WithRush(SkiDayRules.WithWordOfMouth(p, word), RushOf(who, aj));
                 double worth = SkiBusPlanRules.TripWorth(skiHours, 2.0 * (way + offer.Walk) + offer.Up + math.min(offer.Home, offer.NightRide ? offer.Night : offer.Home));
                 return tourist ? p * worth : SkiBusPlanRules.DayChance(p, share, worth);   // a tourist party decides once a day
             }

@@ -18,27 +18,21 @@ import {
   doneNeeds, isOneThing, missingNeeds, monthWhy, needShare, starMarks, starsOf,
 } from "./starRules";
 import type { MonthWhy } from "./starRules";
+import { LengthTip, NEED_NAME } from "./StarLine";
 import styles from "./hub.module.scss";
 
 export const STAR_GLYPH = "Media/Glyphs/RatingStar.svg";
 
-const NEED_TEXT: Readonly<Record<number, readonly [LocEntry, LocEntry | null]>> = {
-  [STAR_NEED.Lift]: [HUB_LOC.starLift, null],
-  [STAR_NEED.Lodge]: [HUB_LOC.starLodge, HUB_LOC.starTipLodge],
-  [STAR_NEED.Trail]: [HUB_LOC.starTrail, null],
-  [STAR_NEED.FirstGuest]: [HUB_LOC.starGuest, null],
-  [STAR_NEED.Attraction]: [HUB_LOC.starAttraction, HUB_LOC.starTipAttraction],
-  [STAR_NEED.MonthGuests]: [HUB_LOC.starMonth, HUB_LOC.starTipMonth],
-  [STAR_NEED.YearProfit]: [HUB_LOC.starProfit, HUB_LOC.starTipProfit],
-  [STAR_NEED.MountainLodge]: [HUB_LOC.starMountain, HUB_LOC.starTipMountain],
-  [STAR_NEED.School]: [HUB_LOC.starSchool, null],
-  [STAR_NEED.Patrol]: [HUB_LOC.starPatrol, null],
-  [STAR_NEED.Extra]: [HUB_LOC.starExtra, HUB_LOC.starTipExtra],
-  [STAR_NEED.Hotel]: [HUB_LOC.starHotel, null],
-  [STAR_NEED.GoodMonths]: [HUB_LOC.starGood, null],
-  [STAR_NEED.Green]: [HUB_LOC.starGreen, HUB_LOC.starTipColor],
-  [STAR_NEED.Blue]: [HUB_LOC.starBlue, HUB_LOC.starTipColor],
-  [STAR_NEED.Black]: [HUB_LOC.starBlack, HUB_LOC.starTipColor],
+const NEED_TIP: Readonly<Record<number, LocEntry>> = {
+  [STAR_NEED.Lodge]: HUB_LOC.starTipLodge,
+  [STAR_NEED.Attraction]: HUB_LOC.starTipAttraction,
+  [STAR_NEED.MonthGuests]: HUB_LOC.starTipMonth,
+  [STAR_NEED.YearProfit]: HUB_LOC.starTipProfit,
+  [STAR_NEED.MountainLodge]: HUB_LOC.starTipMountain,
+  [STAR_NEED.Extra]: HUB_LOC.starTipExtra,
+  [STAR_NEED.Green]: HUB_LOC.starTipColor,
+  [STAR_NEED.Blue]: HUB_LOC.starTipColor,
+  [STAR_NEED.Black]: HUB_LOC.starTipColor,
 };
 
 const WHY_TEXT: Readonly<Record<MonthWhy, LocEntry>> = {
@@ -86,12 +80,6 @@ function MonthLine({ m, star, t }: { m: StarMonth; star: number; t: Translate })
     : <LocText entry={HUB_FMT.starMonthLine} args={{ MONTH, N, OPEN: numArg(m.open, Unit.Percentage), FULL: numArg(m.full, Unit.Percentage), WHY }} />;
 }
 
-/** What counts as a trail or as a lift: for the stars and for the season goals. */
-export function LengthTip({ lift }: { lift: boolean }): JSX.Element {
-  const args = { LENGTH: meterArg(COUNT_FROM_M, Unit.Length, useUnits().lengthImperial) };
-  return lift ? <LocText entry={HUB_FMT.starTipLift} args={args} /> : <LocText entry={HUB_FMT.starTipTrail} args={args} />;
-}
-
 /** The tips with a number in them. */
 function NeedTip({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Translate }): JSX.Element {
   const imperial = useUnits().lengthImperial, star = area.stars + 1;
@@ -108,7 +96,7 @@ function NeedTip({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Transl
 const TIP_WITH_NUMBERS: readonly number[] = [STAR_NEED.Trail, STAR_NEED.Lift, STAR_NEED.Hotel, STAR_NEED.GoodMonths];
 
 function NeedRow({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Translate }): JSX.Element {
-  const [name, tip] = NEED_TEXT[n.kind], share = Math.round(100 * needShare(n)), months = n.kind === STAR_NEED.GoodMonths, imperial = useUnits().lengthImperial;
+  const name = NEED_NAME[n.kind], tip = NEED_TIP[n.kind], share = Math.round(100 * needShare(n)), months = n.kind === STAR_NEED.GoodMonths, imperial = useUnits().lengthImperial;
   return (
     <Tip tip={TIP_WITH_NUMBERS.indexOf(n.kind) >= 0 ? <NeedTip n={n} area={area} t={t} /> : tip && t(tip)}>
       <div className={styles.starNeed}>
@@ -138,6 +126,7 @@ const KNOWN_TEXT: Readonly<Record<number, LocEntry>> = {
   [SPECIALTY.Lunches]: HUB_LOC.knownLunches,
   [SPECIALTY.SmallHill]: HUB_LOC.knownSmall,
   [SPECIALTY.Apres]: HUB_LOC.knownApres,
+  [SPECIALTY.ByBus]: HUB_LOC.knownBus,
 };
 
 /** "Kids faster than you, Skiing past bedtime", "" without one. The tip names the guests and the need in plain words. */
@@ -154,7 +143,7 @@ function KnownFor({ area, t }: { area: ResortStarsArea; t: Translate }): JSX.Ele
         <LocText key="e" entry={HUB_FMT.knownTipExperts} args={{ HEIGHT: meterArg(EXPERT_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipNight),
         <LocText key="b" entry={HUB_FMT.knownTipBig} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial), HEIGHT: meterArg(BIG_VERTICAL_M, Unit.Height, imperial) }} />,
         t(HUB_LOC.knownTipParks), t(HUB_LOC.knownTipLunches), t(HUB_LOC.knownTipApres),
-        <LocText key="s" entry={HUB_FMT.knownTipSmall} args={{ HEIGHT: meterArg(SMALL_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipMost)]} />} />
+        <LocText key="s" entry={HUB_FMT.knownTipSmall} args={{ HEIGHT: meterArg(SMALL_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipBus), t(HUB_LOC.knownTipMost)]} />} />
   );
 }
 
@@ -179,7 +168,7 @@ export function ResortStars({ sign, t }: { sign: Entity; t: Translate }): JSX.El
         tip={<TipLines lines={[
           <LocText key="n" entry={HUB_FMT.starCount} args={{ N: numArg(area.stars, Unit.Integer), MAX: numArg(MAX_STARS, Unit.Integer) }} />,
           missing.length > 0 && t(HUB_LOC.starTipNext),
-          missing.length > 0 && done.length > 0 && <LocText key="d" entry={HUB_FMT.starDone} args={{ LIST: done.map((n) => t(NEED_TEXT[n.kind][0])).join(" · ") }} />, t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
+          missing.length > 0 && done.length > 0 && <LocText key="d" entry={HUB_FMT.starDone} args={{ LIST: done.map((n) => t(NEED_NAME[n.kind])).join(" · ") }} />, t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
       {near.map((n) => <NeedRow key={n.kind} n={n} area={area} t={t} />)}
       {more.length > 0 && (
         <Fold view="overview" id="stars" label={t(HUB_LOC.starMore)} value={numArg(more.length, Unit.Integer)}>

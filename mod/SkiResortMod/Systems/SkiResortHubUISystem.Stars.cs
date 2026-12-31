@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
             writer.ArrayBegin((uint)m_StarSigns.Count);
             foreach (Entity sign in m_StarSigns)
             {
-                m_StarSystem.View(sign, m_StarNeeds, out int stars, out bool waits);
+                m_StarSystem.View(sign, m_StarNeeds, out int stars, out bool waits, out StarFacts facts);
                 writer.TypeBegin("SkiResortMod.ResortStarsArea");
                 writer.PropertyName("sign");
                 UnityWriters.Write(writer, sign);
@@ -107,6 +107,30 @@ namespace SkiResortMod.Systems
                 for (int s = 1; s <= (int)SpecialtyRules.Last; s++)
                     if (SpecialtyRules.Has(known, (Specialty)s))
                         writer.Write(s);
+                writer.ArrayEnd();
+                writer.PropertyName("uses");
+                count = 0;
+                for (StarPart p = StarPart.Lift; p <= ResortStarRules.LastPart; p++)
+                    count += ResortStarRules.UseOf(p, m_StarNeeds, facts).Kind != StarNeedKind.None ? 1 : 0;
+                writer.ArrayBegin((uint)count);
+                for (StarPart p = StarPart.Lift; p <= ResortStarRules.LastPart; p++)
+                {
+                    StarNeed use = ResortStarRules.UseOf(p, m_StarNeeds, facts);
+                    if (use.Kind == StarNeedKind.None)
+                        continue;
+                    writer.TypeBegin("SkiResortMod.StarUse");
+                    writer.PropertyName("part");
+                    writer.Write((int)p);
+                    writer.PropertyName("need");
+                    writer.Write((int)use.Kind);
+                    writer.PropertyName("now");
+                    writer.Write(use.Now);
+                    writer.PropertyName("goal");
+                    writer.Write(use.Goal);
+                    writer.PropertyName("tooShort");
+                    writer.Write(ResortStarRules.TooShort(p, use, facts));
+                    writer.TypeEnd();
+                }
                 writer.ArrayEnd();
                 writer.TypeEnd();
             }

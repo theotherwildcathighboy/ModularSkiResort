@@ -15,6 +15,9 @@ namespace SkiResortMod.Systems
         /// <summary>The hour a night's number turns (noon): a night belongs to the day of its evening, before and after midnight.</summary>
         public const double NightTurnsHour = 12.0;
 
+        /// <summary>The hour from which a night counts as over for the season's record: before the lifts open and before a shed closes for the day.</summary>
+        public const double GroomCountHour = 5.0;
+
         /// <summary>The buildings are needed in the season with this key.</summary>
         public static bool InForce(int lastFreeKey, int seasonKey) => seasonKey > lastFreeKey;
 

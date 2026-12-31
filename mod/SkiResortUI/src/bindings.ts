@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 182;
+export const HUB_CONTRACT = 183;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -774,7 +774,7 @@ export const CARD_FACT = {
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
   BusCount: 41, BusNext: 42, BusLastHome: 43, BusOnBoard: 44, BusBrought: 45, BusNoSeat: 46, BusMonthly: 47, NeedsBus: 48, NoBusWhy: 49,
   BusShared: 50, BusRouteStops: 51, BusFree: 52, BusCars: 53, BusSpaces: 54, NeedsBusParking: 55, BusOneTrip: 56,
-  BusNextHome: 57, BusFromStops: 58, BusStuck: 59, BusSlowHome: 60,
+  BusNextHome: 57, BusFromStops: 58, BusStuck: 59, BusSlowHome: 60, StarNeed: 61,
 } as const;
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7, NoStop: 8, Traffic: 9 } as const;
@@ -2528,7 +2528,7 @@ export interface ToolFacts {
 /** One thing a resort star needs (C# StarNeedKind). */
 export const STAR_NEED = {
   Lift: 1, Lodge: 2, Trail: 3, FirstGuest: 4, Attraction: 5, MonthGuests: 6, YearProfit: 8, MountainLodge: 10, School: 11, Patrol: 12, Extra: 13, Hotel: 14, GoodMonths: 15,
-  Green: 16, Blue: 17, Black: 18,
+  Green: 16, Blue: 17, Black: 18, Lit: 19,
 } as const;
 
 export interface StarNeed {
@@ -2558,7 +2558,21 @@ export interface StarMonth {
 }
 
 /** What a ski area can be known for (C# Specialty). */
-export const SPECIALTY = { Families: 1, Experts: 2, Night: 3, BigMountain: 4, Parks: 5, Lunches: 6, SmallHill: 7, Apres: 8 } as const;
+export const SPECIALTY = { Families: 1, Experts: 2, Night: 3, BigMountain: 4, Parks: 5, Lunches: 6, SmallHill: 7, Apres: 8, ByBus: 9 } as const;
+
+/** What a player can build for a star (C# StarPart). RoadFreeLodge: a lodge that can stand without a road. Lights: on one more trail. */
+export const STAR_PART = { Lift: 1, Trail: 2, Lodge: 3, RoadFreeLodge: 4, School: 5, Patrol: 6, Park: 7, Lights: 8, BusStop: 9 } as const;
+
+/** One more of `part` (STAR_PART) brings the open need `need` (STAR_NEED) of the next star nearer. */
+export interface StarUse {
+  part: number;
+  need: number;
+  /** What the area has and what the need asks for. Lights: the lit trails (STAR_NEED.Lit), for one alone is no night skiing yet. */
+  now: number;
+  goal: number;
+  /** Lift and Trail: so many of the area's are too short to count. Else 0. */
+  tooShort: number;
+}
 
 /** `resortStars`: one row per ski area with a score. */
 export interface ResortStarsArea {
@@ -2573,12 +2587,14 @@ export interface ResortStarsArea {
   months: StarMonth[];
   /** What the area is known for, at most two (SPECIALTY). */
   specialties: number[];
+  /** What helps the next star now, one row per part. A part without a row helps no need. */
+  uses: StarUse[];
 }
 
 /** One kind of season goal (C# SeasonGoalKind). */
 export const SEASON_GOAL = {
   Guns: 1, Green: 2, Blue: 3, Black: 4, School: 5, Park: 6, Lit: 7, Lifts: 8, Guests: 9, MonthGuests: 10, Rides: 11, Profit: 12, NoLoss: 13, LiftHours: 14, Net: 15,
-  Trails: 16, Lodges: 17, MountainLodge: 18, Patrol: 19,
+  Trails: 16, Lodges: 17, MountainLodge: 18, Patrol: 19, BusGuests: 20, Groomed: 21, Avalanches: 22,
 } as const;
 
 export interface SeasonGoalRow {

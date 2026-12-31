@@ -91,6 +91,7 @@ namespace SkiResortMod.Systems
         BusFromStops = 58,   // A: the stops that send their buses to this drop-off
         BusStuck = 59,       // A of its B buses are in a traffic jam. B -1: another stop's buses, all of them
         BusSlowHome = 60,    // A: the hours of the ride home, so long that few people come
+        StarNeed = 61,       // A: 100 x the next star + StarNeedKind, B of C; what this kind of building does for that star
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -248,6 +249,14 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Helps, CardFact.CannonNoZone, reachM);
             else
                 card.Add(CardSlot.Helps, idle == CannonIdle.NoPatrol ? CardFact.NeedsPatrol : idle == CannonIdle.TooLow ? CardFact.CannonTooLow : CardFact.CannonTaken);
+        }
+
+        /// <summary>What one more building of this kind does for the next star: <paramref name="need"/> = the StarNeedKind of ResortStarRules.UseOf, 0 = nothing,
+        /// so no line.</summary>
+        public static void AddStarNeed(ResortCard card, int star, int need, int now, int goal)
+        {
+            if (need > 0)
+                card.Add(CardSlot.Helps, CardFact.StarNeed, 100 * star + need, now, goal);
         }
 
         private static int Tenths(double ha) => (int)Math.Round(10.0 * Math.Max(0.0, ha));
