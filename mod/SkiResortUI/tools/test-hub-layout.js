@@ -1311,6 +1311,16 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080], [1, 2160]]) {
     R421.push([`r421-${n}-${tag}`, h, { scenario: `Ash Flat, ${name}`, whole: 1, fs, selPanel: "household" }]);
 }
 
+// What a building or a lift does for the next star, and the goals for the bus, the grooming and the avalanches. `--list=r485`.
+const R485 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  R485.push([`r485-1-goals-${tag}`, h, { scenario: "Overview, goals of the bus, grooming and avalanches", view: 0, foldText: "^Season goals", fs }], [`r485-2-avalanche-goal-${tag}`, h, { scenario: "Overview, goal of the avalanches", view: 0, foldText: "^Season goals", fs, hover: "Few avalanche closures" }],
+    [`r485-3-lifts-${tag}`, h, { scenario: "Overview, goal of the avalanches", view: 2, fs }], [`r485-4-services-${tag}`, h, { scenario: "Overview, goals of the bus, grooming and avalanches", view: 3, tab: "services", fs }],
+    [`r485-5-lodges-${tag}`, h, { scenario: "Overview, goals of the bus, grooming and avalanches", view: 3, tab: "lodges", fs, hover: "Chalet" }],
+    [`r485-6-card-${tag}`, h, { scenario: "Ash Flat, building card, lodge for the next star", whole: 1, fs, selPanel: "household" }], [`r485-7-card-use-${tag}`, h, { scenario: "Ash Flat, building card, use as lodge for the next star", whole: 1, fs, selPanel: "household" }]);
+}
+
 // The season goals: the line of the Overview, its bars, and the result on the season card. The stars in the title bar and the area list. `--list=r391`.
 const R391 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
@@ -2276,6 +2286,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
     if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }
+    if (shotsArg && process.argv.includes("--list=r485")) { await shots(b, base, path.resolve(shotsArg), R485); return 0; }
     if (shotsArg && process.argv.includes("--list=r421")) { await shots(b, base, path.resolve(shotsArg), R421); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }
     if (shotsArg && process.argv.includes("--list=r330")) { await shots(b, base, path.resolve(shotsArg), R330); return 0; }
