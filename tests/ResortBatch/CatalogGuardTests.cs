@@ -68,8 +68,8 @@ namespace ResortBatch
             }
             const string W = "catalog-guard-building-numbers";
             string locale = RepoFile("mod/SkiResortMod/LocaleEN.cs");
-            string guide = RepoFile("docs-site/src/content/docs/guides/lodges-school-patrol.mdx");
-            if (!Check(locale != null && guide != null, W, "LocaleEN.cs or the guide lodges-school-patrol.mdx not found"))
+            string guide = RepoFile("docs-site/src/content/docs/guides/ski-bus.mdx");
+            if (!Check(locale != null && guide != null, W, "LocaleEN.cs or the guide ski-bus.mdx not found"))
                 return;
             Dictionary<string, string> loc = SingleLineEntries(File.ReadAllLines(locale));
             foreach (bool hq in new[] { false, true })
@@ -81,7 +81,7 @@ namespace ResortBatch
             }
             DepotDef depot = SkiCatalog.Depots[0];
             string cost = string.Format(CultureInfo.InvariantCulture, "**{0:N0}** to build and **{1:N0}** a month", depot.BuildCost, depot.Upkeep);
-            Check(File.ReadAllText(guide).Contains(cost), W, "the guide's Ski Bus Depot cost must be \"" + cost + "\" (SkiCatalog.Depots)");
+            Check(File.ReadAllText(guide).Contains(cost), W, "the guide's Ski Bus Stop cost must be \"" + cost + "\" (SkiCatalog.Depots)");
         }
 
         private static void OffSeasonTexts()

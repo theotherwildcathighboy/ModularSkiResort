@@ -25,21 +25,21 @@
         "$type": "3|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
         "min": {
             "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
-            "x": -12.3339844,
-            "y": -9.536743E-07,
-            "z": -19.75
+            "x": -11.2500029,
+            "y": 0.0649991,
+            "z": -19.3659973
         },
         "max": {
             "$type": 4,
-            "x": 13.80448,
+            "x": 12.5999994,
             "y": 8.450001,
-            "z": 19.7500038
+            "z": 19.0999985
         }
     },
-    "m_SurfaceArea": 1022.87085,
-    "m_IndexCount": 1467,
+    "m_SurfaceArea": 544.708069,
+    "m_IndexCount": 990,
     "m_IndexCountLODOverride": 0,
-    "m_VertexCount": 1115,
+    "m_VertexCount": 814,
     "m_MeshCount": 1,
     "m_IsImpostor": false,
     "m_ManualVTRequired": false

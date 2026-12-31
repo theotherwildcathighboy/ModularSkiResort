@@ -39,7 +39,7 @@
                                 0,
                                 1
                             },
-                            "intensity": 1,
+                            "intensity": 0.1,
                             "luminance": 0,
                             "responseTime": 0,
                             "animationIndex": -1,
@@ -84,21 +84,21 @@
         "$type": "9|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
         "min": {
             "$type": "10|Unity.Mathematics.float3, Unity.Mathematics",
-            "x": -12.2999992,
-            "y": -4.76837158E-07,
-            "z": -19.75
+            "x": -11.250001,
+            "y": 0.0499992371,
+            "z": -19.47
         },
         "max": {
             "$type": 10,
-            "x": 13.8000031,
+            "x": 12.6000013,
             "y": 8.450001,
-            "z": 19.75
+            "z": 19.1
         }
     },
-    "m_SurfaceArea": 1627.02917,
-    "m_IndexCount": 23997,
+    "m_SurfaceArea": 1099.16357,
+    "m_IndexCount": 21834,
     "m_IndexCountLODOverride": 0,
-    "m_VertexCount": 15326,
+    "m_VertexCount": 13819,
     "m_MeshCount": 2,
     "m_IsImpostor": false,
     "m_ManualVTRequired": false

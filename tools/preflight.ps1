@@ -771,6 +771,7 @@ $DrawnAreas = @{
     "eb0c6cfabb61428468ef54336829d021" = "Hangaround Area"
     "9574f89a9bf1fb84b8fac93b71e987e5" = "Concrete Surface 01"
     "0a71340a230caac4cb6d3abf91b6096a" = "Park Stone Surface 01"
+    "cd18afa90fdd2ed499af3dabde90708e" = "Pavement Surface 01"
 }
 $areaRows = 0; $areaBad = 0
 foreach ($p in $ownedPrefabs) {
