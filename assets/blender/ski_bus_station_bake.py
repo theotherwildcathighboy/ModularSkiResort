@@ -507,8 +507,9 @@ def run(a):
     import cs2_fittings
     gl = cs2_fittings.audit_glass(types.SimpleNamespace(key="busstation", yaw_deg=90.0), parts, texpass="v1", pane_prefixes=("glass_",))
     print(f"[station] glass gate: {gl['panes']} panes, {len(gl['violations'])} structural, {len(gl['proud'])} proud trim")
-    used = sorted({k for _o, k in parts})
     keys = {o.name: k for o, k in parts}
+    parts = [(o, D.BAND_KEY if flat_of(o.name, k) else k) for o, k in parts]        # a part that reads a swatch bakes from the band
+    used = sorted({k for _o, k in parts})
     axes = {o.name: tuple(o["prism_axis"]) for o, _k in parts if "prism_axis" in o}
     cs2_uv.set_density(parts, DENSITY)
     table = cs2_asset.tag_parts(parts)

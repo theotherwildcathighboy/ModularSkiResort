@@ -823,13 +823,13 @@ def prefab_data(parts):
                 board=board_table())
 
 
-DELETE1 = ("plate_", "hook", "clip_", "pull", "kick_", "snowfoot_", "snowrail_", "screenhang_", "wallcap_", "pad_warn",
+DELETE1 = ("plate_", "hook", "clip_", "pull", "kick_", "snowfoot_", "snowrail_", "wallcap_", "pad_warn",
            "light_", "lightrail_", "pipe_", "skibind_", "skybar_", "block_", "towerrail_", "pfr_", "crossb_")
-DELETE2 = DELETE1 + ("pfs_", "strut_", "screencase_", "planterbed_", "gutter_", "plinth_", "beamf_", "slat_", "arm_", "ledcase_", "rafter_", "blade_",
-                     "ledface_n", "ledface_l_m", "ledface_l_1", "ledface_l_2", "ledface_l_3", "ltr_", "pad_num_", "pad_stop_", "skiwall_", "skyframe_", "plinthcap_", "pad_ramp_flare", "plank_1", "plank_2", "plank_3", "plank_e")
+DELETE2 = DELETE1 + ("pfs_", "strut_", "screenhang_", "screencase_", "planterbed_", "gutter_", *(f"plinth{c}_{k}" for c in ("", "cap") for k in range(5)), "beamf_", "slat_", "arm_", "ledcase_", "rafter_", "blade_",
+                     "ledface_n", "ledface_l_m", "ledface_l_1", "ledface_l_2", "ledface_l_3", "ltr_", "pad_num_", "pad_stop_", "skiwall_", "skyframe_", "pad_ramp_flare", "plank_1", "plank_2", "plank_3", "plank_e")
 
 
-PROTECT = ("pad_top",)
+PROTECT = ("pad_top", "pad_stop", "pad_cross", "pad_walk")          # the reduction leaves flat ground marks alone, else their feet lift off
 
 
 def tris(o):
