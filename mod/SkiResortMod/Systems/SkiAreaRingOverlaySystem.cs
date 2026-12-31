@@ -98,6 +98,8 @@ namespace SkiResortMod.Systems
             public bool Shown;
             public float2 At;
             public Entity Moved;   // the standing one that is being moved, else Null
+            public Entity Sign;    // of its ski area
+            public Entity Road;    // the street in front of it. Null: none
         }
 
         internal DepotInHand Depot { get; private set; }
@@ -322,7 +324,7 @@ namespace SkiResortMod.Systems
             if (m_ToolSystem.activeTool != m_ObjectTool || !m_Ownership.PrefabSetsReady || !TryDepotPrefab(out Entity prefab) ||
                 !m_Attractiveness.IsActive || !m_Attractiveness.HasSnapshot || !TryGhost(prefab, out Entity ghost, out float2 at))
                 return SkiDayRules.DepotSpot.None;
-            Depot = new DepotInHand { Shown = true, At = at, Moved = EntityManager.GetComponentData<Temp>(ghost).m_Original };
+            var depot = new DepotInHand { Shown = true, At = at, Moved = EntityManager.GetComponentData<Temp>(ghost).m_Original, Road = StreetOf(ghost) };
             DepotRoadLodges.Clear();
             float nearest = float.PositiveInfinity, signDistance = float.PositiveInfinity;
             int areaLodges = 0;
@@ -343,14 +345,23 @@ namespace SkiResortMod.Systems
                 if (d < signDistance)
                 {
                     signDistance = d;
+                    depot.Sign = sign;
                     areaLodges = serving;
                     areaLodgeM = servingM;
                 }
             }
+            Depot = depot;
             SkiDayRules.DepotSpot spot = SkiDayRules.DepotSpotOf(nearest, areaLodges, IsStationInHand() && SkiBusStationPlan.IsDropOff(areaLodges > 0, areaLodgeM));
             if (spot == SkiDayRules.DepotSpot.NearLodge)
                 shownM = SkiDayRules.DepotShownM(nearest);
             return spot;
+        }
+
+        /// <summary>The road edge that the game connects this building to. While the edge itself is being changed, the standing one.</summary>
+        private Entity StreetOf(Entity building)
+        {
+            Entity edge = EntityManager.GetComponentData<Game.Buildings.Building>(building).m_RoadEdge;
+            return EntityManager.TryGetComponent(edge, out Temp changed) ? changed.m_Original : edge;
         }
 
         /// <summary>The stop that is being placed or moved. The object tool names no prefab in Move, but still holds the moved one's.</summary>

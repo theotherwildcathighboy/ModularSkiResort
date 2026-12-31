@@ -32,6 +32,8 @@ namespace ResortBatch
         {
             const string w = "bus ride times";
             s_Check(Near(Rides.DriveSecondsPerHour, 182.04, 0.01), w, "an hour on the clock is 182 s of driving");
+            s_Check(Rides.BackAt(0.6f, 0.3f, 200f) == 0.6f && Rides.BackAt(0.1f, 0.3f, 200f) == 0.3f && Near(Rides.BackAt(1f, 0.3f, 200f), 0.975, 0.001) && Rides.BackAt(1f, 1f, 6f) == 0.5f, w,
+                    "after an accident: next to the wreck, never behind where it was, never at the end of the lane");
             Rides.RideTimes t = Rides.FromRoad(273.0);
             s_Check(t.Known && Near(t.UpMorning, 1.5, 0.01) && Near(t.Up(12.0), 3.0, 0.01) && Near(t.Down(9.99), 1.5, 0.01) && Near(t.Down(10.0), 3.0, 0.01) && Near(t.Down(14.0), 6.0, 0.01), w,
                     "273 s of road: 1.5 h in the morning, 3 h later in the day, 6 h home");

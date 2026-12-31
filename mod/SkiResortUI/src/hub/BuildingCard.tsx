@@ -138,6 +138,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.CannonTaken]: plain(HUB_LOC.cannonTaken),
   [CARD_FACT.BusCount]: row(HUB_LOC.busCount, aOfB),
   [CARD_FACT.BusNext]: row(HUB_LOC.busNext, (l) => <NextBus min={l.a} day={l.b} />),
+  [CARD_FACT.BusFree]: row(HUB_LOC.busFree, count),
   [CARD_FACT.BusLastHome]: row(HUB_LOC.busLast, (l) => <BusClock min={l.a} />),
   [CARD_FACT.BusOnBoard]: row(HUB_LOC.busOnBoard, aOfB),
   [CARD_FACT.BusBrought]: row(HUB_LOC.busBrought, count),

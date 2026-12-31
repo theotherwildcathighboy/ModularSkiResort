@@ -388,6 +388,7 @@ namespace SkiResortMod.Systems
                     Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes,
                 });
             }
+            stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader) : new SkiBusBoard.Next { Hour = -1.0 };
             Entity homeCoach = HomeCoachOf(stop, planned, home, frame, hour);
             bool loads = m_HillLoader >= 0 && homeCoach == m_FleetOf[m_HillLoader].Vehicle;
             var view = new BusView

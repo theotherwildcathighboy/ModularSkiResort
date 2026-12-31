@@ -53,6 +53,8 @@ namespace SkiResortMod.Systems
         /// <summary>When the next bus leaves the stop for the hill, and when the last bus of the day leaves the hill lodge. Hours on the clock,
         /// counted from the midnight that today began with: 8.5 = today 08:30, 32.5 = tomorrow 08:30, 24.25 = 00:15 in the coming night.</summary>
         public double NextUpHour, LastHomeHour;
+        /// <summary>Seats on the next bus that nobody has yet, also not somebody on the way to the stop.</summary>
+        public int FreeSeats;
         /// <summary>The next bus is the early one of a powder day.</summary>
         public bool PowderRun;
         /// <summary>People on this stop's buses now, both ways together.</summary>
@@ -77,7 +79,7 @@ namespace SkiResortMod.Systems
         {
             Buses = -1, MaxBuses = -1, Seats = -1, BuyPrice = -1, SellPrice = -1, NextUpHour = -1.0, LastHomeHour = -1.0, OnBoard = -1, BroughtToday = -1,
             LeftToday = -1, StopMonthly = -1, BusesMonthly = -1, OneBusMonthly = -1,
-            KeptBuses = -1, RouteStops = -1, RideHours = -1.0,
+            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1,
         };
     }
 
@@ -86,9 +88,6 @@ namespace SkiResortMod.Systems
 
     public static class SkiBusCardRules
     {
-        /// <summary>The minutes a shown time is rounded to.</summary>
-        public const int StepMin = 5;
-
         /// <summary>One stop as the hub shows it: only what is known and says something now. A number below 0 = no row.</summary>
         public struct Row : IEquatable<Row>
         {
@@ -109,6 +108,8 @@ namespace SkiResortMod.Systems
             public EntityRef Home;
             /// <summary>The buses it owns and does not use, the stops that ride along with it, and the ride to the hill in minutes.</summary>
             public int Kept, RouteStops, RideMin;
+            /// <summary>Seats that nobody has yet on the next bus.</summary>
+            public int Free;
             /// <summary>Never null.</summary>
             public Choice[] Choices;
 
@@ -117,7 +118,7 @@ namespace SkiResortMod.Systems
                 CanBuy == o.CanBuy && CanSell == o.CanSell && NextMin == o.NextMin && LastMin == o.LastMin && NextDay == o.NextDay && OnBoard == o.OnBoard &&
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
                 OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth &&
-                Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Same(Choices, o.Choices);
+                Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
             public override int GetHashCode() => Stop.GetHashCode();
 
@@ -159,8 +160,8 @@ namespace SkiResortMod.Systems
                 SellPrice = Shown(card.SellPrice),
                 CanBuy = buses && card.Buses < card.MaxBuses && card.BuyPrice >= 0 && (card.BuyPrice == 0 || money >= card.BuyPrice),
                 CanSell = buses && card.Buses > 1 && card.SellPrice >= 0,
-                NextMin = runs ? MinuteOf(card.NextUpHour) : -1,
-                LastMin = day ? MinuteOf(card.LastHomeHour) : -1,
+                NextMin = runs ? SkiBusBoard.MinuteOf(card.NextUpHour) : -1,
+                LastMin = day ? SkiBusBoard.MinuteOf(card.LastHomeHour) : -1,
                 OnBoard = day && buses && card.Seats > 0 ? Shown(card.OnBoard) : -1,
                 Brought = day ? Shown(card.BroughtToday) : -1,
                 Left = card.LeftToday > 0 ? card.LeftToday : -1,
@@ -175,6 +176,7 @@ namespace SkiResortMod.Systems
                 RideMin = Minutes(card.RideHours),
                 Choices = Shown(card.Choices),
             };
+            row.Free = row.NextMin >= 0 ? Shown(card.FreeSeats) : -1;
             row.AllSeats = row.OnBoard >= 0 ? card.Buses * card.Seats : -1;
             row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : card.PowderRun ? BusDay.Powder : BusDay.Today;
             return true;
@@ -192,12 +194,8 @@ namespace SkiResortMod.Systems
             return shown;
         }
 
-        /// <summary>A length of time in minutes, rounded to StepMin. -1 = not known.</summary>
-        private static int Minutes(double hours) => hours >= 0.0 && hours <= 72.0 ? (int)Math.Round(hours * 60.0 / StepMin, MidpointRounding.AwayFromZero) * StepMin : -1;
-
-        /// <summary>A clock hour as minutes since midnight, rounded to StepMin. -1 = not known.</summary>
-        public static int MinuteOf(double hour) =>
-            !(hour >= 0.0) || hour > 72.0 ? -1 : (int)Math.Round(hour * 60.0 / StepMin, MidpointRounding.AwayFromZero) * StepMin % 1440;
+        /// <summary>A length of time in minutes, rounded to SkiBusBoard.StepMin. -1 = not known.</summary>
+        private static int Minutes(double hours) => hours >= 0.0 && hours <= 72.0 ? (int)Math.Round(hours * 60.0 / SkiBusBoard.StepMin, MidpointRounding.AwayFromZero) * SkiBusBoard.StepMin : -1;
 
         /// <summary>The card's lines about its buses. The building's own upkeep is not one of them (SkiResortHubUISystem.OwnCard).</summary>
         internal static void AddLines(ResortCard card, in Row r)
@@ -212,6 +210,8 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.BusRouteStops, r.RouteStops);
             if (r.NextMin >= 0)
                 card.Add(CardSlot.Now, CardFact.BusNext, r.NextMin, (int)r.NextDay);
+            if (r.Free >= 0)
+                card.Add(CardSlot.Now, CardFact.BusFree, r.Free);
             if (r.LastMin >= 0)
                 card.Add(CardSlot.Now, CardFact.BusLastHome, r.LastMin);
             if (r.OnBoard >= 0)
@@ -282,6 +282,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.RouteStops);
                 writer.PropertyName("rideMin");
                 writer.Write(r.RideMin);
+                writer.PropertyName("free");
+                writer.Write(r.Free);
                 writer.PropertyName("choices");
                 writer.ArrayBegin((uint)r.Choices.Length);
                 foreach (Choice c in r.Choices)

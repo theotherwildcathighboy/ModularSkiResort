@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
                     BusDay day = DayOfStop(w.Stop);
                     day.OwnWay++;
                     if (day.OwnWay <= MostOwnWayLines)
-                        Mod.Log.Info($"SkiBus [left] stop {SkiLog.Ent(w.Stop)}: guest {SkiLog.Ent(w.Citizen)} leaves the hill without the coach, {w.Way ?? "gone"}; {HoursOr(w.OffAt, now)} h after he got off, {HoursOr(w.CalledAt, now)} h after the last call, {HoursOr(w.InsideSince, now)} h in a building next to the lodge");
+                        Mod.Log.Info($"SkiBus [left] stop {SkiLog.Ent(w.Stop)}: guest {SkiLog.Ent(w.Citizen)} leaves the hill without the coach, {w.Way ?? "gone"}{WhereText(w)}; {HoursOr(w.OffAt, now)} h after he got off, {HoursOr(w.CalledAt, now)} h after the last call, {HoursOr(w.InsideSince, now)} h in a building next to the lodge");
                     CountOne(day.Ways, w.Way ?? "gone, or put out after an error");
                 }
             }
@@ -235,7 +235,7 @@ namespace SkiResortMod.Systems
             {
                 w.SeenAt = 0;
                 if (!IsOutingLodge(inside.m_CurrentBuilding))
-                    return !ComesBack(w, inside.m_CurrentBuilding, now) && Left(w, "in another building");
+                    return !ComesBack(w, inside.m_CurrentBuilding, now) && Left(w, "in another building", inside.m_CurrentBuilding);
                 w.InsideSince = 0;
                 w.Door = inside.m_CurrentBuilding;
                 return false;
@@ -284,9 +284,23 @@ namespace SkiResortMod.Systems
 
         private static double HoursInside(BusWalker w, uint now) => w.InsideSince == 0 ? 0.0 : (now - w.InsideSince) / SkiDayRules.FramesPerHour;
 
-        private static bool Left(BusWalker w, string way)
+        /// <summary>Which building, how far from the lodge, and what the game has him do there.</summary>
+        private string WhereText(BusWalker w)
+        {
+            EntityManager em = EntityManager;
+            if (!em.TryGetComponent(w.Where, out Transform at))
+                return "";
+            string far = em.TryGetComponent(w.Door, out Transform door) ? Invariant($"{math.distance(at.m_Position.xz, door.m_Position.xz):F0} m from the lodge") : "no lodge";
+            string home = em.TryGetComponent(w.Citizen, out HouseholdMember family) && em.TryGetComponent(family.m_Household, out PropertyRenter rented) && rented.m_Property == w.Where ? ", his home" : "";
+            string plan = em.TryGetComponent(w.Citizen, out TravelPurpose purpose) ? purpose.m_Purpose.ToString() : "no purpose";
+            string leisure = em.TryGetComponent(w.Citizen, out Leisure free) ? $"leisure at {SkiLog.Ent(free.m_TargetAgent)}" : "no leisure";
+            return $" ({SkiLog.Ent(w.Where)}, {far}{home}, {plan}, {leisure})";
+        }
+
+        private static bool Left(BusWalker w, string way, Entity where = default)
         {
             w.Way = way;
+            w.Where = where;
             return true;
         }
 

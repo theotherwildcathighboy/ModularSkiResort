@@ -148,6 +148,7 @@ namespace SkiResortMod.Systems
             public uint Undecided;   // a new stop, since then without a route
             public Entity LoadsUp, LoadsHome;   // the coach that took people at each end at the last look
             public SkiBusPlanRules.Offer Offer; // what the people were told last
+            public SkiBusBoard.Next NextHome;   // for the board of its drop-off
         }
 
         /// <summary>One coach as the job last saw it.</summary>
@@ -176,6 +177,7 @@ namespace SkiResortMod.Systems
             public int Jams, Stops;               // on this ride. Stops: accidents and missing roads, such a ride teaches nothing
             public bool Crashed;
             public string Accident = "";
+            public bool Replaced;                 // after an accident: the replacement stands on the road already
             public uint MissingSince;             // 0: the job sees it
             public uint NoRoadSince, RoadAgain;   // NoRoadSince 0: it has a road, or its first own search runs. RoadAgain 0: the game finds its road
             public Entity Probe;                  // its own road search, which no wreck stops (TendRoad)
@@ -354,7 +356,9 @@ namespace SkiResortMod.Systems
                 dropped += DropProbe(ref stop.Probe) ? 1 : 0;
             foreach (Coach coach in m_Coaches.Values)
                 dropped += DropProbe(ref coach.Probe) ? 1 : 0;
-            dropped += DropProbe(ref m_LegProbe) ? 1 : 0;
+            dropped += (DropProbe(ref m_LegProbe) ? 1 : 0) + DropAsked();
+            EndPreview();
+            m_PreviewLines = 0;
             m_Stops.Clear();
             m_Coaches.Clear();
             ForgetRoutes();
@@ -1110,10 +1114,33 @@ namespace SkiResortMod.Systems
             {
                 coach.Stops++;
                 coach.Seated = 0;   // a new cause
+                coach.Replaced = false;
                 coach.Accident = $"an accident ({(EntityManager.TryGetComponent(row.Accident, out PrefabRef its) ? m_Prefabs.GetPrefabName(its.m_Prefab) : "unknown event")})";   // perf-sync-ok: once per accident
             }
             Mod.Log.Info($"SkiBus [accident] {Who(coach)}: {NowText()}, on the way {Way(coach)} at {PlaceText(coach)}: " +
                          (row.Crashed ? $"{coach.Accident}; nobody aboard is hurt. A replacement takes over there after {SkiBusRideRules.AccidentStand:F1} h" : $"it drives on with {AboardText(coach)}"));
+            if (!row.Crashed && !coach.Replaced)
+                BackOnRoad(coach);
+        }
+
+        /// <summary>After an accident: back on the lane it drove on, at the point nearest to where it slid. The game would take the nearest lane, whatever its
+        /// direction (CarNavigationHelpers.FindLaneIterator). Behind the median that is the way back, kilometers to the next turn. Without a known
+        /// lane, as after a load, the game's choice holds.</summary>
+        private void BackOnRoad(Coach coach)
+        {
+            Entity lane = coach.Road.m_Lane;
+            if (!Alive(lane) || !EntityManager.HasComponent<Game.Net.CarLane>(lane) || !EntityManager.TryGetComponent(lane, out Curve curve))   // perf-sync-ok: once per accident
+                return;
+            MathUtils.Distance(curve.m_Bezier.xz, coach.Row.At.xz, out float t);
+            Transform at = OnLane(curve, SkiBusRideRules.BackAt(t, coach.Road.m_CurvePos, curve.m_Length), backward: false);
+            Mod.Log.Info($"SkiBus [accident] {Who(coach)}: it goes on from the lane it drove on, {SkiLog.Ent(lane)} at ({at.m_Position.x:F0}, {at.m_Position.z:F0}), {math.distance(at.m_Position.xz, coach.Row.At.xz):F0} m from the wreck");
+            PutAt(coach.Vehicle, at);
+        }
+
+        private static Transform OnLane(in Curve curve, float t, bool backward)
+        {
+            float3 ahead = MathUtils.Tangent(curve.m_Bezier, t) * (backward ? -1f : 1f);
+            return new Transform(MathUtils.Position(curve.m_Bezier, t), quaternion.LookRotationSafe(ahead, math.up()));
         }
 
         private string AboardText(Coach coach)
@@ -1129,6 +1156,8 @@ namespace SkiResortMod.Systems
             if (coach.Row.Slides || (frame - coach.Row.CrashFrame) / SkiDayRules.FramesPerHour < SkiBusRideRules.AccidentStand)
                 return;
             m_JobFresh.Add(coach.Vehicle);
+            BackOnRoad(coach);
+            coach.Replaced = true;
             IconCommandBuffer icons = m_Icons.CreateCommandBuffer();
             icons.Remove(coach.Vehicle, IconPriority.Problem);
             icons.Remove(coach.Vehicle, IconPriority.MajorProblem);
@@ -1260,12 +1289,17 @@ namespace SkiResortMod.Systems
             DynamicBuffer<PathElement> found = EntityManager.GetBuffer<PathElement>(coach.Probe, isReadOnly: true);
             if (found.Length == 0 || !EntityManager.TryGetComponent(found[0].m_Target, out Curve curve))
                 return false;
-            Entity bus = coach.Vehicle;
             float2 part = found[0].m_TargetDelta;
-            float3 ahead = MathUtils.Tangent(curve.m_Bezier, part.x) * (part.y < part.x ? -1f : 1f);
-            var at = new Transform(MathUtils.Position(curve.m_Bezier, part.x), quaternion.LookRotationSafe(ahead, math.up()));
+            Transform at = OnLane(curve, part.x, backward: part.y < part.x);
             SayRoad(coach, $"no road leads on from here, {LaneText(coach)}. It goes on from {(coach.Try == LastRoadTry ? $"the lane it drove on, {SkiLog.Ent(coach.Road.m_Lane)}" : $"road {SkiLog.Ent(coach.Pieces[coach.Try - FirstPieceTry])}")} at ({at.m_Position.x:F0}, {at.m_Position.z:F0}), " +
                          $"{math.distance(at.m_Position.xz, coach.Row.At.xz):F0} m away, with {AboardText(coach)}");
+            PutAt(coach.Vehicle, at);
+            return true;
+        }
+
+        /// <summary>The navigation takes the nearest lane there, and the game searches its road from it.</summary>
+        private void PutAt(Entity bus, Transform at)
+        {
             EntityCommandBuffer commands = m_Barrier.CreateCommandBuffer();
             commands.SetComponent(bus, at);
             if (EntityManager.HasComponent<Moving>(bus))
@@ -1285,7 +1319,6 @@ namespace SkiResortMod.Systems
             commands.SetComponent(bus, new PathOwner(0, PathFlags.Obsolete));
             commands.AddComponent(bus, default(Updated));
             commands.AddComponent(bus, default(BatchesUpdated));
-            return true;
         }
 
         /// <summary>Which lane it stands on, for the log.</summary>
@@ -1616,7 +1649,7 @@ namespace SkiResortMod.Systems
                 next.Edge = next.Kind == SkiBusRules.CoachEndKind.RoadNearHill ? edge : Entity.Null;
                 bool changed = !known.Valid || known.Kind != next.Kind || known.Station != station || known.Edge != next.Edge || known.Hill != hill || known.Fallback != fallback;
                 stop.HillEnd = known = next;
-                if (changed)
+                if (changed && stop != m_Ghost)
                     Mod.Log.Info($"Coach [end] stop {SkiLog.Ent(view.Depot)}: {EndText(stop)}");
             }
             switch (known.Kind)

@@ -82,6 +82,14 @@ namespace SkiResortMod.Systems
         /// <summary>After an accident a replacement takes the ride over on the spot when this much time has passed. The game itself lets a damaged
         /// vehicle stand for 1.3 hours and then removes it.</summary>
         public const double AccidentStand = 0.5;
+        private const float LaneEndM = 5f;
+        /// <summary>Where on its lane (0 to 1) a coach goes on after an accident: next to where it slid (<paramref name="wreck"/>), not behind the point where
+        /// it was. Never at the lane's very end, where the lanes of a junction begin in every direction.</summary>
+        public static float BackAt(float wreck, float was, float lengthM)
+        {
+            float last = lengthM > 2f * LaneEndM ? 1f - LaneEndM / lengthM : 0.5f;
+            return System.Math.Min(System.Math.Max(wreck, was), last);
+        }
         /// <summary>A coach that does not even find a road past the wrecks looks again after RoadAgain, and goes after RoadGiveUp.</summary>
         public const double RoadAgain = 0.25, RoadGiveUp = 3.0;
         /// <summary>A coach that is there but has lost the parts it drives with goes after this. Longer than any stand the game gives a wreck.</summary>
@@ -280,6 +288,21 @@ namespace SkiResortMod.Systems
                    home.Longest >= (home.Covered || BackForLast(day, times, hour) ? HomeHold : MostHomeHold);
         }
 
+        /// <summary>The hour by which the bus at the hill leaves for home, for the board: at once when it can, the longest wait of the first guest, or the last
+        /// bus's hour while nobody is ready yet. -1: nobody is up.</summary>
+        public static double HomeBy(in Day day, in RideTimes times, double hour, in Home home)
+        {
+            if (!home.Any)
+                return -1.0;
+            double last = Math.Max(hour, day.LastBus);
+            if (home.Ready == 0)
+                return last;
+            if (GoesHome(day, times, hour, home))
+                return hour;
+            double hold = home.Covered || BackForLast(day, times, hour) ? HomeHold : Math.Min(MostHomeHold, CallAfter + CallHold);
+            return Math.Min(last, hour + Math.Max(0.0, hold - home.Longest));
+        }
+
         /// <summary>A ride home that starts now is back at the hill before the last coach's hour, and soon enough for a guest who is ready right after it left.</summary>
         private static bool BackForLast(in Day day, in RideTimes times, double hour)
         {
@@ -328,6 +351,21 @@ namespace SkiResortMod.Systems
         {
             double leave = Math.Max(hour + times.Down(hour) + MinStand, day.FirstLeave);
             return day.Runs && leave + times.Up(leave) <= day.LastArrive;
+        }
+
+        /// <summary>The runs to the hill that one bus can make on this day when nobody keeps it waiting: from FirstLeave on, each there by LastArrive.</summary>
+        public static int RunsUp(in Day day, in RideTimes times)
+        {
+            int runs = 0;
+            double leave = day.FirstLeave, there = leave + times.Up(leave);
+            while (day.Runs && there <= day.LastArrive)
+            {
+                runs++;
+                leave = there + MinStand;
+                leave += times.Down(leave) + MinStand;
+                there = leave + times.Up(leave);
+            }
+            return runs;
         }
 
         /// <summary>A stop without a coach gets one now, at the hill: for guests who go home, at any hour, or for a ride that is worth it. The first run of a

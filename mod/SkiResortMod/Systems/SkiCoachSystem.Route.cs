@@ -248,7 +248,7 @@ namespace SkiResortMod.Systems
                 Stop from = a == 0 ? home : others[a - 1];
                 bool direct = from.DirectH > 0.0;
                 known &= direct;
-                meters[a, hill] = direct ? from.DirectM : SkiDayRules.DistanceXZ(Place(from.Entity).m_Position.xz, from.EndXz) * GuessDetour;
+                meters[a, hill] = direct ? from.DirectM : SkiDayRules.DistanceXZ(XzOf(from), from.EndXz) * GuessDetour;
                 hours[a, hill] = direct ? from.DirectH : GuessHours(meters[a, hill]);
                 for (int b = 0; b < a; b++)
                 {
@@ -256,7 +256,7 @@ namespace SkiResortMod.Systems
                     Leg leg = LegOf(from.Entity, to.Entity);
                     bool searched = leg != null && leg.Known;
                     known &= searched;
-                    float m = searched && !double.IsInfinity(leg.Hours) ? leg.M : SkiDayRules.DistanceXZ(Place(from.Entity).m_Position.xz, Place(to.Entity).m_Position.xz) * GuessDetour;
+                    float m = searched && !double.IsInfinity(leg.Hours) ? leg.M : SkiDayRules.DistanceXZ(XzOf(from), XzOf(to)) * GuessDetour;
                     meters[a, b] = meters[b, a] = m;
                     hours[a, b] = hours[b, a] = searched ? leg.Hours : GuessHours(m);
                 }
@@ -264,7 +264,10 @@ namespace SkiResortMod.Systems
             return hours;
         }
 
-        private Leg LegOf(Entity a, Entity b) => m_Legs.Find(l => l.From == a && l.To == b || l.From == b && l.To == a);
+        private float2 XzOf(Stop stop) => stop == m_Ghost ? m_Spot.At : Place(stop.Entity).m_Position.xz;
+
+        /// <summary>Null = the stop on the cursor (SkiCoachSystem.Preview).</summary>
+        private Leg LegOf(Entity a, Entity b) => (a == Entity.Null || b == Entity.Null ? m_GhostLegs : m_Legs).Find(l => l.From == a && l.To == b || l.From == b && l.To == a);
 
         /// <summary>One search at a time for the roads that a route, a new stop or an open card needs.</summary>
         private void TendLegs(uint frame)
@@ -442,20 +445,35 @@ namespace SkiResortMod.Systems
         /// of it is a guess.</summary>
         private Routes.Joining MayJoin(Stop stop, Stop home, bool byPlayer, out double grows, out bool known)
         {
+            Ways(stop, home, out int stops, out double was, out double grown, out known);
+            grows = grown - was;
+            return Judge(home, byPlayer, stops, was, grown);
+        }
+
+        /// <summary>The hours of the way of <paramref name="home"/> by the road search, without this stop and with it. <paramref name="stops"/>: those it has
+        /// without it.</summary>
+        private void Ways(Stop stop, Stop home, out int stops, out double was, out double grown, out bool known)
+        {
             m_Others.Clear();
             if (home.Route != null)
                 for (int i = 1; i < home.Route.Calls.Count; i++)
-                    if (home.Route.Calls[i] != stop)
+                    if (home.Route.Calls[i] != stop && (stop != m_Ghost || home.Route.Calls[i].Entity != m_Spot.Moved))
                         m_Others.Add(home.Route.Calls[i]);
-            int stops = m_Others.Count + 1;
-            double was = WayOf(home, m_Others, out known), grown = double.PositiveInfinity;
+            stops = m_Others.Count + 1;
+            was = WayOf(home, m_Others, out known);
+            grown = double.PositiveInfinity;
             if (stops < Routes.MostStops)
             {
                 m_Others.Add(stop);
                 grown = WayOf(home, m_Others, out known);
             }
-            grows = grown - was;
-            double closes = home.Closes > 0.0 ? home.Closes : SkiDayRules.CloseHour;
+        }
+
+        private static double ClosesOf(Stop home) => home.Closes > 0.0 ? home.Closes : SkiDayRules.CloseHour;
+
+        private static Routes.Joining Judge(Stop home, bool byPlayer, int stops, double was, double grown)
+        {
+            double closes = ClosesOf(home);
             SkiBusRideRules.RideTimes times = home.WayH > 0.0 ? Routes.Scaled(home.Times, was / home.WayH) : home.Times;
             return byPlayer ? Routes.MayChoose(stops, was, grown, times, SkiDayRules.LiftsOpenHour, closes) : Routes.MayJoin(stops, was, grown, times, SkiDayRules.LiftsOpenHour, closes);
         }

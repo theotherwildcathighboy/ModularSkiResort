@@ -76,14 +76,50 @@ namespace SkiResortMod.Systems
                 card.OneBusMonthly = (int)Math.Round(one);
                 card.BusesMonthly = SkiBusRules.IsBilled(view.Verdict) && !shares ? (int)Math.Round(one * SkiBusStationPlan.Billed(owned, view.Station, view.DropOff)) : 0;
             }
-            Stop home = its?.Home ?? its;
-            if (its != null && its.Working && its.Known && home.Times.Known && its.Day.Runs)
+            if (its != null && NextUp(its, out SkiBusBoard.Next next))
             {
-                card.NextUpHour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave + (home.Route == null ? 0.0 : (1.0 - home.Route.Share(home.Route.CallOf(stop))) * home.Times.UpMorning);
+                card.NextUpHour = next.Hour;
+                card.FreeSeats = next.Seats;
                 card.PowderRun = !shares && its.Offer.Runs && its.Offer.Ready < its.Day.FirstLeave;
                 card.LastHomeHour = its.Day.LastBus;
             }
             return true;
+        }
+
+        /// <summary>The next bus to the hill from this stop, and its seats that nobody has yet. False: not known, or no bus drives today.</summary>
+        private bool NextUp(Stop its, out SkiBusBoard.Next next)
+        {
+            next = new SkiBusBoard.Next { Hour = -1.0 };
+            Stop home = its.Home ?? its;
+            if (!its.Working || !its.Known || !home.Times.Known || !its.Day.Runs)
+                return false;
+            next.Hour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave + (home.Route == null ? 0.0 : (1.0 - home.Route.Share(home.Route.CallOf(its.Entity))) * home.Times.UpMorning);
+            next.Seats = its.Offer.Runs ? its.Offer.Seats : m_Seats;
+            return true;
+        }
+
+        /// <summary>What the board of every Ski Bus Station shows: in town the next bus to the hill, at a drop-off the first bus home of all stops whose buses end
+        /// there.</summary>
+        internal void Boards(Dictionary<Entity, SkiBusBoard.Next> into)
+        {
+            into.Clear();
+            foreach (SkiDaySystem.DepotView view in m_Views)
+            {
+                if (!view.Station || !Alive(view.Depot))
+                    continue;
+                var next = new SkiBusBoard.Next { Hour = -1.0 };
+                if (!view.DropOff)
+                {
+                    if (m_Stops.TryGetValue(view.Depot, out Stop its) && view.Verdict == SkiDayRules.LodgeReject.None)
+                        NextUp(its, out next);
+                }
+                else
+                    foreach (Stop stop in m_Stops.Values)
+                        if (stop.Home == null && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && stop.HillEnd.Station == view.Depot && stop.NextHome.Hour >= 0.0 &&
+                            (next.Hour < 0.0 || stop.NextHome.Hour < next.Hour))
+                            next = stop.NextHome;
+                into[view.Depot] = next;
+            }
         }
 
         /// <summary>Whose buses serve it, its ride to the hill, and what each other choice would add to a ride. While somebody looks, the roads for that are
@@ -105,11 +141,10 @@ namespace SkiResortMod.Systems
                 if (!IsChoice(its, other))
                     continue;
                 Routes.Joining may = MayJoin(its, other, true, out double grows, out bool known);
-                double learned = other.WayH > 0.0 && other.Times.Known ? other.Times.UpMorning / other.WayH : 1.0;
                 bool way = known && !double.IsInfinity(grows) && !double.IsNaN(grows);
                 card.Choices.Add(new BusChoice
                 {
-                    Home = LiftCensusSystem.Ref(other.Entity), AddHours = way ? Math.Max(0.0, grows * learned) : -1.0,
+                    Home = LiftCensusSystem.Ref(other.Entity), AddHours = way ? Math.Max(0.0, grows * LearnedOf(other)) : -1.0,
                     Can = may == Routes.Joining.Full ? BusJoin.Full : !known ? BusJoin.Unknown : may == Routes.Joining.Joins ? BusJoin.Can : BusJoin.NoDay,
                 });
             }

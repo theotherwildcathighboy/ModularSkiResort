@@ -673,6 +673,9 @@ namespace SkiResortMod
             // Created tile into its tower's SubObject buffer (SystemOrder.cs:206). Writes nothing while the SkiNumTile prefabs are not loaded.
             updateSystem.UpdateAfter<TowerNumberTileSystem, LiftCensusSystem>(SystemUpdatePhase.Modification4B);
 
+            // The digits on the board of every Ski Bus Station. Before Modification5 for the same reason. ONE anchor only.
+            updateSystem.UpdateAfter<SkiBusBoardSystem, TowerNumberTileSystem>(SystemUpdatePhase.Modification4B);
+
             // Sheave train pitch (lift alignment Phase 2). AFTER the census at 4B so the rope lanes LaneSystem built at Modification4 are
             // this frame's. The phase must stay Modification4B or the anchor is skipped. The bone writer runs at Rendering right AFTER
             // InitializeBonesSystem, which (re)allocates skeletons at rest, and before ProceduralUploadSystem uploads them
@@ -875,6 +878,9 @@ namespace SkiResortMod
             // Who lives near a Ski Bus Stop on the cursor. Before OverlayRenderSystem (same reason). ONE anchor only. It reads the area ring's
             // Depot: a frame of lag at most. Game mode only. Writes nothing.
             updateSystem.UpdateBefore<SkiBusWalkOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // The ride of a Ski Bus Stop on the cursor. ModificationEnd: paused or not, after the frame's barriers (it makes and removes entities for
+            // its road searches). It reads the area ring's Depot of the last frame. Game mode only. Saves nothing.
+            updateSystem.UpdateAt<SkiBusRidePreviewSystem>(SystemUpdatePhase.ModificationEnd);
             // Base area outlines and names while the hub is open. Before OverlayRenderSystem (same reason). ONE anchor only.
             updateSystem.UpdateBefore<SkiBaseAreaOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 

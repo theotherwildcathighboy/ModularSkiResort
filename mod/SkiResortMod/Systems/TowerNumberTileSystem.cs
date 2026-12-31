@@ -396,24 +396,8 @@ namespace SkiResortMod.Systems
                     TowerNumberTiles.PoseThroughHead(m_Desired, head.m_HeadPivot, head.m_HeadFrame, head.m_Head);
             }
 
-            m_Existing.Clear();
-            m_ExistingEntities.Clear();
-            quaternion inv = math.inverse(tt.m_Rotation);
-            if (EntityManager.TryGetBuffer(tower, true, out DynamicBuffer<SubObject> subs))
-            {
-                for (int i = 0; i < subs.Length; i++)
-                {
-                    Entity e = subs[i].m_SubObject;
-                    if (EntityManager.HasComponent<Deleted>(e) || !EntityManager.TryGetComponent(e, out PrefabRef ep) ||
-                        !m_KeyByTilePrefab.TryGetValue(ep.m_Prefab, out int key) || !EntityManager.TryGetComponent(e, out Transform et))
-                        continue;
-                    if (key == TowerNumberTiles.BeaconKey && BeaconOf(tp.m_Prefab) < 0)
-                        continue;                         // the prefab row's beacon (the engine's sub-object): never ours to diff
-
-                    m_Existing.Add(new TowerNumberTiles.Existing { Key = key, LocalPos = math.mul(inv, et.m_Position - tt.m_Position) });
-                    m_ExistingEntities.Add(e);
-                }
-            }
+            // the prefab row's beacon (the engine's sub-object) is never ours to diff
+            ReadTiles(EntityManager, tower, tt, m_KeyByTilePrefab, m_Existing, m_ExistingEntities, BeaconOf(tp.m_Prefab) < 0 ? TowerNumberTiles.BeaconKey : -1);
             TowerNumberTiles.Reconcile(m_Existing, m_Desired, m_Del, m_Add);
             for (int i = 0; i < m_Del.Count; i++)
                 EntityManager.AddComponent<Deleted>(m_ExistingEntities[m_Del[i]]);
@@ -426,22 +410,47 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Add.Count; i++)
             {
                 TowerNumberTiles.TileSpec spec = m_Desired[m_Add[i]];
-                Entity prefab = spec.Key == TowerNumberTiles.BeaconKey ? m_Beacon : m_Tile[spec.Key];
-                EntityArchetype arch = EntityManager.GetComponentData<ObjectData>(prefab).m_Archetype;
-                var one = new NativeArray<Entity>(1, Allocator.Temp);   // the (archetype, array) overload: PowerBridgeSystem's idiom
-                EntityManager.CreateEntity(arch, one);
-                Entity e = one[0];
-                one.Dispose();
-                EntityManager.AddComponentData(e, new Owner(tower));
-                EntityManager.SetComponentData(e, new PrefabRef(prefab));
-                EntityManager.SetComponentData(e, ObjectUtils.LocalToWorld(tt, spec.LocalPos, spec.LocalRot));
-                EntityManager.AddComponent<Secondary>(e);
-                EntityManager.AddComponentData(e, new Elevation(spec.LocalPos.y, (ElevationFlags)0));
-                if (EntityManager.HasComponent<PseudoRandomSeed>(e))
-                    EntityManager.SetComponentData(e, new PseudoRandomSeed((ushort)math.max(1u, math.hash(new int3(tower.Index, spec.Key, (int)(spec.LocalPos.x * 1000f))) & 0xFFFFu)));
+                CreateTile(EntityManager, tower, tt, spec.Key == TowerNumberTiles.BeaconKey ? m_Beacon : m_Tile[spec.Key], spec);
             }
             created += m_Add.Count;
             return 1;
+        }
+
+        /// <summary>The tiles that <paramref name="owner"/> has now: its sub-objects whose prefab is in <paramref name="keys"/>, less the key
+        /// <paramref name="skip"/>. Also for the board of a Ski Bus Station.</summary>
+        internal static void ReadTiles(EntityManager em, Entity owner, in Transform at, Dictionary<Entity, int> keys, List<TowerNumberTiles.Existing> into, List<Entity> entities, int skip = -1)
+        {
+            into.Clear();
+            entities.Clear();
+            quaternion inv = math.inverse(at.m_Rotation);
+            if (!em.TryGetBuffer(owner, true, out DynamicBuffer<SubObject> subs))
+                return;
+            for (int i = 0; i < subs.Length; i++)
+            {
+                Entity e = subs[i].m_SubObject;
+                if (em.HasComponent<Deleted>(e) || !em.TryGetComponent(e, out PrefabRef its) || !keys.TryGetValue(its.m_Prefab, out int key) || key == skip ||
+                    !em.TryGetComponent(e, out Transform there))
+                    continue;
+                into.Add(new TowerNumberTiles.Existing { Key = key, LocalPos = math.mul(inv, there.m_Position - at.m_Position) });
+                entities.Add(e);
+            }
+        }
+
+        /// <summary>One tile on <paramref name="owner"/>, which has a SubObject buffer already.</summary>
+        internal static void CreateTile(EntityManager em, Entity owner, in Transform at, Entity prefab, in TowerNumberTiles.TileSpec spec)
+        {
+            EntityArchetype arch = em.GetComponentData<ObjectData>(prefab).m_Archetype;
+            var one = new NativeArray<Entity>(1, Allocator.Temp);   // the (archetype, array) overload: PowerBridgeSystem's idiom
+            em.CreateEntity(arch, one);
+            Entity e = one[0];
+            one.Dispose();
+            em.AddComponentData(e, new Owner(owner));
+            em.SetComponentData(e, new PrefabRef(prefab));
+            em.SetComponentData(e, ObjectUtils.LocalToWorld(at, spec.LocalPos, spec.LocalRot));
+            em.AddComponent<Secondary>(e);
+            em.AddComponentData(e, new Elevation(spec.LocalPos.y, (ElevationFlags)0));
+            if (em.HasComponent<PseudoRandomSeed>(e))
+                em.SetComponentData(e, new PseudoRandomSeed((ushort)math.max(1u, math.hash(new int3(owner.Index, spec.Key, (int)(spec.LocalPos.x * 1000f))) & 0xFFFFu)));
         }
 
         /// <summary>The first non-carrier, non-deleted sub-object of the node (LiftTowerDiagSystem.TowerName's rule).</summary>
