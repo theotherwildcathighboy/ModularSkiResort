@@ -247,6 +247,9 @@ namespace SkiResortMod.Systems
             Home all = byCall[0];
             for (int i = 1; i < byCall.Count; i++)
             {
+                if (byCall[i].Skiing > 0)
+                    all.FirstIn = all.Skiing == 0 ? byCall[i].FirstIn : Math.Min(all.FirstIn, byCall[i].FirstIn);
+                all.LastIn = Math.Max(all.LastIn, byCall[i].LastIn);
                 all.Ready += byCall[i].Ready;
                 all.Waiting += byCall[i].Waiting;
                 all.Skiing += byCall[i].Skiing;

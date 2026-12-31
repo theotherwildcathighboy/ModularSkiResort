@@ -494,11 +494,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>SkiDaySystem, once per load: this guest is at the hill and lives at that stop, so he goes home by coach.</summary>
-        internal void BusBack(Entity citizen, Entity stop, Entity lodge)
+        internal void BusBack(Entity citizen, Entity stop, Entity lodge, uint until)
         {
             if (m_BusAboard.Contains(citizen) || m_BusUp.ContainsKey(citizen))
                 return;
-            m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = lodge, Home = true };
+            m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = lodge, Home = true, Until = until };
             DayOfStop(stop).Up++;
         }
 

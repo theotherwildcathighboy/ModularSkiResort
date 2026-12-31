@@ -127,6 +127,7 @@ namespace SkiResortMod.Systems
             home = new SkiBusRideRules.Home
             {
                 Ready = count.HomeWaiting + count.HomeLoaded, Waiting = count.HomeWaiting, Skiing = count.Skiing, Seats = m_Seats, Longest = count.Longest,
+                FirstIn = count.FirstIn, LastIn = count.LastIn,
             };
         }
 
@@ -148,7 +149,10 @@ namespace SkiResortMod.Systems
             if (m_Riders.IsAdopting)
                 return;
             foreach (Stop stop in m_Stops.Values)
+            {
+                stop.Parks = false;
                 SendSold(stop, frame);
+            }
             m_Turns.Clear();
             m_Turns.AddRange(m_Coaches.Values);
             foreach (Coach coach in m_Turns)
@@ -228,6 +232,7 @@ namespace SkiResortMod.Systems
                 Order order = SkiBusFleetRules.Decide(stop.Day, stop.Times, hour, stop.RanUp, people, home, m_Fleet, its, place, out bool parks);
                 if (parks)
                     coach.Since = frame;
+                stop.Parks |= parks && its == m_StopLoader;
                 if (order == Order.Remove && load == 0)
                     Remove(coach, !stop.Day.Open ? "its ski area is closed, it leaves the hill" : coach.Place < 0 ? "no place is free at the hill, it waits in the lodge" : "no more rides now, it leaves the hill");
                 if (order != Order.Go)
@@ -379,7 +384,7 @@ namespace SkiResortMod.Systems
             bool planned = stop.Working && stop.Known && stop.Times.Known && !m_Riders.CustodyOff;
             ReadFleet(stop, frame);
             PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
-            stop.Offer = default;
+            stop.Offer = stop.Loads = default;
             At at = At.None;
             bool open = false;
             Entity lodge = LodgeOf(stop);
@@ -399,7 +404,9 @@ namespace SkiResortMod.Systems
                 if (stop.Route != null)
                     stop.Offer.Seats = SkiBusRouteRules.SeatsAt(free, m_ByCall, 0);
                 // the coach that loads now may be full with those on their way: they still get on, and later people take the next run
-                open = stop.Offer.Runs || m_StopLoader >= 0 && OfferBy(stop, m_StopLoader, At.Stop, 0, frame, hour).Runs;
+                if (m_StopLoader >= 0)
+                    stop.Loads = OfferBy(stop, m_StopLoader, At.Stop, SkiBusRouteRules.SeatsHere(people) - m_Fleet[m_StopLoader].Up - people.Waiting - people.Coming, frame, hour);
+                open = stop.Offer.Runs || stop.Loads.Runs;
                 m_Offers.Add(new SkiDaySystem.BusStop
                 {
                     Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes,
@@ -438,7 +445,7 @@ namespace SkiResortMod.Systems
             foreach (Coach coach in m_FleetOf)
                 if (coach.Up && coach.Calls && coach.AtEnd && coach.CanDrive && coach.Target == stop.Entity && m_Riders.BusLoad(coach.Vehicle) < m_Seats)
                     there = coach.Vehicle;
-            stop.Offer = default;
+            stop.Offer = stop.Loads = default;
             planned &= stop.Working && stop.Known;
             if (planned)
             {

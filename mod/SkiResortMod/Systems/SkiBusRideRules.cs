@@ -243,6 +243,7 @@ namespace SkiResortMod.Systems
             public int Seats;
             public double Longest;  // the hours the first one has been ready
             public bool Covered;    // other buses of the stop take those who are not ready yet (SkiBusFleetRules)
+            public double FirstIn, LastIn;   // the hours until the first and the last of Skiing end their day as planned, 0 = overdue. For the board
             public bool Any => Ready + Skiing > 0;
         }
 
@@ -290,19 +291,17 @@ namespace SkiResortMod.Systems
                    home.Covered && (!day.Open || IsNight(day, hour)) || home.Longest >= HomeHold && (home.Covered || BackForLast(day, times, hour));
         }
 
-        /// <summary>The hour by which the bus at the hill leaves for home, for the board: at once when it can, the longest wait of the first guest, or the last
-        /// bus's hour while nobody is ready yet. -1: nobody is up.</summary>
+        /// <summary>The hour at which the bus at the hill is expected to leave for home, for the board: at once when it can, else when the last guest ends his day as
+        /// planned, or after the longest wait of the first one. Guests who are overdue come in the next quarter of an hour. -1: nobody is up.</summary>
         public static double HomeBy(in Day day, in RideTimes times, double hour, in Home home)
         {
             if (!home.Any)
                 return -1.0;
-            double last = Math.Max(hour, day.LastBus);
-            if (home.Ready == 0)
-                return last;
             if (GoesHome(day, times, hour, home))
                 return hour;
-            double hold = home.Covered || BackForLast(day, times, hour) ? HomeHold : CallAfter + CallHold;
-            return Math.Min(last, hour + Math.Max(0.0, hold - home.Longest));
+            double first = home.Ready > 0 ? hour : hour + home.FirstIn, all = home.LastIn > 0.0 ? hour + home.LastIn : SkiBusBoard.Quarter(hour);
+            double hold = home.Covered || BackForLast(day, times, first) ? HomeHold : CallAfter + CallHold;
+            return Math.Min(Math.Max(hour, day.LastBus), Math.Min(all, first + Math.Max(0.0, hold - (home.Ready > 0 ? home.Longest : 0.0))));
         }
 
         /// <summary>By day: a ride home that starts now is back at the hill before the last coach's hour, and soon enough for a guest who is ready right after it left.</summary>

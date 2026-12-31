@@ -1,6 +1,6 @@
 // The departure board of the Ski Bus Station: six digits on each of ten faces, two on the pylon and eight on the hanging screens.
 // Four digits are the hour at which the next bus leaves, two are its free seats. The colon and the pictures belong to the model.
-// In town it is the next bus to the hill, at a drop-off the next bus home. No bus: no digits.
+// In town it is the next bus to the hill, at a drop-off the next bus home. No bus today or tomorrow: no digits.
 // - Faces: where each digit sits, in the coordinates of the prefab. Same numbers as "board" in assets/blender/ski_bus_station.data.json.
 // - Digits: what the six fields show. Shown.Take: when a new text replaces the old one, so the digits do not change all the time.
 // Pure file: System only (tests/ResortBatch "bus board"). The system that places the digits: SkiBusBoardSystem.
@@ -19,6 +19,13 @@ namespace SkiResortMod.Systems
         /// <summary>A clock hour as minutes since midnight, rounded to StepMin. -1 = not known.</summary>
         public static int MinuteOf(double hour) =>
             !(hour >= 0.0) || hour > 72.0 ? -1 : (int)Math.Round(hour * 60.0 / StepMin, MidpointRounding.AwayFromZero) * StepMin % 1440;
+
+        /// <summary>The next full quarter of an hour. For a departure that waits for somebody: its hour moves on in quarters, not with every look.</summary>
+        public static double Quarter(double hour) => Math.Ceiling(hour * 4.0 - 1e-6) / 4.0;
+
+        /// <summary>The hour that the board in town shows for a bus. Until its time comes that is <paramref name="ready"/>, as on the hub's card, which says "Due now" after
+        /// that. Then it is <paramref name="latest"/>, by when it leaves. <paramref name="parks"/>: it stands there and leaves with the next guest.</summary>
+        public static double LeavesAt(double ready, double latest, double hour, bool parks) => parks ? Quarter(ready) : hour < ready ? ready : Math.Max(hour, latest);
 
         /// <summary>The tile prefabs: SkiNumTile, the size, N and the digit.</summary>
         public static readonly string[] Sizes = { "T6", "T7" };
@@ -86,6 +93,7 @@ namespace SkiResortMod.Systems
         {
             public double Hour;
             public int Seats;
+            public bool Guess;   // the way home: none of its guests is at the hill yet
         }
 
         /// <summary>What a board shows now.</summary>

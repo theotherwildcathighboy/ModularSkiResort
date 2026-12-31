@@ -349,7 +349,7 @@ namespace SkiResortMod.Systems
                 if (s < 0 || !EntityManager.TryGetComponent(citizen, out Leisure leisure) || leisure.m_TargetAgent == stop || !EntityManager.TryGetComponent(from, out Game.Objects.Transform at) ||
                     SkiDayRules.DistanceXZ(at.m_Position.xz, m_BusOffers[s].EndXz) <= SkiDayRules.WalkMaxM)
                     continue;
-                m_RiderSys.BusBack(citizen, stop, leisure.m_TargetAgent);
+                m_RiderSys.BusBack(citizen, stop, leisure.m_TargetAgent, leisure.m_LastPossibleFrame);
                 found++;
             }
             if (found > 0)
