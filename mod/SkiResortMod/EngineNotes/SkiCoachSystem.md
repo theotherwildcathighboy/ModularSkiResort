@@ -16,6 +16,8 @@ Four files: `SkiCoachSystem.cs` (the stops, the job, accidents, jams, roads, spa
   the city's money only, with no line in the ledger, like the purchase of a groomer (`SkiOperationsSystem.ChangeUnits`).
 - The stop never owns more than its curb has places (`MostOwned`). The hub shows that number as the maximum, and says why when it is below 4.
 - A bought coach comes when one is needed (`SkiBusFleetRules.Due`), at the hill. A sold one goes when it stands empty at an end (`Leaves`).
+- A stop that rides along with another one owns no buses. Its own bus leaves at an end like a sold one, or on the road when it is empty and 1000 m from the camera
+  (`SendUnseen`). In the game test r464 two such buses drove 7.6 and 9 hours to stops that had joined a route just after the start.
 - **Each coach sleeps at the stop** (`GoesToSleep`). A coach that is not on the road starts for the stop when the curb has a place. The other coaches at the hill must have seats
   for each guest there. That holds at each hour, also in the evening, across midnight and for a coach bought at noon. The coaches start 0.25 h apart. In the
   first test they started at 02:10 and stood 4 h in the jam of the only road. So they arrived after the first run.

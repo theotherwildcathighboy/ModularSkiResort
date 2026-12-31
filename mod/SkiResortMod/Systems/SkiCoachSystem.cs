@@ -207,6 +207,7 @@ namespace SkiResortMod.Systems
         private PathfindSetupSystem m_PathfindSetup;
         private EndFrameBarrier m_Barrier;
         private IconCommandSystem m_Icons;
+        private Game.Rendering.CameraUpdateSystem m_Camera;
         private PrefabSystem m_Prefabs;
         private EntityQuery m_VehicleQuery, m_CityDepots;
         private EntityArchetype m_ProbeArchetype;
@@ -287,6 +288,7 @@ namespace SkiResortMod.Systems
             GetBufferLookup<CarNavigationLane>(isReadOnly: false);
             GetBufferLookup<BlockedLane>(isReadOnly: true);
             m_Icons = World.GetOrCreateSystemManaged<IconCommandSystem>();
+            m_Camera = World.GetOrCreateSystemManaged<Game.Rendering.CameraUpdateSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();

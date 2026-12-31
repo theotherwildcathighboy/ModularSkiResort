@@ -13,6 +13,9 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiCoachSystem
     {
+        /// <summary>An empty bus that nobody needs leaves the road this far from the camera.</summary>
+        private const float UnseenM = 1000f;
+
         /// <summary>Coach.Place before the first look.</summary>
         private const int NoPlaceYet = -2;
 
@@ -271,6 +274,20 @@ namespace SkiResortMod.Systems
             int i = SkiBusFleetRules.Leaves(m_Fleet, stop.Buses, people.Waiting + people.Coming, home.Waiting + home.Skiing);
             if (i >= 0 && m_FleetOf[i].MissingSince == 0 && m_Riders.BusLoad(m_FleetOf[i].Vehicle) == 0)
                 Remove(m_FleetOf[i], $"the stop owns {stop.Buses}");
+            else if (stop.Home != null)
+                SendUnseen(frame);
+        }
+
+        /// <summary>The stop rides along with another one now (often a new one, right after its first bus set off): nobody waits for its own bus any more. An
+        /// empty one on the road goes as soon as the player is not near. After ReadFleet.</summary>
+        private void SendUnseen(uint frame)
+        {
+            bool watched = m_Camera.TryGetViewer(out _);
+            float3 from = watched ? (float3)m_Camera.position : default;
+            foreach (Coach coach in m_FleetOf)
+                if (!coach.AtEnd && coach.WayKnown && !coach.Crashed && coach.MissingSince == 0 && frame - coach.Since >= NewCoachFrames && m_Riders.BusLoad(coach.Vehicle) == 0 &&
+                    (!watched || math.distance(coach.Row.At, from) > UnseenM))
+                    Remove(coach, "empty on the road, its stop shares the buses of another one");
         }
 
         private void Drive(Coach coach, Entity to, bool up, uint frame, double hour, string why)
