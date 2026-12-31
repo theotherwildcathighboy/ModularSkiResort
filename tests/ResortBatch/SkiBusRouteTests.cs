@@ -32,11 +32,45 @@ namespace ResortBatch
             Calls();
             Seats();
             Weeks();
+            TownBoards();
+            NextAt();
         }
 
-        /// <summary>The answers to the same 200,000 states with 0 to 4 buses, as the build before the routes gave them. Since then three rules changed on purpose:
-        /// no first run without a guest (Parks), the first run waits with free seats (AtStop), and the last ride home waits for everybody (GoesHome, CallsAll).</summary>
-        private const ulong Before = 4832945538997718069;
+        /// <summary>The board of a stop on the way.</summary>
+        private static void NextAt()
+        {
+            const string w = "bus board";
+            var kept = new SkiBusBoard.Kept();
+            var share = new Routes.Both(0.5, 0.5);
+            var its = new Plan.Offer { Ready = 6.6, Latest = 6.6, Seats = 12 };
+            double At(double hour, bool passing, double leaves, int bus = 0) => Routes.NextAt(its, passing, leaves, 1.0, share, hour, bus, ref kept).Hour;
+            s_Check(At(5.0, false, -1.0) < 0.0 && Math.Abs(At(5.0, false, 5.75) - 6.25) < 1e-9 && Math.Abs(At(20.0, false, 29.75) - 30.25) < 1e-9, w, "a stop on the way: no run from the first stop, no hour. Else its hour and the ride between");
+            kept = default;
+            double first = At(6.0, true, 5.75);
+            its.Ready = 6.7;
+            double soon = At(6.1, true, 5.75);
+            its.Ready = 6.9;
+            double late = At(6.4, true, 5.75), there = At(6.95, true, 5.75, 7);
+            s_Check(Math.Abs(Routes.ToCall(double.NaN, 9000.0, 3.0, 1.0, 0.8) - 0.6) < 1e-9 && Math.Abs(Routes.ToCall(double.NaN, 9000.0, 3.0, 0.8, 0.5) - 0.9) < 1e-9 && Routes.ToCall(double.NaN, 9000.0, 3.0, 0.2, 0.2) == 0.0 &&
+                    Math.Abs(Routes.ToCall(1500.0, 9000.0, 3.0, 1.0, 0.8) - 0.5) < 1e-9, w, "right after a departure the next call is as far as its part of the ride, not the whole ride");
+            var full = new Rides.People { Waiting = 0, Coming = 1, Aboard = 60, OnWay = 20, Seats = 80 };
+            Rides.RideTimes t = Rides.FromRoad(182.0);
+            Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t, true);
+            Rides.Order With(double meters)
+            {
+                full.Comes = new[] { Plan.ComesIn(meters, 0.0) };
+                return Rides.AtStop(d, t, d.FirstLeave + 0.5, 1.0, full);
+            }
+            s_Check(double.IsInfinity(Plan.ComesIn(501.0, 0.0)) && Math.Abs(Plan.ComesIn(400.0, 0.3) - Plan.WalkHours(400.0) + 0.3) < 1e-9 && Plan.ComesIn(20.0, 9.0) == 0.0 && With(4000.0) == Order.Hold && With(100.0) == Order.Hold, w,
+                    "a guest who still walks to his car 4 km away can come: the bus waits for him until its hour");
+            s_Check(Math.Abs(first - 6.0 - 35.0 / 60.0) < 1e-9 && soon == first && late > first + 0.249 && there == late && At(7.1, true, 5.75, 7) == late, w,
+                    $"a late bus on the road moves its hour by a quarter of an hour at least, and the hour stays while it stands there: {Rides.Clock(first)}, {Rides.Clock(late)}");
+        }
+
+        /// <summary>The answers to the same 200,000 states with 0 to 4 buses, as the build before the routes gave them. Since then four rules changed on purpose:
+        /// no first run without a guest (Parks), the first run waits with free seats (AtStop), the last ride home waits for everybody (GoesHome, CallsAll), and after the
+        /// last bus the guests at the hill come before somebody on the way to a stop (AtStop).</summary>
+        private const ulong Before = 9264487572330286133;
 
         private static void AsBefore()
         {
@@ -346,6 +380,12 @@ namespace ResortBatch
             public int Id, Up, Home;
         }
 
+        /// <summary>What the board in town did in these weeks.</summary>
+        private struct Town
+        {
+            public int Named, Later, Early, Late, Left, Steps;
+        }
+
         private static void Weeks()
         {
             const string w = "bus route";
@@ -354,8 +394,9 @@ namespace ResortBatch
                 {
                     var brought = new int[stops];
                     int stay = 0, full = 0, own = 0, left = 0, late = 0, most = 0;
+                    Town town = default;
                     for (int city = 0; city < 8; city++)
-                        Week(new Random(4400 + city), stops, owned, brought, ref stay, ref full, ref own, ref left, ref late, ref most);
+                        Week(new Random(4400 + city), stops, owned, 450, true, brought, ref stay, ref full, ref own, ref left, ref late, ref most, ref town);
                     int all = 0, least = int.MaxValue;
                     foreach (int n in brought)
                     {
@@ -368,8 +409,37 @@ namespace ResortBatch
                 }
         }
 
+        /// <summary>The board in town in small and big cities: a promise, and the same weeks without it bring as many people to the hill.</summary>
+        private static void TownBoards()
+        {
+            foreach (int people in new[] { 6, 60, 450 })
+                for (int stops = 1; stops <= 3; stops++)
+                    for (int owned = 1; owned <= 3; owned++)
+                    {
+                        int[] brought = new int[stops], without = new int[stops];
+                        int stay = 0, full = 0, own = 0, left = 0, late = 0, most = 0, own0 = 0, left0 = 0, late0 = 0, all = 0, all0 = 0;
+                        Town town = default, none = default;
+                        for (int city = 0; city < 6; city++)
+                        {
+                            Week(new Random(4500 + city), stops, owned, people, true, brought, ref stay, ref full, ref own, ref left, ref late, ref most, ref town);
+                            Week(new Random(4500 + city), stops, owned, people, false, without, ref stay, ref full, ref own0, ref left0, ref late0, ref most, ref none);
+                        }
+                        for (int i = 0; i < stops; i++)
+                        {
+                            all += brought[i];
+                            all0 += without[i];
+                        }
+                        string w = $"in town, {people} skiers, {stops} stop(s), {owned} bus(es): ";
+                        s_Check(town.Named >= 30 && town.Left >= 15 && town.Later == 0 && town.Early == 0 && town.Late == 0 && town.Steps == 0, "bus board",
+                                w + $"{town.Named} hours are named for a bus at the stop, {town.Later} move later, {town.Early} of {town.Left} buses leave before with a free seat and somebody on the way, " +
+                                $"{town.Late} more than a quarter of an hour after it. The hour of a bus on the road moves {town.Steps} times by less than a quarter of an hour");
+                        s_Check(stay == 0 && full == 0 && all >= all0 * 0.99 && left + late <= left0 + late0 + all0 / 100 + 1 && own <= own0 + all0 / 200, "bus board",
+                                w + $"the board costs nothing: {all} people, {left} walked home from a stop, {late} waited long, {own} went home by other ways. Without it {all0}, {left0}, {late0}, {own0}");
+                    }
+        }
+
         /// <summary>Five days of a route. Everybody plans, walks, rides, skis and comes home by the rules that the game uses.</summary>
-        private static void Week(Random random, int stops, int owned, int[] brought, ref int stay, ref int full, ref int own, ref int left, ref int late, ref int most)
+        private static void Week(Random random, int stops, int owned, int count, bool board, int[] brought, ref int stay, ref int full, ref int own, ref int left, ref int late, ref int most, ref Town town)
         {
             const int days = 5, seats = 80, step = 3;
             const double close = 16.5;
@@ -384,7 +454,7 @@ namespace ResortBatch
             Rides.RideTimes times = Routes.Scaled(Rides.FromRoad(1.2 * 182.0), new Routes.Both(rest[0].Up / 1.2, rest[0].Home / 1.2));
             Routes.Both Share(int call) => call >= stops ? default : Routes.Share(rest, call);
             var men = new List<Man>();
-            for (int i = 0; i < 450; i++)
+            for (int i = 0; i < count; i++)
                 men.Add(new Man { Stop = i % stops, Walk = Plan.WalkHours(500.0 * Math.Sqrt(random.NextDouble())), State = 7 });
             var cars = new List<Car>();
             var buses = new List<Fleet.Bus>();
@@ -394,7 +464,17 @@ namespace ResortBatch
             var up = new List<Routes.OnRoad>();
             bool ranUp = false;
             var asks = new HashSet<Man>();
-            int nextId = 0, wasStop = -1, wasHill = -1;
+            int nextId = 0, wasStop = -1, wasHill = -1, shownFor = 0;
+            var kept = new SkiBusBoard.Kept();
+            double shown = -1.0;
+
+            // the people of the route, with the hour that the board has named for the bus at the first stop
+            Rides.People All(double hour, int loader)
+            {
+                Rides.People all = Routes.Combine(people, up);
+                all.Named = board && loader >= 0 ? kept.For(hour, cars[loader].Id + 1) : 0.0;
+                return all;
+            }
 
             void Look(double now)
             {
@@ -487,6 +567,7 @@ namespace ResortBatch
                 bool open = minute < days * 1440;
                 if (minute % 1440 == 0)
                 {
+                    shown -= shown >= 24.0 ? 24.0 : 0.0;
                     ranUp = false;
                     asks.Clear();
                     foreach (Man m in men)
@@ -572,9 +653,15 @@ namespace ResortBatch
                     hill = Fill(now, Plan.At.Hill, ref wasHill);
                     Loads(stop, now);
                     Loads(hill, now);
-                    Order o = Fleet.Decide(day, times, hour, ranUp, Routes.Combine(people, up), Routes.Combine(homes), buses, i, true, out bool parks);
+                    Order o = Fleet.Decide(day, times, hour, ranUp, All(hour, stop), Routes.Combine(homes), buses, i, true, out bool parks);
                     if (parks)
                         c.Since = now;
+                    if (board && o == Order.Go && i == stop && c.Up > 0 && kept.For(hour, c.Id + 1) is double said && said > 0.0)
+                    {
+                        town.Left++;
+                        town.Late += hour > said + Rides.LastStand + step / 60.0 ? 1 : 0;
+                        town.Early += hour < said - 0.01 && c.Up + All(hour, stop).OnWay < seats && people[0].Waiting + people[0].Coming > 0 ? 1 : 0;
+                    }
                     if (o == Order.Remove)
                     {
                         stay += c.Up + c.Home > 0 ? 1000 : 0;
@@ -594,7 +681,7 @@ namespace ResortBatch
                 hill = Fill(now, Plan.At.Hill, ref wasHill);
                 Loads(stop, now);
                 Loads(hill, now);
-                Rides.People route = Routes.Combine(people, up);
+                Rides.People route = All(hour, stop);
                 Rides.Home guests = Routes.Combine(homes);
                 if (cars.Count < owned && Fleet.Due(day, times, hour, ranUp, route, guests, buses, true))
                 {
@@ -629,9 +716,9 @@ namespace ResortBatch
                     full += c.Up > seats || c.Home > seats ? 1 : 0;
                 // who sets out
                 Look(now);
-                route = Routes.Combine(people, up);
                 stop = Fill(now, Plan.At.Stop, ref wasStop);
                 Loads(stop, now);
+                route = All(hour, stop);
                 int busy = 0, aboard = 0;
                 foreach (Man m in men)
                     busy += m.State >= 1 && m.State <= 5 || m.State == 6 && m.In.AtEnd && !m.In.Down ? 1 : 0;
@@ -641,6 +728,19 @@ namespace ResortBatch
                 double since = lead.Bus < 0 ? hour : hour - buses[lead.Bus].Stood, left0 = lead.Bus >= 0 ? buses[lead.Bus].Rest : 0.0;
                 Plan.Offer offer = Plan.OfferOf(day, times, hour, lead.Where, since, left0, left0, lead.Seats);
                 offer.MoreSeats = lead.MoreSeats;
+                if (board)
+                {
+                    int id = stop < 0 ? 0 : cars[stop].Id + 1;
+                    Plan.Offer loads = stop < 0 ? default : Plan.OfferOf(day, times, hour, Plan.At.Stop, hour - buses[stop].Stood, 0.0, 0.0, 0);
+                    bool here = stop >= 0 && route.Keeps(hour) || shown > hour;
+                    double says = Fleet.NextUp(day, times, hour, ranUp, route, buses, stop, id, lead.Bus, ref offer, ref loads, ref kept).Hour;
+                    int its = says >= 0.0 && kept.For(hour, id) > 0.0 ? id : 0;
+                    town.Named += its != 0 && its != shownFor ? 1 : 0;
+                    town.Later += its != 0 && its == shownFor && here && says > shown + 1e-6 ? 1 : 0;
+                    town.Steps += its == 0 && shownFor == 0 && shown > hour && says >= 0.0 && says != shown && Math.Abs(says - shown) < 0.249 ? 1 : 0;
+                    shown = says;
+                    shownFor = its;
+                }
                 foreach (Man m in men)
                 {
                     Plan.Offer its = Routes.OfferAt(offer, hour, Share(m.Stop));

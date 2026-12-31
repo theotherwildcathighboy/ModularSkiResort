@@ -236,6 +236,7 @@ namespace SkiResortMod.Systems
             public int Far;       // at the other stops of the route, they want a later run and set out only when a bus has left here
             public IReadOnlyList<double> Comes;   // for each of Coming the hours until he is at the stop, infinite while nobody can tell. Null: only the number is known
             public double Part;   // on a route: the part of the ride up that lies between this stop and the hill
+            public double Named;  // the hour on the clock at which the bus that loads here leaves, as the board has named it (SkiBusBoard.Kept). 0: none
 
             /// <summary>Those of Coming who are at the stop within so many hours. All of them when only the number is known.</summary>
             public int ComesWithin(double hours)
@@ -256,6 +257,9 @@ namespace SkiResortMod.Systems
                     may = Comes[i] <= hours || double.IsInfinity(Comes[i]);
                 return may;
             }
+
+            /// <summary>The bus keeps the named hour: somebody is there for it, or will be. For nobody it does not leave.</summary>
+            public bool Keeps(double hour) => Named > 0.0 && (Aboard + Waiting > 0 || Comes != null && ComesWithin(Named + LastStand - hour) > 0);
             public bool Full => Seats > 0 && Aboard + OnWay >= Seats;
             public bool Any => Waiting + Coming + Asking + OnWay > 0;
         }
@@ -294,40 +298,49 @@ namespace SkiResortMod.Systems
             day.NightAtStop && day.Runs && !IsNight(day, hour) && people.Waiting + people.Coming + people.OnWay + people.Far + people.Aboard == 0 &&
             (people.Up == 0 || !ranUp && people.Fetch == 0 && hour < LatestLeave(day, times, day.FirstLeave));
 
-        /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first. By
-        /// day it leaves when it is full, when nobody waits or is on the way, or at the latest hour. The first run of a day (<paramref name="ranUp"/> false) with
-        /// free seats waits for the latest hour: most people still sleep. In the night it stays and takes the first ride. Without NightAtStop it goes home to
+        /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first.
+        /// After the hour of the last bus that also holds with somebody on the way to a stop: no ride up is left for him. Before the first run it waits for such
+        /// people and takes them along. By day it leaves when it is full, when nobody waits or is on the way, or at the latest hour. The first run of a day
+        /// (<paramref name="ranUp"/> false) with free seats waits for the latest hour: most people still sleep. In the night it stays and takes the first ride. Without NightAtStop it goes home to
         /// the hill, unless it would not be there before the next day starts. When only the people further on make it full, it still waits until the latest hour
-        /// for its own guests who can be here by then: the board has named them that hour.</summary>
+        /// for its own guests who can be here by then: the board has named them that hour. The named hour is never passed for people who come later.</summary>
         public static Order AtStop(in Day day, in RideTimes times, double hour, double stood, in People people, bool ranUp = true)
         {
-            if (!day.Runs || people.Fetch > 0 && people.Waiting + people.Coming + people.OnWay == 0)
+            if (!day.Runs || people.Fetch > 0 && (hour >= day.LastBus || people.Waiting + people.Coming + people.OnWay == 0))
                 return stood >= MinStand ? Order.Go : Order.Hold;
             if (IsNight(day, hour))
             {
                 double left = day.Start - hour + (hour >= day.LastBus ? 24.0 : 0.0);
                 return !day.NightAtStop && stood >= EveningStand && times.Up(hour) <= left ? Order.Go : Order.Hold;
             }
-            double ready = ReadyAt(day, hour, stood);
+            StandOf(day, times, hour, stood, people, out double ready, out double latest);
             if (hour < ready)
                 return Order.Hold;
             if (people.Waiting + people.Coming == 0 && (ranUp || people.Aboard == 0) || people.Seats > 0 && people.Aboard >= people.Seats)
                 return Order.Go;
-            double latest = LatestLeave(day, times, ready);
             if (hour >= latest)
                 return WaitsForLast(day, times, hour, stood, people) ? Order.Hold : Order.Go;
             return people.Full && (people.Comes == null || !people.MayCome(latest - hour)) ? Order.Go : Order.Hold;
         }
 
-        /// <summary>The hour from which on a coach that has stood here so long can leave.</summary>
-        private static double ReadyAt(in Day day, double hour, double stood) => Math.Max(day.FirstLeave, hour - stood + MinStand);
+        /// <summary>The hours from which on, and by which, a coach that has stood here so long leaves. The hour on the board counts for both.</summary>
+        private static void StandOf(in Day day, in RideTimes times, double hour, double stood, in People people, out double ready, out double latest)
+        {
+            ready = Math.Max(day.FirstLeave, hour - stood + MinStand);
+            latest = LatestLeave(day, times, ready);
+            if (!people.Keeps(hour))
+                return;
+            ready = Math.Min(ready, people.Named);
+            latest = Math.Min(latest, people.Named);
+        }
 
         /// <summary>The latest hour is over, but a guest gets on now or is nearly there. Not when the coach would come too late to the hill.</summary>
         public static bool WaitsForLast(in Day day, in RideTimes times, double hour, double stood, in People people)
         {
             if (people.Comes == null || !day.Runs || IsNight(day, hour) || people.Aboard >= people.Seats)
                 return false;
-            double latest = LatestLeave(day, times, ReadyAt(day, hour, stood)), last = Math.Min(latest + LastStand, Math.Max(latest, day.LastArrive - times.Up(latest)));
+            StandOf(day, times, hour, stood, people, out _, out double latest);
+            double last = Math.Min(latest + LastStand, Math.Max(latest, day.LastArrive - times.Up(latest)));
             return hour >= latest && hour < last && people.Waiting + people.ComesWithin(last - hour) > 0;
         }
 

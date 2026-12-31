@@ -535,7 +535,8 @@ namespace SkiResortMod.Systems
             Route route = stop.Route;
             int at = !coach.Calls ? route.Calls.Count : route.CallOf(coach.Target);
             at = at < 0 ? math.min(coach.Call, route.Calls.Count) : at;   // a stop that is no longer on the route: the next one is
-            double up = stop.Times.Up(LeftAt(coach, frame)), to = coach.AtEnd ? 0.0 : SkiBusPlanRules.RestHours(coach.RestM, route.RoadM, up);
+            double up = stop.Times.Up(LeftAt(coach, frame)), to = coach.AtEnd ? 0.0
+                : Routes.ToCall(coach.RestM, route.RoadM, up, coach.RideSince == coach.Since ? 1.0 : route.Share(at - 1).Up, route.Share(at).Up);
             return new Routes.OnRoad
             {
                 Next = at, Free = coach.CanDrive ? math.max(0, m_Seats - aboard) : 0, ToNext = to, Ride = up,

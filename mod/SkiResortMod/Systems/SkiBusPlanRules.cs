@@ -146,6 +146,16 @@ namespace SkiResortMod.Systems
             return offer;
         }
 
+        /// <summary>The run of a bus that leaves by the hour on the board. Who would come later is told another run.</summary>
+        public static Offer By(Offer offer, in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times, double hour, double named)
+        {
+            offer.Ready = Math.Min(offer.Ready, named);
+            offer.Latest = Math.Min(offer.Latest, named);
+            offer.Up = times.Up(offer.Latest);
+            offer.Runs = day.Runs && hour <= offer.Latest && offer.Ready + times.Up(offer.Ready) <= day.LastArrive;
+            return offer;
+        }
+
         private static double HomeOf(in SkiBusRideRules.RideTimes times, byte bit)
         {
             double home = (times.Learned & bit) == 0 ? times.UpMorning * HomeFactor : bit == SkiBusRideRules.RideTimes.HomeBit ? times.Home : times.Night;
@@ -153,6 +163,10 @@ namespace SkiResortMod.Systems
         }
 
         public static double WalkHours(double meters) => Math.Max(0.0, meters) * Detour / WalkMPerHour;
+
+        /// <summary>The hours until somebody on foot is at the stop, <paramref name="ago"/> hours after he was seen so far from it. Who is farther away than the walk of a stop is on the way
+        /// to his car: infinite, nobody can tell.</summary>
+        public static double ComesIn(double meters, double ago) => meters > WalkM ? double.PositiveInfinity : Math.Max(0.0, WalkHours(meters) - ago);
 
         /// <summary>The hour at which a guest must stop skiing to be home by <paramref name="homeBy"/> (hours, over 24 after midnight). A ride at night
         /// is shorter, so a guest who can wait for it skis longer.</summary>

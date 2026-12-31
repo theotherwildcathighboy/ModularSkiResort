@@ -194,7 +194,10 @@ namespace SkiResortMod.Systems
             p.Fetch = Math.Max(0, people.Fetch - up);
             p.Up = Math.Max(0, people.Up - up);
             if (!buses[its].Loads)
+            {
                 p.Waiting = p.Coming = p.OnWay = p.Far = 0;
+                p.Named = 0.0;   // the board names the hour of the bus that loads
+            }
             if (!buses[its].Loads || NextTakes(day, times, hour, buses, its))
                 p.Comes = null;   // nobody has to reach this bus
             return p;
@@ -269,6 +272,45 @@ namespace SkiResortMod.Systems
                 if (buses[i].Able)
                     there = Math.Min(there, ThereIn(times, hour, home.Ready > 0 ? 0.0 : home.FirstIn, buses[i]) + SkiBusRideRules.MinStand);
             next.Hour = next.Hour < 0.0 || double.IsInfinity(there) ? -1.0 : Math.Max(next.Hour, SkiBusBoard.NoSooner(hour + there));
+            return next;
+        }
+
+        /// <summary>The next bus to the hill, for the board in town and the hub's card: the hour by which it leaves, and its free seats. <paramref name="kept"/> makes this a
+        /// promise while the bus <paramref name="loader"/> stands there, and its runs <paramref name="loads"/> and <paramref name="offer"/>, which the people are told, keep it.
+        /// Hour -1: no run is planned. A bus that waits for its first guest leaves with him, at an hour that nobody knows yet. Over 24: tomorrow.</summary>
+        /// <param name="id">Which bus loads, for Kept. 0: none.</param>
+        /// <param name="lead">The bus of <paramref name="offer"/>, -1: one that is not on the road yet.</param>
+        public static SkiBusBoard.Next NextUp(in Day day, in RideTimes times, double hour, bool ranUp, in People people, IReadOnlyList<Bus> buses, int loader, int id, int lead,
+            ref SkiBusPlanRules.Offer offer, ref SkiBusPlanRules.Offer loads, ref SkiBusBoard.Kept kept)
+        {
+            var next = new SkiBusBoard.Next { Hour = -1.0, Seats = people.Seats };
+            if (!day.Runs)
+            {
+                kept = default;
+                return next;
+            }
+            People p = loader >= 0 ? PeopleOf(day, times, hour, people, buses, loader) : people;
+            p.Named = kept.For(hour, id);
+            bool stays = loader >= 0 && p.Keeps(hour), stands = loader >= 0 && (loads.Runs || stays || p.Named > hour);
+            SkiBusPlanRules.Offer run = stands ? loads : offer;
+            // the first run of the day leaves in any case. Later a bus comes for people only
+            bool planned = run.Ready <= day.FirstLeave || p.Waiting + p.Coming + p.OnWay + p.Far > 0 ||
+                           (stands ? p.Aboard > 0 : !ranUp || people.Asking > 0 || lead >= 0 && buses[lead].Where == At.Down);
+            if (stands || run.Runs)
+            {
+                next.Hour = planned && run.Runs ? run.Latest : -1.0;
+                next.Seats = run.Seats;
+            }
+            else
+                next.Hour = 24.0 + SkiBusRideRules.LatestLeave(day, times, day.FirstLeave);
+            next = kept.Say(next, hour, stands ? id : 0, stays, stands ? run.Ready : double.PositiveInfinity);
+            next.Hour = next.Hour < 0.0 ? -1.0 : SkiBusBoard.NoLater(next.Hour);   // it leaves up to StepMin after the hour on the board, never before
+            double named = kept.For(hour, id);
+            if (named <= 0.0)
+                return next;
+            loads = SkiBusPlanRules.By(loads, day, times, hour, named);
+            if (lead == loader)
+                offer = SkiBusPlanRules.By(offer, day, times, hour, named);
             return next;
         }
 

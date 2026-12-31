@@ -80,6 +80,13 @@ namespace BindingBatch
             check(SkiBusBoard.MinuteOf(8.99) == 540 && SkiBusBoard.MinuteOf(23.99) == 0 && SkiBusBoard.MinuteOf(0.0) == 0 && SkiBusBoard.MinuteOf(-1.0) == -1 &&
                   SkiBusBoard.MinuteOf(double.PositiveInfinity) == -1, W, "times in steps of 5 minutes; midnight is known, -1 is not");
 
+            b = Bus();
+            b.NextUpHour = -1.0;
+            b.OnDemand = true;
+            check(Of(b, 9.2).NextDay == BusDay.WithGuests && Of(b, 9.2).NextMin == -1 && Lines(b).Contains(" Now:BusNext(-1,4) ") && !Lines(b).Contains("BusFree"), W, "no run is planned, the bus leaves when guests come: " + Lines(b));
+            b.Why = BusWhyNot.AreaClosed;
+            check(!Lines(b).Contains("BusNext"), W, "a closed ski area has no next bus: " + Lines(b));
+
             // people left behind
             b = Bus();
             b.LeftToday = 57;

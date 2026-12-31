@@ -81,6 +81,7 @@ export const HUB_LOC = {
   busCount: ["SkiResort.Hub.BUS_STOP[Count]", "Buses"],
   busNext: ["SkiResort.Hub.BUS_STOP[Next]", "Next bus to the hill"],
   busNow: ["SkiResort.Hub.BUS_STOP[Now]", "Due now"],
+  busWithGuests: ["SkiResort.Hub.BUS_STOP[WithGuests]", "When guests come"],
   busLast: ["SkiResort.Hub.BUS_STOP[Last]", "Last bus home"],
   busFree: ["SkiResort.Hub.BUS_STOP[Free]", "Free seats on the next bus"],
   busFreeTip: ["SkiResort.Hub.BUS_STOP_TIP[Free]", "Seats that nobody on the bus, at the stop or on the way there needs."],
