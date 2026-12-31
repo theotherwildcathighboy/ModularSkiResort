@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The next bus home, for the board at the hill: the hour from which on it can leave, and its free seats. It may leave later, but no guest reads an hour
-        /// after that of his bus: the bus waits for the hour that was named (home.Held). With nobody up it is HomeFrom, before which no plan has a ride home, today or tomorrow
+        /// after that of his bus: a bus with free seats waits for the hour that was named (home.Held). With nobody up it is HomeFrom, before which no plan has a ride home, today or tomorrow
         /// (then a guess). Guests on the way up have to arrive first. With guests who wait and no bus at the hill it is the bus that can be there first. Hour -1: no bus drives.</summary>
         public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home guests, IReadOnlyList<Bus> buses, int loader)
         {

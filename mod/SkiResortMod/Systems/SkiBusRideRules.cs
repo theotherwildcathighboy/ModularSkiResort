@@ -287,12 +287,14 @@ namespace SkiResortMod.Systems
         /// <summary>The coach at the hill leaves for home now: every guest who is up is ready, or it is full. With somebody to fetch the others later it also
         /// goes when the first guest has waited HomeHold, and when the lifts have been closed for a while. Else it is the last ride, and it waits for
         /// all of them: CallsAll ends their day, and who does not come within CallHold no longer counts as Skiing. After MostHomeWait of the first guest
-        /// it leaves in any case, and the others take the next one. Never without a guest, and never before the hour on the board.</summary>
+        /// it leaves in any case, and the others take the next one. Never without a guest. Before the hour on the board
+        /// only when it is full: nobody who comes by that hour could get on.</summary>
         public static bool GoesHome(in Day day, in RideTimes times, double hour, in Home home)
         {
-            if (home.Ready == 0 || home.Held > 0.0 && home.Longest < MostHomeWait)
+            bool full = home.Seats > 0 && home.Ready >= home.Seats;
+            if (home.Ready == 0 || !full && home.Held > 0.0 && home.Longest < MostHomeWait)
                 return false;
-            return home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats ||
+            return home.Skiing == 0 || full ||
                    home.Covered && (!day.Open || IsNight(day, hour)) || home.Longest >= HomeHold && (home.Covered || BackForLast(day, times, hour)) || home.Longest >= MostHomeWait;
         }
 

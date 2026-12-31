@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
             public bool Due;     // the way home: the hour has come, and the bus still stands there
         }
 
-        /// <summary>The hour that the board of a drop-off has named for the next bus home. That bus does not leave before it.</summary>
+        /// <summary>The hour that the board of a drop-off has named for the next bus home. No bus leaves before it with a free seat.</summary>
         public struct Kept
         {
             private double m_Hour, m_At;

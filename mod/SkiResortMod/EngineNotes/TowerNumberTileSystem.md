@@ -13,6 +13,8 @@ prefabs are absent, this system writes nothing and logs one line per load.
   - Tiles survive node / edge passes beside them.
   - Tiles die with their tower.
   - The engine sweeps tiles when the tower itself is Updated. We re-create them (see the updated-tower probe below).
+  - None of this holds for a building: the query of SecondaryObjectSystem leaves out `Building` (EngineNotes/SkiCoachSystem.md, "The digits of the board").
+- While a tower is pointed at, the game hides it with its tiles and draws a copy without them. The baked numeral of the copy shows then.
 - The references systems index m_SubObjects[owner] without a guard for a Created child (SecondaryObjectReferencesSystem.cs:62,72).
   Our tower prefabs have no ObjectSubObjects, so their instances have no buffer. The system therefore calls AddBuffer<SubObject>(tower) BEFORE
   the first tile (precedent SkiRunPropSystem :342). The buffer is IEmptySerializable. The engine refills it from Owner on load
