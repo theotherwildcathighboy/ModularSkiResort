@@ -87,6 +87,7 @@ namespace ResortBatch
             Is(With(d => { d.StationM = 8000f; return d; }), DriverAnswer.NotOnWay, "a station beyond the lodge");
             Is(With(d => { d.Walks = true; return d; }), DriverAnswer.Walks, "a home within the walk of a stop");
             Is(With(d => { d.OneGoes = true; return d; }), DriverAnswer.OneGoes, "one adult per household");
+            Is(With(d => { d.CarAway = true; return d; }), DriverAnswer.CarAway, "a car too far from where he is");
             Is(With(d => { d.Bus = BusAnswer.NoTimeUp; return d; }), DriverAnswer.NoTimeUp, "too late for the bus, or less than two hours to ski");
             Is(With(d => { d.Bus = BusAnswer.NoTimeHome; return d; }), DriverAnswer.NoTimeHome, "not home in time");
             Is(With(d => { d.Bus = BusAnswer.Early; return d; }), DriverAnswer.Early, "no bus at that hour");
@@ -96,7 +97,7 @@ namespace ResortBatch
             Is(With(d => { d.Roll = Park.ParkShare; return d; }), DriverAnswer.ToHill, "the others drive to the hill while its lots have room");
             Is(With(d => { d.Roll = 0.999; d.LotsFull = true; return d; }), DriverAnswer.Parks, "with full lots at the hill all of them park at the station");
             foreach (Func<Park.Driver, Park.Driver> no in new Func<Park.Driver, Park.Driver>[]
-                     { d => { d.LodgeM = 3000f; return d; }, d => { d.Seats = 0; return d; }, d => { d.Spaces = 0; return d; }, d => { d.OneGoes = true; return d; } })
+                     { d => { d.LodgeM = Park.FromLodgeM; return d; }, d => { d.Seats = 0; return d; }, d => { d.Spaces = 0; return d; }, d => { d.OneGoes = true; return d; } })
                 check(Park.Judge(With(d => { d.LotsFull = true; return no(d); })) != DriverAnswer.Parks, W, "full lots at the hill change no other test");
 
             check(Park.SeatsLeft(10, 0) == 10 && Park.SeatsLeft(10, 4) == 6 && Park.SeatsLeft(10, 10) == 0 && Park.SeatsLeft(10, 900) == 0, W, "people who walk to the stop get their seats first");
@@ -122,7 +123,7 @@ namespace ResortBatch
             check(Park.Drivers(people) == "0 drivers to the hill were looked at: 0 chosen", W, "no drivers: " + Park.Drivers(people));
             for (int i = 0; i < people.Length; i++)
                 people[i] = 1;
-            check(Park.Drivers(people).StartsWith("11 drivers", StringComparison.Ordinal) && Park.Drivers(people).Split(',').Length == people.Length, W, "each test has its words: " + Park.Drivers(people));
+            check(Park.Drivers(people).StartsWith("12 drivers", StringComparison.Ordinal) && Park.Drivers(people).Split(',').Length == people.Length, W, "each test has its words: " + Park.Drivers(people));
         }
 
         /// <summary>A morning with 600 drivers of 400 households. With a station the same people ski. The walkers get what they get without the drivers.</summary>

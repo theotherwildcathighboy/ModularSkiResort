@@ -97,6 +97,7 @@ namespace SkiResortMod.Systems
             public Entity Citizen, Stop, Lodge, Sign;
             public float2 LodgeXz;
             public uint Deadline, RideFrom;
+            public bool Drove;   // his car is parked near the stop
         }
 
         /// <summary>One stop's morning, for the log. Memory only.</summary>
@@ -104,7 +105,7 @@ namespace SkiResortMod.Systems
         {
             public int SetOut, AtStop, Boarded, Left, Arrived;   // Left: waited at the stop and walked home
             public int NoSeat;                                   // wanted to go, no bus has had a seat until now
-            public int CarsOut, CarsUp;                          // of SetOut and Arrived: by car to the station
+            public int CarsOut, CarsUp;                          // of SetOut: with a car. Of Arrived: the car is parked near the station
             public double CarsFrom = -1.0;                       // the hour from which on the homes around the station were known. -1: not today
             public readonly int[] Asking = new int[SkiBusPlanRules.Turns];   // per slice of homes, at its last look
             public readonly int[] Wanting = new int[SkiBusPlanRules.Turns];   // the same, BusStop.Wanting. Below 0: no look with a bus to come yet
@@ -254,7 +255,9 @@ namespace SkiResortMod.Systems
         internal void BusArrived(in BusArrival arrival)
         {
             m_BusArrivals.Add(arrival);
-            MorningOf(arrival.Stop).Arrived++;
+            BusMorning m = MorningOf(arrival.Stop);
+            m.Arrived++;
+            m.CarsUp += arrival.Drove ? 1 : 0;
         }
 
         private BusMorning MorningOf(Entity stop)
@@ -337,12 +340,13 @@ namespace SkiResortMod.Systems
                 if (c.Bus == BusLeg.ToStop && TakeArrival(c.Citizen, out BusArrival at))
                 {
                     MoveToLodge(ref c, at);
-                    MorningOf(at.Stop).CarsUp += c.BusCar;
                     changed = true;
                 }
                 if (c.BusOut == 0 && (c.Flags & ClaimFlag.Departed) != 0)
                 {
                     c.BusOut = 1;
+                    if (c.BusCar != 0 && !KeepsCar(c.Citizen))
+                        c.BusCar = 0;   // the household's car was gone: he comes another way and needs no space
                     BusMorning m = MorningOf(c.Bus == BusLeg.ToStop ? c.Lodge : c.BusStop);
                     m.SetOut++;
                     m.CarsOut += c.BusCar;
@@ -386,7 +390,7 @@ namespace SkiResortMod.Systems
                 SkiDayClaim c = BusClaim(citizen, stop.Stop, stop.Sign, Entity.Null, m_Simulation.frameIndex, leisure.m_LastPossibleFrame, stop.Xz, float.NaN,
                                          m_Time.normalizedTime, SkiDayRules.GuestKind.Resident);
                 c.BusOut = 1;
-                c.BusCar = (byte)(EntityManager.HasComponent<CarKeeper>(citizen) && EntityManager.IsComponentEnabled<CarKeeper>(citizen) ? 1 : 0);   // perf-sync-ok: once per stop and load
+                c.BusCar = (byte)(KeepsCar(citizen) ? 1 : 0);
                 c.Flags |= ClaimFlag.Departed;
                 m_Claims.Add(c);
                 m_BusClaims++;
@@ -438,10 +442,14 @@ namespace SkiResortMod.Systems
             if (!EntityManager.TryGetBuffer(EntityManager.GetComponentData<HouseholdMember>(citizen).m_Household, true, out DynamicBuffer<HouseholdCitizen> people))
                 return false;
             for (int i = 0; i < people.Length; i++)
-                if (EntityManager.HasComponent<CarKeeper>(people[i].m_Citizen) && EntityManager.IsComponentEnabled<CarKeeper>(people[i].m_Citizen))
+                if (KeepsCar(people[i].m_Citizen))
                     return true;
             return false;
         }
+
+        /// <summary>The game gave him a car of his household for this trip, or he has kept one since an earlier trip.</summary>
+        private bool KeepsCar(Entity citizen) =>
+            EntityManager.HasComponent<CarKeeper>(citizen) && EntityManager.IsComponentEnabled<CarKeeper>(citizen);   // perf-sync-ok: once per bus guest and day, and per load
 
         private bool TakeArrival(Entity citizen, out BusArrival at)
         {
@@ -575,7 +583,7 @@ namespace SkiResortMod.Systems
                 who = Invariant($"{others} wanted to come. Too near a stop, they walk: {homes.Walkers} people within {SkiBusPlanRules.WalkM:F0} m. The others: {homes.Asked} of {homes.Found} buildings are asked today, ") +
                       Invariant($"from {SkiBusRideRules.Clock(m.CarsFrom)} on, {homes.People} people live there. What came of them: {SkiBusParkRules.Why(count, homes.People)}");
             }
-            Mod.Log.Info(Invariant($"SkiBus [cars] station {SkiLog.Ent(station)}: {SkiBusParkRules.Drivers(drivers)}. In all, {m.CarsOut} set out by car to the station and {m.CarsUp} of them arrived at the hill. ") +
+            Mod.Log.Info(Invariant($"SkiBus [cars] station {SkiLog.Ent(station)}: {SkiBusParkRules.Drivers(drivers)}. In all, {m.CarsOut} set out for the station with a car, and {m.CarsUp} who parked near it arrived at the hill. ") +
                          Invariant($"Within {SkiBusParkRules.SpacesM:F0} m there are {near.CarSpaces} parking spaces, {near.Parked} taken at the last count. ") +
                          Invariant($"Homes within {SkiBusParkRules.DriveM:F0} m that cannot drive to the hill: {who}"));
         }
@@ -904,7 +912,7 @@ namespace SkiResortMod.Systems
                     if (drives)
                     {
                         CarFacts(e, hh, p.Child != 0, promised, out bool holdsParkedCar, out bool freeCar);
-                        if (p.Child != 0 || !holdsParkedCar && !freeCar)
+                        if (p.Child != 0 || !freeCar && !(holdsParkedCar && CarNear(e, home.Xz)))
                         {
                             SeeCar(e, stop.Stop, p.Child != 0 ? CarAnswer.Child : CarAnswer.NoCar);
                             continue;
@@ -1018,7 +1026,7 @@ namespace SkiResortMod.Systems
             /// when SkiBusParkRules.Judge says so. Then his seat and his space are taken and <paramref name="claim"/> replaces the one for the lodge. The caller
             /// sends him, and counts him as it would have. False: he travels as if there were no station. <paramref name="lotsFull"/>: no lot in his reach has
             /// room.</summary>
-            private bool ParksAtStation(int a, Entity hh, Entity e, Entity home, float2 origin, float lodgeM, bool lotsFull, uint ownDeadline, bool tourist, in TouristHousehold th,
+            private bool ParksAtStation(int a, Entity hh, Entity e, Entity home, float2 origin, float lodgeM, bool holdsParkedCar, bool lotsFull, uint ownDeadline, bool tourist, in TouristHousehold th,
                                         out SkiDayClaim claim)
             {
                 claim = default;
@@ -1047,7 +1055,7 @@ namespace SkiResortMod.Systems
                               CarSeen.TryGetValue(people[k].m_Citizen, out CarSeen asked) && asked.Answer == CarAnswer.Planned;
                 DriverAnswer answer = SkiBusParkRules.Judge(new SkiBusParkRules.Driver
                 {
-                    LodgeM = lodgeM, StationM = stationM, Walks = BusHomeStop.ContainsKey(home), OneGoes = oneGoes, LotsFull = lotsFull, Bus = bus,
+                    LodgeM = lodgeM, StationM = stationM, Walks = BusHomeStop.ContainsKey(home), OneGoes = oneGoes, CarAway = holdsParkedCar && !CarNear(e, origin), LotsFull = lotsFull, Bus = bus,
                     Spaces = stop.Cars, Seats = SkiBusParkRules.SeatsLeft(offer.Seats, stop.Walkers), Roll = SkiBusParkRules.DayRoll(FirstKey(people, 0UL), DayKey),
                 });
                 if (!DriverSeen.TryGetValue(e, out DriverSeen seen) || seen.Answer != DriverAnswer.Parks)
@@ -1064,6 +1072,11 @@ namespace SkiResortMod.Systems
                 HolderSent.Add(e);   // step D asks nobody else of his household to drive
                 return true;
             }
+
+            /// <summary>The car that he keeps stands within a walk of here. A car farther away stays there, and he would come to the station without it.</summary>
+            private bool CarNear(Entity e, float2 xz)
+                => CarKeepers.TryGetEnabledComponent(e, out CarKeeper k) && Transforms.TryGetComponent(k.m_Car, out Game.Objects.Transform car) &&
+                   SkiDayRules.DistanceXZ(car.m_Position.xz, xz) <= SkiBusPlanRules.WalkM;
 
             private ulong FirstKey(DynamicBuffer<HouseholdCitizen> people, ulong otherwise)
             {

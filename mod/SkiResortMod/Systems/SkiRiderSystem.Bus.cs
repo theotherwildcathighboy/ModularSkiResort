@@ -49,6 +49,8 @@ namespace SkiResortMod.Systems
             public uint InsideSince;              // Home: he is in another building next to the lodge since, 0 = he is not
             public string Way, Errand;            // Home, for the log: how he left without the coach, and what the game had planned for him
             public Entity Where;                  // with Way: the building he is in then
+            public bool BayAsked;                 // the search for a way to the bay of his bus was made (BusBay.cs)
+            public uint BayLookAt;
         }
 
         /// <summary>A stop's people, for its coach.</summary>
@@ -99,6 +101,7 @@ namespace SkiResortMod.Systems
             m_BusWaited.Clear();
             m_BusOver.Clear();
             ForgetBusHome();
+            ForgetBays();
             m_BusGuestsRevision = -1;
         }
 
@@ -341,9 +344,11 @@ namespace SkiResortMod.Systems
             SayBusWalks(now, all: false);
             if (m_BusGuestsRevision != m_SkiDays.BusGuestsRevision)
                 ReadBusWalkers();
+            int asked = 0;
             for (int i = m_BusWalkers.Count - 1; i >= 0; i--)
-                if (WalkToStop(m_BusWalkers[i], now))
+                if (WalkToStop(m_BusWalkers[i], now, ref asked))
                     m_BusWalkers.RemoveAt(i);
+            ReadBayWays(now);
             LookAtGuests(now);
             LookAtCars(now);
             if (m_BusRiders.Count == 0)
@@ -455,7 +460,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One walker now: at the stop's door he is taken in. True: off the list.</summary>
-        private bool WalkToStop(BusWalker w, uint now)
+        private bool WalkToStop(BusWalker w, uint now, ref int asked)
         {
             if ((int)(now - w.LookAt) < 0)
                 return false;
@@ -490,7 +495,10 @@ namespace SkiResortMod.Systems
             }
             DoorStep step = SkiLiftDayRules.DoorStepOf(toStop, StopDoorDistance(w.Stop, c, at), ArrivedAt(w.Citizen, w.Stop), at, w.SeenAt, now, ref w.Mark, ref w.MarkAt);
             if (step == DoorStep.Wait)
+            {
+                AskForBay(w, c, now, ref asked);
                 return false;
+            }
             if (step == DoorStep.Stalled && now - w.SeenAt < SkiLiftDayRules.DoorWatchFrames && WaitsOnTheWay(c))
             {
                 w.MarkAt = now;
@@ -664,7 +672,7 @@ namespace SkiResortMod.Systems
             double walkH = at == view.DropOff ? view.WalkH : 0.0;
             EntityManager em = EntityManager;
             Entity stop = r.Host, citizen = r.Citizen;
-            NoteCar(citizen, stop);
+            bool drove = NoteCar(citizen, stop);
             if (view.Closed || view.Settled && !SkiBusRideRules.SkisStill(SkiDayRules.HourOf(m_Time.normalizedTime) + walkH, view.Closes) || !LodgeStands(view.Lodge) ||
                 !em.Exists(citizen) || !em.TryGetComponent(citizen, out Leisure leisure) || leisure.m_TargetAgent != stop || !em.HasComponent<Target>(r.Body))
             {
@@ -684,7 +692,7 @@ namespace SkiResortMod.Systems
             r.Lodge = view.Lodge;
             m_SkiDays.BusArrived(new SkiDaySystem.BusArrival
             {
-                Citizen = citizen, Stop = stop, Lodge = view.Lodge, Sign = view.Sign, LodgeXz = view.LodgeXz, Deadline = leisure.m_LastPossibleFrame, RideFrom = r.HeldSince,
+                Citizen = citizen, Stop = stop, Lodge = view.Lodge, Sign = view.Sign, LodgeXz = view.LodgeXz, Deadline = leisure.m_LastPossibleFrame, RideFrom = r.HeldSince, Drove = drove,
             });
             m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = view.Lodge, Home = true, OffAt = math.max(1u, now), Until = leisure.m_LastPossibleFrame, LookAt = now + BusLookFrames };
             DayOfStop(stop).Up++;

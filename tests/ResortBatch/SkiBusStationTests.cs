@@ -57,6 +57,7 @@ namespace ResortBatch
             LongWaits(check);
             Lanes(check);
             WaysIn(check);
+            Ends(check);
             Ground(check);
         }
 
@@ -88,10 +89,7 @@ namespace ResortBatch
             string plan = File.ReadAllText(Path.Combine("assets", "blender", "ski_bus_station.data.json"));
             const double half = 20.0, walkHalf = 1.0;
             List<double[]> walk = Points(plan, "walk"), marks = Points(plan, "access");
-            var stands = new List<List<double[]>>();
-            Match all = Regex.Match(plan, "\"stand\": \\[(.*?)\\n \\]", RegexOptions.Singleline);
-            foreach (string line in all.Groups[1].Value.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                stands.Add(Triples(line));
+            List<List<double[]>> stands = Stands(plan);
             int pieces = walk.Count - 1, places = 1 + pieces + stands.Count;
             var root = new int[places];   // 0 the street, then the pieces of the walk, then the areas
             for (int i = 0; i < places; i++)
@@ -125,6 +123,79 @@ namespace ResortBatch
             check(!plan.Contains("\"spawn\""), w, "no walk-in spots: there the game takes a guest into the building before the bus code sees him");
         }
 
+        /// <summary>
+        /// Where people stand at the end of their walk. The game's own choice (PathfindTargetSeeker.FindTargets, CitizenUtils.GetPathfindWeights, 1.7.0f1): each area
+        /// costs a random 0 to 30, three of the four 30 more, and each second on foot 1.25 to 10. So most people go to the nearest area. The bus code
+        /// leads a guest whose bus is in another bay to the area at WaitAt. In the area he stands anywhere.
+        /// </summary>
+        private static void Ends(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station end points";
+            const int People = 10000;
+            const double WalkMps = 1.67;   // SkiLiftDayRules.WalkMps
+            string plan = File.ReadAllText(Path.Combine("assets", "blender", "ski_bus_station.data.json"));
+            List<List<double[]>> stands = Stands(plan);
+            var random = new Random(471);
+            double Next(double to) => random.NextDouble() * to;
+            foreach (double from in new[] { -20.0, 20.0 })
+            {
+                int plaza = 0;
+                for (int i = 0; i < People; i++)
+                {
+                    int pick = random.Next(stands.Count), best = -1;
+                    double cost = double.PositiveInfinity, second = 10.0 - 8.75 * random.Next(16) / 15.0;
+                    for (int a = 0; a < stands.Count; a++)
+                    {
+                        double depth = double.NegativeInfinity;
+                        foreach (double[] p in stands[a])
+                            depth = Math.Max(depth, p[1]);
+                        double walk = Next(8.0) + (a == 0 ? Math.Abs(from + 1.6) + 20.0 - depth : Math.Abs(from + 9.6) + 20.0 - depth + 2.6);
+                        double its = (a == pick ? 0.0 : 30.0) + Next(30.0) + second * walk / WalkMps;
+                        if (its < cost)
+                            (cost, best) = (its, a);
+                    }
+                    plaza += best == 0 ? 1 : 0;
+                }
+                check(plaza >= People * 7 / 10, w, $"the game's own choice, from x {from:F0}: {plaza} of {People} at the plaza");
+                for (int bay = 0; bay < Station.Bays.Length; bay++)
+                {
+                    Station.WaitAt(bay, out float x, out float z);
+                    int area = stands.FindIndex(s => Inside(s, x, z)), others = stands.FindAll(s => Inside(s, x, z)).Count;
+                    if (!check(area == bay && others == 1, w, $"bay {bay + 1} has area {area + 1} for its people, expected {bay + 1}, in {others} area(s)"))
+                        continue;
+                    int near = 0, street = 0;
+                    for (int i = 0; i < People; i++)
+                    {
+                        double px, pz;
+                        do
+                            (px, pz) = (Next(40.0) - 20.0, Next(40.0) - 20.0);
+                        while (!Inside(stands[area], px, pz));
+                        double toBus = pz - Station.Bays[bay].Z - 1.25;
+                        near += toBus > 0.0 && toBus < (bay == 0 ? 7.0 : 3.5) ? 1 : 0;
+                        street += pz > 15.6 ? 1 : 0;   // in front of the shelter
+                    }
+                    check(near >= People * 85 / 100 && street <= People * 15 / 100, w, $"bay {bay + 1}, from x {from:F0}: {near} of {People} stand beside their bus, {street} in front of the shelter");
+                }
+            }
+        }
+
+        private static bool Inside(List<double[]> ring, double x, double z)
+        {
+            bool inside = false;
+            for (int i = 0, k = ring.Count - 1; i < ring.Count; k = i++)
+                inside ^= Station.Crosses((float)x, (float)z, (float)ring[k][0], (float)ring[k][1], (float)ring[i][0], (float)ring[i][1]);
+            return inside;
+        }
+
+        private static List<List<double[]>> Stands(string plan)
+        {
+            var stands = new List<List<double[]>>();
+            Match all = Regex.Match(plan, "\"stand\": \\[(.*?)\\n \\]", RegexOptions.Singleline);
+            foreach (string line in all.Groups[1].Value.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                stands.Add(Triples(line));
+            return stands;
+        }
+
         private static List<double[]> Points(string plan, string name) => Triples(Regex.Match(plan, "\"" + name + "\": \\[(.*?)\\n \\]", RegexOptions.Singleline).Groups[1].Value);
 
         /// <summary>x and z of each [x, y, z].</summary>
@@ -145,15 +216,10 @@ namespace ResortBatch
 
         private static double ToArea(double[] p, List<double[]> ring)
         {
-            bool inside = false;
             double best = double.PositiveInfinity;
             for (int i = 0, k = ring.Count - 1; i < ring.Count; k = i++)
-            {
                 best = Math.Min(best, ToLine(p, ring[k], ring[i]));
-                if (ring[i][1] > p[1] != ring[k][1] > p[1] && p[0] < (ring[k][0] - ring[i][0]) * (p[1] - ring[i][1]) / (ring[k][1] - ring[i][1]) + ring[i][0])
-                    inside = !inside;
-            }
-            return inside ? 0.0 : best;
+            return Inside(ring, p[0], p[1]) ? 0.0 : best;
         }
 
         /// <summary>The prefab has a lane through each bay of the table.</summary>

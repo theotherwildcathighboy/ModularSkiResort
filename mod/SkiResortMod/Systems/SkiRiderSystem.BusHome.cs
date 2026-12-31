@@ -93,12 +93,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>He is at the hill. Did he drive to the stop?</summary>
-        private void NoteCar(Entity citizen, Entity stop)
+        private bool NoteCar(Entity citizen, Entity stop)
         {
             if (StopOfCar(citizen) != stop)
-                return;
+                return false;
             m_BusCars.Add(new GuestCar { Citizen = citizen, Car = EntityManager.GetComponentData<CarKeeper>(citizen).m_Car, Stop = stop });
             DayOfStop(stop).Cars++;
+            return true;
         }
 
         /// <summary>What became of the cars: the keeper drives his, or he was home without it and the game took it to his home, or it is gone.</summary>

@@ -700,7 +700,7 @@ def sub_objects():
 #: areas of the prefab in (y, d). tools/make-bus-station-prefab.js adds the lanes
 GRASS = [[(-20, 36.4), (-17.6, 36.4), (-15.5, 38.6), (-14, 40), (-20, 40)], [(20, 35.4), (17.2, 35.6), (15.2, 37.4), (14.2, 40), (20, 40)],
          [(0.6, 40), (0.6, 38.2), (1.6, 37.45), (7.3, 37.45), (7.3, 40)]]            # no asphalt here, the city's own ground shows
-STAND = [(-8.0, 2.2), (-8.0, 11.1), (-3.9, 11.6), (5.6, 11.6), (6.9, 11.3), (8.4, 10.3), (8.4, 2.2)]                  # where people wait: the plaza
+STAND = [(-8.0, 5.4), (-8.0, 11.1), (-3.9, 11.6), (5.6, 11.6), (6.9, 11.3), (8.4, 10.3), (8.4, 5.4), (2.6, 5.4), (2.6, 2.2), (0.6, 2.2), (0.6, 5.4)]   # where people wait: under the front roof. The way in is the passage
 STAND_BAY = [(-2.2, -2.7), (-3.7, -1.9), (-5.2, -1.15), (-5.1, -0.65), (-3.8, -0.35), (5.9, -0.35), (6.9, -0.65), (7.0, -2.7)]   # and a platform
 
 
@@ -719,8 +719,8 @@ def prefab_data(parts):
     return dict(lot=LOT, flush=FLUSH, objects=obj, asphalt=ring(lot, 0.0),
                 stand=[ring(STAND, SLAB)] + [ring([(y, curb_d(k) + d) for y, d in STAND_BAY], SLAB) for k in range(1, BAYS)],
                 walk=[at(WALK_Y, d, z) for d, z in [(0.9, SLAB), (4.0, SLAB), (8.2, SLAB), (10.6, FLUSH)] + [(curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)] + [(39.5, FLUSH)]],
-                # each joins the two nearest of street, walk and stands: three from the street, one from the back, one between walk and plaza, one per platform
-                access=[at(y, d, 0.0) for y, d in ((-4.0, 0.4), (1.6, 0.4), (WALK_Y, 0.6), (WALK_Y, 39.6))] + [at(WALK_Y - 0.6, 4.8, SLAB)]
+                # each joins the two nearest of street, walk and stands: two from the street, one from the back, one between walk and plaza, one per platform
+                access=[at(y, d, 0.0) for y, d in ((1.6, 0.4), (WALK_Y, 0.6), (WALK_Y, 39.6))] + [at(WALK_Y - 0.6, 4.8, SLAB)]
                 + [at(WALK_Y, curb_d(k) - 1.5, FLUSH) for k in range(1, BAYS)],
                 board=board_table())
 

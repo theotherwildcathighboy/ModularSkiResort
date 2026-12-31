@@ -17,7 +17,7 @@ namespace SkiResortMod.Systems
         AllTheWay = 0,   // a road lodge is within the longest trip in Options and has a parking space: he does not need the bus
         OneGoes = 1,     // another one of the household goes today
         Child = 2,
-        NoCar = 3,       // no car of his own is parked, the household has no free one, or his bicycle is away
+        NoCar = 3,       // no car of his own is parked within a walk, the household has no free one, or his bicycle is away
         NearLodge = 4,   // a lodge with a road is within a walk
         Away = 5,
         Asleep = 6,
@@ -41,20 +41,21 @@ namespace SkiResortMod.Systems
         Walks = 1,       // lives within the walk of a stop
         NotOnWay = 2,    // the station is not near enough to his home (OnWayShare)
         OneGoes = 3,     // another one of the household drives to a station today
-        NoTimeUp = 4,
-        NoTimeHome = 5,
-        Early = 6,       // no bus leaves soon after he could be there
-        NoSpace = 7,
-        NoSeat = 8,      // no free seat, or people who walk to the stop want it
-        ToHill = 9,      // could park here, and is not among the ParkShare
-        Parks = 10,
-        Count = 11,
+        CarAway = 4,     // the car that he keeps stands too far from where he is
+        NoTimeUp = 5,
+        NoTimeHome = 6,
+        Early = 7,       // no bus leaves soon after he could be there
+        NoSpace = 8,
+        NoSeat = 9,      // no free seat, or people who walk to the stop want it
+        ToHill = 10,     // could park here, and is not among the ParkShare
+        Parks = 11,
+        Count = 12,
     }
 
     public static class SkiBusParkRules
     {
         /// <summary>Drivers who live farther than this (m, straight line) from their lodge may park at a station. To be tuned.</summary>
-        public const float FromLodgeM = 4000f;
+        public const float FromLodgeM = 3000f;
 
         /// <summary>The way to the station is less than this part of the way to the lodge.</summary>
         public const float OnWayShare = 0.5f;
@@ -78,7 +79,7 @@ namespace SkiResortMod.Systems
         public struct Driver
         {
             public float LodgeM, StationM;     // from his home, straight lines
-            public bool Walks, OneGoes;
+            public bool Walks, OneGoes, CarAway;
             public bool LotsFull;              // no lodge in reach has a parking space
             public BusAnswer Bus;              // SkiBusPlanRules.Judge
             public int Spaces, Seats;          // for one more driver (Room, SeatsLeft)
@@ -96,6 +97,8 @@ namespace SkiResortMod.Systems
                 return DriverAnswer.NotOnWay;
             if (d.OneGoes)
                 return DriverAnswer.OneGoes;
+            if (d.CarAway)
+                return DriverAnswer.CarAway;
             switch (d.Bus)
             {
                 case BusAnswer.NoTimeUp: return DriverAnswer.NoTimeUp;
@@ -115,7 +118,7 @@ namespace SkiResortMod.Systems
 
         private static readonly string[] s_Drivers =
         {
-            "live near the hill", "live within the walk of a stop", "for whom the station is not on the way", "with another driver of the household here", "too late for the bus",
+            "live near the hill", "live within the walk of a stop", "for whom the station is not on the way", "with another driver of the household here", "whose car stands elsewhere", "too late for the bus",
             "not home in time for bed or work", "with no bus at that hour", "without a parking space here", "without a seat", "drove to the hill all the same", "chosen",
         };
 
