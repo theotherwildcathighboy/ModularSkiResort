@@ -46,7 +46,7 @@ const ID = "b05e57a7105d4000a000000000005a1d";                                  
 const CULL = { T6: 300, T7: 80 };                                                         // meters at which a digit goes away
 const NET = { road: "81c9e0309f4803a4a954aff614f9e944", car: "54aa39404a85cc74cbe22cea747b59c6", walk: "934ebd9cc66c40041bc631f0c53821d0" };
 const AREA = { asphalt: "cd18afa90fdd2ed499af3dabde90708e", stand: "eb0c6cfabb61428468ef54336829d021" };
-const MARK = { spawn: "c30226ded1fc8d64abee5d0bd2554bc4", access: "d69b0d6310cb4f5469934fd93238e54b" };
+const ACCESS = "d69b0d6310cb4f5469934fd93238e54b";
 // Light purpose 34 is on day and night at one value. At 1 the red letters are 16 times as bright as white and look yellow in the game
 const LIGHT = { model: 0.1, digits: 0.12 };
 
@@ -89,8 +89,7 @@ function subObjects() {
     add("CID:" + fixedId(GROUND), [0, 0, 0], 0);
     out[0].m_ParentMesh = 0;                           // fixed to the building, not to the terrain
     for (const o of plan.objects) add(o.ref, o.at, o.yaw);
-    for (const p of plan.spawn) add(MARK.spawn, p, 0);
-    for (const p of plan.access) add(MARK.access, p, 0);
+    for (const p of plan.access) add(ACCESS, p, 0);
     return block("ObjectSubObjects", { m_SubObjects: list("Game.Prefabs.ObjectSubObjectInfo[], Game", out) });
 }
 function subAreas() {
@@ -191,7 +190,7 @@ function building(meshId) {
     if (meshId) t = field(t, "m_Mesh", ref("CID:" + meshId), "SkiBusDepot");
     newPrefab(NAME, field(field(t, "m_LotWidth", CELLS, NAME), "m_LotDepth", CELLS, NAME), ID);
     console.log(`${NAME}: lot ${CELLS} x ${CELLS}, 12 lanes${opt.noWalk ? "" : `, ${plan.walk.length - 1} pieces of path under the red walk`}, ${plan.objects.length + 1} objects, ` +
-        `${plan.spawn.length} places to wait, ${plan.access.length} ways in, ${plan.stand.length + 1} areas`);
+        `${plan.access.length} ways in, ${plan.stand.length} areas where people wait`);
 }
 /** The imported mesh of the station or of its ground, checked against its export. light = the glow of its emissive map, 0 = none. */
 function model(MODEL, glow) {

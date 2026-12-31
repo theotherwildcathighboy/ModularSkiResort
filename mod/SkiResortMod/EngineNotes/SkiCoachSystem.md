@@ -279,6 +279,12 @@ stand in them and leave by the side lane.
 - **Order.** In town bay 1 fills first, next to the street. At the hill bay 4 fills first, next to the way to the lodge.
 - **A new bus at the drop-off** starts in a free bay (`SearchStartOf`). The game places it at the start of its path (`InitializeSystem.CalculatePathTransform`).
   With no free bay, or no road out of the bays, it starts on the street in front.
+- **Where people wait.** The game leads a guest to a random one of the building's `SpawnLocationElement` entries (`PathfindTargetSeeker.FindTargets`, 1.7.0f1). The
+  drawn one costs up to 30 extra, the others 30 to 60. The station's entries are its four Hangaround Areas: the plaza and three islands. An access mark
+  (`TakeoffLocation`) is no end of a way. It joins the two nearest of street, path and area (`WaypointConnectionSystem.FindLane`). At first no mark joined
+  the red walk to the street or the plaza. So nobody reached the islands from the front. `SkiBusStationTests.WaysIn` checks the plan.
+- **No walk-in spots.** The station has no Pedestrian Spawn Location, only areas and access marks. Vanilla CityPark01 and BusStation02 do the same. At a spawn location the
+  game deletes the body soon after the arrival. In an area the guest stays and stands until custody takes him.
 - **The walk.** The distance to the lodge counts in the plan, both ways (`Offer.Walk`). A guest who gets off walks to the lodge like any guest. For the way home, see
   EngineNotes/SkiRiderSystem.md.
 - The upkeep of a station pays its first bus. The bus bill counts from the second one (`SkiBusStationPlan.Billed`).

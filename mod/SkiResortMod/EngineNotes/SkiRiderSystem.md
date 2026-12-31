@@ -58,6 +58,8 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
 
 `SkiRiderSystem.Bus.cs` (way up) and `SkiRiderSystem.BusHome.cs` (way home), state `CustodyState.Bus`, in a table of their own (`m_BusRiders`). No lift line, no ski day and no hold window sees them.
 
+- The door of the small stop is a walk-in spot (6 m). The Ski Bus Station has none. There custody takes a guest when the game marks the end of his own way
+  (`CreatureLaneFlags.EndOfPath`, about 2 m before the place where he will stand). For a walking group the leader counts (`EndsHisWay`).
 - Waiting: on a holding anchor whose host is the stop, or the lodge on the way home. Riding: on a holding anchor whose host is the coach. `Rider.Host` is
   the stop in every state. `Rider.Home` says that the ski day is over, and `ReadyAt` says since when.
 - `m_BusUp` holds the guests who got off at the hill, until their day ends. There are two ways into the wait at the lodge:
