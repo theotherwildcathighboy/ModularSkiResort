@@ -419,8 +419,12 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
     with the clock. There were two causes. The seats of other buses were too few for all skiers, and a last call takes hours. A model of 4,000 days shows no cost in rides or
     seats. With the board 299,905 guests get home by bus, without it 299,742, after the same wait.
   - **Two stops with their own buses at one drop-off** (`SkiBusBoard.Next.First`). The board has the bus that stands there. A guess for a bus on its way shows only when no bus there has an hour.
-  - **It never leaves guests behind** for whom no other bus can be there within 4 hours (`LeavesWith`). Then it stays, and its hour stays on the board although it is over. In the model
-    that is 6 % of the buses with rides of up to 3.3 hours, and 0.4 % with rides of up to 1 hour. The other bus has left for town, or it has brought more guests.
+  - **It never leaves guests behind** for whom no other bus can be there within 4 hours (`LeavesWith`). Then it stays. The other bus has left for town, or it has brought more guests.
+    An hour that has passed stays for a quarter of an hour (`Kept.Past`). After that the board shows what is planned now, or it is dark. In town the hour stays while the bus can wait
+    (`TownPast`), which is a little over half an hour.
+  - **People who get off** count for the plan (`ComeUp`, `PeopleUp`). In r475 a bus came at 12:51 with 75 people. For a moment they were no longer on the way up and not yet at the
+    hill. So the other bus seemed to have a seat for everybody, and the board moved from 16:00 to 13:25. That plan did not hold. The hour stayed on the board until the bus
+    left at 15:57, after the last call at 14:30. The one guest sat in that bus all the time. `CourseOfDay` repeats that day: the board keeps an hour after 16:00.
   - **After the hour of the last bus** the one in town drives up for guests at the hill. Somebody who is still on the way to a stop does not hold it (`AtStop`). Before the first run of
     the day it waits for such people and takes them along.
   - **The board is dark** when nobody can tell the hour. No guest is at the hill, all their planned hours are over and none is ready, or the bus on its way is late. Before,

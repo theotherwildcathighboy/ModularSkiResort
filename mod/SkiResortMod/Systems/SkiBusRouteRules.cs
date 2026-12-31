@@ -405,7 +405,7 @@ namespace SkiResortMod.Systems
         {
             double at = bus != 0 ? hour : passing ? its.Ready : leaves < 0.0 ? -1.0 : leaves + up * (1.0 - share.Up);
             var next = new SkiBusBoard.Next { Hour = at < 0.0 ? -1.0 : SkiBusBoard.NoLater(at), Seats = its.Seats };
-            return kept.Say(next, hour, bus, bus != 0, 0.0);
+            return kept.Say(next, hour, bus, bus != 0, 0.0, 2.0 * CallStand + SkiBusBoard.Kept.Past);
         }
     }
 }
