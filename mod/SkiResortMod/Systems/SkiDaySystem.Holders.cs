@@ -556,7 +556,7 @@ namespace SkiResortMod.Systems
                 int li = best.Target;
                 bool car = best.Class == SkiDayRules.TravelClass.Car;
                 SkiDayClaim byBus = default;
-                bool parks = (car || best.LeavesCar) && ParksAtStation(bestA, hh, e, home, origin, best.DistanceM, best.LeavesCar, ownDeadline, false, default, out byBus);
+                bool parks = (car || best.LeavesCar) && ParksAtStation(bestA, hh, e, home, origin, best.DistanceM, holdsParkedCar, best.LeavesCar, ownDeadline, false, default, out byBus);
                 if (car && !parks && li < LodgePool.Length && LodgePool[li] >= 0 && LodgePool[li] < PoolRoom.Length)
                     PoolRoom[LodgePool[li]] = PoolRoom[LodgePool[li]] - 1;
                 bool enqueue = car && !holdsParkedCar;

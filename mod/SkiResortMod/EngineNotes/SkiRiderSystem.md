@@ -60,10 +60,12 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
 
 - The door of the small stop is a walk-in spot (6 m). The Ski Bus Station has none. There custody takes a guest when the game marks the end of his own way
   (`CreatureLaneFlags.EndOfPath`, about 2 m before the place where he will stand). For a walking group the leader counts (`EndsHisWay`).
-- **The walk to the bay** (`SkiRiderSystem.BusBay.cs`), only on the way up and only at a station. The game leads nearly everybody to the nearest area, the plaza at
-  bay 1. Each second on foot counts 1.25 to 10 (`CitizenUtils.GetPathfindWeights`), and the random part of an area at most 60. The next bus can be in bay 2, 3
+- **The walk to the bay** (`SkiRiderSystem.BusBay.cs`), only on the way up and only at a station. The game leads most people to the nearest area, the plaza at
+  bay 1. In the test that is 76 % from one side of the street and 94 % from the other, and 35 of 44 in the game (r470). Each second on foot counts 1.25 to 10 (`CitizenUtils.GetPathfindWeights`), and the random part of an area at most 60. The next bus can be in bay 2, 3
   or 4 (`BusView.UpBay`). Then a guest within 60 m of the station gets one search for a way to the platform there.
   - The search is a pathfind to `SetupTargetType.AreaLocation` with the area as its entity.
+  - The answer is due after 64 frames, as in `SkiCoachSystem.SearchRoad`. With less than 48 frames left the game slows its clock down until an answer is there
+    (`SimulationSystem.cs:231-243`, 1.7.0f1).
   - It runs on an entity of our own. `LivePath` keeps that entity out of the save: it is in the `None` list of `SerializerSystem`'s query (1.7.0f1).
   - An answer for an entity that is gone does nothing. `PathfindJobs.ProcessResultsJob` finds its owner by `TryGetComponent` and `TryGetBuffer`.
   - A guest who is gone before the search starts gives no start lane, and an area that is gone gives no target (`PathfindTargetSeeker.FindTargets`,

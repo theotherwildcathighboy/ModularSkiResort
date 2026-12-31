@@ -298,6 +298,7 @@ People who live too far away to walk to a stop drive to a station in town, park 
   - He lives more than 4 km from his lodge (`FromLodgeM`), and not within the walk of a stop.
   - The nearest station is less than half as far as the lodge (`OnWayShare`).
   - Nobody else of his household parks at a station today.
+  - The car that he keeps, if he keeps one, stands within 500 m of where he is (`CarNear`). Else he would come to the station without it.
   - The bus gives him a seat and two hours of skiing, and brings him home in time.
   - A parking space is left.
   - His household is among the third of the day (`ParkShare`, `DayRoll`). With full lots at the hill (`SkiDayPick.LeavesCar`) all of them park at the station.
@@ -311,7 +312,9 @@ People who live too far away to walk to a stop drive to a station in town, park 
   today is not asked (`DrivesToHill`). That takes a road lodge within the longest trip in Options, with a parking space. At most 400 buildings a day are asked for each station.
 - **One adult of a household a day.** Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
 - **The trip** of a driver in step B is the game's own leisure decision, with the station as its target. The others travel like a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
-  The game picks the road and the space. The claim has `BusCar`, for the numbers on the card only.
+  The game picks the road and the space. The claim has `BusCar`: he should come by car and needs a space.
+  The game may have no car for him. Then `BusCar` goes back to 0 when he sets out (`KeepsCar`). It can also choose a bus of the city for him although he has a car.
+  So the card counts only the guests whose car is parked near the station when they get off at the hill (`StopOfCar`).
 - **The spaces** are the game's own within 150 m, from the census of the lodge parking (`SkiLodgeParkingSystem.TryGetStation`). Drivers on the way count
   until they are at the hill. So a parked car counts twice for a while, and the station gets a car too few rather than one too many.
 - **The evening.** The guest gets off without a target and the game sends him home. That search starts at his parked car (`ResidentAISystem.cs:3303-3320`).
@@ -319,6 +322,10 @@ People who live too far away to walk to a stop drive to a station in town, park 
 - **The parking lot goes away.** The game finds another space for each parked car, or removes the car (`FixParkingLocationSystem`, 1.7.0f1). Without a car the guest
   goes home by the ways of the city.
 - **The bus or the station goes away.** The guest goes home from the lodge by the ways of the city, and the car follows as above.
+- **A driver who changes his mind.** `ResolveJob` ends his claim, and he still counts as the driver of his household until midnight. The others of the household can
+  drive to the hill or go another day. A second car of a household whose first one may stand at the station would be worse.
+- **A known gap.** With full lots at the hill, a guest who already keeps a parked car gets no ski day (`SkiDayTargets.Pick`, `NoPick`). So he is not asked for the station
+  either. It was so before the station, and it hits only people whose free time starts with a car from an earlier trip. How many is unverified.
 - **After a load.** The game saves who keeps which car. A guest whose car is parked within 600 m of a stop belongs to that stop (`SkiRiderSystem.StopOfCar`).
 - The log lines are `SkiBus [cars]`: one with the morning lines, and one with the day line at 06:00 about the cars (`SkiRiderSystem.LookAtCars`).
 

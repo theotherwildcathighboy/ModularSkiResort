@@ -87,6 +87,7 @@ namespace ResortBatch
             Is(With(d => { d.StationM = 8000f; return d; }), DriverAnswer.NotOnWay, "a station beyond the lodge");
             Is(With(d => { d.Walks = true; return d; }), DriverAnswer.Walks, "a home within the walk of a stop");
             Is(With(d => { d.OneGoes = true; return d; }), DriverAnswer.OneGoes, "one adult per household");
+            Is(With(d => { d.CarAway = true; return d; }), DriverAnswer.CarAway, "a car too far from where he is");
             Is(With(d => { d.Bus = BusAnswer.NoTimeUp; return d; }), DriverAnswer.NoTimeUp, "too late for the bus, or less than two hours to ski");
             Is(With(d => { d.Bus = BusAnswer.NoTimeHome; return d; }), DriverAnswer.NoTimeHome, "not home in time");
             Is(With(d => { d.Bus = BusAnswer.Early; return d; }), DriverAnswer.Early, "no bus at that hour");
@@ -122,7 +123,7 @@ namespace ResortBatch
             check(Park.Drivers(people) == "0 drivers to the hill were looked at: 0 chosen", W, "no drivers: " + Park.Drivers(people));
             for (int i = 0; i < people.Length; i++)
                 people[i] = 1;
-            check(Park.Drivers(people).StartsWith("11 drivers", StringComparison.Ordinal) && Park.Drivers(people).Split(',').Length == people.Length, W, "each test has its words: " + Park.Drivers(people));
+            check(Park.Drivers(people).StartsWith("12 drivers", StringComparison.Ordinal) && Park.Drivers(people).Split(',').Length == people.Length, W, "each test has its words: " + Park.Drivers(people));
         }
 
         /// <summary>A morning with 600 drivers of 400 households. With a station the same people ski. The walkers get what they get without the drivers.</summary>

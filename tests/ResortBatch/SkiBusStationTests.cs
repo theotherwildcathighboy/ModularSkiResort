@@ -125,13 +125,14 @@ namespace ResortBatch
 
         /// <summary>
         /// Where people stand at the end of their walk. The game's own choice (PathfindTargetSeeker.FindTargets, CitizenUtils.GetPathfindWeights, 1.7.0f1): each area
-        /// costs a random 0 to 30, three of the four 30 more, and each second on foot 1.25 to 10. So the nearest area wins almost always. The bus code
+        /// costs a random 0 to 30, three of the four 30 more, and each second on foot 1.25 to 10. So most people go to the nearest area. The bus code
         /// leads a guest whose bus is in another bay to the area at WaitAt. In the area he stands anywhere.
         /// </summary>
         private static void Ends(Func<bool, string, string, bool> check)
         {
             const string w = "bus station end points";
-            const int People = 100;
+            const int People = 10000;
+            const double WalkMps = 1.67;   // SkiLiftDayRules.WalkMps
             string plan = File.ReadAllText(Path.Combine("assets", "blender", "ski_bus_station.data.json"));
             List<List<double[]>> stands = Stands(plan);
             var random = new Random(471);
@@ -145,17 +146,17 @@ namespace ResortBatch
                     double cost = double.PositiveInfinity, second = 10.0 - 8.75 * random.Next(16) / 15.0;
                     for (int a = 0; a < stands.Count; a++)
                     {
-                        double depth = 0.0;
+                        double depth = double.NegativeInfinity;
                         foreach (double[] p in stands[a])
                             depth = Math.Max(depth, p[1]);
                         double walk = Next(8.0) + (a == 0 ? Math.Abs(from + 1.6) + 20.0 - depth : Math.Abs(from + 9.6) + 20.0 - depth + 2.6);
-                        double its = (a == pick ? 0.0 : 30.0) + Next(30.0) + second * walk / SkiLiftDayRules.WalkMps;
+                        double its = (a == pick ? 0.0 : 30.0) + Next(30.0) + second * walk / WalkMps;
                         if (its < cost)
                             (cost, best) = (its, a);
                     }
                     plaza += best == 0 ? 1 : 0;
                 }
-                check(plaza >= People * 3 / 4, w, $"the game's own choice, from x {from:F0}: {plaza} of {People} at the plaza");
+                check(plaza >= People * 7 / 10, w, $"the game's own choice, from x {from:F0}: {plaza} of {People} at the plaza");
                 for (int bay = 0; bay < Station.Bays.Length; bay++)
                 {
                     Station.WaitAt(bay, out float x, out float z);

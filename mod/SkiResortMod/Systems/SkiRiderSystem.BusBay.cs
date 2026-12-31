@@ -144,7 +144,8 @@ namespace SkiResortMod.Systems
             };
             var from = new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = PathMethod.Pedestrian, m_Entity = creature };
             var to = new SetupQueueTarget { m_Type = SetupTargetType.AreaLocation, m_Methods = PathMethod.Pedestrian, m_Entity = area };
-            m_BayPaths.GetQueue(this, 16).Enqueue(new SetupQueueItem(search, parameters, from, to));
+            // 64: with less than 48 frames for the answer the game slows its clock down until it is there (SimulationSystem.cs:231-243, 1.7.0f1)
+            m_BayPaths.GetQueue(this, 64).Enqueue(new SetupQueueItem(search, parameters, from, to));
             return search;
         }
 

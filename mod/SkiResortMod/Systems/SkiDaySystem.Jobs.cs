@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
             public byte Planned;          // 1 = a pass holder's plan for today (SkiPassDayRules)
             public float FirstStopM;     // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
             public byte Bus, BusOut;      // the Ski Bus: BusLeg, and 1 = counted as set out
-            public byte BusCar;           // 1 = he drives to the Ski Bus Station
+            public byte BusCar;           // 1 = he drives to the Ski Bus Station. 0 again when he sets out without a car
             public Entity BusStop;
             public int Fare;              // the first transit line's TransportLine.m_TicketPrice (FareOf), -1 = not read
         }
@@ -2470,7 +2470,7 @@ namespace SkiResortMod.Systems
                 uint deadline = SkiDayRules.ClaimDeadline(ownDeadline, won.ClosingFrame);
                 SkiDayClaim byBus = default;
                 bool parks = (bestCls == (byte)SkiDayRules.TravelClass.Car || bestRides) &&
-                             ParksAtStation(bestA, hh, e, cb, origin, (float)bestD, bestRides, ownDeadline, tourist, th, out byBus);
+                             ParksAtStation(bestA, hh, e, cb, origin, (float)bestD, holdsParkedCar, bestRides, ownDeadline, tourist, th, out byBus);
                 if (parks)
                 {
                     lodge = byBus.Lodge;

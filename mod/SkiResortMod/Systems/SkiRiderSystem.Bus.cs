@@ -672,7 +672,7 @@ namespace SkiResortMod.Systems
             double walkH = at == view.DropOff ? view.WalkH : 0.0;
             EntityManager em = EntityManager;
             Entity stop = r.Host, citizen = r.Citizen;
-            NoteCar(citizen, stop);
+            bool drove = NoteCar(citizen, stop);
             if (view.Closed || view.Settled && !SkiBusRideRules.SkisStill(SkiDayRules.HourOf(m_Time.normalizedTime) + walkH, view.Closes) || !LodgeStands(view.Lodge) ||
                 !em.Exists(citizen) || !em.TryGetComponent(citizen, out Leisure leisure) || leisure.m_TargetAgent != stop || !em.HasComponent<Target>(r.Body))
             {
@@ -692,7 +692,7 @@ namespace SkiResortMod.Systems
             r.Lodge = view.Lodge;
             m_SkiDays.BusArrived(new SkiDaySystem.BusArrival
             {
-                Citizen = citizen, Stop = stop, Lodge = view.Lodge, Sign = view.Sign, LodgeXz = view.LodgeXz, Deadline = leisure.m_LastPossibleFrame, RideFrom = r.HeldSince,
+                Citizen = citizen, Stop = stop, Lodge = view.Lodge, Sign = view.Sign, LodgeXz = view.LodgeXz, Deadline = leisure.m_LastPossibleFrame, RideFrom = r.HeldSince, Drove = drove,
             });
             m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = view.Lodge, Home = true, OffAt = math.max(1u, now), Until = leisure.m_LastPossibleFrame, LookAt = now + BusLookFrames };
             DayOfStop(stop).Up++;
