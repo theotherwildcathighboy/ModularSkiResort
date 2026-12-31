@@ -104,7 +104,7 @@ export const HUB_LOC = {
   busLastTip: ["SkiResort.Hub.BUS_STOP_TIP[Last]", "The last bus leaves the hill lodge about an hour after the lifts close."],
   busBroughtTip: ["SkiResort.Hub.BUS_STOP_TIP[Brought]", "People this stop's buses took to the hill since midnight."],
   busCars: ["SkiResort.Hub.BUS_STOP[Cars]", "Came by car today"],
-  busCarsTip: ["SkiResort.Hub.BUS_STOP_TIP[Cars]", "These people live too far away to walk and find no parking space at the hill, so they drive to the station and take the bus."],
+  busCarsTip: ["SkiResort.Hub.BUS_STOP_TIP[Cars]", "These people live too far away to walk and find no parking space at the hill. They drive to the station and take the bus."],
   busSpaces: ["SkiResort.Hub.BUS_STOP[Spaces]", "Free parking spaces nearby"],
   busStationTip: ["SkiResort.Hub.BUS_STOP_TIP[Station]", "Other stops can share the buses of this station. Open a stop in this list and select the station there."],
   busNoSeatTip: ["SkiResort.Hub.BUS_STOP_TIP[NoSeat]", "To take everyone, add a bus."],

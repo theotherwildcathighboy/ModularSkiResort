@@ -1633,7 +1633,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUS_STOP_TIP[Last]", "The last bus leaves the hill lodge about an hour after the lifts close." },
                 { "SkiResort.Hub.BUS_STOP_TIP[Brought]", "People this stop's buses took to the hill since midnight." },
                 { "SkiResort.Hub.BUS_STOP[Cars]", "Came by car today" },
-                { "SkiResort.Hub.BUS_STOP_TIP[Cars]", "These people live too far away to walk and find no parking space at the hill, so they drive to the station and take the bus." },
+                { "SkiResort.Hub.BUS_STOP_TIP[Cars]", "These people live too far away to walk and find no parking space at the hill. They drive to the station and take the bus." },
                 { "SkiResort.Hub.BUS_STOP[Spaces]", "Free parking spaces nearby" },
                 { "SkiResort.Hub.BUS_STOP_TIP[Station]", "Other stops can share the buses of this station. Open a stop in this list and select the station there." },
                 { "SkiResort.Hub.BUS_STOP_TIP[NoSeat]", "To take everyone, add a bus." },
