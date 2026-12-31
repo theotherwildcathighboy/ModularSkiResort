@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
             public int Seats;
             public double Longest;  // the hours the first one has been ready
             public bool Covered;    // other buses of the stop take those who are not ready yet (SkiBusFleetRules)
-            public double FirstIn, LastIn;   // the hours until the first and the last of Skiing end their day as planned, 0 = overdue. For the board
+            public double FirstIn, LastIn;   // the hours until the first and the last of Skiing can end their day as planned, 0 = overdue. For the board
             public bool Any => Ready + Skiing > 0;
         }
 
@@ -291,17 +291,40 @@ namespace SkiResortMod.Systems
                    home.Covered && (!day.Open || IsNight(day, hour)) || home.Longest >= HomeHold && (home.Covered || BackForLast(day, times, hour));
         }
 
-        /// <summary>The hour at which the bus at the hill is expected to leave for home, for the board: at once when it can, else when the last guest ends his day as
-        /// planned, or after the longest wait of the first one. Guests who are overdue come in the next quarter of an hour. -1: nobody is up.</summary>
+        /// <summary>For the board: the first hour from now on at which GoesHome or CallsAll holds when the guests end their day as planned. After the last call the
+        /// bus can leave at any time, so that is the hour of the call. The rules change their answer only at the hours below. -1: nobody is up.</summary>
         public static double HomeBy(in Day day, in RideTimes times, double hour, in Home home)
         {
             if (!home.Any)
                 return -1.0;
-            if (GoesHome(day, times, hour, home))
-                return hour;
-            double first = home.Ready > 0 ? hour : hour + home.FirstIn, all = home.LastIn > 0.0 ? hour + home.LastIn : SkiBusBoard.Quarter(hour);
-            double hold = home.Covered || BackForLast(day, times, first) ? HomeHold : CallAfter + CallHold;
-            return Math.Min(Math.Max(hour, day.LastBus), Math.Min(all, first + Math.Max(0.0, hold - (home.Ready > 0 ? home.Longest : 0.0))));
+            double first = home.Ready > 0 ? hour - home.Longest : hour + home.FirstIn, best = Math.Max(hour, day.LastBus);
+            for (int i = 0; i < 7; i++)
+            {
+                double at = i == 0 ? hour : i == 1 ? hour + home.FirstIn : i == 2 ? hour + home.LastIn : i == 3 ? first + HomeHold : i == 4 ? first + CallAfter : i == 5 ? HomeFrom : NightFrom;
+                if (at < hour || at >= best)
+                    continue;
+                Home then = Then(home, at + JustAfter - hour);
+                if (GoesHome(day, times, at + JustAfter, then) || CallsAll(day, times, at + JustAfter, then))
+                    best = at;
+            }
+            return best;
+        }
+
+        private const double JustAfter = 1e-6;
+
+        /// <summary>The guests so many hours later. From the first planned end of a day on the bus may be full, when there are enough of them.</summary>
+        private static Home Then(Home home, double hours)
+        {
+            bool fills = home.Seats > 0 && home.Ready + home.Skiing >= home.Seats;
+            home.Longest = home.Ready > 0 ? home.Longest + hours : Math.Max(0.0, hours - home.FirstIn);
+            if (hours >= home.LastIn)
+            {
+                home.Ready += home.Skiing;
+                home.Skiing = 0;
+            }
+            else if (hours >= home.FirstIn && home.Skiing > 0)
+                home.Ready = fills ? home.Seats : Math.Max(1, home.Ready);
+            return home;
         }
 
         /// <summary>By day: a ride home that starts now is back at the hill before the last coach's hour, and soon enough for a guest who is ready right after it left.</summary>

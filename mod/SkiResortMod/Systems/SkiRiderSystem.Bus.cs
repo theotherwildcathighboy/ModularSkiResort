@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
             public int Skiing, HomeWaiting, HomeLoaded, HomeRiding;     // home: still busy at the hill, at the lodge, in the coach there, on the road
             public int HomeComing;                                      // of HomeWaiting: on the way to the coach at the drop-off
             public double Longest;                                      // hours the first of HomeWaiting and HomeLoaded has been ready
-            public double FirstIn, LastIn;                              // hours until the first and the last of Skiing end their day as planned, 0 = overdue
+            public double FirstIn, LastIn;                              // hours until the first and the last of Skiing can end their day as planned, 0 = overdue
         }
 
         private readonly Dictionary<Entity, Rider> m_BusRiders = new Dictionary<Entity, Rider>();
@@ -146,8 +146,8 @@ namespace SkiResortMod.Systems
                 if (HoursInside(w, now) >= SkiBusRideRules.InsideHold || w.CalledAt != 0 && (now - w.CalledAt) / SkiDayRules.FramesPerHour >= SkiBusRideRules.CallHold)
                     continue;   // the buses no longer wait for him
                 into.TryGetValue(w.Stop, out BusCount count);
-                double left = w.CalledAt != 0 ? 0.0 : math.max(0.0, (int)(w.Until - now) / SkiDayRules.FramesPerHour), first = math.max(0.0, left - DayEndsWithin);
-                count.FirstIn = count.Skiing == 0 ? first : math.min(count.FirstIn, first);
+                double left = w.CalledAt != 0 ? 0.0 : math.max(0.0, (int)(w.Until - now) / SkiDayRules.FramesPerHour - DayEndsWithin);
+                count.FirstIn = count.Skiing == 0 ? left : math.min(count.FirstIn, left);
                 count.LastIn = math.max(count.LastIn, left);
                 count.Skiing++;
                 into[w.Stop] = count;
