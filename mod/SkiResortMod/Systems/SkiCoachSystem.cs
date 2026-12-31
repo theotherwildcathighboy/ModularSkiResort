@@ -143,7 +143,7 @@ namespace SkiResortMod.Systems
             public double DirectH;   // the way between it and the hill without a call, by the road search. 0: not known
             public float DirectM;
             public readonly List<PathElement> Road = new List<PathElement>();   // of the last search between it and the hill, for the map
-            public double WayH;      // the way with the calls that Times are for, by the road search
+            public double WayH, WayHomeH;   // the way up and the way home with the calls that Times are for, by the road search
             public uint LegsAsked;   // a card asked what sharing costs, 0 = none did
             public uint Undecided;   // a new stop, since then without a route
             public Entity LoadsUp, LoadsHome;   // the coach that took people at each end at the last look
@@ -207,6 +207,7 @@ namespace SkiResortMod.Systems
         private PathfindSetupSystem m_PathfindSetup;
         private EndFrameBarrier m_Barrier;
         private IconCommandSystem m_Icons;
+        private Game.Rendering.CameraUpdateSystem m_Camera;
         private PrefabSystem m_Prefabs;
         private EntityQuery m_VehicleQuery, m_CityDepots;
         private EntityArchetype m_ProbeArchetype;
@@ -287,6 +288,7 @@ namespace SkiResortMod.Systems
             GetBufferLookup<CarNavigationLane>(isReadOnly: false);
             GetBufferLookup<BlockedLane>(isReadOnly: true);
             m_Icons = World.GetOrCreateSystemManaged<IconCommandSystem>();
+            m_Camera = World.GetOrCreateSystemManaged<Game.Rendering.CameraUpdateSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
@@ -1432,12 +1434,12 @@ namespace SkiResortMod.Systems
             string expected = "";
             if (known && stop != null && stop.Times.Known)
             {
-                double was = up ? stop.Times.Up(coach.LeftHour) : stop.Times.Down(coach.LeftHour);
+                double was = up ? stop.Times.Up(coach.LeftHour) : stop.Times.Down(coach.LeftHour), way = up ? stop.WayH : stop.WayHomeH;
                 // a bus calls where people are only: its hours stand for the whole way with every call
-                bool whole = coach.DoneH == stop.WayH;
-                expected = whole ? $", expected {was:F1} h" : double.IsNaN(coach.DoneH) ? "" : $", expected {was * coach.DoneH / stop.WayH:F1} h ({was:F1} h with every call)";
+                bool whole = coach.DoneH == way;
+                expected = whole ? $", expected {was:F1} h" : double.IsNaN(coach.DoneH) ? "" : $", expected {was * coach.DoneH / way:F1} h ({was:F1} h with every call)";
                 if (coach.Stops == 0)   // an accident is no lesson for the timetable
-                    stop.Times = SkiBusRideRules.Learn(stop.Times, up, coach.LeftHour, whole ? hours : hours * stop.WayH / coach.DoneH);
+                    stop.Times = SkiBusRideRules.Learn(stop.Times, up, coach.LeftHour, whole ? hours : hours * way / coach.DoneH);
             }
             Mod.Log.Info($"SkiBus [run] stop {SkiLog.Ent(coach.Stop)}, bus {SkiLog.Ent(coach.Vehicle)}: {(up ? "up to" : "down from the hill to")} {SkiLog.Ent(coach.Target)}, " +
                          (known ? $"left {SkiBusRideRules.Clock(coach.LeftHour)}, arrived {SkiBusRideRules.Clock(hour)}, {hours:F1} h{expected}" : $"left before the load, arrived {SkiBusRideRules.Clock(hour)}") +
@@ -1555,7 +1557,7 @@ namespace SkiResortMod.Systems
                 if (!stop.Times.Known)
                 {
                     stop.Times = stop.FirstTimes = SkiBusRideRules.FromRoad(info.m_Duration);   // today's hours follow on the next tick, and the coach after them
-                    stop.DirectH = stop.WayH = stop.Times.UpMorning;
+                    stop.DirectH = stop.WayH = stop.WayHomeH = stop.Times.UpMorning;
                     stop.DirectM = info.m_Distance;
                     m_LegRevision++;
                     Mod.Log.Info($"SkiBus [road] stop {SkiLog.Ent(stop.Entity)}: {info.m_Distance:F0} m from the hill, {info.m_Duration:F0} s by the pathfinder; end {EndText(stop)}");

@@ -16,6 +16,8 @@ Four files: `SkiCoachSystem.cs` (the stops, the job, accidents, jams, roads, spa
   the city's money only, with no line in the ledger, like the purchase of a groomer (`SkiOperationsSystem.ChangeUnits`).
 - The stop never owns more than its curb has places (`MostOwned`). The hub shows that number as the maximum, and says why when it is below 4.
 - A bought coach comes when one is needed (`SkiBusFleetRules.Due`), at the hill. A sold one goes when it stands empty at an end (`Leaves`).
+- A stop that rides along with another one owns no buses. Its own bus leaves at an end like a sold one, or on the road when it is empty and 1000 m from the camera
+  (`SendUnseen`). In the game test r464 two such buses drove 7.6 and 9 hours to stops that had joined a route just after the start.
 - **Each coach sleeps at the stop** (`GoesToSleep`). A coach that is not on the road starts for the stop when the curb has a place. The other coaches at the hill must have seats
   for each guest there. That holds at each hour, also in the evening, across midnight and for a coach bought at noon. The coaches start 0.25 h apart. In the
   first test they started at 02:10 and stood 4 h in the jam of the only road. So they arrived after the first run.
@@ -111,6 +113,10 @@ learned rides of the stop:
 - One ride moves a number to at most twice its value (`MostLesson`). A ride with an accident or a missing road teaches nothing, and a lost coach teaches nothing.
 - A ride up before 05:15 teaches nothing. It is for guests who are still at the hill, in the night's traffic.
 - Memory only. A load starts with the guess again.
+- A later day had normal wind and no accident. The rides home after 14:00 took 1.5 to 2.9 times the hours of the road search. The first guess is 4 times. The rides
+  up before 10:00 took 0.8 to 1.5 times these hours, and one ride home at 21:16 took 1.05 times.
+- A guess that is too long only makes the first evening after a load careful. The last call then comes 3 hours after the first ready guest. That matters for ways of about
+  0.6 to 1.0 h by the road search (estimate). A longer way has no second ride home in any case (`BackForLast`).
 
 ## The people
 
@@ -310,8 +316,10 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   Longer waits at the home for later buses did not help. A bus drives past a stop where nobody waits or comes (`NextUp`, `NextDown`).
 - **What people are told** (`OfferAt`): the bus is at a stop on the way when the home's part of the ride is over. The share of the way (`Share`) splits all learned
   times, so one ride teaches the times of all its stops.
-- **The numbers that are guesses:** `CallHours` 0.2 h for a call. The log measures it (`SkiBus [call]`, `MeasureCall`): from 100 m before a stop to 100 m after it,
-  less the time of these meters at the pace before.
+- **The cost of a call:** 15 minutes on the way up (`CallHours`) and 2 minutes on the way home (`CallHomeHours`). The first estimate was 12 minutes for both. The log measures it
+  (`SkiBus [call]`, `MeasureCall`): from 100 m before a stop to 100 m after it, less the time of these meters at the pace before. The game test r464 had normal wind. A call there
+  cost 0.18 to 0.33 h on the way up and up to 0.06 h on the way home. In the next test it was 0.12 to 0.31 h up. The streets of the village were full that evening.
+  So its numbers for the way home say nothing (-0.36 to 0.68 h, with a stand of 0.05 h at most). The way now has two lengths (`Both`), and the learned times of each direction grow by their own part.
 
 `SkiCoachSystem.Route.cs` uses the rules in the game:
 
@@ -329,7 +337,8 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 - **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
   digits are flat objects of the building, as on the lift towers. In town it is the same bus as on the hub's card. At a drop-off it is the first bus home of all
   stops whose buses end there (`NextHome`). While people still ski, its hour is the latest one at which it leaves. New seats show every quarter of an hour. No bus:
-  no digits. The board has a 24-hour clock.
+  no digits. The board has a 24-hour clock. The digits glow: their archetype has the light buffers because their mesh has `EmissiveProperties`
+  (`ObjectGeometryPrefab.GetArchetypeComponents`). Without power at the station they are dark (`ObjectInterpolateSystem.RequireElectricity`).
 - **Before a stop is placed** (`SkiCoachSystem.Preview`, `SkiBusRidePreviewSystem`, `SkiBusPreviewRules`). A line at the cursor says whose buses the new stop would
   have and how long the ride is. The stop on the cursor is a `Stop` without an entity. Its road searches end at the street in front of it. They come from the hill
   and from the stops of the two nearest routes, at most 7 in one batch. The next batch waits for the answers of the last one. The same street is never searched twice. The

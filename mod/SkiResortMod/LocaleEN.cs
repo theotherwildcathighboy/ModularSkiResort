@@ -1581,6 +1581,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CARD_LINE[AddGroomer]", "Add a groomer." },
                 { "SkiResort.Hub.CARD_LINE[AddBus]", "Add a bus." },
                 { "SkiResort.Hub.CARD_LINE[BusShared]", "Shares the buses of another stop." },
+                { "SkiResort.Hub.CARD_LINE[BusOneTrip]", "One bus makes one trip to the hill a day here." },
                 { "SkiResort.Hub.CARD_LINE[AddPump]", "Add a pump." },
                 { "SkiResort.Hub.CARD_LINE[CannonGas]", "{COST} per trail, each morning the cannon fires." },
                 { "SkiResort.Hub.CARD_LINE[CannonNoZone]", "Build the cannon within {M} of an avalanche start zone." },

@@ -55,6 +55,13 @@ namespace ResortBatch
             for (int i = 0; i < 20; i++)
                 l = Rides.Learn(l, true, 6.0, 4.5);
             s_Check(Near(l.UpMorning, 4.5, 0.01) && l.Up(15.0) >= l.Up(6.0), w, "twenty equal rides: that ride, and the afternoon never reads shorter");
+            l = Rides.Learn(Rides.FromRoad(367.0), false, 17.0, 3.0);
+            s_Check(Near(l.Home, 3.0, 0.01), w, "a guess of 8.1 h and a real ride home of 3 h: the next evening counts with 3 h");
+            l = Rides.Learn(Rides.Learn(l, false, 17.0, 9.0), false, 17.0, 9.0);
+            double jammed = l.Home;
+            for (int i = 0; i < 3; i++)
+                l = Rides.Learn(l, false, 17.0, 3.0);
+            s_Check(Near(jammed, 6.75, 0.01) && l.Home < 3.0 * 1.2, w, $"after two evenings with jams {jammed:F1} h, after three normal rides {l.Home:F1} h again");
             Rides.RideTimes game = Rides.FromRoad(509.0), jam = Rides.Learn(game, false, 0.8, 11.5);
             s_Check(Near(game.DownMorning, 2.8, 0.01) && Near(jam.DownMorning, 5.6, 0.01) && Rides.DayOf(true, 9.0, 22.0, jam).Runs && Near(Rides.DayOf(true, 9.0, 22.0, game).Start, 2.41, 0.01), w,
                     "11.5 h for a ride of 2.8 h: one ride doubles the time at most, and the stop runs the next day");

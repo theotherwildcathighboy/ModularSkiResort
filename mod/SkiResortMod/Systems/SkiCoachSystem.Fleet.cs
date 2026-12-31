@@ -13,6 +13,9 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiCoachSystem
     {
+        /// <summary>An empty bus that nobody needs leaves the road this far from the camera.</summary>
+        private const float UnseenM = 1000f;
+
         /// <summary>Coach.Place before the first look.</summary>
         private const int NoPlaceYet = -2;
 
@@ -271,6 +274,20 @@ namespace SkiResortMod.Systems
             int i = SkiBusFleetRules.Leaves(m_Fleet, stop.Buses, people.Waiting + people.Coming, home.Waiting + home.Skiing);
             if (i >= 0 && m_FleetOf[i].MissingSince == 0 && m_Riders.BusLoad(m_FleetOf[i].Vehicle) == 0)
                 Remove(m_FleetOf[i], $"the stop owns {stop.Buses}");
+            else if (stop.Home != null)
+                SendUnseen(frame);
+        }
+
+        /// <summary>The stop rides along with another one now (often a new one, right after its first bus set off): nobody waits for its own bus any more. An
+        /// empty one on the road goes as soon as the player is not near. After ReadFleet.</summary>
+        private void SendUnseen(uint frame)
+        {
+            bool watched = m_Camera.TryGetViewer(out _);
+            float3 from = watched ? (float3)m_Camera.position : default;
+            foreach (Coach coach in m_FleetOf)
+                if (!coach.AtEnd && coach.WayKnown && !coach.Crashed && coach.MissingSince == 0 && frame - coach.Since >= NewCoachFrames && m_Riders.BusLoad(coach.Vehicle) == 0 &&
+                    (!watched || math.distance(coach.Row.At, from) > UnseenM))
+                    Remove(coach, "empty on the road, its stop shares the buses of another one");
         }
 
         private void Drive(Coach coach, Entity to, bool up, uint frame, double hour, string why)
@@ -282,8 +299,8 @@ namespace SkiResortMod.Systems
             m_Stops.TryGetValue(coach.Stop, out Stop stop);
             int call = stop?.Route?.CallOf(to) ?? -1;
             bool calls = up ? call > 0 : to != coach.Stop, on = coach.Calls && coach.Up == up;   // on: the same ride
-            double leg = stop == null ? double.NaN : !calls && !on && stop.Route == null ? stop.WayH : coach.AtEnd ? LegHours(coach.Target, to) : double.NaN;
-            coach.DoneH = (on ? coach.DoneH + SkiBusRouteRules.CallHours : 0.0) + leg;
+            double leg = stop == null ? double.NaN : !calls && !on && stop.Route == null ? up ? stop.WayH : stop.WayHomeH : coach.AtEnd ? LegHours(coach.Target, to) : double.NaN;
+            coach.DoneH = (on ? coach.DoneH + (up ? SkiBusRouteRules.CallHours : SkiBusRouteRules.CallHomeHours) : 0.0) + leg;
             coach.Call = call > 0 ? call : coach.Call;
             coach.Up = up;
             coach.Calls = calls;
@@ -425,14 +442,14 @@ namespace SkiResortMod.Systems
             planned &= stop.Working && stop.Known;
             if (planned)
             {
-                double share = route.Share(call);
+                SkiBusRouteRules.Both share = route.Share(call);
                 SkiBusPlanRules.Offer run = SkiBusRouteRules.OfferAt(home.Offer, hour, share), passing = default;
                 run.Seats = SkiBusRouteRules.SeatsAt(free, m_ByCall, call);
                 int seats = 0, bus = home.Day.Runs ? SkiBusRouteRules.Passing(m_ByCall, m_OnRoad, call, out seats) : -1;
                 if (bus >= 0)
                 {
-                    double up = home.Times.Up(hour), toCall = m_OnRoad[bus].ToNext + math.max(0.0, route.Share(m_OnRoad[bus].Next) - share) * up;
-                    if (hour + toCall + share * up <= home.Day.LastArrive)
+                    double up = home.Times.Up(hour), toCall = m_OnRoad[bus].ToNext + math.max(0.0, route.Share(m_OnRoad[bus].Next).Up - share.Up) * up;
+                    if (hour + toCall + share.Up * up <= home.Day.LastArrive)
                         passing = SkiBusRouteRules.OfferOf(home.Offer, hour, share, toCall, seats);
                 }
                 m_Offers.Add(new SkiDaySystem.BusStop

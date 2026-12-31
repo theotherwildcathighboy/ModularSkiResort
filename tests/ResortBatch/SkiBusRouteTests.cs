@@ -111,7 +111,7 @@ namespace ResortBatch
             {
                 double road = 0.1 + 2.0 * random.NextDouble(), hour = 24.0 * random.NextDouble();
                 var order = new List<int>();
-                var rest = new List<double>();
+                var rest = new List<Routes.Both>();
                 var legs = new double[2, 2];
                 legs[0, 1] = road;
                 double whole = Routes.BestOrder(legs, order);
@@ -122,9 +122,9 @@ namespace ResortBatch
                 var up = new List<Routes.OnRoad> { new Routes.OnRoad { Next = random.Next(3), Free = random.Next(80) } };
                 Rides.Day day = Rides.DayOf(true, 9.0, 16.5, t, true);
                 Plan.Offer offer = Plan.OfferOf(day, t, hour, (Plan.At)random.Next(5), hour, 0.3, 0.2, random.Next(80));
-                wrong += Routes.DayOf(day, 1).Equals(day) && whole == road && order.Count == 1 && rest.Count == 1 && rest[0] == road && scaled.Equals(t) && Routes.Combine(new[] { people }, up).Equals(people) &&
+                wrong += Routes.DayOf(day, 1).Equals(day) && whole == road && order.Count == 1 && rest.Count == 1 && rest[0].Up == road && rest[0].Home == road && scaled.Equals(t) && Routes.Combine(new[] { people }, up).Equals(people) &&
                          Routes.Combine(new[] { home }).Equals(home) && Routes.SeatsHere(people) == 80 && Routes.SeatsAt(offer.Seats - 40, new[] { people }, 0) == offer.Seats - 40 && Routes.OfferAt(offer, hour, Routes.Share(rest, 0)).Equals(offer) &&
-                         Routes.NextUp(0, new[] { people }, 80) == 1 && Routes.NextDown(1, new[] { 5 }) == 0 && Routes.RestHome(0.4, 1.0, t.Home) == 0.4 ? 0 : 1;
+                         Routes.NextUp(0, new[] { people }, 80) == 1 && Routes.NextDown(1, new[] { 5 }) == 0 && Routes.RestHome(0.4, Routes.Share(rest, 0).Home, t.Home) == 0.4 ? 0 : 1;
             }
             s_Check(wrong == 0, w, $"a route of one stop: {wrong} of 50000 are changed on their way through the route's rules");
         }
@@ -167,7 +167,7 @@ namespace ResortBatch
             var random = new Random(4323);
             int wrong = 0, moved = 0;
             var order = new List<int>();
-            var rest = new List<double>();
+            var rest = new List<Routes.Both>();
             for (int i = 0; i < 5000; i++)
             {
                 int n = 1 + random.Next(4);
@@ -196,9 +196,12 @@ namespace ResortBatch
                     continue;
                 Routes.Way(legs, order, rest);
                 moved += n > 2 && order[1] != 1 ? 1 : 0;
-                wrong += Math.Abs(rest[0] - got - (n - 1) * Routes.CallHours) > 1e-9 || Routes.Share(rest, 0) != 1.0 ? 1 : 0;
+                wrong += Math.Abs(rest[0].Up - got - (n - 1) * Routes.CallHours) > 1e-9 || Math.Abs(rest[0].Home - got - (n - 1) * Routes.CallHomeHours) > 1e-9 || Routes.Share(rest, 0).Up != 1.0 || Routes.Share(rest, 0).Home != 1.0 ? 1 : 0;
                 for (int k = 1; k < n; k++)
-                    wrong += rest[k] >= rest[k - 1] || !(Routes.Share(rest, k) > 0.0) || !(Routes.Share(rest, k) < 1.0) ? 1 : 0;
+                {
+                    Routes.Both share = Routes.Share(rest, k);
+                    wrong += rest[k].Up >= rest[k - 1].Up || rest[k].Home >= rest[k - 1].Home || !(share.Up > 0.0) || !(share.Up < 1.0) || !(share.Home > 0.0) || !(share.Home < 1.0) ? 1 : 0;
+                }
             }
             s_Check(wrong == 0 && moved > 500, w, $"5000 routes with 1 to 4 stops and missing roads: {wrong} are not the shortest one, {moved} do not call in the order in which the stops were placed");
         }
@@ -211,6 +214,9 @@ namespace ResortBatch
             s_Check(Routes.MayJoin(1, 1.5, 2.01, t, 9.0, 16.5) == Routes.Joining.Detour && Routes.MayJoin(1, 1.5, double.PositiveInfinity, t, 9.0, 16.5) == Routes.Joining.Detour &&
                     Routes.MayJoin(1, double.PositiveInfinity, double.PositiveInfinity, t, 9.0, 16.5) == Routes.Joining.Detour, w, "not with a longer detour, and not without a road");
             s_Check(Routes.MayJoin(4, 1.5, 1.6, t, 9.0, 16.5) == Routes.Joining.Full, w, "not as the fifth stop");
+            Rides.RideTimes longer = Routes.Scaled(t, new Routes.Both(1.2, 1.1));
+            s_Check(Math.Abs(longer.UpMorning - 1.2 * t.UpMorning) < 1e-9 && Math.Abs(longer.UpLater - 1.2 * t.UpLater) < 1e-9 && Math.Abs(longer.Home - 1.1 * t.Home) < 1e-9 && Math.Abs(longer.Night - 1.1 * t.Night) < 1e-9 &&
+                    Math.Abs(longer.DownMorning - 1.1 * t.DownMorning) < 1e-9 && Routes.CallHours > Routes.CallHomeHours, w, "a call makes the way up longer than the way home");
             Rides.RideTimes slow = t;
             slow.UpMorning = 8.6;
             s_Check(Rides.DayOf(true, 9.0, 16.5, slow, true).Runs && Routes.MayJoin(1, 1.5, 1.9, slow, 9.0, 16.5) == Routes.Joining.NoDay, w, "not when the first bus would come too late to ski");
@@ -247,14 +253,14 @@ namespace ResortBatch
             s_Check(Routes.GetOffAt(3) == 2 && Routes.GetOffAt(1) == 0 && Routes.GetOffAt(0) == -1, w, "a stop is gone: its people get off at the next one");
             Rides.RideTimes t = Rides.FromRoad(182.0);
             Rides.Day day = Rides.DayOf(true, 9.0, 16.5, t, true);
-            Plan.Offer home = Plan.OfferOf(day, t, 6.0, Plan.At.Stop, 2.0, 0.0, 0.0, 30), way = Routes.OfferAt(home, 6.0, 0.6), late = Routes.OfferAt(home, home.Ready + 0.5, 0.6);
-            s_Check(way.Runs && way.Sure && way.Seats == 30 && Math.Abs(way.Ready - home.Ready - 0.4 * home.Up) < 1e-9 && Math.Abs(way.Ready + way.Up - home.Ready - home.Up) < 1e-9 && way.Home < home.Home, w,
+            Plan.Offer home = Plan.OfferOf(day, t, 6.0, Plan.At.Stop, 2.0, 0.0, 0.0, 30), way = Routes.OfferAt(home, 6.0, new Routes.Both(0.6, 0.7)), late = Routes.OfferAt(home, home.Ready + 0.5, new Routes.Both(0.6, 0.7));
+            s_Check(way.Runs && way.Sure && way.Seats == 30 && Math.Abs(way.Ready - home.Ready - 0.4 * home.Up) < 1e-9 && Math.Abs(way.Ready + way.Up - home.Ready - home.Up) < 1e-9 && Math.Abs(way.Home - 0.7 * home.Home) < 1e-9 && Math.Abs(way.Night - 0.7 * home.Night) < 1e-9, w,
                     "a stop on the way: the bus comes later, it is at the hill at the same time, and the way home is shorter");
             s_Check(Math.Abs(late.Ready - home.Ready - 0.5 - 0.4 * home.Up) < 1e-9, w, "the bus still waits at the home: it comes that much later");
             var road = new[] { new Routes.OnRoad { Next = 1, Free = 40, ToNext = 0.3 }, new Routes.OnRoad { Next = 3, Free = 30, ToNext = 0.1 }, B(2, 0) };
             s_Check(Routes.Passing(stops, road, 1, out int one) == 0 && one == 5 && Routes.Passing(stops, road, 3, out int three) == 0 && three == 35 && Routes.Passing(stops, road, 0, out _) == -1 &&
                     Routes.Passing(stops, new[] { road[1] }, 2, out _) == -1 && Routes.Passing(stops, new[] { road[1] }, 3, out _) == -1, w, "the seats of a bus that is still to come, less all who wait for one");
-            Plan.Offer pass = Routes.OfferOf(home, 12.0, 0.6, 0.4, 5);
+            Plan.Offer pass = Routes.OfferOf(home, 12.0, new Routes.Both(0.6, 0.7), 0.4, 5);
             s_Check(pass.Runs && pass.Sure && pass.Ready == 12.4 && pass.Latest == 12.4 && pass.Seats == 5 && pass.MoreSeats == 0 && Math.Abs(pass.Up - 0.6 * home.Up) < 1e-9, w, "a passing bus is there at its hour and does not wait");
         }
 
@@ -307,11 +313,11 @@ namespace ResortBatch
                 for (int b = 0; b <= stops; b++)
                     legs[a, b] = Math.Abs(a - b) * 1.2 / stops;
             var order = new List<int>();
-            var rest = new List<double>();
+            var rest = new List<Routes.Both>();
             Routes.BestOrder(legs, order);
             Routes.Way(legs, order, rest);
-            Rides.RideTimes times = Routes.Scaled(Rides.FromRoad(1.2 * 182.0), rest[0] / 1.2);
-            double Share(int call) => call >= stops ? 0.0 : Routes.Share(rest, call);
+            Rides.RideTimes times = Routes.Scaled(Rides.FromRoad(1.2 * 182.0), new Routes.Both(rest[0].Up / 1.2, rest[0].Home / 1.2));
+            Routes.Both Share(int call) => call >= stops ? default : Routes.Share(rest, call);
             var men = new List<Man>();
             for (int i = 0; i < 450; i++)
                 men.Add(new Man { Stop = i % stops, Walk = Plan.WalkHours(500.0 * Math.Sqrt(random.NextDouble())), State = 7 });
@@ -362,7 +368,7 @@ namespace ResortBatch
                     buses.Add(new Fleet.Bus
                     {
                         Where = c.AtEnd ? c.Down ? Plan.At.Stop : Plan.At.Hill : c.Down ? Plan.At.Down : Plan.At.Up, Able = true, HasPlace = true, CanStand = true, Up = c.Up, Home = c.Home,
-                        Stood = now - Math.Max(c.Since, c.LoadsSince), Rest = c.AtEnd || !c.Down ? 0.0 : Routes.RestHome(Math.Max(0.0, c.Arrives - now), Share(c.To), times.Down(now % 24.0)),
+                        Stood = now - Math.Max(c.Since, c.LoadsSince), Rest = c.AtEnd || !c.Down ? 0.0 : Routes.RestHome(Math.Max(0.0, c.Arrives - now), Share(c.To).Home, times.Down(now % 24.0)),
                     });
                     ids.Add(c.Id);
                 }
@@ -385,7 +391,7 @@ namespace ResortBatch
 
             void Leave(Car c, int to, double now)
             {
-                double hour = now % 24.0, part = Math.Abs(Share(c.Call) - Share(to));
+                double hour = now % 24.0, part = c.Down ? Math.Abs(Share(c.Call).Home - Share(to).Home) : Math.Abs(Share(c.Call).Up - Share(to).Up);
                 c.Arrives = now + part * (c.Down ? times.Down(hour) : times.Up(hour)) * (0.85 + 0.3 * random.NextDouble());
                 c.To = to;
                 c.Stands = c.AtEnd = false;
@@ -568,7 +574,7 @@ namespace ResortBatch
                         BusAnswer a = BusAnswer.NoSeat;
                         int passing = Routes.Passing(people, up, m.Stop, out int left1);
                         if (passing >= 0)
-                            a = Plan.Judge(Routes.OfferOf(offer, hour, Share(m.Stop), up[passing].ToNext + (Share(up[passing].Next) - Share(m.Stop)) * times.Up(hour), left1), hour, m.Walk, m.Bed, close);
+                            a = Plan.Judge(Routes.OfferOf(offer, hour, Share(m.Stop), up[passing].ToNext + (Share(up[passing].Next).Up - Share(m.Stop).Up) * times.Up(hour), left1), hour, m.Walk, m.Bed, close);
                         bool catches = a == BusAnswer.Planned;
                         if (!catches)
                             a = Plan.Judge(its, hour, m.Walk, m.Bed, close);

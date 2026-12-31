@@ -772,7 +772,7 @@ export const CARD_FACT = {
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
   BusCount: 41, BusNext: 42, BusLastHome: 43, BusOnBoard: 44, BusBrought: 45, BusNoSeat: 46, BusMonthly: 47, NeedsBus: 48, NoBusWhy: 49,
-  BusShared: 50, BusRouteStops: 51, BusFree: 52, BusCars: 53, BusSpaces: 54, NeedsBusParking: 55,
+  BusShared: 50, BusRouteStops: 51, BusFree: 52, BusCars: 53, BusSpaces: 54, NeedsBusParking: 55, BusOneTrip: 56,
 } as const;
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7 } as const;

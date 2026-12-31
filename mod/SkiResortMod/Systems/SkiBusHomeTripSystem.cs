@@ -38,15 +38,19 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             long perfT0 = SkiPerfMeter.Begin();
-            if (m_Riders.HasBusUp)
-            {
-                var guests = new NativeList<Entity>(64, Allocator.TempJob);
-                m_Riders.CopyBusUp(guests);
-                m_Trips.Update(this);
-                Dependency = new LeadOutJob { Guests = guests, Trips = m_Trips }.Schedule(Dependency);
-                guests.Dispose(Dependency);
-            }
+            OnUpdateBody();
             SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiBusHomeTripSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
+            if (!m_Riders.HasBusUp)
+                return;
+            var guests = new NativeList<Entity>(64, Allocator.TempJob);
+            m_Riders.CopyBusUp(guests);
+            m_Trips.Update(this);
+            Dependency = new LeadOutJob { Guests = guests, Trips = m_Trips }.Schedule(Dependency);
+            guests.Dispose(Dependency);
         }
 
         [BurstCompile]
