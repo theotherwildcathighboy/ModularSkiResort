@@ -178,6 +178,12 @@ namespace ResortBatch
             Rides.People fetch = new Rides.People { Seats = 80, Fetch = 3 }, both = new Rides.People { Seats = 80, Fetch = 3, Coming = 2 };
             s_Check(Rides.AtStop(back, t, 20.0, 0.1, fetch) == Order.Hold && Rides.AtStop(back, t, 20.0, 0.25, fetch) == Order.Go && Rides.AtStop(d, t, 4.5, 0.25, fetch) == Order.Go && Rides.AtStop(d, t, 7.5, 0.5, both) == Order.Hold &&
                     Rides.AtStop(d, t, 22.0, 0.25, fetch) == Order.Go, w, "at the stop with people left at the hill: up again after a quarter of an hour, also in the night");
+            both.Coming = 1;
+            Rides.People far = new Rides.People { Seats = 80, Fetch = 3, OnWay = 1 };
+            s_Check(Rides.AtStop(d, t, d.LastBus + 0.1, 0.25, both) == Order.Go && Rides.AtStop(d, t, d.LastBus + 0.1, 0.25, far) == Order.Go && Rides.AtStop(d, t, d.LastBus + 0.1, 0.1, both) == Order.Hold, w,
+                    "after the last bus the guests at the hill come first, also with one person on the way to a stop");
+            s_Check(Rides.AtStop(d, t, d.Start - 0.1, 0.25, both) == Order.Hold && Rides.AtStop(d, t, d.LastBus + 0.1, 5.0, new Rides.People { Seats = 80, Coming = 1 }) == Order.Hold, w,
+                    "before the first run that person rides along. With nobody at the hill the bus stays");
             s_Check(Rides.SkisStill(15.4, 16.5) && !Rides.SkisStill(15.6, 16.5) && !Rides.SkisStill(1.0, 16.5) && !Rides.SkisStill(23.0, 22.0), w, "off the coach for an hour of skiing or more, else he rides back");
         }
 

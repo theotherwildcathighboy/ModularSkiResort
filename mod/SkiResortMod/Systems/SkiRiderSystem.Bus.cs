@@ -55,7 +55,7 @@ namespace SkiResortMod.Systems
             public uint RestAt;                   // that look, 0: he is in a car, in a building or not out of the door yet
 
             /// <summary>Up: the hours until he is at the stop. Infinite: nobody can tell.</summary>
-            public double ComesIn(uint now) => RestAt == 0 ? double.PositiveInfinity : math.max(0.0, SkiBusPlanRules.WalkHours(RestM) - (now - RestAt) / SkiDayRules.FramesPerHour);
+            public double ComesIn(uint now) => RestAt == 0 ? double.PositiveInfinity : SkiBusPlanRules.ComesIn(RestM, (now - RestAt) / SkiDayRules.FramesPerHour);
         }
 
         /// <summary>A stop's people, for its coach.</summary>

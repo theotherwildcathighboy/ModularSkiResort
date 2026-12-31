@@ -164,6 +164,10 @@ namespace SkiResortMod.Systems
 
         public static double WalkHours(double meters) => Math.Max(0.0, meters) * Detour / WalkMPerHour;
 
+        /// <summary>The hours until somebody on foot is at the stop, <paramref name="ago"/> hours after he was seen so far from it. Who is farther away than the walk of a stop is on the way
+        /// to his car: infinite, nobody can tell.</summary>
+        public static double ComesIn(double meters, double ago) => meters > WalkM ? double.PositiveInfinity : Math.Max(0.0, WalkHours(meters) - ago);
+
         /// <summary>The hour at which a guest must stop skiing to be home by <paramref name="homeBy"/> (hours, over 24 after midnight). A ride at night
         /// is shorter, so a guest who can wait for it skis longer.</summary>
         public static double SkiUntil(in Offer offer, double walkHours, double homeBy)

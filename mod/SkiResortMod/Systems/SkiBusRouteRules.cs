@@ -367,6 +367,11 @@ namespace SkiResortMod.Systems
         /// way from the hill. <paramref name="down"/>: the whole ride.</summary>
         public static double RestHome(double toCall, double share, double down) => toCall + (1.0 - share) * down;
 
+        /// <summary>The hours of a bus on the way up until its next call. Right after a departure the game has no road for it yet (<paramref name="restM"/> NaN). Then it is the part of
+        /// the ride between the call it has left (<paramref name="left"/>, 1 = the home) and that one (<paramref name="next"/>).</summary>
+        public static double ToCall(double restM, double roadM, double ride, double left, double next) =>
+            double.IsNaN(restM) ? ride * Math.Max(0.0, left - next) : SkiBusPlanRules.RestHours(restM, roadM, ride);
+
         /// <summary>A bus on the way up as a stop ahead of it has it (Passing). <paramref name="toCall"/>: the hours until it is there.</summary>
         public static Offer OfferOf(in Offer home, double hour, Both share, double toCall, int seats)
         {

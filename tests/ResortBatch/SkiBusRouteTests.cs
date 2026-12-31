@@ -51,13 +51,26 @@ namespace ResortBatch
             double soon = At(6.1, true, 5.75);
             its.Ready = 6.9;
             double late = At(6.4, true, 5.75), there = At(6.95, true, 5.75, 7);
+            s_Check(Math.Abs(Routes.ToCall(double.NaN, 9000.0, 3.0, 1.0, 0.8) - 0.6) < 1e-9 && Math.Abs(Routes.ToCall(double.NaN, 9000.0, 3.0, 0.8, 0.5) - 0.9) < 1e-9 && Routes.ToCall(double.NaN, 9000.0, 3.0, 0.2, 0.2) == 0.0 &&
+                    Math.Abs(Routes.ToCall(1500.0, 9000.0, 3.0, 1.0, 0.8) - 0.5) < 1e-9, w, "right after a departure the next call is as far as its part of the ride, not the whole ride");
+            var full = new Rides.People { Waiting = 0, Coming = 1, Aboard = 60, OnWay = 20, Seats = 80 };
+            Rides.RideTimes t = Rides.FromRoad(182.0);
+            Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t, true);
+            Rides.Order With(double meters)
+            {
+                full.Comes = new[] { Plan.ComesIn(meters, 0.0) };
+                return Rides.AtStop(d, t, d.FirstLeave + 0.5, 1.0, full);
+            }
+            s_Check(double.IsInfinity(Plan.ComesIn(501.0, 0.0)) && Math.Abs(Plan.ComesIn(400.0, 0.3) - Plan.WalkHours(400.0) + 0.3) < 1e-9 && Plan.ComesIn(20.0, 9.0) == 0.0 && With(4000.0) == Order.Hold && With(100.0) == Order.Hold, w,
+                    "a guest who still walks to his car 4 km away can come: the bus waits for him until its hour");
             s_Check(Math.Abs(first - 6.0 - 35.0 / 60.0) < 1e-9 && soon == first && late > first + 0.249 && there == late && At(7.1, true, 5.75, 7) == late, w,
                     $"a late bus on the road moves its hour by a quarter of an hour at least, and the hour stays while it stands there: {Rides.Clock(first)}, {Rides.Clock(late)}");
         }
 
-        /// <summary>The answers to the same 200,000 states with 0 to 4 buses, as the build before the routes gave them. Since then three rules changed on purpose:
-        /// no first run without a guest (Parks), the first run waits with free seats (AtStop), and the last ride home waits for everybody (GoesHome, CallsAll).</summary>
-        private const ulong Before = 4832945538997718069;
+        /// <summary>The answers to the same 200,000 states with 0 to 4 buses, as the build before the routes gave them. Since then four rules changed on purpose:
+        /// no first run without a guest (Parks), the first run waits with free seats (AtStop), the last ride home waits for everybody (GoesHome, CallsAll), and after the
+        /// last bus the guests at the hill come before somebody on the way to a stop (AtStop).</summary>
+        private const ulong Before = 9264487572330286133;
 
         private static void AsBefore()
         {

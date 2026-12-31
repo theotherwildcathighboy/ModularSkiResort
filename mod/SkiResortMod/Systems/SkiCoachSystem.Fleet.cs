@@ -436,6 +436,7 @@ namespace SkiResortMod.Systems
                 stop.NextHome = stop.Kept.Say(stop.NextHome, hour, IdOf(m_HillLoader), home.Ready > 0);
             else
                 stop.Kept = default;
+            stop.NextHome.Stands = LoadsAt(stop) != Entity.Null;
             Entity homeCoach = HomeCoachOf(stop, planned, home, frame, hour);
             bool loads = m_HillLoader >= 0 && homeCoach == m_FleetOf[m_HillLoader].Vehicle;
             var view = new BusView

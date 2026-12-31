@@ -378,6 +378,10 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   whose Leisure aims at a stop rides up. An empty bus goes home.
 - **People who only ask** count for the next call too (`NextUp`). Far from the home nobody sets out before the bus has left there. A bus that calls only where
   people wait would drive past them.
+- **Who can catch a bus on its way up** (`OnRoadOf`, `ToCall`). Right after a departure the game has no road for the bus yet. Then its next call is as far away as that part of the ride. The
+  whole ride would count people as in time who are not, and their seats would be offered twice.
+- **Who walks to his car** for park and ride is farther from the stop than `SkiBusPlanRules.WalkM`. When he comes is not known (`ComesIn`), so a bus that is full only by the people further on waits for him
+  until its hour.
 - **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
   digits are flat objects of the building, as on the lift towers. New seats show every quarter of an hour. No bus today or tomorrow: no digits.
   - **In town** (`SkiBusFleetRules.NextUp`) it is the bus that stands at the stop and takes people, with its own free seats. Else it is the next one. The hour is the latest one
@@ -401,8 +405,11 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   - **Why not the first possible hour.** Until r473 the board had the first hour at which the rules let the bus go. Then the bus stood there for hours, and the hour moved on
     with the clock. There were two causes. The seats of other buses were too few for all skiers, and a last call takes hours. A model of 4,000 days shows no cost in rides or
     seats. With the board 299,905 guests get home by bus, without it 299,742, after the same wait.
+  - **Two stops with their own buses at one drop-off** (`SkiBusBoard.Next.First`). The board has the bus that stands there. A guess for a bus on its way shows only when no bus there has an hour.
   - **It never leaves guests behind** for whom no other bus can be there within 4 hours (`LeavesWith`). Then it stays, and its hour stays on the board although it is over. In the model
     that is 6 % of the buses with rides of up to 3.3 hours, and 0.4 % with rides of up to 1 hour. The other bus has left for town, or it has brought more guests.
+  - **After the hour of the last bus** the one in town drives up for guests at the hill. Somebody who is still on the way to a stop does not hold it (`AtStop`). Before the first run of
+    the day it waits for such people and takes them along.
   - **The board is dark** when nobody can tell the hour. No guest is at the hill, all their planned hours are over and none is ready, or the bus on its way is late. Before,
     it had 14:00 without a guest, and in the other cases an hour that moved on with the clock.
   - **With no bus at the hill** the hour is a guess from the ride times. A change of less than a quarter of an hour does not show (`Kept.Drift`).

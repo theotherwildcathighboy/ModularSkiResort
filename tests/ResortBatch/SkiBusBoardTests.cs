@@ -200,6 +200,10 @@ namespace ResortBatch
             check(Is(Say(3.0, 0.1, 9), 1.0) && Is(kept.Left(0.2, 9, out due), 0.8), W, "over midnight");
             Say(23.75, 23.7, 10);
             check(Is(kept.Left(0.1, 10, out due), 0.0) && due && Is(Say(-1.0, 0.1, 10), 23.75) && Is(Say(-1.0, 0.2, 10), 23.75), W, "an hour before midnight that has passed");
+            Board.Next First(double a, bool stands, double b, bool other) => Board.Next.First(new Board.Next { Hour = a, Stands = stands, Seats = 1 }, new Board.Next { Hour = b, Stands = other, Seats = 2 });
+            check(First(17.0, true, 16.0, false).Seats == 1 && First(16.0, false, 17.0, true).Seats == 2 && First(17.0, true, 16.0, true).Seats == 2 && First(17.0, false, 16.0, false).Seats == 2, W,
+                "two stops with one drop-off: the bus that stands there comes before a guess, of the same kind the first one");
+            check(First(-1.0, true, 16.0, false).Seats == 2 && First(16.0, false, -1.0, true).Seats == 1 && First(-1.0, false, -1.0, true).Hour < 0.0, W, "a bus without an hour does not hide the other one");
             check(Is(Say(16.0, 12.0, 0), 16.0) && Is(Say(16.2, 12.1, 0), 16.0) && Is(Say(16.5, 12.2, 0), 16.5) && kept.Left(17.0, 0, out due) == 0.0 && !due && Say(-1.0, 12.3, 0) < 0.0, W,
                 "with no bus there it is a guess: small changes do not show, and no bus is bound to it");
         }

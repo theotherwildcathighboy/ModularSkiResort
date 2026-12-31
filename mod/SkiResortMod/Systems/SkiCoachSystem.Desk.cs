@@ -109,9 +109,8 @@ namespace SkiResortMod.Systems
                 }
                 else
                     foreach (Stop stop in m_Stops.Values)
-                        if (stop.Home == null && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && stop.HillEnd.Station == view.Depot && stop.NextHome.Hour >= 0.0 &&
-                            (next.Hour < 0.0 || stop.NextHome.Hour < next.Hour))
-                            next = stop.NextHome;
+                        if (stop.Home == null && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && stop.HillEnd.Station == view.Depot)
+                            next = SkiBusBoard.Next.First(next, stop.NextHome);
                 into[view.Depot] = next;
             }
         }

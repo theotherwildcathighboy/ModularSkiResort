@@ -92,6 +92,12 @@ namespace SkiResortMod.Systems
         {
             public double Hour;
             public int Seats;
+            public bool Stands;   // at a drop-off: this bus stands there
+
+            /// <summary>The one that a drop-off for several stops shows. A bus that stands there has a promise, the others have a guess that can move: they show only when none stands
+            /// there with an hour. Of the same kind the first one.</summary>
+            public static Next First(in Next a, in Next b) =>
+                b.Hour < 0.0 ? a : a.Hour < 0.0 ? b : a.Stands != b.Stands ? a.Stands ? a : b : b.Hour < a.Hour ? b : a;
         }
 
         /// <summary>The hour that a board has named for the bus that stands there. It stays until the bus has left, or goes to an earlier one. Before it the bus leaves only when

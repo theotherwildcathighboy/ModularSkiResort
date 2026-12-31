@@ -298,14 +298,15 @@ namespace SkiResortMod.Systems
             day.NightAtStop && day.Runs && !IsNight(day, hour) && people.Waiting + people.Coming + people.OnWay + people.Far + people.Aboard == 0 &&
             (people.Up == 0 || !ranUp && people.Fetch == 0 && hour < LatestLeave(day, times, day.FirstLeave));
 
-        /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first. By
-        /// day it leaves when it is full, when nobody waits or is on the way, or at the latest hour. The first run of a day (<paramref name="ranUp"/> false) with
-        /// free seats waits for the latest hour: most people still sleep. In the night it stays and takes the first ride. Without NightAtStop it goes home to
+        /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first.
+        /// After the hour of the last bus that also holds with somebody on the way to a stop: no ride up is left for him. Before the first run it waits for such
+        /// people and takes them along. By day it leaves when it is full, when nobody waits or is on the way, or at the latest hour. The first run of a day
+        /// (<paramref name="ranUp"/> false) with free seats waits for the latest hour: most people still sleep. In the night it stays and takes the first ride. Without NightAtStop it goes home to
         /// the hill, unless it would not be there before the next day starts. When only the people further on make it full, it still waits until the latest hour
         /// for its own guests who can be here by then: the board has named them that hour. The named hour is never passed for people who come later.</summary>
         public static Order AtStop(in Day day, in RideTimes times, double hour, double stood, in People people, bool ranUp = true)
         {
-            if (!day.Runs || people.Fetch > 0 && people.Waiting + people.Coming + people.OnWay == 0)
+            if (!day.Runs || people.Fetch > 0 && (hour >= day.LastBus || people.Waiting + people.Coming + people.OnWay == 0))
                 return stood >= MinStand ? Order.Go : Order.Hold;
             if (IsNight(day, hour))
             {
