@@ -69,7 +69,10 @@ namespace SkiResortMod.Systems
             foreach (Coach coach in m_Coaches.Values)
                 if (!shares && coach.Stop == stop && !coach.Removed)
                     card.OnBoard += m_Riders.BusLoad(coach.Vehicle);
-            m_SkiDays.BusToday(stop, out card.BroughtToday, out card.LeftToday);
+            m_SkiDays.BusToday(stop, out card.BroughtToday, out int byCar, out card.LeftToday);
+            card.Station = view.Station;
+            card.FreeSpaces = m_SkiDays.BusSpaces(stop);
+            card.CarsToday = card.FreeSpaces >= 0 ? byCar : -1;
             if (view.HillLodge != Entity.Null)
             {
                 float one = SkiBusRules.MonthlyBill(view.DistanceM);

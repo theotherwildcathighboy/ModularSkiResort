@@ -61,6 +61,9 @@ namespace SkiResortMod.Systems
         public int OnBoard;
         /// <summary>Since midnight: people its buses took to the hill, and people who wanted to go and found no seat all day.</summary>
         public int BroughtToday, LeftToday;
+        /// <summary>A Ski Bus Station in town: those of BroughtToday who drove to it, and the free parking spaces near it.</summary>
+        public int CarsToday, FreeSpaces;
+        public bool Station;
         /// <summary>Money a month: the building's upkeep, all its buses together, and one bus.</summary>
         public int StopMonthly, BusesMonthly, OneBusMonthly;
         public BusWhyNot Why;
@@ -79,7 +82,7 @@ namespace SkiResortMod.Systems
         {
             Buses = -1, MaxBuses = -1, Seats = -1, BuyPrice = -1, SellPrice = -1, NextUpHour = -1.0, LastHomeHour = -1.0, OnBoard = -1, BroughtToday = -1,
             LeftToday = -1, StopMonthly = -1, BusesMonthly = -1, OneBusMonthly = -1,
-            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1,
+            KeptBuses = -1, RouteStops = -1, RideHours = -1.0, FreeSeats = -1, CarsToday = -1, FreeSpaces = -1,
         };
     }
 
@@ -110,6 +113,9 @@ namespace SkiResortMod.Systems
             public int Kept, RouteStops, RideMin;
             /// <summary>Seats that nobody has yet on the next bus.</summary>
             public int Free;
+            /// <summary>Of Brought: by car to the station. The free parking spaces near it.</summary>
+            public int Cars, Spaces;
+            public bool Station;
             /// <summary>Never null.</summary>
             public Choice[] Choices;
 
@@ -118,7 +124,8 @@ namespace SkiResortMod.Systems
                 CanBuy == o.CanBuy && CanSell == o.CanSell && NextMin == o.NextMin && LastMin == o.LastMin && NextDay == o.NextDay && OnBoard == o.OnBoard &&
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
                 OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth &&
-                Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free && Same(Choices, o.Choices);
+                Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Free == o.Free &&
+                Cars == o.Cars && Spaces == o.Spaces && Station == o.Station && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
             public override int GetHashCode() => Stop.GetHashCode();
 
@@ -164,6 +171,9 @@ namespace SkiResortMod.Systems
                 LastMin = day ? SkiBusBoard.MinuteOf(card.LastHomeHour) : -1,
                 OnBoard = day && buses && card.Seats > 0 ? Shown(card.OnBoard) : -1,
                 Brought = day ? Shown(card.BroughtToday) : -1,
+                Cars = day ? Shown(card.CarsToday) : -1,
+                Spaces = Shown(card.FreeSpaces),
+                Station = card.Station,
                 Left = card.LeftToday > 0 ? card.LeftToday : -1,
                 StopMonthly = Shown(card.StopMonthly),
                 BusesMonthly = Shown(card.BusesMonthly),
@@ -218,12 +228,18 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.BusOnBoard, r.OnBoard, r.AllSeats);
             if (r.Brought >= 0)
                 card.Add(CardSlot.Now, CardFact.BusBrought, r.Brought);
+            if (r.Cars >= 0)
+                card.Add(CardSlot.Now, CardFact.BusCars, r.Cars);
+            if (r.Spaces >= 0)
+                card.Add(CardSlot.Now, CardFact.BusSpaces, r.Spaces);
             if (r.Left > 0)
                 card.Add(CardSlot.Now, CardFact.BusNoSeat, r.Left);
             if (r.BusesMonthly >= 0)
                 card.Add(CardSlot.Costs, CardFact.BusMonthly, r.BusesMonthly);
             if (r.Left > 0 && r.Buses >= 0 && r.Buses < r.MaxBuses)
                 card.Add(CardSlot.Helps, CardFact.NeedsBus);
+            if (r.Spaces == 0 && r.Why == BusWhyNot.None)
+                card.Add(CardSlot.Helps, CardFact.NeedsBusParking);
         }
 
         /// <summary>`busStops` (bindings.ts BusStopRow): every field on every row.</summary>
@@ -284,6 +300,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.RideMin);
                 writer.PropertyName("free");
                 writer.Write(r.Free);
+                writer.PropertyName("cars");
+                writer.Write(r.Cars);
+                writer.PropertyName("spaces");
+                writer.Write(r.Spaces);
+                writer.PropertyName("station");
+                writer.Write(r.Station);
                 writer.PropertyName("choices");
                 writer.ArrayBegin((uint)r.Choices.Length);
                 foreach (Choice c in r.Choices)

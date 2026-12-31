@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
                     m_On = true;
                     m_LastSeen = now;
                     if (depot.Road != Entity.Null)
-                        m_Coaches.TendPreview(new SkiCoachSystem.PreviewSpot { Sign = depot.Sign, Road = depot.Road, Moved = depot.Moved, At = depot.At }, now);
+                        m_Coaches.TendPreview(new SkiCoachSystem.PreviewSpot { Sign = depot.Sign, Road = depot.Road, Moved = depot.Moved, At = depot.At, Station = depot.Station }, now);
                 }
                 else if (now - m_LastSeen > SkiBusWalkRules.HoldSeconds)   // the object tool shows no building in some frames
                 {

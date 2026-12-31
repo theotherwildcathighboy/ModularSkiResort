@@ -420,20 +420,46 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>His stop is the one nearest his home, when all of them are known. In a coach it is one of its route.</summary>
+        /// <summary>The stop near which his car is parked: he drove there and takes it home. Null: he has no car with him, or it stands elsewhere.</summary>
+        internal Entity StopOfCar(Entity citizen)
+        {
+            EntityManager em = EntityManager;
+            m_Coaches ??= World.GetExistingSystemManaged<SkiCoachSystem>();
+            if (m_Coaches == null || !em.HasComponent<CarKeeper>(citizen) || !em.IsComponentEnabled<CarKeeper>(citizen))
+                return Entity.Null;
+            Entity car = em.GetComponentData<CarKeeper>(citizen).m_Car;
+            if (!Live(car) || !em.HasComponent<Game.Vehicles.ParkedCar>(car) || !em.TryGetComponent(car, out Transform parked))
+                return Entity.Null;
+            Entity found = Entity.Null;
+            float best = SkiBusParkRules.CarAtStopM;
+            foreach (BusView view in m_Coaches.Views)
+            {
+                if (!Live(view.Stop) || !em.TryGetComponent(view.Stop, out Transform stop))
+                    continue;
+                float d = math.distance(parked.m_Position.xz, stop.m_Position.xz);
+                if (d > best)
+                    continue;
+                best = d;
+                found = view.Stop;
+            }
+            return found;
+        }
+
+        /// <summary>His stop is the one where his car stands, else the one nearest his home, when all of them are known. In a coach it is one of its route.</summary>
         private bool FindHisStop(Rider r)
         {
             EntityManager em = EntityManager;
             Entity home = m_Coaches.StopsKnown ? m_SkiDays.BusHomeOf(r.Citizen) : Entity.Null;
             if (home == Entity.Null || !em.TryGetComponent(home, out Transform at))
                 return false;
+            Entity byCar = StopOfCar(r.Citizen);
             float best = float.MaxValue;
             Entity route = r.Riding && em.TryGetComponent(AnchorHost(r), out Owner owner) ? owner.m_Owner : Entity.Null;
             foreach (BusView view in m_Coaches.Views)
             {
                 if (route != Entity.Null && view.Home != route || !Live(view.Stop) || !em.TryGetComponent(view.Stop, out Transform stop))
                     continue;
-                float d = math.distance(at.m_Position.xz, stop.m_Position.xz);
+                float d = view.Stop == byCar ? -1f : math.distance(at.m_Position.xz, stop.m_Position.xz);
                 if (d >= best)
                     continue;
                 best = d;

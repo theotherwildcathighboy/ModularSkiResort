@@ -471,7 +471,8 @@ namespace SkiResortMod.Systems
             if (toStop > SkiLiftDayRules.InterceptRadiusM)
             {
                 w.SeenAt = 0;
-                w.LookAt = now + SkiLiftDayRules.WalkFrames(toStop - SkiLiftDayRules.InterceptRadiusM) / 2u;
+                // he may be on the way to his car: looked at again before a drive can be over
+                w.LookAt = now + math.min(4u * BusLookFrames, SkiLiftDayRules.WalkFrames(toStop - SkiLiftDayRules.InterceptRadiusM) / 2u);
                 return false;
             }
             if (w.SeenAt == 0)

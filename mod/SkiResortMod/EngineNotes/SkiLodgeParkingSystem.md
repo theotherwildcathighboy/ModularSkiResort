@@ -6,6 +6,9 @@ A Burst job counts them over the lane search tree and the parking facilities.
 - Counted: street parking lanes, lanes of parking lots, garages of parking halls.
 - Not counted: boarding-only, bicycle, service or private spaces.
 
+A Ski Bus Station in town is counted in the same job, within 150 m (`SkiBusParkRules.SpacesM`, `TryGetStation`). It has no hub row and no pieces for the
+trail map. Without an active road lodge no census runs, and no station has a count.
+
 `SkiDaySystem` reads the census every pass (TryGetParking, hub row 21 "No parking near the lodge"). The stats DUMP prints it
 (AppendDump). The parking ring reads the lodge positions (CopyLodgePositions). The rules are in `SkiParkingRules`. The lodge verdict
 is `SkiDayRules.CheckLodge`. The census lives in memory only and resets on load.

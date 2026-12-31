@@ -19,6 +19,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Sign, Road, Moved;
             public float2 At;
+            public bool Station;   // a Ski Bus Station
         }
 
         private struct Asked
@@ -84,7 +85,7 @@ namespace SkiResortMod.Systems
             if (m_Asked.Count > 0 && ReadAsked(frame))
                 Answer();
             int routes = RoutesNow(spot.Sign);
-            bool same = m_Spotted && spot.Road == m_Spot.Road && spot.Sign == m_Spot.Sign && spot.Moved == m_Spot.Moved && routes == m_SpotRoutes;
+            bool same = m_Spotted && spot.Road == m_Spot.Road && spot.Sign == m_Spot.Sign && spot.Moved == m_Spot.Moved && spot.Station == m_Spot.Station && routes == m_SpotRoutes;
             if (!Preview.SearchDue(m_Asked.Count > 0, same, m_Spotted, math.distance(spot.At, m_Spot.At), now - m_SpotRests))
                 return;
             m_Spot = spot;
@@ -143,7 +144,8 @@ namespace SkiResortMod.Systems
         /// <summary>The stop that is being moved is one that others ride along with.</summary>
         private bool MovedHome(out Stop moved) => m_Stops.TryGetValue(m_Spot.Moved, out moved) && moved.Route != null;
 
-        /// <summary>The routes that it could share. A stop that is being moved keeps the one that it has, or its own buses.</summary>
+        /// <summary>The routes that it could share. A stop that is being moved keeps the one that it has, or its own buses. A new station has its own
+        /// (FindNewStops).</summary>
         private void PickHomes()
         {
             if (m_Stops.TryGetValue(m_Spot.Moved, out Stop moved) && !IsUndecided(m_Spot.Moved))
@@ -152,6 +154,8 @@ namespace SkiResortMod.Systems
                     m_GhostHomes.Add(moved.Home);
                 return;
             }
+            if (m_Spot.Station)
+                return;
             var homes = new List<Stop>();
             var growth = new List<double>();
             foreach (Stop home in m_Stops.Values)

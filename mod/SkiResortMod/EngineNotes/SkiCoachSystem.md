@@ -277,6 +277,22 @@ stand in them and leave by the side lane.
 - For tests in the game: `node tools/make-bus-station-standin.js <folder>` writes a station with the real lot and lanes and the look of the small stop. It must
   never ship.
 
+## Park and ride
+
+People who live too far away to walk to a stop drive to a station in town, park there and take the bus (`SkiBusParkRules`). Not tested in the game yet.
+
+- **Who.** Homes within 3 km of a station that are not within the walk of a stop. A home from where one can drive to the hill today is not asked
+  (`DrivesToHill`). That takes a road lodge within the longest trip in Options, with a parking space. At most 400 buildings a day are asked for each station.
+- **One adult of a household a day.** Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
+- **The trip** is that of a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
+  The game picks the road and the space. The claim has `BusCar`, for the numbers on the card only.
+- **The spaces** are the game's own within 150 m, from the census of the lodge parking (`SkiLodgeParkingSystem.TryGetStation`). Drivers on the way count
+  until they are at the hill. So a parked car counts twice for a while, and the station gets a car too few rather than one too many.
+- **The evening.** The guest gets off without a target and the game sends him home. That search starts at his parked car (`ResidentAISystem.cs:3303-3320`).
+  If he comes home another way, the game returns the car while he sleeps (`CitizenBehaviorSystem.ReleaseCar`).
+- **After a load.** The game saves who keeps which car. A guest whose car is parked within 600 m of a stop belongs to that stop (`SkiRiderSystem.StopOfCar`).
+- The log line is `SkiBus [cars]`, with the morning lines.
+
 ## Routes
 
 `SkiBusRouteRules`: up to three more stops ride along with the buses of one stop, the home. The home's fleet and timetable stay as they are. A call at a stop
@@ -301,6 +317,7 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 
 - **Saved:** `SkiBusRoute` on the stop that rides along, with the home and two flags. Without it a stop has its own buses, as in every save before 1.2. The order
   of the stops, the roads and the hours are memory only. A home that is gone, off the area or itself a rider does not count (`Resolve`).
+- **A new station** has its own bus from the start: the price of the station includes it. Its link has no flag, so it never joins a route by itself.
 - **A new stop** gets the flag `FlagUndecided`, once. Its roads to the other stops are searched one at a time (`TendLegs`). Then it joins the route that grows least,
   by half an hour at most, or it has its own bus (`DecideRoutes`). It gets no bus before that. After 4096 frames the known roads decide.
 - **The player** can choose on the card (`ChooseRoute`). A detour of more than half an hour is allowed there, a fifth stop or a day without skiing is not.
@@ -412,6 +429,7 @@ system removes a dummy bus whose owner no longer exists.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why
   the others did not go. Each person counts once, at the last test that person reached.
   It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
+- `SkiBus [cars]`: one per station and morning. How many drivers wanted to come, set out and arrived, and the parking spaces near the station.
 - `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
 - `SkiBus [road]` with a bus: a wreck closes its road, it waits behind the wreck, or the road is free again.
 - `SkiBus [places]`: how many buses have room at a building. `SkiBus [buy]`, `[sell]`, `[refused]`: a change of the number of buses.

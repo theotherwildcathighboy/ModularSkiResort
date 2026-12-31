@@ -26,6 +26,7 @@ namespace SkiResortMod.Systems
         public const string KeyRideMeasuring = "SkiResort.Tooltip.DEPOT_RIDE_MEASURING";
         public const string KeyRideShares = "SkiResort.Tooltip.DEPOT_RIDE_SHARES";
         public const string KeyRideOwn = "SkiResort.Tooltip.DEPOT_RIDE_OWN";
+        public const string KeyRideOwnStation = "SkiResort.Tooltip.DEPOT_RIDE_OWN_STATION";
         public const string KeyRideTooLong = "SkiResort.Tooltip.DEPOT_RIDE_TOO_LONG";
         public const string KeyRideNoRoad = "SkiResort.Tooltip.DEPOT_RIDE_NO_ROAD";
         public const string KeyRuns = "SkiResort.Tooltip.DEPOT_RUNS";
@@ -57,6 +58,7 @@ namespace SkiResortMod.Systems
         private SkiCoachSystem m_Coaches;
         private StringTooltip m_DepotRide, m_DepotRuns;
         private SkiBusPreviewRules.Answer m_RideShown;
+        private bool m_RideOfStation;
 
         protected override void OnCreate()
         {
@@ -173,11 +175,13 @@ namespace SkiResortMod.Systems
         {
             if (ride.Line == SkiBusPreviewRules.Line.None)
                 return;
-            if (!ride.Same(m_RideShown))
+            bool station = m_Rings.Depot.Station;
+            if (!ride.Same(m_RideShown) || station != m_RideOfStation)
             {
                 m_RideShown = ride;
+                m_RideOfStation = station;
                 m_DepotRide.color = ride.Line == SkiBusPreviewRules.Line.TooLong || ride.Line == SkiBusPreviewRules.Line.NoRoad ? TooltipColor.Warning : TooltipColor.Info;
-                m_DepotRide.value = LocalizedString.Id(KeyOf(ride.Line), ("N", new LocalizedNumber<int>(ride.Minutes, "integer")));
+                m_DepotRide.value = LocalizedString.Id(KeyOf(ride.Line, station), ("N", new LocalizedNumber<int>(ride.Minutes, "integer")));
                 if (ride.FewerRuns)
                     m_DepotRuns.value = LocalizedString.Id(ride.Runs == 1 ? KeyRunsOne : KeyRuns, ("N", new LocalizedNumber<int>(ride.Runs, "integer")), ("WAS", new LocalizedNumber<int>(ride.RunsBefore, "integer")));
             }
@@ -186,13 +190,13 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_DepotRuns);
         }
 
-        private static string KeyOf(SkiBusPreviewRules.Line line)
+        private static string KeyOf(SkiBusPreviewRules.Line line, bool station)
         {
             switch (line)
             {
                 case SkiBusPreviewRules.Line.Waits: return KeyRideWaits;
                 case SkiBusPreviewRules.Line.Shares: return KeyRideShares;
-                case SkiBusPreviewRules.Line.Own: return KeyRideOwn;
+                case SkiBusPreviewRules.Line.Own: return station ? KeyRideOwnStation : KeyRideOwn;
                 case SkiBusPreviewRules.Line.TooLong: return KeyRideTooLong;
                 case SkiBusPreviewRules.Line.NoRoad: return KeyRideNoRoad;
                 default: return KeyRideMeasuring;

@@ -99,9 +99,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>First match wins. The bound is inclusive and a NaN distance or interval fails its test (TooFar / NoSlots).
         /// Virtual comes before Closed: a boarding-only lane is never a car space (PathUtils.cs:1187-1219).</summary>
-        public static ParkingLaneVerdict ClassifyLane(uint laneFlags, byte roadTypes, float slotInterval, float distanceM, bool restricted)
+        public static ParkingLaneVerdict ClassifyLane(uint laneFlags, byte roadTypes, float slotInterval, float distanceM, bool restricted, float radiusM = RadiusM)
         {
-            if (!(distanceM <= RadiusM))
+            if (!(distanceM <= radiusM))
                 return ParkingLaneVerdict.TooFar;
             if ((laneFlags & LaneFlagVirtual) != 0u)
                 return ParkingLaneVerdict.Virtual;
@@ -119,9 +119,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Garage verdict: the same first-match order as ClassifyLane minus the lane-only tests.</summary>
-        public static ParkingLaneVerdict ClassifyGarage(uint connectionFlags, byte roadTypes, int capacity, float distanceM, bool restricted)
+        public static ParkingLaneVerdict ClassifyGarage(uint connectionFlags, byte roadTypes, int capacity, float distanceM, bool restricted, float radiusM = RadiusM)
         {
-            if (!(distanceM <= RadiusM))
+            if (!(distanceM <= radiusM))
                 return ParkingLaneVerdict.TooFar;
             if ((roadTypes & RoadTypeCar) == 0)
                 return ParkingLaneVerdict.NotCar;
@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
             => WalkCost(straightM * (float)SkiDayRules.DetourFactor, MidTimeWeight, MidComfortWeight);
 
         /// <summary>A parking facility whose building center is this far from the lodge has its garage lanes measured.</summary>
-        public static bool FacilityNear(float centerM) => centerM <= RadiusM + FacilityReachM;
+        public static bool FacilityNear(float centerM, float radiusM = RadiusM) => centerM <= radiusM + FacilityReachM;
 
         /// <summary>A garage's distance: its entrance lane's curve when it has one, else the building center.</summary>
         public static float GarageDistance(bool hasCurve, float curveM, float centerM) => hasCurve ? curveM : centerM;
