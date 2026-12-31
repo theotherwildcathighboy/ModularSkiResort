@@ -4553,7 +4553,7 @@ function run(srcDir) {
         eq("TB.20 every reason why a stop cannot share a bus has its text", Object.keys(BIND.BUS_JOIN).filter((k) => k !== "Can" && !busTsx.includes("[BUS_JOIN." + k + "]:")), []);
         eq("TB.19 every reason why no bus runs has its text, and one text says where a bus spends the night",
           [Object.keys(BIND.BUS_WHY_NOT).filter((k) => k !== "None" && !busTsx.includes("[BUS_WHY_NOT." + k + "]:")),
-            fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8").split("\n").filter((l) => /BUS_(STOP|WHY)/.test(l) && /\b(over)?night|\bparks?\b/i.test(l)).map((l) => /"([^"]+)"/.exec(l)[1])], [[], ["SkiResort.Hub.BUS_STOP_TIP[Night]"]]);
+            fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8").split("\n").filter((l) => /BUS_(STOP|WHY)/.test(l) && /\b(over)?night|\bbus(es)? parks?\b/i.test(l)).map((l) => /"([^"]+)"/.exec(l)[1])], [[], ["SkiResort.Hub.BUS_STOP_TIP[Night]"]]);
       }
       const idleLine = fs.readFileSync(path.join(srcDir, "hub", "BuildingsView.tsx"), "utf8");
       eq("TB.17 the row has a line for every CANNON_IDLE but the last, which is the rest", Object.keys(CI).slice(0, 4).filter((k) => !idleLine.includes("CANNON_IDLE." + k)), []);
