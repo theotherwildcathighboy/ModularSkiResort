@@ -8,7 +8,7 @@ It takes the route of the small stop (ski_bus_depot.py): one unique layout, the 
 soft weathering, a band with the printed faces, one emissive map. What is different here:
 - Equal parts share their texels. The script finds them by their shape, not by a list of names.
 - Tiny and one-color parts (hooks, skis, clips, letters, lamps) read a swatch in the band.
-- The zebra of the walk is paint in the texture, the bay numbers and SKI BUS are outlines in the mesh.
+- SKI BUS is an outline in the mesh. The ground with its paint is an object of its own (ski_bus_station_ground.py).
 - The digits of the board are not here: they are tiles in front of the plates (number_tiles.py classes T6 and T7).
 The build never writes under assets/import: check the result first, then copy the folder.
 """
@@ -47,26 +47,25 @@ BAND_PX_1024.update({f"n{k + 1}": (136 + 48 * k, 48, 176 + 48 * k, 96) for k in 
 SWATCHES = {        # name: (sRGB, smoothness, metal, emissive sRGB)
     "yellow": ((0.93, 0.68, 0.06), 0.50, 0.0, None), "black": ((0.055, 0.055, 0.06), 0.35, 0.0, None),
     "dark": ((0.075, 0.075, 0.08), 0.45, 0.0, None), "steel": ((0.365, 0.175, 0.105), 0.44, 0.0, None),
-    "pull": ((0.62, 0.62, 0.61), 0.60, 0.4, None), "paint": ((0.80, 0.80, 0.78), 0.30, 0.0, None),
+    "pull": ((0.62, 0.62, 0.61), 0.60, 0.4, None),
     "skired": ((0.70, 0.07, 0.06), 0.60, 0.0, None), "skiblue": ((0.09, 0.30, 0.52), 0.60, 0.0, None),
-    "cream": ((0.90, 0.88, 0.82), 0.60, 0.0, None), "asphalt": ((0.215, 0.217, 0.225), 0.14, 0.0, None),
-    # The light of a building mesh is on day and night. In sunlight the paint color wins, at night the light does
-    "red": ((0.72, 0.024, 0.018), 0.38, 0.0, (0.98, 0.06, 0.035)),
+    "cream": ((0.90, 0.88, 0.82), 0.60, 0.0, None),
+    # The light of a building mesh is on day and night at one value: 0.1 in the prefab (LIGHT in tools/make-bus-station-prefab.js). At 1 the
+    # red letters are 16 times as bright as white in the game, and the tone curve turns them yellow
+    "red": ((0.72, 0.024, 0.018), 0.38, 0.0, (0.91, 0.054, 0.031)),
     "warm": ((1.0, 0.86, 0.66), 0.50, 0.0, (1.0, 0.86, 0.66)),
     "sky": ((0.80, 0.83, 0.84), 0.62, 0.0, (0.72, 0.60, 0.44)),
 }
 BAND_PX_1024.update({n: (224 + 32 * i, 8, 248 + 32 * i, 32) for i, n in enumerate(SWATCHES)})
 FLAT_KEY = {"hook_yellow": "yellow", "hook_black": "black", "case_dark": "dark", "pull_steel": "pull", "light_warm": "warm",
-            "skylight": "sky", "ski_red": "skired", "ski_blue": "skiblue", "ski_cream": "cream", "led_red": "red", "road_paint": "paint",
-            "road_side": "asphalt"}
+            "skylight": "sky", "ski_red": "skired", "ski_blue": "skiblue", "ski_cream": "cream", "led_red": "red"}
 FLAT_PART = ("clip_", "snowfoot_", "snowrail_", "skybar_", "kick_")          # small steel: a mip margin each would cost more than it shows
 PLATE_RGB = (0.040, 0.041, 0.046)            # the board: black, but not the zero that draws as a hole
 ICON_RGB, ICON_GLOW = (0.90, 0.90, 0.88), 0.62
 AMBER, AMBER_GLOW = (0.98, 0.74, 0.34), (1.0, 0.77, 0.38)                    # also the ink and the light of the digit tiles
 BLADE_RGB, BLADE_GLOW = (0.93, 0.92, 0.88), 0.42
 
-DENSITY = {"pad_top_": 0.50, "pad_edge_": 0.50, "pad_ramp_": 0.55, "pad_warn_": 0.55, "pad_band_": 0.55, "pad_cross_": 0.55, "pad_walk_": 0.55,
-           "plank_": 1.45, "ceil_": 0.95, "roof_": 0.80, "roofedge_": 0.70, "post_": 1.15, "beam_": 0.95, "beamf_": 0.95, "rafter_": 0.95,
+DENSITY = {"plank_": 1.45, "ceil_": 0.95, "roof_": 0.80, "roofedge_": 0.70, "post_": 1.15, "beam_": 0.95, "beamf_": 0.95, "rafter_": 0.95,
            "crossb_": 0.95, "arm_": 0.95, "strut_": 0.95, "plate_": 1.40, "tower_": 1.25, "towerpost_": 1.0, "towerrail_": 1.0, "towercap_": 0.90,
            "pfs_": 1.40, "pfr_": 1.40, "plinth_": 1.25, "plinthcap_": 0.90, "planter": 0.80, "slat_": 1.0, "gatebeam_": 1.0, "lightrail_": 0.70,
            "gutter_": 0.60, "pipe_": 0.70, "block_": 0.50, "blade_": 1.0, "wallcap_": 1.0, "skyframe_": 0.60}
@@ -177,7 +176,7 @@ right_of = lambda n: Z.cross(Vector((n.x, n.y, 0))).normalized()             # i
 
 
 def set_uvs(obj, table, axes, keys):
-    """UVTile for all textured parts: bars as strips, flat boxes unfolded, one scan board per plank, the curbs as straight strips."""
+    """UVTile for all textured parts: bars as strips, flat boxes unfolded, one scan board per plank."""
     D.uv_prisms(obj, table, axes)
     f = Faces(obj, table)
     tile = {k: K.square_tile_m(m) for k, m in K.BLDG_MATERIALS.items() if m.set}
@@ -226,25 +225,6 @@ def set_uvs(obj, table, axes, keys):
                 for li in f.loops(p):
                     c = f.co(li)
                     f.uv[li] = ((c.x + a * (top - c.z)) / T, (c.y + b * (top - c.z)) / T)
-        elif n.startswith("pad_edge_"):
-            T, s, row = tile[keys[n]], 0.0, 0
-            top = max(f.co(li).z for p in polys for li in f.loops(p))
-            level = [p for p in polys if p.normal.z > 0.5]
-            for p in (p for p in polys if p.normal.z <= 0.5):
-                e = right_of(p.normal)
-                q = [f.co(li).copy() for li in f.loops(p)]
-                a = min(q, key=lambda c: c.dot(e))
-                L = max((c - a).dot(e) for c in q)
-                ends = {(round(c.x, 3), round(c.y, 3)) for c in q}
-                if s + L > 12.0:
-                    s, row = 0.0, row + 1
-                mate = next(t for t in level if ends <= {(round(f.co(li).x, 3), round(f.co(li).y, 3)) for li in f.loops(t)})
-                for t in (p, mate):
-                    for li in f.loops(t):
-                        c = f.co(li)
-                        inward = abs((c - a).dot(p.normal)) if t is mate else 0.0
-                        f.uv[li] = ((s + (c - a).dot(e)) / T, ((c.z if t is p else top) + inward) / T + 3 * row)
-                s += L
     f.done()
 
 
@@ -457,36 +437,6 @@ def paint(me, A, table, base, msk, _tp):
     line = 1 - step(0.015, 0.045, np.abs(((s.y / lap + 0.5) % 1.0) - 0.5) * lap)
     s.c = s.c * (0.92 + 0.16 * st)[..., None] * (1 - 0.18 * dirt)[..., None] * (1 - 0.12 * line)[..., None]
     s.put(-0.06 * dirt, -0.003 * line)
-    # concrete: wide soft stains, saw joints, a rust halo at the feet, darker at the curb
-    s = Sel("pad_top_", "pad_edge_", "pad_ramp_", "pad_band_", "pad_warn_", "pad_cross_", "pad_walk_")
-    up = s.n[..., 2] > 0.8
-    s.c = s.c * (0.93 + 0.14 * nz.fbm(s.x / 1.9, s.y / 1.9, 51.0, 3))[..., None] * (0.97 + 0.06 * nz.fbm(s.x / 0.25, s.y / 0.25, 53.0, 2))[..., None]
-    slabs = np.isin(part[s.i], named("pad_top_")) & up
-    gap = np.minimum(np.abs(((s.x / 2.4 + 0.5) % 1) - 0.5), np.abs(((s.y / 2.4 + 0.5) % 1) - 0.5)) * 2.4
-    joint = (1 - step(0.014, 0.042, gap)) * slabs
-    s.c = s.c * (1 - 0.30 * joint)[..., None]
-    feet = np.zeros_like(s.x)
-    for i in named("plate_"):
-        c = 0.5 * (boxes[i, 0] + boxes[i, 1])
-        near = (np.abs(s.x - c[0]) < 0.9) & (np.abs(s.y - c[1]) < 0.9)
-        feet[near] = np.maximum(feet[near], np.exp(-((s.x[near] - c[0]) ** 2 + (s.y[near] - c[1]) ** 2) / 0.30 ** 2))
-    s.c = s.c * (1 - (feet * up)[..., None] * v3(0.08, 0.16, 0.24))
-    wall = (1 - step(0.0, 0.13, s.z)) * ~up
-    s.c = s.c * (1 - 0.14 * wall)[..., None]
-    s.put(None, -0.007 * joint)
-    # the zebra of the walk: bars across it in every bay lane, a little worn
-    for k in range(S.BAYS):
-        s = Sel(f"pad_cross_{k}")
-        depth = S.HALF - s.x - S.curb_d(k)
-        end = (S.curb_d(k + 1) - 3.05 if k < S.BAYS - 1 else 37.25) - S.curb_d(k)
-        t = depth - (0.45 if not k else 0.40)
-        n = math.floor((end - 0.45 - 0.40) / 1.0)
-        a = 0.02
-        bar = step(-a, a, t % 1.0) * (1 - step(0.5 - a, 0.5 + a, t % 1.0)) * (t > -a) * (t < n + 0.6) * (s.n[..., 2] > 0.8)
-        wear = 0.80 + 0.20 * step(0.28, 0.44, nz.fbm(s.x / 0.30, s.y / 0.30, 91.0, 3))
-        cov = (bar * wear)[..., None]
-        s.c = s.c * (1 - cov) + v3(0.60, 0.60, 0.57) * cov
-        s.put()
     return h
 
 
@@ -531,7 +481,7 @@ def run(a):
     rects = set_band_uvs(obj, table, A, keys)
     cs2_asset.orient_for_net(obj)
     glass = cs2_submesh.split_submesh(obj, table, ("glass_",), "Gls")
-    base = {"lod0": K.check_base_mode(obj, table, "engine", S.GROUND)["verdict"]}
+    base = {"lod0": K.check_base_mode(obj, table, "plinth", ())["verdict"]}
     n0 = K.assert_budget(obj, S.BUDGET, 0)
     tris = dict(lod0=n0, glass=tris_of(glass))
     hashes = dict(lod0=D.mesh_hash(obj, layers=(), attrs=False), glass=D.mesh_hash(glass))
@@ -552,8 +502,7 @@ def run(a):
             specs, info = K.material_specs([k for k in used if k != D.BAND_KEY], area["predicted_ppm_w1"][A])
             controls = dict(S.tp["controls"], cedar_dark=S.tp["controls"]["cedar"])
             controls["corten"] = dict(controls["corten"], contrast=0.95, flatten_m=0.8)      # the pylon is one large rusty sheet, seen from far
-            for k in ("pad_edge", "pad_warn", "band_red"):
-                controls[k] = controls["pad_concrete"]
+            controls["pad_edge"] = controls["pad_concrete"]
             specs = D.controlled_specs(specs, info, work, controls)
             sources = {}
             for i, k in enumerate(used):
@@ -587,7 +536,7 @@ def run(a):
     lods = S.lod_levels(obj, name, table)
     for i, lod in enumerate(lods, 1):
         tris[f"lod{i}"] = tris_of(lod)
-        base[f"lod{i}"] = K.check_base_mode(lod, table, "engine", S.GROUND)["verdict"]
+        base[f"lod{i}"] = K.check_base_mode(lod, table, "plinth", ())["verdict"]
         hashes[f"lod{i}"] = D.mesh_hash(lod)
         cs2_asset.export_fbx(lod, os.path.join(folder, f"{name}_LOD{i}.fbx"))
     if tris["lod1"] > 0.5 * n0 or tris["lod2"] > S.BUDGET.lod2_cap:

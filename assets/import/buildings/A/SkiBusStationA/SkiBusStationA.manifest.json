@@ -1,47 +1,47 @@
 {
   "name": "SkiBusStationA",
-  "written_utc": "2026-12-31T02:30:21Z",
+  "written_utc": "2026-12-31T03:59:32Z",
   "blender": "5.3.1",
   "files": {
     "SkiBusStationA.fbx": {
-      "bytes": 541292,
-      "sha1": "193a228347f87255e28d48b873a8b9e0913423ec"
+      "bytes": 469740,
+      "sha1": "8deeab2b36cdb84fba7b15708c0f545b4a65d24d"
     },
     "SkiBusStationA_BaseColor.png": {
-      "bytes": 13497651,
-      "sha1": "cb26bf66cd07fa922a127908e031cf70cc09d783"
+      "bytes": 14556741,
+      "sha1": "1d51d9f1e399828d8447137354055405b1fc9f42"
     },
     "SkiBusStationA_ControlMask.png": {
       "bytes": 293528,
       "sha1": "7dbbdf7cdc978b280721c0790f95046689526247"
     },
     "SkiBusStationA_Emissive.png": {
-      "bytes": 319935,
-      "sha1": "6405802d8ff139aa498661aef1519be9ce937623"
+      "bytes": 319936,
+      "sha1": "faedec33e535b03495932ea09d1b827c1f958446"
     },
     "SkiBusStationA_Gls.fbx": {
       "bytes": 14204,
-      "sha1": "796f45a26c0790a6204b95d3b95bc4c1e65b563e"
+      "sha1": "493eaab0ddb2f1adb29cbd3d6b90ed6948057b02"
     },
     "SkiBusStationA_LOD1.fbx": {
-      "bytes": 241916,
-      "sha1": "4053abff27378fdbe16336f83b21996f891a3d54"
+      "bytes": 213532,
+      "sha1": "33b734fcf39f199d78628784ab2716e8ca18e0c7"
     },
     "SkiBusStationA_LOD1_Gls.fbx": {
       "bytes": 14204,
-      "sha1": "0accc0d8f8f9e7c97e8e3005712f18ab27a28ee2"
+      "sha1": "83cc86c24862a2807dcf624a75329d5f39cc0710"
     },
     "SkiBusStationA_LOD2.fbx": {
-      "bytes": 54956,
-      "sha1": "0d47415d31051a6a0b5bdce3f991831230628b38"
+      "bytes": 39852,
+      "sha1": "16bf7bd250ecd2bfc6fd6e6d8ab611c5839225e3"
     },
     "SkiBusStationA_MaskMap.png": {
-      "bytes": 3493098,
-      "sha1": "54aa362b60b4227f214526a81fa2d96c2560b735"
+      "bytes": 2499406,
+      "sha1": "64f359d50203b378c77966671ff1ae7b2aa53ea7"
     },
     "SkiBusStationA_Normal.png": {
-      "bytes": 10969305,
-      "sha1": "71997d02e03011ef6cd58fef94e24a5509b56586"
+      "bytes": 11796211,
+      "sha1": "3dc78e6fded1ec64527071c857bfa0aec96433f9"
     },
     "settings.json": {
       "bytes": 831,
@@ -49,11 +49,11 @@
     }
   },
   "shading": {
-    "SkiBusStationA.fbx": 0.0072,
+    "SkiBusStationA.fbx": 0.0103,
     "SkiBusStationA_Gls.fbx": 0.0,
-    "SkiBusStationA_LOD1.fbx": 0.0266,
+    "SkiBusStationA_LOD1.fbx": 0.0212,
     "SkiBusStationA_LOD1_Gls.fbx": 0.0,
-    "SkiBusStationA_LOD2.fbx": 0.0144
+    "SkiBusStationA_LOD2.fbx": 0.006
   },
   "generator": "ski_bus_station_bake.py",
   "prefab": "SkiBusStation",
@@ -66,15 +66,15 @@
     "ao_samples": 32
   },
   "tris": {
-    "lod0": 7971,
+    "lod0": 7250,
     "glass": 28,
-    "lod1": 2498,
-    "lod2": 489
+    "lod1": 2279,
+    "lod2": 330
   },
   "budget": {
-    "lod0_cap": 8000,
-    "lod1": 2500,
-    "lod2_cap": 500,
+    "lod0_cap": 7300,
+    "lod1": 2280,
+    "lod2_cap": 340,
     "vanilla_bus_station_02": [
       7712,
       2524,
@@ -83,41 +83,41 @@
   },
   "bounds_game_m": {
     "min": [
-      -12.3,
-      0.0,
-      -19.75
+      -11.25,
+      0.05,
+      -19.47
     ],
     "max": [
-      13.8,
+      12.6,
       8.45,
-      19.75
+      19.1
     ]
   },
   "hashes": {
-    "lod0": "124b8f30fc96",
-    "glass": "979d769aa89a",
-    "lod0_shipped": "133c685b2064",
-    "lod1": "b9ee38ee11a8",
-    "lod2": "60977772f57c"
+    "lod0": "ab1f9ab782e1",
+    "glass": "ef29640ff3c2",
+    "lod0_shipped": "1b30bc212822",
+    "lod1": "bdca659d527c",
+    "lod2": "7d3b55795e68"
   },
   "engine_base": {
-    "lod0": "OK",
-    "lod1": "OK",
-    "lod2": "OK"
+    "lod0": "NONE",
+    "lod1": "NONE",
+    "lod2": "NONE"
   },
   "pack": {
     "A": 4096,
     "margin_px": 64,
-    "faces": 4003,
-    "pinned_faces": 2027,
-    "islands": 157,
+    "faces": 3594,
+    "pinned_faces": 1740,
+    "islands": 129,
     "band": [
       0.1065625,
       0.995
     ],
-    "w1_px_per_m": 108.0,
-    "fill": 0.368,
-    "shared_faces": 1462,
+    "w1_px_per_m": 127.5,
+    "fill": 0.412,
+    "shared_faces": 1416,
     "packer": "skyline",
     "order": "height",
     "panels": 6
@@ -129,15 +129,9 @@
       14.09,
       36
     ],
-    "band_red": [
-      54.7,
-      54.5,
-      80.32,
-      24
-    ],
     "bed_rock": [
-      86.4,
-      86.4,
+      102.0,
+      102.0,
       17.04,
       4
     ],
@@ -148,20 +142,20 @@
       104
     ],
     "cedar_ceil": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       173.57,
       10
     ],
     "cedar_dark": [
-      156.6,
-      36.2,
+      184.8,
+      42.8,
       87.34,
       684
     ],
     "corten": [
-      108.0,
-      86.4,
+      127.5,
+      102.0,
       51.81,
       120
     ],
@@ -189,23 +183,11 @@
       1.94,
       28
     ],
-    "pad_concrete": [
-      54.7,
-      54.0,
-      339.57,
-      39
-    ],
     "pad_edge": [
-      54.0,
-      51.7,
-      90.06,
-      260
-    ],
-    "pad_warn": [
-      59.4,
-      59.4,
-      13.39,
-      8
+      114.7,
+      114.7,
+      11.15,
+      60
     ],
     "pull_steel": [
       283.3,
@@ -213,21 +195,9 @@
       0.33,
       112
     ],
-    "road_paint": [
-      59.2,
-      39.5,
-      10.42,
-      132
-    ],
-    "road_side": [
-      96.9,
-      63.2,
-      5.27,
-      318
-    ],
     "roof_metal": [
-      86.4,
-      86.4,
+      102.0,
+      102.0,
       173.57,
       10
     ],
@@ -256,52 +226,52 @@
       4
     ],
     "steel_ox": [
-      102.6,
-      54.0,
-      432.92,
+      121.1,
+      57.2,
+      432.94,
       3384
     ],
     "stone_rubble": [
-      135.0,
-      135.0,
+      159.3,
+      159.3,
       23.8,
       48
     ]
   },
   "ppm_by_prefix": {
     "arm_": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       15.91,
       108
     ],
     "beam_": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       45.83,
       140
     ],
     "beamf_": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       13.2,
       36
     ],
     "blade_": [
-      108.0,
-      108.0,
+      127.5,
+      127.5,
       4.57,
       48
     ],
     "block_": [
-      54.0,
-      54.0,
+      63.7,
+      63.7,
       6.81,
       8
     ],
     "ceil_": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       173.57,
       10
     ],
@@ -312,20 +282,20 @@
       120
     ],
     "crossb_": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       17.58,
       40
     ],
     "gatebeam_": [
-      108.0,
-      108.0,
+      127.5,
+      127.5,
       16.84,
       168
     ],
     "gutter_": [
-      64.8,
-      64.8,
+      76.5,
+      76.5,
       17.27,
       48
     ],
@@ -366,8 +336,8 @@
       28
     ],
     "lightrail_": [
-      75.6,
-      75.6,
+      89.2,
+      89.2,
       2.1,
       36
     ],
@@ -377,70 +347,64 @@
       2.9,
       358
     ],
-    "pad_": [
-      54.7,
-      39.5,
-      527.87,
-      721
-    ],
     "pfr_": [
-      151.2,
-      151.2,
+      178.5,
+      178.5,
       18.85,
       232
     ],
     "pfs_": [
-      151.2,
-      151.2,
+      178.5,
+      178.5,
       22.66,
       322
     ],
     "pipe_": [
-      75.6,
-      75.6,
+      89.2,
+      89.2,
       5.63,
       130
     ],
     "plank_": [
-      156.6,
-      36.2,
+      184.8,
+      42.8,
       68.09,
       360
     ],
     "planterbed_": [
-      86.4,
-      86.4,
+      102.0,
+      102.0,
       17.04,
       4
     ],
     "planterwall_": [
-      86.4,
-      86.4,
+      102.0,
+      102.0,
       22.36,
       64
     ],
     "plate_": [
-      151.2,
-      151.2,
+      178.5,
+      178.5,
       5.51,
       350
     ],
     "plinth_": [
-      135.0,
-      135.0,
+      159.3,
+      159.3,
       23.8,
       48
     ],
     "plinthcap_": [
-      97.2,
-      97.2,
+      114.7,
+      114.7,
       11.15,
       60
     ],
     "post_": [
-      124.2,
-      124.2,
-      67.61,
+      146.6,
+      146.6,
+      67.63,
       770
     ],
     "pull_": [
@@ -456,20 +420,20 @@
       64
     ],
     "rafter_": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       85.96,
       336
     ],
     "roof_": [
-      86.4,
-      86.4,
+      102.0,
+      102.0,
       173.57,
       10
     ],
     "roofedge_": [
-      75.6,
-      75.6,
+      89.2,
+      89.2,
       36.33,
       64
     ],
@@ -504,8 +468,8 @@
       32
     ],
     "skyframe_": [
-      64.8,
-      64.8,
+      76.5,
+      76.5,
       7.03,
       24
     ],
@@ -516,8 +480,8 @@
       4
     ],
     "slat_": [
-      108.0,
-      108.0,
+      127.5,
+      127.5,
       19.25,
       324
     ],
@@ -534,44 +498,44 @@
       64
     ],
     "strut_": [
-      102.6,
-      102.6,
+      121.1,
+      121.1,
       4.59,
       72
     ],
     "tower_b": [
-      135.0,
-      135.0,
+      159.3,
+      159.3,
       12.44,
       4
     ],
     "tower_f": [
-      135.0,
-      135.0,
+      159.3,
+      159.3,
       12.44,
       4
     ],
     "towercap_": [
-      97.2,
-      97.2,
+      114.7,
+      114.7,
       2.78,
       12
     ],
     "towerpost_": [
-      108.0,
-      108.0,
+      127.5,
+      127.5,
       15.03,
       32
     ],
     "towerrail_": [
-      108.0,
-      108.0,
+      127.5,
+      127.5,
       8.17,
       32
     ],
     "wallcap_": [
-      108.0,
-      108.0,
+      127.5,
+      127.5,
       4.26,
       40
     ]
@@ -595,13 +559,6 @@
     "gatebeam_a0": 6,
     "gutter_1": 3,
     "lightrail_ga": 3,
-    "pad_cross_1": 2,
-    "pad_edge_p1": 3,
-    "pad_ramp_p1": 3,
-    "pad_ramp_side1": 3,
-    "pad_top_p1": 3,
-    "pad_walk_1": 3,
-    "pad_warn_0": 4,
     "pfr_10": 6,
     "pfr_d00": 4,
     "pfr_e00": 2,
@@ -670,6 +627,15 @@
   },
   "validate": {
     "errors": [],
-    "warnings": []
+    "warnings": [
+      [
+        "lod-bounds",
+        "LOD2 bounds drift 0.104 m vs LOD0 (LOD prefabs carry their own m_Bounds)"
+      ],
+      [
+        "engine-base",
+        "engine base NONE: no edges in the z = 0 +- 1 cm band; the engine will draw no skirt"
+      ]
+    ]
   }
 }
