@@ -83,6 +83,9 @@ namespace SkiResortMod.Systems
         BusShared = 50,      // another stop's buses serve this one
         BusRouteStops = 51,  // A: stops that ride along with its buses
         BusFree = 52,        // A free seats on the next bus
+        BusCars = 53,        // A: of BusBrought, those who drove to the station
+        BusSpaces = 54,      // A free parking spaces near the station
+        NeedsBusParking = 55, // no space is free near the station: a parking lot helps
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>

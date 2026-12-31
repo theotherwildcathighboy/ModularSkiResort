@@ -14,11 +14,12 @@ namespace SkiResortMod.Systems
 {
     internal static class SkiBusHomes
     {
-        /// <summary>The buildings with a lot in the box of the walk around <paramref name="at"/>, into an empty list.</summary>
-        public static void Around(NativeQuadTree<Entity, QuadTreeBoundsXZ> objects, float2 at, NativeList<Entity> found)
+        /// <summary>The buildings with a lot in the box around <paramref name="at"/>, into an empty list. Without <paramref name="reachM"/>: the walk to a
+        /// stop.</summary>
+        public static void Around(NativeQuadTree<Entity, QuadTreeBoundsXZ> objects, float2 at, NativeList<Entity> found, float reachM = SkiBusPlanRules.WalkM)
         {
             found.Clear();
-            var it = new XzBoxCollector(new Bounds2(at - SkiBusPlanRules.WalkM, at + SkiBusPlanRules.WalkM), found) { Only = BoundsMask.HasLot };
+            var it = new XzBoxCollector(new Bounds2(at - reachM, at + reachM), found) { Only = BoundsMask.HasLot };
             objects.Iterate(ref it);
         }
 

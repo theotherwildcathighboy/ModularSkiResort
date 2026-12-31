@@ -383,7 +383,7 @@ namespace SkiResortMod.Systems
 
         private bool IsUndecided(Entity stop) => LinkOf(stop, out SkiBusRoute link) && link.IsUndecided;
 
-        private bool IsStation(Entity stop) => m_StationPrefab != Entity.Null && EntityManager.TryGetComponent(stop, out Game.Prefabs.PrefabRef its) && its.m_Prefab == m_StationPrefab;
+        private bool IsStation(Entity stop) => m_StationPrefab != Entity.Null && EntityManager.TryGetComponent(stop, out Game.Prefabs.PrefabRef its) && its.m_Prefab == m_StationPrefab;   // perf-sync-ok: once per new stop
 
         /// <summary>A stop that was not in the save is new: the game picks a route for it once. A stop of an older save keeps its own buses. So does a new
         /// station: its first bus is in its price, and other stops share it. The player can change both.</summary>

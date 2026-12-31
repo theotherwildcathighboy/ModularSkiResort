@@ -17,6 +17,7 @@ import type { LocEntry, Translate } from "../l10n";
 import styles from "./hub.module.scss";
 import { hintEntry, nameEntry } from "./buildTiles";
 import { BusClock, BusWhy, NextBus } from "./BusStop";
+import { RULE_DIST_M } from "./hubRules";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
 import { InfoLine, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
@@ -142,6 +143,9 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.BusLastHome]: row(HUB_LOC.busLast, (l) => <BusClock min={l.a} />),
   [CARD_FACT.BusOnBoard]: row(HUB_LOC.busOnBoard, aOfB),
   [CARD_FACT.BusBrought]: row(HUB_LOC.busBrought, count),
+  [CARD_FACT.BusCars]: row(HUB_LOC.busCars, count),
+  [CARD_FACT.BusSpaces]: row(HUB_LOC.busSpaces, count),
+  [CARD_FACT.NeedsBusParking]: () => <LocText entry={HUB_FMT.busParkingTip} args={{ DIST: numArg(RULE_DIST_M.busParking, Unit.Length) }} />,
   [CARD_FACT.BusNoSeat]: row(HUB_LOC.busNoSeat, count),
   [CARD_FACT.BusMonthly]: row(HUB_LOC.busMonthly, (l) => numArg(l.a, Unit.MoneyPerMonth)),
   [CARD_FACT.NeedsBus]: plain(HUB_LOC.cardAddBus),

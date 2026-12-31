@@ -29,7 +29,7 @@ namespace BindingBatch
         private static SkiBusCard Bus() => new SkiBusCard
         {
             Known = true, Buses = 2, MaxBuses = 4, Seats = 80, BuyPrice = 45000, SellPrice = 22500, NextUpHour = 9.25, LastHomeHour = 18.0, OnBoard = 31, BroughtToday = 118,
-            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300, KeptBuses = -1, RouteStops = 0, RideHours = 1.52, FreeSeats = 49,
+            LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300, KeptBuses = -1, RouteStops = 0, RideHours = 1.52, FreeSeats = 49, CarsToday = -1, FreeSpaces = -1,
             Choices = new List<BusChoice> { new BusChoice { Home = new EntityRef(446, 1), AddHours = 0.24, Can = BusJoin.Can }, new BusChoice { Home = new EntityRef(447, 1), AddHours = -1.0, Can = BusJoin.Unknown } },
         };
 
@@ -100,6 +100,17 @@ namespace BindingBatch
             b = Bus();
             b.RouteStops = 2;
             check(Lines(b).Contains(" Now:BusRouteStops(2,0) "), W, "two stops ride along: " + Lines(b));
+
+            // park and ride at a station in town
+            b = Bus();
+            b.Station = true;
+            b.CarsToday = 14;
+            b.FreeSpaces = 36;
+            check(Lines(b).Contains(" Now:BusBrought(118,0) Now:BusCars(14,0) Now:BusSpaces(36,0) ") && !Lines(b).Contains("NeedsBusParking"), W, "cars and spaces: " + Lines(b));
+            b.FreeSpaces = 0;
+            check(Lines(b).EndsWith(" Helps:NeedsBusParking(0,0)"), W, "no free space: a parking lot helps: " + Lines(b));
+            b.Why = BusWhyNot.AreaClosed;
+            check(!Lines(b).Contains("NeedsBusParking"), W, "not while no bus drives: " + Lines(b));
 
             // money
             b = Bus();

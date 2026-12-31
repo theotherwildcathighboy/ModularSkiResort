@@ -13,6 +13,7 @@ import { BUS_DAY, BUS_JOIN, BUS_WHY_NOT, NULL_ENTITY, entityId, hubTriggers, isN
 import type { BusChoice, BusStopRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
+import { RULE_DIST_M } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Caption, CheckBox, InfoLine, LocText, Tip, TipLines, cx, numArg, useResetAfter, useTwelveHour } from "./parts";
 import { clockText } from "./trailMapRules";
@@ -97,7 +98,7 @@ function BusRoute({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t: Translat
   return (
     <>
       <Caption text={t(HUB_LOC.busService)} />
-      <RouteChoice on={own} label={t(HUB_LOC.busOwn)} tip={t(HUB_LOC.busOwnTip)} onSelect={() => { if (!own) hubTriggers.busRoute(s.stop, NULL_ENTITY); }} />
+      <RouteChoice on={own} label={t(HUB_LOC.busOwn)} tip={own && s.station ? <TipLines lines={[t(HUB_LOC.busOwnTip), t(HUB_LOC.busStationTip)]} /> : t(HUB_LOC.busOwnTip)} onSelect={() => { if (!own) hubTriggers.busRoute(s.stop, NULL_ENTITY); }} />
       {!own && (
         <RouteChoice on label={<LocText entry={HUB_FMT.busShares} args={{ NAME: nameOf(s.home) }} />} onSelect={() => undefined}
           tip={<TipLines lines={[
@@ -156,6 +157,14 @@ export function BusStopFold({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t
       {s.lastMin >= 0 && <InfoLine sub label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(HUB_LOC.busLastTip)} />}
       {s.onBoard >= 0 && <InfoLine sub label={t(HUB_LOC.busOnBoard)} value={ofMax(s.onBoard, s.allSeats)} />}
       {s.brought >= 0 && <InfoLine sub label={t(HUB_LOC.busBrought)} value={n(s.brought)} tip={t(HUB_LOC.busBroughtTip)} />}
+      {s.cars >= 0 && <InfoLine sub label={t(HUB_LOC.busCars)} value={n(s.cars)} tip={t(HUB_LOC.busCarsTip)} />}
+      {s.spaces >= 0 && (
+        <InfoLine sub label={t(HUB_LOC.busSpaces)} value={n(s.spaces)}
+          tip={<TipLines lines={[
+            <LocText key="spaces" entry={HUB_FMT.busSpacesTip} args={{ DIST: numArg(RULE_DIST_M.busParking, Unit.Length) }} />,
+            s.spaces === 0 && <LocText key="build" entry={HUB_FMT.busParkingTip} args={{ DIST: numArg(RULE_DIST_M.busParking, Unit.Length) }} />,
+          ]} />} />
+      )}
       {s.left > 0 && <InfoLine sub label={t(HUB_LOC.busNoSeat)} value={n(s.left)} tip={s.buses < s.maxBuses ? t(HUB_LOC.busNoSeatTip) : undefined} />}
       {s.stopMonthly >= 0 && s.busesMonthly >= 0 && (
         <InfoLine sub label={t(HUB_LOC.liftCost)} value={monthly(s.stopMonthly + s.busesMonthly)}

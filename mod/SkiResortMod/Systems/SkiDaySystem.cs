@@ -3874,6 +3874,7 @@ namespace SkiResortMod.Systems
                     DropOff = station && SkiBusStationPlan.IsDropOff(hillLodge != Entity.Null, distance) && SkiBusRules.IsBilled((SkiDayRules.LodgeReject)depot.Reject),
                 });
             }
+            m_Parking?.SetStations(m_DepotViews);
         }
 
         private static LodgeJob LodgeJobOf(Entity lodge, int area, in SkiResortAttractivenessSystem.LodgeInfo info)

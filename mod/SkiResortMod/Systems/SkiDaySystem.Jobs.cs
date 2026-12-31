@@ -75,6 +75,7 @@ namespace SkiResortMod.Systems
             public byte Planned;          // 1 = a pass holder's plan for today (SkiPassDayRules)
             public float FirstStopM;     // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
             public byte Bus, BusOut;      // the Ski Bus: BusLeg, and 1 = counted as set out
+            public byte BusCar;           // 1 = he drives to the Ski Bus Station
             public Entity BusStop;
             public int Fare;              // the first transit line's TransportLine.m_TicketPrice (FareOf), -1 = not read
         }
@@ -1965,7 +1966,7 @@ namespace SkiResortMod.Systems
                 if (Turn >= 0)
                     StepC(areaCount, active, ways, promised);
                 if (bus && Knobs.LocalsPct + Knobs.TouristsPct > 0)
-                    StepD(areaCount, active);
+                    StepD(areaCount, active, ways, promised);
                 promised.Dispose();
                 ways.Dispose();
                 active.Dispose();

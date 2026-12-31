@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
             public Entity Household;
             public uint SkippingWork;   // Leisure.m_LastPossibleFrameSkippingWork: bedtime
             public byte Redirected, LeavesCar;   // SkiDayPick's, for the counts (BookPlan)
+            public byte BusCar;                  // he drives to the Ski Bus and needs a car of the household
         }
 
         /// <summary>A holder who needs a car of the household. ClaimJob puts it in the game's reserve queue in the pass that adds the Leisure: earlier,
@@ -185,7 +186,7 @@ namespace SkiResortMod.Systems
                 }
                 c.ClaimFrame = now;   // ResolveJob leaves a claim of its own frame alone: the buffer has not played back yet
                 m_Claims.Add(c);
-                if (c.CarEnqueued != 0)
+                if (c.CarEnqueued != 0 || plan.BusCar != 0)
                     m_PlanCars.Add(new HolderCar { Citizen = c.Citizen, Household = plan.Household });
                 BookPlan(ref co, a, plan);
                 m_ClaimOut[a] = co;

@@ -138,7 +138,7 @@ SkiDaySystem.cs TripSystemsTick 1 | the leisure interval: completes our pass job
 SkiDaySystem.cs ListHills 1 | a pass that changed the depots: one Building read per hill lodge (a handful)
 SkiDaySystem.Bus.cs ReadBusClaims 1 | a Ski Bus guest gets off whose claim a load forgot: one household read each
 SkiDaySystem.Bus.cs FindBusGuests 1 | once per load: the Leisure of the guests found on their ski day
-SkiDaySystem.Bus.cs FindBusUp 2 | once per load: who of the guests at the hill lives at a Ski Bus stop
+SkiDaySystem.Bus.cs FindBusUp 1 | once per load: who of the guests at the hill lives at a Ski Bus stop
 SkiDaySystem.Bus.cs BusHomeOf 3 | after a load only: the home of a guest at the hill, or of one who waits at the lodge for the coach
 SkiDaySystem.Bus.cs HasCarWithHim 2 | once per load (FindBusUp): whether his household has a car with it
 SkiDaySystem.cs ScheduleNear 1 | the leisure interval: our two walk jobs, scheduled in this pass (candidate)
