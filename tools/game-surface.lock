@@ -130,6 +130,7 @@ type Game.Citizens.HealthProblem struct 41d0746d3a burst:r:SkiDaySystem m_Event:
 type Game.Citizens.HealthProblemFlags enum 419a6d9752 burst:r:SkiDaySystem None=0 Sick=1 Dead=2 Injured=4 RequireTransport=8 InDanger=16 Trapped=32 NoHealthcare=64
 type Game.Citizens.HomelessHousehold struct 21fd7d777b burst:r:SkiBusWalkOverlaySystem,SkiDaySystem m_TempHome:Entity
 type Game.Citizens.Household struct 778e5124b2 burst:r:SkiDaySystem,SkiGuestCounterSystem,SkiLiftTicketSystem,SkiOutingSnapSystem,SkiReachCensusSystem m_Flags:HouseholdFlags m_Resources:int m_ConsumptionPerDay:short m_ShoppedValuePerDay:uint m_ShoppedValueLastDay:uint m_LastDayFrameIndex:uint m_Income:int m_MoneySpendOnBuildingLevelingLastDay:int
+type Game.Citizens.HouseholdAndCitizenRemoveSystem class 23ebf61f05
 type Game.Citizens.HouseholdCitizen struct 894e7949f2 burst:r:SkiBusWalkOverlaySystem,SkiDaySystem,SkiHotelSystem,SkiLiftTicketSystem,SkiOutingSnapSystem m_Citizen:Entity
 type Game.Citizens.HouseholdFlags enum 6e3d18ad50 burst:r:SkiDaySystem,SkiLiftTicketSystem,SkiReachCensusSystem None=0 Tourist=1 Commuter=2 MovedIn=4
 type Game.Citizens.HouseholdInitializeSystem class 0d358b0c9a

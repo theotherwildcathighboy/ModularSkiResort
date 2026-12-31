@@ -97,7 +97,6 @@ namespace SkiResortMod.Systems
             public Entity Citizen, Stop, Lodge, Sign;
             public float2 LodgeXz;
             public uint Deadline, RideFrom;
-            public bool Drove;   // his car is parked near the stop
         }
 
         /// <summary>One stop's morning, for the log. Memory only.</summary>
@@ -105,7 +104,7 @@ namespace SkiResortMod.Systems
         {
             public int SetOut, AtStop, Boarded, Left, Arrived;   // Left: waited at the stop and walked home
             public int NoSeat;                                   // wanted to go, no bus has had a seat until now
-            public int CarsOut, CarsUp;                          // of SetOut: with a car. Of Arrived: the car is parked near the station
+            public int CarsOut, CarsUp;                          // of SetOut: with a car. Of those, who is at the hill with the car parked near the station
             public double CarsFrom = -1.0;                       // the hour from which on the homes around the station were known. -1: not today
             public readonly int[] Asking = new int[SkiBusPlanRules.Turns];   // per slice of homes, at its last look
             public readonly int[] Wanting = new int[SkiBusPlanRules.Turns];   // the same, BusStop.Wanting. Below 0: no look with a bus to come yet
@@ -257,7 +256,6 @@ namespace SkiResortMod.Systems
             m_BusArrivals.Add(arrival);
             BusMorning m = MorningOf(arrival.Stop);
             m.Arrived++;
-            m.CarsUp += arrival.Drove ? 1 : 0;
         }
 
         private BusMorning MorningOf(Entity stop)
@@ -341,6 +339,9 @@ namespace SkiResortMod.Systems
                 {
                     MoveToLodge(ref c, at);
                     changed = true;
+                    // Only who set out by car. Who lives near the stop and walked there can have a parked car near it too.
+                    if (c.BusOut != 0 && c.BusCar != 0 && m_RiderSys != null && m_RiderSys.NoteCar(c.Citizen, at.Stop))
+                        MorningOf(at.Stop).CarsUp++;
                 }
                 if (c.BusOut == 0 && (c.Flags & ClaimFlag.Departed) != 0)
                 {
@@ -390,7 +391,7 @@ namespace SkiResortMod.Systems
                 SkiDayClaim c = BusClaim(citizen, stop.Stop, stop.Sign, Entity.Null, m_Simulation.frameIndex, leisure.m_LastPossibleFrame, stop.Xz, float.NaN,
                                          m_Time.normalizedTime, SkiDayRules.GuestKind.Resident);
                 c.BusOut = 1;
-                c.BusCar = (byte)(KeepsCar(citizen) ? 1 : 0);
+                c.BusCar = (byte)(DrivesNow(citizen) ? 1 : 0);
                 c.Flags |= ClaimFlag.Departed;
                 m_Claims.Add(c);
                 m_BusClaims++;
@@ -450,6 +451,15 @@ namespace SkiResortMod.Systems
         /// <summary>The game gave him a car of his household for this trip, or he has kept one since an earlier trip.</summary>
         private bool KeepsCar(Entity citizen) =>
             EntityManager.HasComponent<CarKeeper>(citizen) && EntityManager.IsComponentEnabled<CarKeeper>(citizen);   // perf-sync-ok: once per bus guest and day, and per load
+
+        /// <summary>He is in his car. After a load a parked car says nothing: it can stand at the station or at his home next to it.</summary>
+        private bool DrivesNow(Entity citizen)
+        {
+            if (!KeepsCar(citizen))
+                return false;
+            Entity car = EntityManager.GetComponentData<CarKeeper>(citizen).m_Car;   // perf-sync-ok: once per bus guest and load
+            return EntityManager.Live(car) && !EntityManager.HasComponent<Game.Vehicles.ParkedCar>(car);
+        }
 
         private bool TakeArrival(Entity citizen, out BusArrival at)
         {
@@ -583,7 +593,7 @@ namespace SkiResortMod.Systems
                 who = Invariant($"{others} wanted to come. Too near a stop, they walk: {homes.Walkers} people within {SkiBusPlanRules.WalkM:F0} m. The others: {homes.Asked} of {homes.Found} buildings are asked today, ") +
                       Invariant($"from {SkiBusRideRules.Clock(m.CarsFrom)} on, {homes.People} people live there. What came of them: {SkiBusParkRules.Why(count, homes.People)}");
             }
-            Mod.Log.Info(Invariant($"SkiBus [cars] station {SkiLog.Ent(station)}: {SkiBusParkRules.Drivers(drivers)}. In all, {m.CarsOut} set out for the station with a car, and {m.CarsUp} who parked near it arrived at the hill. ") +
+            Mod.Log.Info(Invariant($"SkiBus [cars] station {SkiLog.Ent(station)}: {SkiBusParkRules.Drivers(drivers)}. In all, {m.CarsOut} set out for the station with a car, and {m.CarsUp} of them parked near it and arrived at the hill. ") +
                          Invariant($"Within {SkiBusParkRules.SpacesM:F0} m there are {near.CarSpaces} parking spaces, {near.Parked} taken at the last count. ") +
                          Invariant($"Homes within {SkiBusParkRules.DriveM:F0} m that cannot drive to the hill: {who}"));
         }

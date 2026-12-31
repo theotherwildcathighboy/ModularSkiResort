@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         private sealed class BusDay
         {
             public int Up, Skied, Waited, ByCoach, OwnWay, Missed, Lost, TooLate;
-            public int Cars, CarsTaken, CarsReturned, CarsGone;                                // the cars that brought them to the stop (LookAtCars)
+            public int Cars, CarsTaken, CarsReturned, CarsGone, CarsLeft;                      // the cars that brought them to the stop (LookAtCars). CarsLeft: of CarsGone
             public readonly Dictionary<string, int> Ways = new Dictionary<string, int>();      // of OwnWay
             public readonly Dictionary<string, int> Errands = new Dictionary<string, int>();   // of Waited: what the game had planned instead of home
         }
@@ -89,20 +89,22 @@ namespace SkiResortMod.Systems
         /// <summary>A guest's car that stands near his stop. For the log only: the game itself takes every such car home (CitizenBehaviorSystem.ReleaseCar).</summary>
         private struct GuestCar
         {
-            public Entity Citizen, Car, Stop;
+            public Entity Citizen, Household, Car, Stop;
         }
 
-        /// <summary>He is at the hill. Did he drive to the stop?</summary>
-        private bool NoteCar(Entity citizen, Entity stop)
+        /// <summary>SkiDaySystem: he set out for the stop by car and is at the hill now. True: the car is parked near the stop.</summary>
+        internal bool NoteCar(Entity citizen, Entity stop)
         {
             if (StopOfCar(citizen) != stop)
                 return false;
-            m_BusCars.Add(new GuestCar { Citizen = citizen, Car = EntityManager.GetComponentData<CarKeeper>(citizen).m_Car, Stop = stop });
+            EntityManager.TryGetComponent(citizen, out HouseholdMember member);
+            m_BusCars.Add(new GuestCar { Citizen = citizen, Household = member.m_Household, Car = EntityManager.GetComponentData<CarKeeper>(citizen).m_Car, Stop = stop });
             DayOfStop(stop).Cars++;
             return true;
         }
 
-        /// <summary>What became of the cars: the keeper drives his, or he was home without it and the game took it to his home, or it is gone.</summary>
+        /// <summary>What became of the cars: the keeper drives his, or he was home without it and the game took it to his home, or it is gone.
+        /// The game deletes a parked car only together with its household.</summary>
         private void LookAtCars(uint now)
         {
             if (m_BusCars.Count == 0 || (int)(now - m_BusCarsAt) < 0)
@@ -120,6 +122,7 @@ namespace SkiResortMod.Systems
                 day.CarsTaken += his ? 1 : 0;
                 day.CarsReturned += live && !his ? 1 : 0;
                 day.CarsGone += live ? 0 : 1;
+                day.CarsLeft += live || Live(c.Household) ? 0 : 1;
                 m_BusCars.RemoveAt(i);
             }
         }
@@ -545,7 +548,6 @@ namespace SkiResortMod.Systems
                 return;
             m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = lodge, Home = true, Until = until };
             DayOfStop(stop).Up++;
-            NoteCar(citizen, stop);
         }
 
         /// <summary>The citizens on a ski day in custody now: at a lift, on a trail, at lunch.</summary>
@@ -617,8 +619,8 @@ namespace SkiResortMod.Systems
                              Invariant($"Still away: {now.Skiing + now.HomeWaiting + now.HomeLoaded + now.HomeRiding}"));
                 int stand = m_BusCars.FindAll(c => c.Stop == said.Key).Count;
                 if (d.Cars + d.CarsTaken + d.CarsReturned + d.CarsGone + stand > 0)
-                    Mod.Log.Info($"SkiBus [cars] stop {SkiLog.Ent(said.Key)}, the evening: {d.Cars} guests at the hill had parked near the stop. {d.CarsTaken} are back at their cars and drive, " +
-                                 $"{d.CarsReturned} were home without the car and the game takes it to them, {d.CarsGone} cars are gone, {stand} still stand there");
+                    Mod.Log.Info($"SkiBus [cars] stop {SkiLog.Ent(said.Key)}, the evening: {d.Cars} guests at the hill came to the stop by car and parked near it. {d.CarsTaken} are back at their cars and drive, " +
+                                 $"{d.CarsReturned} were home without the car and the game takes it to them, {d.CarsGone} cars are gone ({d.CarsLeft} of them with their whole household), {stand} still stand there");
             }
             m_BusDays.Clear();
             m_BusDaysSinceLoad = false;

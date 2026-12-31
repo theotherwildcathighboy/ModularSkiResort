@@ -315,19 +315,24 @@ People who live too far away to walk to a stop drive to a station in town, park 
 - **The trip** of a driver in step B is the game's own leisure decision, with the station as its target. The others travel like a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
   The game picks the road and the space. The claim has `BusCar`: he should come by car and needs a space.
   The game may have no car for him. Then `BusCar` goes back to 0 when he sets out (`KeepsCar`). It can also choose a bus of the city for him although he has a car.
-  So the card counts only the guests whose car is parked near the station when they get off at the hill (`StopOfCar`).
+  So the card counts a guest only when he set out by car (`BusCar`) and his car is parked near the station (`SkiRiderSystem.NoteCar`).
+  The car alone proves nothing. A guest who lives near the stop walks there, and his parked car can stand near his home.
 - **The spaces** are the game's own within 150 m, from the census of the lodge parking (`SkiLodgeParkingSystem.TryGetStation`). Drivers on the way count
   until they are at the hill. So a parked car counts twice for a while, and the station gets a car too few rather than one too many.
 - **The evening.** The guest gets off without a target and the game sends him home. That search starts at his parked car (`ResidentAISystem.cs:3303-3320`).
   If he comes home another way, the game takes the car to his home once he is there with nothing to do, or asleep (`CitizenBehaviorSystem.ReleaseCar`, 1.7.0f1).
-- **The parking lot goes away.** The game finds another space for each parked car, or removes the car (`FixParkingLocationSystem`, 1.7.0f1). Without a car the guest
-  goes home by the ways of the city.
+- **The parking lot goes away.** The game finds another space for each parked car, near it or near the home. With no space at all the car stays with its household, unseen,
+  and has no keeper (`FixParkingLocationSystem.cs:1240-1273`, 1.7.0f1). Without a car the guest goes home by the ways of the city.
+- **A car that is gone.** The game deletes a parked car only together with its household (`HouseholdAndCitizenRemoveSystem.cs:228-243`, 1.7.0f1). How long it stood there does not matter.
+  A party of visitors without money for its hotel leaves in the evening (`TouristLeaveSystem`). One visitor of the party at the edge of the map is enough, and the whole household goes with its car.
+  A household of the city goes when all its people are there (`HouseholdMoveAwaySystem`). The game does this to every parked car. The evening line counts these households.
 - **The bus or the station goes away.** The guest goes home from the lodge by the ways of the city, and the car follows as above.
 - **A driver who changes his mind.** `ResolveJob` ends his claim, and he still counts as the driver of his household until midnight. The others of the household can
   drive to the hill or go another day. A second car of a household whose first one may stand at the station would be worse.
 - **A known gap.** With full lots at the hill, a guest who already keeps a parked car gets no ski day (`SkiDayTargets.Pick`, `NoPick`). So he is not asked for the station
   either. It was so before the station, and it hits only people whose free time starts with a car from an earlier trip. How many is unverified.
 - **After a load.** The game saves who keeps which car. A guest whose car is parked within 600 m of a stop belongs to that stop (`SkiRiderSystem.StopOfCar`).
+  The card does not count him: nobody knows any more whether he drove or walked to the stop. Only who drives at the load itself still counts (`DrivesNow`).
 - The log lines are `SkiBus [cars]`: one with the morning lines, and one with the day line at 06:00 about the cars (`SkiRiderSystem.LookAtCars`).
 
 ## Routes
@@ -500,7 +505,7 @@ system removes a dummy bus whose owner no longer exists.
 - `SkiBus [cars]`: one per station and morning. How many drivers to the hill were looked at, and how many of them each test stopped (`DriverAnswer`). How many set
   out and arrived, and the parking spaces near the station. Then the same for the homes that cannot drive to the hill (`CarAnswer`). Each person counts once, at the
   last test that person reached. "Not looked at" means that no bus was still to come.
-- `SkiBus [cars]` with "the evening": how many cars of guests stood near the stop, and what became of them.
+- `SkiBus [cars]` with "the evening": how many guests came to the stop by car, and what became of the cars.
 - `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
 - `SkiBus [road]` with a bus: a wreck closes its road, it waits behind the wreck, or the road is free again.
 - `SkiBus [places]`: how many buses have room at a building. `SkiBus [buy]`, `[sell]`, `[refused]`: a change of the number of buses.
