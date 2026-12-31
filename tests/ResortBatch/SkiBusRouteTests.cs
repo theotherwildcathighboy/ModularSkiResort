@@ -3,6 +3,7 @@
 //   bus homes     whose buses serve which stop, also from a save that makes no sense
 //   bus order     the shortest order of the calls, the hours to the hill, which route a new stop joins
 //   bus calls     who has a seat, where a bus calls, what the people of a stop are told
+//   bus seats     who comes too late for a bus on the road needs a seat of the one at the home, and that one waits for its own guests
 //   bus route     weeks of a route with 1 to 4 stops: everybody comes home, no bus too full, every stop gets its guests
 
 using System;
@@ -29,6 +30,7 @@ namespace ResortBatch
             Order4();
             Join();
             Calls();
+            Seats();
             Weeks();
         }
 
@@ -264,6 +266,69 @@ namespace ResortBatch
             s_Check(pass.Runs && pass.Sure && pass.Ready == 12.4 && pass.Latest == 12.4 && pass.Seats == 5 && pass.MoreSeats == 0 && Math.Abs(pass.Up - 0.6 * home.Up) < 1e-9, w, "a passing bus is there at its hour and does not wait");
         }
 
+        /// <summary>A morning from the game (r473): two buses drive past the second stop with free seats, 53 people get there an hour later, and 45 guests of
+        /// the home have the seats of the last bus.</summary>
+        private static void Seats()
+        {
+            const string w = "bus seats";
+            double[] Times(int n, double hours) => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(hours, n));
+            double[] Join(params double[][] parts) => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.SelectMany(parts, p => p));
+            Rides.People P(int waiting, double part, params double[] comes) => new Rides.People { Waiting = waiting, Coming = comes.Length, Comes = comes, Part = part, Seats = 80 };
+            Routes.OnRoad B(int next, int free, double to) => new Routes.OnRoad { Next = next, Free = free, ToNext = to, Leaves = to + Routes.CallStand, Ride = 3.0 };
+            Fleet.Bus Stands(int aboard, bool loads = true) => new Fleet.Bus { Where = Plan.At.Stop, Able = true, HasPlace = true, CanStand = true, Loads = loads, Up = aboard, Stood = 1.0 };
+
+            Rides.People late = P(0, 0.8, Times(53, 1.2)), soon = P(0, 0.8, Times(53, 0.1)), number = new Rides.People { Coming = 53, Seats = 80 };
+            var passing = new[] { B(1, 39, 0.1), B(1, 66, 0.3) };
+            var home = P(0, 1.0, Times(27, 0.4));
+            s_Check(Routes.Uncovered(new[] { home, late }, passing) == 53 && Routes.Uncovered(new[] { home, soon }, passing) == 0 && Routes.Uncovered(new[] { home, number }, passing) == 0, w,
+                    "53 people who come an hour after the buses on the road have no seat in them");
+            var one = new List<Fleet.Bus> { Stands(0) };
+            int then = Fleet.LeadOf(Routes.Combine(new[] { home, late }, passing), one, 1, 0, 1000, false).Seats, gone = Fleet.LeadOf(Routes.Combine(new[] { home, late }, new Routes.OnRoad[0]), one, 1, 0, 1000, false).Seats;
+            s_Check(then == 0 && gone == 0, w, $"so the bus at the home has {then} seats left for more guests while the others drive past, and {gone} when they are gone");
+
+            Rides.People three = P(0, 0.8, Join(Times(10, 0.3), Times(20, 0.5), Times(23, 2.0), Times(4, double.PositiveInfinity)));
+            s_Check(Routes.Uncovered(new[] { home, three }, new[] { B(1, 5, 0.1), B(1, 80, 0.3) }) == 27 && Routes.Uncovered(new[] { home, three }, new[] { B(1, 80, 0.1), B(1, 5, 0.3) }) == 42 &&
+                    Routes.Uncovered(new[] { home, three }, new[] { B(1, 80, 0.3), B(1, 5, 0.1) }) == 27, w, "10 people reach the first bus and 20 only the second. Nobody counts on 4 people who are not out of the door");
+            var far = new[] { home, P(0, 0.8), P(3, 0.5, 1.2, 1.3) };
+            s_Check(Routes.Uncovered(far, new[] { B(1, 80, 0.1) }) == 1 && Routes.Uncovered(far, new[] { B(1, 80, 0.3) }) == 0 && Routes.Uncovered(far, new[] { B(2, 80, 0.1) }) == 2, w,
+                    "a stop further on: the ride between the stops is time to walk");
+
+            Rides.RideTimes t = Rides.FromRoad(182.0);
+            Rides.Day day = Routes.DayOf(Rides.DayOf(true, 9.0, 16.5, t, true), 3);
+            double ready = day.FirstLeave, latest = Rides.LatestLeave(day, t, ready);
+            var guests = new Rides.Home { Seats = 80 };
+            Order At(double hour, int aboard, int onWay, Rides.People its, params Fleet.Bus[] others)
+            {
+                its.OnWay = onWay;
+                Fleet.Bus bus = Stands(aboard);
+                bus.Stood = hour - ready + Rides.MinStand;
+                var buses = new List<Fleet.Bus> { bus };
+                buses.AddRange(others);
+                return Fleet.Decide(day, t, hour, true, its, guests, buses, 0, true, out _);
+            }
+            Rides.People walk = P(0, 1.0, Times(18, 0.1)), slow = P(0, 1.0, Times(18, 1.0)), door = P(0, 1.0, double.PositiveInfinity), count = new Rides.People { Coming = 18, Seats = 80 };
+            double early = latest - 0.25;
+            s_Check(latest == ready + Routes.HomeHold && At(early, 27, 53, walk) == Order.Hold && At(early, 27, 53, door) == Order.Hold && At(early, 27, 53, P(2, 1.0)) == Order.Hold, w,
+                    "full with the people further on: it waits for its own guests who can be there by the hour on the board");
+            s_Check(At(early, 27, 53, slow) == Order.Go && At(early, 27, 53, count) == Order.Go && At(early, 80, 0, walk) == Order.Go && At(early, 27, 53, P(0, 1.0)) == Order.Go, w,
+                    "it does not wait for those who come later, and not when every seat is taken");
+            s_Check(At(early, 27, 53, walk, Stands(0, false)) == Order.Go, w, "another bus at the stop takes them: the full one leaves");
+            s_Check(At(latest + 0.1, 27, 0, walk) == Order.Hold && At(latest + 0.1, 27, 0, P(1, 1.0)) == Order.Hold && At(latest + 0.2, 27, 0, walk) == Order.Go && At(latest + Rides.LastStand, 27, 0, P(1, 1.0)) == Order.Go &&
+                    At(latest + 0.1, 27, 0, door) == Order.Go && At(latest + 0.1, 80, 0, walk) == Order.Go && At(latest + 0.1, 27, 0, count) == Order.Go, w, "after its hour it waits a quarter of an hour at most, for guests who are nearly there");
+            double last = day.LastArrive - t.Up(day.LastArrive);
+            Rides.Day noon = day;
+            noon.FirstLeave = noon.EarlyLeave = last - 0.1;
+            s_Check(!Rides.WaitsForLast(noon, t, last + 0.01, 1.0, walk) && Rides.WaitsForLast(day, t, latest, latest - ready + Rides.MinStand, walk), w, "and never so long that it is too late at the hill");
+
+            Rides.People full = P(5, 1.0, Times(13, 0.1));
+            full.OnWay = 53;
+            var bay = new List<Fleet.Bus> { Stands(27) };
+            int alone = Fleet.SeatsHere(day, t, early, full, bay, 0);
+            bay.Add(Stands(0, false));
+            int two = Fleet.SeatsHere(day, t, early, full, bay, 0);
+            s_Check(alone == 45 && two == 27 && Fleet.SeatsHere(day, t, early, full, bay, -1) == 27, w, $"the last bus gives its own guests {alone} seats, with another one at the stop {two}");
+        }
+
         private sealed class Man
         {
             public int Stop, State;   // 0 at home, 1 walks to the stop, 2 waits there, 3 rides up, 4 skis, 5 waits for a ride home, 6 rides home, 7 home, 8 walked home from the stop
@@ -335,13 +400,15 @@ namespace ResortBatch
             {
                 for (int s = 0; s < stops; s++)
                 {
-                    people[s] = new Rides.People { Seats = seats };
+                    people[s] = new Rides.People { Seats = seats, Comes = new List<double>(), Part = Share(s).Up };
                     homes[s] = new Rides.Home { Seats = seats };
                 }
                 foreach (Man m in men)
                 {
                     people[m.Stop].Waiting += m.State == 2 ? 1 : 0;
                     people[m.Stop].Coming += m.State == 1 ? 1 : 0;
+                    if (m.State == 1)
+                        ((List<double>)people[m.Stop].Comes).Add(Math.Max(0.0, m.At - now));
                     people[m.Stop].Asking += m.State == 0 && asks.Contains(m) ? 1 : 0;
                     people[m.Stop].Fetch += m.State == 5 ? 1 : 0;
                     people[m.Stop].Up += m.State == 4 || m.State == 5 || m.State == 6 && m.In.AtEnd && !m.In.Down ? 1 : 0;
@@ -355,8 +422,16 @@ namespace ResortBatch
                 }
                 up.Clear();
                 foreach (Car c in cars)
-                    if (!c.AtEnd && !c.Down)
-                        up.Add(new Routes.OnRoad { Next = c.Stands ? c.Call : c.To, Free = seats - c.Up, ToNext = c.Stands ? 0.0 : Math.Max(0.0, c.Arrives - now) });
+                {
+                    if (c.AtEnd || c.Down)
+                        continue;
+                    double to = c.Stands ? 0.0 : Math.Max(0.0, c.Arrives - now);
+                    up.Add(new Routes.OnRoad
+                    {
+                        Next = c.Stands ? c.Call : c.To, Free = seats - c.Up, ToNext = to, Ride = times.Up(now % 24.0),
+                        Leaves = c.Stands ? Math.Max(0.0, Routes.CallStand - (now - c.CallSince)) : to + Routes.CallStand,
+                    });
+                }
             }
 
             int Fill(double now, Plan.At end, ref int was)
@@ -531,9 +606,10 @@ namespace ResortBatch
                 // who gets on at the ends
                 Car first = stop >= 0 ? cars[stop] : null, down = hill >= 0 ? cars[hill] : null;
                 bool calls = Fleet.CallsAll(day, times, hour, guests, buses, hill);
+                int firstSeats = Fleet.SeatsHere(day, times, hour, route, buses, stop);   // for all who are at the stop now
                 foreach (Man m in men)
                 {
-                    if (m.State == 2 && m.Stop == 0 && first != null && first.AtEnd && first.Up < Routes.SeatsHere(route))
+                    if (m.State == 2 && m.Stop == 0 && first != null && first.AtEnd && first.Up < firstSeats)
                     {
                         m.State = 3;
                         m.In = first;

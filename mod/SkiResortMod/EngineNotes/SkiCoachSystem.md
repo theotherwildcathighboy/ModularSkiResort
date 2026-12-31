@@ -80,7 +80,7 @@ learned rides of the stop:
 | Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way. The first run of a day waits the 1.5 hours when it has free seats, because most people still sleep |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
-| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour, and this coach can be back before `Day.LastBus` or another one takes the rest. Without either it is the last ride, and it waits for everybody. When the first guest has waited 8 hours (`MostHomeWait`), it leaves in any case. At a drop-off it leaves before the hour on the board only when it is full (`Home.Held`) |
+| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour, and this coach can be back before `Day.LastBus` or another one takes the rest. Without either it is the last ride, and it waits for everybody. When the first guest has waited 8 hours (`MostHomeWait`), it leaves in any case. At a drop-off it leaves at the hour on the board (`Home.Held`, `Home.Due`). Before it only when it is full or has all its guests |
 | Last call (`CallsAll`) | On the last ride only: when the first guest has waited 3 hours, and at once at night or in a closed area. The day of the others ends, and all go home together. The coach waits up to 5 more hours for each of them (`CallHold`). In the game a called guest needed 3 to 3.8 hours on the clock for the lift, the trail and the way to the lodge. With the 2 hours of before, a coach left 22 of 40 guests behind |
 | Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on a coach leaves with the first guest who is ready when another one is there for the rest. The last one calls the rest and waits for them. Also when the area closes early |
 | Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
@@ -344,6 +344,13 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 - **What the home's buses see.** `People.OnWay` is the number of people at the other stops for whom no bus on the way up has a seat. With them the bus is
   full earlier, another bus is due earlier, and the next run has fewer seats. Without other stops it is 0.
   Then each answer is the one from before (`bus answers`: a hash over 200,000 states, made on the build before the routes).
+- **Who misses a bus on the road** needs a seat of the bus at the home (`People.Comes`, `CanCatch`). In the game (r473) two buses with free seats called at a stop, and
+  53 people got there after them. Until then they counted as covered, and the home had sold their seats to 45 guests of its own. That made 98 people for 80 seats. A
+  person counts for a bus only when he is at the stop before it leaves. For one in a car, or not out of the door yet, nobody can tell the hour. He does not count.
+- **Full with the people further on.** The bus at the home still waits for its own guests who can be there by its latest hour, the one on the board (`AtStop`). Before,
+  it left 15 minutes early, and 18 guests walked to an empty bay. When no other bus takes them, they have the first right to its seats (`SkiBusFleetRules.SeatsHere`).
+  With another bus at the stop, or one that is down in time, the full bus leaves at once.
+- **The last minutes.** After its latest hour the last bus waits up to a quarter of an hour (`LastStand`) for a guest who is nearly there. That is a walk of 60 m.
 - **Seats.** One pool, so nobody is told to come without a seat. The bus comes later to a stop near the hill, so people there are asked last. In the first
   simulation four stops shared one bus, and 35, 22, 17 and 4 people got a seat. So each stop keeps an equal part of the seats while people
   ask there (`SeatsAt`). Now they are 21, 19, 20 and 18.
@@ -376,19 +383,23 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   - **In town** (`BoardUp`) it is the bus that stands at the stop and takes people, with its own free seats. Before its time the board has the hour of the hub's card. After
     that the card says "Due now". The board then has the hour by which the bus leaves. A bus that waits for its first guest shows the next quarter of an hour. With no
     bus at the stop it is the next one, as on the card. A stop that works has the verdict `NoBusRun`, never `None`: do not ask for `None`.
-  - **At a drop-off** (`NextHome`) it is the first bus home of all stops whose buses end there. The hour is the first one at which that bus can leave, never a
-    later one. `HomeBy` asks `GoesHome` and `CallsAll`, with guests who end their days as planned (`BusWalker.Until`, less `DayEndsWithin`).
-  - **Before the first guest waits** the board has at the latest the hour at which the bus leaves if one guest comes now (`IfOneComes`). The game leads some guests
-    out of the lodge hours before their plan ends. Before the first bus of the day can be there, that guest comes with it. The hour moves on in quarters.
-  - **The bus keeps the hour on the board** (`SkiBusBoard.Kept`, `Home.Held`). All guests can end their day together, before their plans. Without this rule the bus
-    then left before the shown hour. Now it waits for that hour, and the last call waits too. In the test the longest wait is 3 hours. A closed area
-    calls its guests at once. A guest who has waited 8 hours ends the wait. The hour is not saved: after a load the board can name an earlier one.
-  - **A full bus leaves at once,** because nobody who comes by the shown hour could get on. The next bus takes over that hour, and the board names it or a later one.
-    Guests at the lodge do not fill a bus. While it has a seat left, one more sets out (`SkiBusStationPlan.Boards`).
-  - With nobody at the hill it is `HomeFrom`, today or tomorrow. No plan has a ride home before that hour. A stop with guests at the hill, or on the way there,
-    comes before one without.
-  - A bus that is due and still stands there keeps its hour for 15 minutes. Then the board has the clock (`Shown.DueEvery`). After the last call this can take hours.
-  - **One open case, before 14:00 only.** A bus can leave early because people in town ask for one more run. It takes the guests aboard along. From 14:00 on
+  - **At a drop-off** (`NextHome`) it is the first bus home of all stops whose buses end there. The hour is the one at which that bus plans to leave (`HomeBy`). When
+    another bus takes the rest, that is an hour after the first guest is ready. On the last ride it is the hour when the last guest is ready. After a last call the
+    guests have `CallHold`. It is never more than 8 hours after the first guest. The plans are `BusWalker.Until`, and a day ends within `EndsWithin` after its plan.
+  - **The hour is a promise** (`SkiBusBoard.Kept`). While that bus stands there, the hour stays or moves to an earlier one, at least half an hour away. The bus leaves at that
+    hour with those aboard, also when the first of them came late. Before it the bus leaves only when it is full, when all its guests are ready, or with a guest of 8 hours.
+    The last call does not wait for it. The hour is not saved.
+  - **Why not the first possible hour.** Until r473 the board had the first hour at which the rules let the bus go. Then the bus stood there for hours, and the hour moved on
+    with the clock. There were two causes. The seats of other buses were too few for all skiers, and a last call takes hours. A model of 4,000 days shows no cost in rides or
+    seats. With the board 299,905 guests get home by bus, without it 299,742, after the same wait.
+  - **It never leaves guests behind** for whom no other bus can be there within 4 hours (`LeavesWith`). Then it stays, and its hour stays on the board although it is over. In the model
+    that is 6 % of the buses with rides of up to 3.3 hours, and 0.4 % with rides of up to 1 hour. The other bus has left for town, or it has brought more guests.
+  - **The board is dark** when nobody can tell the hour. No guest is at the hill, all their planned hours are over and none is ready, or the bus on its way is late. Before,
+    it had 14:00 without a guest, and in the other cases an hour that moved on with the clock.
+  - **With no bus at the hill** the hour is a guess from the ride times. A change of less than a quarter of an hour does not show (`Kept.Drift`).
+  - Guests at the lodge do not fill a bus. While it has a seat left, one more sets out (`SkiBusStationPlan.Boards`). Before the hour on the board only those set out who are
+    at the bus by then, unless it waits for all.
+  - **One open case, before 14:00 only.** A bus can leave early because people in town ask for one more run. It takes the guests aboard along, before their hour. From 14:00 on
     no such run is worth it (`Worth`).
   - The log has one line `SkiBus [board]` for each station after a load, and one each time the shown hour changes. New seats alone write no line.
 - **The digits of the board.** The board has a 24-hour clock. The digits glow: their archetype has the light buffers because their mesh has `EmissiveProperties`
@@ -502,7 +513,8 @@ system removes a dummy bus whose owner no longer exists.
 - `Coach [spawn]`, `SkiBus [run]` (each ride with its hours, what was expected, its jams, the people and their longest wait), `SkiBus [removed]`, `SkiBus [lost]`.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why
   the others did not go. Each person counts once, at the last test that person reached.
-  It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
+  It also says what became of those without a ride. They came to the stop when no bus was left for that day, or they did something else on the way. Others waited
+  at the stop and walked home.
 - `SkiBus [cars]`: one per station and morning. How many drivers to the hill were looked at, and how many of them each test stopped (`DriverAnswer`). How many set
   out and arrived, and the parking spaces near the station. Then the same for the homes that cannot drive to the hill (`CarAnswer`). Each person counts once, at the
   last test that person reached. "Not looked at" means that no bus was still to come.

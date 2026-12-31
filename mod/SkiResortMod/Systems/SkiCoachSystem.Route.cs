@@ -503,9 +503,11 @@ namespace SkiResortMod.Systems
         {
             m_ByCall.Clear();
             m_HomeByCall.Clear();
-            foreach (Stop stop in route.Calls)
+            for (int i = 0; i < route.Calls.Count; i++)
             {
+                Stop stop = route.Calls[i];
                 PeopleAt(stop.Entity, out SkiBusRideRules.People up, out SkiBusRideRules.Home home);
+                up.Part = route.Share(i).Up;
                 if (!stop.Working)
                     up.Waiting = up.Coming = up.Asking = 0;
                 m_ByCall.Add(up);
@@ -533,10 +535,11 @@ namespace SkiResortMod.Systems
             Route route = stop.Route;
             int at = !coach.Calls ? route.Calls.Count : route.CallOf(coach.Target);
             at = at < 0 ? math.min(coach.Call, route.Calls.Count) : at;   // a stop that is no longer on the route: the next one is
-            double up = stop.Times.Up(LeftAt(coach, frame));
+            double up = stop.Times.Up(LeftAt(coach, frame)), to = coach.AtEnd ? 0.0 : SkiBusPlanRules.RestHours(coach.RestM, route.RoadM, up);
             return new Routes.OnRoad
             {
-                Next = at, Free = coach.CanDrive ? math.max(0, m_Seats - aboard) : 0, ToNext = coach.AtEnd ? 0.0 : SkiBusPlanRules.RestHours(coach.RestM, route.RoadM, up),
+                Next = at, Free = coach.CanDrive ? math.max(0, m_Seats - aboard) : 0, ToNext = to, Ride = up,
+                Leaves = coach.AtEnd ? math.max(0.0, Routes.CallStand - StoodHours(coach, frame)) : to + Routes.CallStand,
             };
         }
 

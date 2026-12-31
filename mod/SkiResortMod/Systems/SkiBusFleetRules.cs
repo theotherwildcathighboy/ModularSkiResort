@@ -124,18 +124,13 @@ namespace SkiResortMod.Systems
         public static Order Decide(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, int its, bool freePlace, out bool parks)
         {
             Bus bus = buses[its];
-            int seats = people.Seats, hill = Others(buses, its, At.Hill) + Others(buses, its, At.Up);
+            int seats = people.Seats;
             parks = false;
             if (bus.Where == At.Stop)
             {
                 if (!bus.HasPlace && bus.Up == 0 && !bus.Loads)
                     return bus.Stood >= SkiBusRideRules.MinStand ? Order.Go : Order.Hold;   // it only brought people home: no room to stay
-                People its1 = people;
-                its1.Aboard = bus.Up;
-                its1.Fetch = Math.Max(0, people.Fetch - hill * seats);
-                its1.Up = Math.Max(0, people.Up - hill * seats);
-                if (!bus.Loads)
-                    its1.Waiting = its1.Coming = its1.OnWay = its1.Far = 0;
+                People its1 = PeopleOf(day, times, hour, people, buses, its);
                 parks = SkiBusRideRules.Parks(day, times, hour, ranUp, its1);
                 bool early = bus.Up + its1.OnWay > 0 && IsEarly(day, ranUp, buses, its);   // empty it waits for the usual hour
                 return parks ? Order.Hold : SkiBusRideRules.AtStop(early ? SkiBusRideRules.Early(day) : day, times, hour, bus.Stood, its1, ranUp || early);
@@ -145,9 +140,91 @@ namespace SkiResortMod.Systems
             // Who loads goes down for people who ask only when no other bus can.
             bool asked = freePlace && (!bus.Loads || Others(buses, its, At.Hill) == 0) &&
                          (Asked(people, buses, its, seats, ranUp, ByDay(day, hour)) || ByDay(day, hour) && !ranUp && !home.Any || GoesAgain(day, hour, ranUp, home, buses, its));
-            Order order = SkiBusRideRules.AtHill(tonight, times, hour, bus.Stood, bus.CanStand, asked, HomeOf(home, buses, its, hill * seats));
+            Order order = SkiBusRideRules.AtHill(tonight, times, hour, bus.Stood, bus.CanStand, asked, LeavesWith(times, hour, home, buses, its));
             return order == Order.Go && bus.Home == 0 && bus.CanStand && JustLeft(buses) ? Order.Hold : order;   // empty buses go one by one too
         }
+
+        /// <summary>The guests as this bus sees them when it may leave (HomeOf). At the hour on the board another bus takes the rest too when it can be here
+        /// within MostEveningWait. It may stand in town: with guests who wait at the hill it drives up at once.</summary>
+        public static Home LeavesWith(in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int its)
+        {
+            Home h = HomeOf(home, buses, its, OthersUp(buses, its) * home.Seats);
+            if (!h.Due || h.Covered || !buses[its].Loads)
+                return h;
+            int seats = 0;
+            for (int i = 0; i < buses.Count; i++)
+                seats += i != its && buses[i].Able && ThereIn(times, hour, 0.0, buses[i]) <= SkiBusRideRules.MostEveningWait ? home.Seats : 0;
+            h.Covered = home.Skiing + ComeUp(buses) <= seats;
+            return h;
+        }
+
+        /// <summary>The people in the buses on the way up. They need a ride home too.</summary>
+        private static int ComeUp(IReadOnlyList<Bus> buses)
+        {
+            int n = 0;
+            for (int i = 0; i < buses.Count; i++)
+                n += buses[i].Where == At.Up ? buses[i].Up : 0;
+            return n;
+        }
+
+        /// <summary>The hours until this bus is at the hill. <paramref name="wanted"/>: the hours until the first guest waits there, before which none leaves the stop for
+        /// him. Infinite: it is late on its way up, and nobody can tell.</summary>
+        private static double ThereIn(in RideTimes times, double hour, double wanted, in Bus bus)
+        {
+            if (bus.Where == At.Hill)
+                return 0.0;
+            if (bus.Where == At.Up)
+            {
+                double left = times.Up(hour - bus.Stood) - bus.Stood;
+                return left >= 0.0 ? left : double.PositiveInfinity;
+            }
+            double starts = Math.Max(wanted, bus.Where == At.Down ? bus.Rest : 0.0) + SkiBusRideRules.MinStand;
+            return starts + times.Up(hour + starts);
+        }
+
+        /// <summary>The other buses that are at the hill or on the way there.</summary>
+        private static int OthersUp(IReadOnlyList<Bus> buses, int its) => Others(buses, its, At.Hill) + Others(buses, its, At.Up);
+
+        /// <summary>The people of the stop as this bus there sees them.</summary>
+        private static People PeopleOf(in Day day, in RideTimes times, double hour, in People people, IReadOnlyList<Bus> buses, int its)
+        {
+            People p = people;
+            int up = OthersUp(buses, its) * people.Seats;
+            p.Aboard = buses[its].Up;
+            p.Fetch = Math.Max(0, people.Fetch - up);
+            p.Up = Math.Max(0, people.Up - up);
+            if (!buses[its].Loads)
+                p.Waiting = p.Coming = p.OnWay = p.Far = 0;
+            if (!buses[its].Loads || NextTakes(day, times, hour, buses, its))
+                p.Comes = null;   // nobody has to reach this bus
+            return p;
+        }
+
+        /// <summary>Another bus can still take people from the stop to the hill today: one that stands there, or one that comes down in time.</summary>
+        private static bool NextTakes(in Day day, in RideTimes times, double hour, IReadOnlyList<Bus> buses, int its)
+        {
+            for (int i = 0; i < buses.Count; i++)
+            {
+                if (i == its || !buses[i].Able || buses[i].Where != At.Stop && buses[i].Where != At.Down)
+                    continue;
+                double leave = Math.Max(day.FirstLeave, hour + buses[i].Rest + SkiBusRideRules.MinStand);
+                if (buses[i].Where == At.Stop || leave + times.Up(leave) <= day.LastArrive)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>So many people may sit in the bus <paramref name="its"/> that loads at the stop. The other seats are for the people further on. When it is the
+        /// last bus, the guests of this stop come first: it stands here at the hour that they were told.</summary>
+        public static int SeatsHere(in Day day, in RideTimes times, double hour, in People people, IReadOnlyList<Bus> buses, int its)
+        {
+            int here = SkiBusRouteRules.SeatsHere(people);
+            return its < 0 || people.OnWay == 0 || NextTakes(day, times, hour, buses, its) ? here : Math.Max(here, Math.Min(people.Seats, buses[its].Up + people.Waiting + people.Coming));
+        }
+
+        /// <summary>The bus <paramref name="its"/> stands at the stop after its latest hour, for a guest who is nearly there (SkiBusRideRules.WaitsForLast).</summary>
+        public static bool WaitsForLast(in Day day, in RideTimes times, double hour, in People people, IReadOnlyList<Bus> buses, int its) =>
+            its >= 0 && SkiBusRideRules.WaitsForLast(day, times, hour, buses[its].Stood, PeopleOf(day, times, hour, people, buses, its));
 
         /// <summary>The guests as this bus sees them. The one that loads sees all of them, and that others are there for the rest. Another one sees those
         /// for whom the others have no seat, and its own people.</summary>
@@ -167,79 +244,44 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        /// <summary>The next bus home, for the board at the hill: the hour from which on it can leave, and its free seats. It may leave later, but no guest reads an hour
-        /// after that of his bus: a bus with free seats waits for the hour that was named (home.Held). With nobody up it is HomeFrom, before which no plan has a ride home, today or tomorrow
-        /// (then a guess). Guests on the way up have to arrive first. With guests who wait and no bus at the hill it is the bus that can be there first. Hour -1: no bus drives.</summary>
-        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home guests, IReadOnlyList<Bus> buses, int loader)
+        /// <summary>The next bus home, for the board at the hill: the hour at which it plans to leave, and its free seats. SkiBusBoard.Kept makes this a promise while the bus
+        /// stands there. With no bus at the hill it is the one that can be there first. Hour -1, the board is dark: no guest has a plan that is still to come, the
+        /// buses are late, or none drives.</summary>
+        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader)
         {
-            Home home = guests;
-            home.Held = 0.0;
-            var next = new SkiBusBoard.Next { Seats = Math.Max(0, home.Seats - home.Waiting) };
-            if (!home.Any)
+            var next = new SkiBusBoard.Next { Seats = Math.Max(0, home.Seats - home.Waiting - (loader >= 0 ? buses[loader].Home : 0)) };
+            if (loader >= 0)
             {
-                double there = FirstUp(times, hour, buses, true);
-                next.Guess = double.IsInfinity(there);
-                next.Hour = !day.Runs ? -1.0 : !next.Guess ? Math.Min(Math.Max(SkiBusRideRules.HomeFrom, there), Math.Max(there, IfOneComes(day, times, hour, there, home))) : hour < SkiBusRideRules.HomeFrom ? SkiBusRideRules.HomeFrom : 24.0 + SkiBusRideRules.HomeFrom;
+                // the people on the way up count here: with them the other buses may be too small
+                int others = OthersUp(buses, loader) * home.Seats, over = home.Skiing + ComeUp(buses) - others;
+                Home h = HomeOf(home, buses, loader, others);
+                h.Covered = others > 0 && over <= 0;
+                h.CoverIn = others > 0 ? EndsAfter(home, over) : double.PositiveInfinity;
+                next.Hour = buses[loader].Able ? SkiBusRideRules.HomeBy(day, times, hour, Math.Max(0.0, SkiBusRideRules.MinStand - buses[loader].Stood), h) : -1.0;
+                return next;
             }
-            else if (loader >= 0)
-            {
-                int otherSeats = (Others(buses, loader, At.Hill) + Others(buses, loader, At.Up)) * home.Seats;
-                Home h = HomeOf(home, buses, loader, otherSeats);
-                h.Covered = otherSeats > 0;   // with more skiers than that it is so as soon as enough of them are ready
-                next.Hour = HomeFor(day, times, hour, h);
-                next.Seats = Math.Max(0, next.Seats - buses[loader].Home);
-            }
-            else
-            {
-                Home h = home;
-                h.Covered = buses.Count > 1;
-                next.Hour = HomeFor(day, times, hour, h);
-                double there = FirstUp(times, hour, buses, false);
-                if (home.Ready > 0 && !double.IsInfinity(there))
-                    next.Hour = Math.Max(next.Hour, there);
-            }
-            next.Due = next.Hour >= 0.0 && next.Hour <= hour && guests.Held <= 0.0;
-            next.Hour = SkiBusBoard.NoLater(next.Hour);
-            if (guests.Held > 0.0 && next.Hour >= 0.0 && !next.Guess)
-                next.Hour = Math.Max(next.Hour, hour + guests.Held);
+            Home all = home;
+            all.Covered = buses.Count > 1;
+            all.CoverIn = double.PositiveInfinity;
+            next.Hour = SkiBusRideRules.HomeBy(day, times, hour, 0.0, all);
+            double there = buses.Count == 0 ? 0.0 : double.PositiveInfinity;   // a new one starts at the hill
+            for (int i = 0; i < buses.Count; i++)
+                if (buses[i].Able)
+                    there = Math.Min(there, ThereIn(times, hour, home.Ready > 0 ? 0.0 : home.FirstIn, buses[i]) + SkiBusRideRules.MinStand);
+            next.Hour = next.Hour < 0.0 || double.IsInfinity(there) ? -1.0 : Math.Max(next.Hour, SkiBusBoard.NoSooner(hour + there));
             return next;
         }
 
-        /// <summary>HomeBy for a bus that sees these guests. While nobody waits yet, one of them may end his day before his plan does, but not before the first bus
-        /// of the day can be there. So the hour is no later than that of a guest who comes now.</summary>
-        private static double HomeFor(in Day day, in RideTimes times, double hour, in Home home)
+        /// <summary>The hours until so many guests have ended their day as planned.</summary>
+        private static double EndsAfter(in Home home, int guests)
         {
-            if (!home.Any)
-                return hour;   // all of them sit in another bus at the hill
-            double by = SkiBusRideRules.HomeBy(day, times, hour, home);
-            return home.Ready > 0 || by <= hour ? by : Math.Min(by, IfOneComes(day, times, hour, Math.Max(hour, day.FirstLeave + times.UpMorning), home));
-        }
-
-        /// <summary>HomeBy when one guest is ready at the hour <paramref name="at"/> and the others ski on. It moves on in quarters of an hour.</summary>
-        private static double IfOneComes(in Day day, in RideTimes times, double hour, double at, in Home home)
-        {
-            Home one = home;
-            one.Skiing = Math.Max(2, home.Skiing);
-            one.FirstIn = at - hour;
-            one.LastIn = 24.0;
-            one.Seats = 0;   // one guest fills no bus
-            return Math.Floor(SkiBusRideRules.HomeBy(day, times, hour, one) * 4.0) / 4.0;
-        }
-
-        /// <summary>The hour from which on the first bus that is not at the hill can leave there. <paramref name="guests"/>: only one that brings people up. Infinite: none.</summary>
-        private static double FirstUp(in RideTimes times, double hour, IReadOnlyList<Bus> buses, bool guests)
-        {
-            double first = double.PositiveInfinity;
-            for (int i = 0; i < buses.Count; i++)
-            {
-                Bus bus = buses[i];
-                if (!bus.Able || bus.Where == At.Hill || guests && (bus.Where != At.Up || bus.Up == 0))
-                    continue;
-                double starts = hour + (bus.Where == At.Down ? bus.Rest : 0.0) + SkiBusRideRules.MinStand;   // it turns around at the stop first
-                double there = bus.Where == At.Up ? hour + Math.Max(0.0, times.Up(hour - bus.Stood) - bus.Stood) : starts + times.Up(starts);
-                first = Math.Min(first, there + SkiBusRideRules.MinStand);
-            }
-            return first;
+            if (guests <= 0)
+                return 0.0;
+            if (home.Ends == null || guests >= home.Ends.Count)
+                return home.LastIn;
+            var ends = new List<double>(home.Ends);
+            ends.Sort();
+            return ends[guests - 1];
         }
 
         /// <summary>The guests of a stop end their day now: its last bus goes home with everybody.</summary>

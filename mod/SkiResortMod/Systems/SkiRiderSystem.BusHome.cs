@@ -27,7 +27,7 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiRiderSystem
     {
         /// <summary>A day in custody that ends this soon is over for a bus guest: he waits for the coach, not for his deadline.</summary>
-        private const double DayEndsWithin = 1.0;
+        private const double DayEndsWithin = SkiBusRideRules.EndsWithin;
 
         /// <summary>The hour of the day line: the last ride home is over, the first guests are not up yet.</summary>
         private const double BusDaySaid = 6.0;

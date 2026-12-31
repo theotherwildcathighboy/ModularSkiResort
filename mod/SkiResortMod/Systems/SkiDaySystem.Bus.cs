@@ -105,6 +105,7 @@ namespace SkiResortMod.Systems
             public int SetOut, AtStop, Boarded, Left, Arrived;   // Left: waited at the stop and walked home
             public int NoSeat;                                   // wanted to go, no bus has had a seat until now
             public int CarsOut, CarsUp;                          // of SetOut: with a car. Of those, who is at the hill with the car parked near the station
+            public readonly HashSet<Entity> Missed = new HashSet<Entity>();   // came to the stop when no bus was left for them
             public double CarsFrom = -1.0;                       // the hour from which on the homes around the station were known. -1: not today
             public readonly int[] Asking = new int[SkiBusPlanRules.Turns];   // per slice of homes, at its last look
             public readonly int[] Wanting = new int[SkiBusPlanRules.Turns];   // the same, BusStop.Wanting. Below 0: no look with a bus to come yet
@@ -249,6 +250,9 @@ namespace SkiResortMod.Systems
         internal void BusAtStop(Entity stop) => MorningOf(stop).AtStop++;
         internal void BusBoarded(Entity stop) => MorningOf(stop).Boarded++;
         internal void BusLeft(Entity stop) => MorningOf(stop).Left++;
+
+        /// <summary>A guest is at the door of the stop and no bus takes people there any more. The game leads him on, and in the end home.</summary>
+        internal void BusMissed(Entity stop, Entity citizen) => MorningOf(stop).Missed.Add(citizen);
 
         /// <summary>A guest is on the ground at the hill, on his way to the lodge's door.</summary>
         internal void BusArrived(in BusArrival arrival)
@@ -572,7 +576,7 @@ namespace SkiResortMod.Systems
                     why.Append(why.Length > 0 ? ", " : "").Append(count[i]).Append(' ').Append(s_BusWhy[i]);
             Mod.Log.Info(Invariant($"SkiBus [morning] stop {SkiLog.Ent(stop)}{(m_BusSinceLoad ? " since the load" : "")}: {people} people live within {SkiBusPlanRules.WalkM:F0} m, {free} free and awake at some time, ") +
                          Invariant($"{planned} planned, {m.SetOut} set out, {m.AtStop} came to the stop, {m.Boarded} boarded, {m.Arrived} arrived at the hill. ") +
-                         Invariant($"No ride: {math.max(0, m.SetOut - m.AtStop)} did something else on the way, {m.Left} waited at the stop and walked home. The others: {why}"));
+                         Invariant($"No ride: {m.Missed.Count} came when no bus was left, {math.max(0, m.SetOut - m.AtStop - m.Missed.Count)} did something else on the way, {m.Left} waited at the stop and walked home. The others: {why}"));
         }
 
         /// <summary>The park and ride of a station that morning, and what stopped the others. Each person counts once, at the last test that he reached.</summary>

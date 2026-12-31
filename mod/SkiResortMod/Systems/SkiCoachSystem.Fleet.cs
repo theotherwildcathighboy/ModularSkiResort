@@ -111,8 +111,13 @@ namespace SkiResortMod.Systems
                 up = SkiBusRouteRules.Combine(m_ByCall, m_OnRoad);
                 home = SkiBusRouteRules.Combine(m_HomeByCall);
             }
-            home.Held = stop.Kept.Left(SkiDayRules.HourOf(m_Time.normalizedTime));
+            home.Held = stop.Kept.Left(SkiDayRules.HourOf(m_Time.normalizedTime), LoaderId, out home.Due);
         }
+
+        /// <summary>The bus that loads at the hill, for SkiBusBoard.Kept. 0: none.</summary>
+        private int LoaderId => m_HillLoader >= 0 ? m_FleetOf[m_HillLoader].Vehicle.Index : 0;
+
+        private static readonly List<double> s_NobodyComes = new List<double>();   // stays empty
 
         /// <summary>The people of one stop. One count of all riders per tick, and one more after a bus has left an end (Drive).</summary>
         private void PeopleAt(Entity stop, out SkiBusRideRules.People up, out SkiBusRideRules.Home home)
@@ -123,13 +128,13 @@ namespace SkiResortMod.Systems
             m_People.TryGetValue(stop, out SkiRiderSystem.BusCount count);
             up = new SkiBusRideRules.People
             {
-                Waiting = count.Waiting, Coming = count.Coming, Aboard = count.Aboard, Seats = m_Seats, Asking = m_SkiDays.BusAsking(stop), Fetch = count.HomeWaiting,
+                Waiting = count.Waiting, Coming = count.Coming, Aboard = count.Aboard, Seats = m_Seats, Asking = m_SkiDays.BusAsking(stop), Fetch = count.HomeWaiting, Comes = count.Comes ?? s_NobodyComes,
                 Up = count.HomeWaiting + count.HomeLoaded + count.Skiing,
             };
             home = new SkiBusRideRules.Home
             {
                 Ready = count.HomeWaiting + count.HomeLoaded, Waiting = count.HomeWaiting, Skiing = count.Skiing, Seats = m_Seats, Longest = count.Longest,
-                FirstIn = count.FirstIn, LastIn = count.LastIn,
+                Ends = count.Ends, FirstIn = count.FirstIn, LastIn = count.LastIn,
             };
         }
 
@@ -256,11 +261,18 @@ namespace SkiResortMod.Systems
         private Entity LoadsAt(Stop stop) =>
             m_HillLoader >= 0 && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && m_FleetOf[m_HillLoader].Target == stop.HillEnd.Station ? stop.HillEnd.Station : Entity.Null;
 
-        /// <summary>More people may set out from the lodge for the bus that loads at the drop-off (SkiBusStationPlan.Boards). At the lodge they get on at once.</summary>
-        private bool HomeBoards(Stop stop, in SkiBusRideRules.Home home, double hour)
+        /// <summary>More people may set out from the lodge for the bus that loads at the drop-off (SkiBusStationPlan.Boards). At the lodge they get on at once.
+        /// Before the hour on the board only those who are there by then, when it leaves without all.</summary>
+        private bool HomeBoards(Stop stop, SkiBusRideRules.Home home, double hour)
         {
             if (LoadsAt(stop) == Entity.Null)
                 return true;
+            if (home.Held > 0.0 && home.Held <= SkiBusPlanRules.WalkHours(LodgeWalkM(stop)))
+            {
+                home.Held = 0.0;
+                home.Due = true;
+            }
+            home = SkiBusFleetRules.LeavesWith(stop.Times, hour, home, m_Fleet, m_HillLoader);
             SkiBusFleetRules.Bus bus = m_Fleet[m_HillLoader];
             return SkiBusStationPlan.Boards(stop.Day, stop.Times, hour, bus.Stood, bus.Home + HomeComingOf(stop), home);
         }
@@ -410,7 +422,7 @@ namespace SkiResortMod.Systems
                 // the coach that loads now may be full with those on their way: they still get on, and later people take the next run
                 if (m_StopLoader >= 0)
                     stop.Loads = OfferBy(stop, m_StopLoader, At.Stop, SkiBusRouteRules.SeatsHere(people) - m_Fleet[m_StopLoader].Up - people.Waiting - people.Coming, frame, hour);
-                open = stop.Offer.Runs || stop.Loads.Runs;
+                open = stop.Offer.Runs || stop.Loads.Runs || SkiBusFleetRules.WaitsForLast(stop.Day, stop.Times, hour, people, m_Fleet, m_StopLoader);
                 m_Offers.Add(new SkiDaySystem.BusStop
                 {
                     Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes,
@@ -418,14 +430,14 @@ namespace SkiResortMod.Systems
             }
             stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader) : new SkiBusBoard.Next { Hour = -1.0 };
             if (stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station)
-                stop.Kept.Say(stop.NextHome, hour);
+                stop.NextHome = stop.Kept.Say(stop.NextHome, hour, LoaderId, home.Ready > 0);
             else
                 stop.Kept = default;
             Entity homeCoach = HomeCoachOf(stop, planned, home, frame, hour);
             bool loads = m_HillLoader >= 0 && homeCoach == m_FleetOf[m_HillLoader].Vehicle;
             var view = new BusView
             {
-                Stop = stop.Entity, Home = stop.Entity, UpSeats = stop.Route == null ? m_Seats : SkiBusRouteRules.SeatsHere(people), UpCoach = m_StopLoader >= 0 ? m_FleetOf[m_StopLoader].Vehicle : Entity.Null, HomeCoach = homeCoach,
+                Stop = stop.Entity, Home = stop.Entity, UpSeats = stop.Route == null ? m_Seats : SkiBusFleetRules.SeatsHere(stop.Day, stop.Times, hour, people, m_Fleet, m_StopLoader), UpCoach = m_StopLoader >= 0 ? m_FleetOf[m_StopLoader].Vehicle : Entity.Null, HomeCoach = homeCoach,
                 UpBay = BayOf(stop.Entity, m_StopLoader >= 0 ? m_FleetOf[m_StopLoader] : next >= 0 ? m_FleetOf[next] : null, frame),
                 HomeStation = loads ? LoadsAt(stop) : Entity.Null, HomeBoards = HomeBoards(stop, home, hour),
                 DropOff = stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station ? stop.HillEnd.Station : Entity.Null, WalkH = SkiBusPlanRules.WalkHours(LodgeWalkM(stop)),
