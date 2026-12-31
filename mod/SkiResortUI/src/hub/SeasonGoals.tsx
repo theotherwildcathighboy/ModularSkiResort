@@ -13,7 +13,7 @@ import { Fold } from "./fit";
 import { GOAL_PCT, buildsNow, cardGoals, goalShare, goalsOf, goalsWithNet, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
 import { monthOfKey, seasonFirstKey, yearOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { LengthTip } from "./ResortStars";
+import { LengthTip } from "./StarLine";
 import { seasonReportOf } from "./SeasonLink";
 import { FlexBar, Glyph, LocText, SignedNum, Tip, TipLines, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";

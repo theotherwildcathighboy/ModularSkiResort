@@ -2523,7 +2523,7 @@ export interface ToolFacts {
 /** One thing a resort star needs (C# StarNeedKind). */
 export const STAR_NEED = {
   Lift: 1, Lodge: 2, Trail: 3, FirstGuest: 4, Attraction: 5, MonthGuests: 6, YearProfit: 8, MountainLodge: 10, School: 11, Patrol: 12, Extra: 13, Hotel: 14, GoodMonths: 15,
-  Green: 16, Blue: 17, Black: 18,
+  Green: 16, Blue: 17, Black: 18, Lit: 19,
 } as const;
 
 export interface StarNeed {
@@ -2556,12 +2556,17 @@ export interface StarMonth {
 export const SPECIALTY = { Families: 1, Experts: 2, Night: 3, BigMountain: 4, Parks: 5, Lunches: 6, SmallHill: 7, Apres: 8, ByBus: 9 } as const;
 
 /** What a player can build for a star (C# StarPart). RoadFreeLodge: a lodge that can stand without a road. Lights: on one more trail. */
-export const STAR_PART = { Lift: 1, Trail: 2, Lodge: 3, RoadFreeLodge: 4, School: 5, Patrol: 6, Park: 7, Lights: 8 } as const;
+export const STAR_PART = { Lift: 1, Trail: 2, Lodge: 3, RoadFreeLodge: 4, School: 5, Patrol: 6, Park: 7, Lights: 8, BusStop: 9 } as const;
 
 /** One more of `part` (STAR_PART) brings the open need `need` (STAR_NEED) of the next star nearer. */
 export interface StarUse {
   part: number;
   need: number;
+  /** What the area has and what the need asks for. Lights: the lit trails (STAR_NEED.Lit), for one alone is no night skiing yet. */
+  now: number;
+  goal: number;
+  /** Lift and Trail: so many of the area's are too short to count. Else 0. */
+  tooShort: number;
 }
 
 /** `resortStars`: one row per ski area with a score. */

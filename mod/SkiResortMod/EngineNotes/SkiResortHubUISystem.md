@@ -597,7 +597,7 @@ Appended fields and bindings by contract:
   `regradeEarth`, `regradeDepth`, `regradeCost` and `regradeWhy`. `pickedRefund` and a trail row's `refund` = what its delete gives back. `setDrawRun "regrade"` writes 1 = show the plan, 2 = build it, 0 = back.
 - 176 (delete a lift): the trigger `deleteLift` (lift, top): the whole line and its stations (`SkiLiftDeleteSystem`).
 - 177 (ski bus): the binding `busStops` (`BusStopRow`, one row per Ski Bus Stop with known data) and the trigger `busUnits` (stop, buy).
-- 183 (stars everywhere): `ResortStarsArea` ends with `uses` (`StarUse`: `STAR_PART` and the open `STAR_NEED` it helps, `ResortStarRules.UseOf`). New: the card fact `StarNeed` (60), the specialty `ByBus` (9) and the season goals `BusGuests`, `Groomed` and `Avalanches` (20 to 22).
+- 183 (stars everywhere): `ResortStarsArea` ends with `uses` (`StarUse`: `STAR_PART`, the open `STAR_NEED` it helps with its numbers, and how many lifts or trails are too short to count. The rule is `ResortStarRules.UseOf`). `STAR_NEED.Lit` (19) is no need of a star: it stands for the lit trails that night skiing asks for. The part `BusStop` (9) is sent and shown nowhere yet. New: the card fact `StarNeed` (60), the specialty `ByBus` (9) and the season goals `BusGuests`, `Groomed` and `Avalanches` (20 to 22).
 - 181 (drop-off card): `BusStopRow` gains `dropOff` and `fromStops`. New: the card facts `BusNextHome` and `BusFromStops`, and the reason `BUS_WHY_NOT.NoStop`.
 - 180 (park and ride): `BusStopRow` gains `cars`, `spaces` and `station`. New card facts: `BusCars`, `BusSpaces`, `NeedsBusParking` and `BusOneTrip`.
 - 179 (ski bus board): `BusStopRow` gains `free`, the free seats on the next bus, and the card fact `BusFree` shows it.

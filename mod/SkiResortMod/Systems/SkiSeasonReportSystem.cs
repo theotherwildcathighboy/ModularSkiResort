@@ -173,7 +173,7 @@ namespace SkiResortMod.Systems
             m_Attractiveness.CopySigns(m_Signs);
             double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose;
             Daylight today = m_Daylight.Today;
-            SkiHazardSystem.ShutAreas(m_Avalanche);
+            SkiHazardSystem.ShutAreas(m_Avalanche, !SkiResortDayRules.InLiftHours(hour, false, dayClose));
             foreach (Entity sign in m_Signs)
             {
                 if (!EntityManager.LiveObject(sign))

@@ -1175,8 +1175,11 @@ shape StarNeed.kind : number
 shape StarNeed.months : number
 shape StarNeed.monthsNeeded : number
 shape StarNeed.now : number
+shape StarUse.goal : number
 shape StarUse.need : number
+shape StarUse.now : number
 shape StarUse.part : number
+shape StarUse.tooShort : number
 shape SyncArea.n : number
 shape SyncArea.sign : Entity
 shape SyncRow.entity : Entity

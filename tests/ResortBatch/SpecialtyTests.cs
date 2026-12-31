@@ -177,8 +177,11 @@ namespace ResortBatch
             var months = new List<StarMonth> { M(Now - 13, 200), M(Now - 12, 400), M(Now - 3, 1000), M(Now - 2, 300), M(Now - 1, -1), M(Now, 500) };
             c(Best(months) == "0 0" && Best(months, W(Now - 3, 240), W(Now - 2, 90)) == "240 24", "SP-6", "240 of 1,000 is 0.96 of the way, 90 of 300 is 0.9: " + Best(months, W(Now - 3, 240), W(Now - 2, 90)));
             c(Best(months, W(Now - 3, 240), W(Now - 2, 120)) == "120 40" && Best(months, W(Now - 12, 100)) == "100 25", "SP-6", "120 of 300 is 1.2; twelve months ago counts");
-            c(Best(months, W(Now - 13, 200), W(Now - 1, 300), W(Now, 400), W(Now - 5, 99)) == "0 0", "SP-6", "too old, ski days not known, the month that runs, no month on record");
+            c(Best(months, W(Now - 13, 200), W(Now - 1, 300), W(Now, 400), W(Now - 5, 99)) == "0 0", "SP-6", "too old, no guests, the month that runs, no month on record");
             c(Best(months, W(Now - 2, 900)) == "900 100", "SP-6", "never more than all");
+            // A load in the middle of the month: its ski days start again at 0 (200 of 1,000), its guests and those by bus go on from the save
+            var loaded = new List<StarMonth> { new StarMonth { Key = Now - 1, Guests = 1000, SkiDays = 200 } };
+            c(Best(loaded, W(Now - 1, 140)) == "140 14" && R.Of(new GoalFacts { BusStops = 1, BusGuests = 140, BusPct = 14 }) == 0, "SP-6", "120 of 800 and 20 of 200 are 14 %, not 70 %: " + Best(loaded, W(Now - 1, 140)));
             var bus = new GoalFacts { BusStops = 1, BusGuests = 100, BusPct = 25 };
             var none = bus;
             none.BusStops = 0;

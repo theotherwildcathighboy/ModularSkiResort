@@ -100,6 +100,10 @@ namespace SkiResortMod.Systems
 
     public static class SkiBusCardRules
     {
+        /// <summary>The bus runs in the season: no reason, or one that passes by itself. A stop with another one has never brought anybody.</summary>
+        public static bool CanRun(BusWhyNot why) =>
+            why != BusWhyNot.StopNoRoad && why != BusWhyNot.NoLodge && why != BusWhyNot.LodgeNoRoad && why != BusWhyNot.NoWay && why != BusWhyNot.TooLong && why != BusWhyNot.NoStop;
+
         /// <summary>One stop as the hub shows it: only what is known and says something now. A number below 0 = no row.</summary>
         public struct Row : IEquatable<Row>
         {

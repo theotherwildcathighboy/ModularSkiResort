@@ -27,7 +27,7 @@ import { freshNews } from "./newsRules";
 import { monthKnown } from "./overviewRules";
 import { LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
-import { starTip } from "./StarLine";
+import { starTips } from "./StarLine";
 import { starsOf } from "./starRules";
 import styles from "./hub.module.scss";
 
@@ -125,7 +125,7 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         !unlinked && l && trailsBySnow(l).closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(trailsBySnow(l).closed, Unit.Integer) }} />,
         !unlinked && areaShut(row, l) && (runsTile(row, l)?.open ?? 0) > 0 &&
           <LocText key="r" entry={HUB_FMT.tileTipReady} args={{ N: numArg(runsTile(row, l)?.open ?? 0, Unit.Integer) }} />,
-        starTip(stars, STAR_PART.Trail)]} />;
+        ...starTips(stars, STAR_PART.Trail)]} />;
     case "lifts": {
       // hubRules.unfinishedLifts is 0 unless the live row knows the complete count.
       const n = unlinked ? 0 : unfinishedLifts(row, l);
@@ -140,7 +140,7 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         // an open lift no skier reaches stays open (it runs) and is named here, as the Today card and the band name it
         noRiders > 0 && <LocText key="r" entry={HUB_FMT.tileTipLiftsNoRiders} args={{ N: numArg(noRiders, Unit.Integer) }} />,
         powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />,
-        starTip(stars, STAR_PART.Lift)]} />;
+        ...starTips(stars, STAR_PART.Lift)]} />;
     }
     case "buildings":
       // the value already reads open / all; the rest is not one word (closed, deactivated, not counted), so the row words say it

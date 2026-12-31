@@ -49,14 +49,16 @@ namespace SkiResortMod.Systems
     internal struct GoalFacts
     {
         public bool Pump, School;
-        public int WithGuns, NoGuns;           // trails with a lift that can carry guns
+        public int WithGuns, NoGuns;           // trails with a lift that can carry guns: the groomed ones
         public int Green, Blue, Black;
         public int Parks, Lit, Lifts;
         public int Lodges;                     // SpecialtyRules reads this and VerticalM too
         public double VerticalM;
         public int Trails, MountainLodges, Patrols, Attraction;   // ResortStarRules
+        public int ShortTrails, ShortLifts;    // what CountFromM leaves out
         public bool Shed, GroomCounts;         // a grooming shed stands; grooming needs one here now (OperationsRules.InForceFor)
-        public int BusStops;                   // Ski Bus Stops and Stations where people get on
+        public int SeasonMonths;               // of the season the goals are for: its months from now on that the area's dates open (MonthsAhead)
+        public int BusStops;                   // Ski Bus Stops and Stations where people get on and a bus can run (BusStopsThatRun)
         public int AvalancheTrails;            // trails with an avalanche start zone, 0 on a flat map
         public int BusGuests, BusPct;          // SpecialtyRules.BusMonth
     }
@@ -195,6 +197,18 @@ namespace SkiResortMod.Systems
                 return m.SkiDays > 0;
             int key = m.Key, at = watched.FindIndex(w => w.Key == key);
             return m.Guests > 0 && (at >= 0 ? watched[at].Day > 0 : watched.Count == 0 || key < watched[0].Key);
+        }
+
+        /// <summary>The months from <paramref name="fromKey"/> to the end of season year <paramref name="season"/> that lie in the area's dates
+        /// (<paramref name="openMonth"/> to <paramref name="closeMonth"/>, 0..11, -1 = never).</summary>
+        public static int MonthsAhead(int fromKey, int season, int firstMonth, int openMonth, int closeMonth)
+        {
+            int first = SeasonReportRules.FirstKey(season, firstMonth), n = 0;
+            if (openMonth < 0 || closeMonth < 0)
+                return 0;
+            for (int key = Math.Max(first, fromKey); key < first + SeasonMonths; key++)
+                n += (SkiMoneyRules.MonthOfKey(key) - 1 - openMonth + SeasonMonths) % SeasonMonths <= (closeMonth - openMonth + SeasonMonths) % SeasonMonths ? 1 : 0;
+            return n;
         }
 
         // ---- The goals
@@ -382,6 +396,7 @@ namespace SkiResortMod.Systems
         /// <summary>Never a goal that is out of reach on the day it is set.</summary>
         private static bool RunFits(SeasonGoalKind kind, in GoalSeason last, in GoalSeason now, in GoalFacts f, out long number)
         {
+            const int Months = ResortStarRules.WatchMonthsNeeded;   // Holds asks for so many: an area with a shorter season never gets there
             bool profit = last.NetKnown && last.Net > 0;
             number = 0;
             switch (kind)
@@ -390,17 +405,17 @@ namespace SkiResortMod.Systems
                 case SeasonGoalKind.NoLoss: return last.LossMonths > 0;
                 case SeasonGoalKind.LiftHours:
                     number = Math.Min(MaxLiftPct, last.LiftPct + LiftPctStep);
-                    return last.WatchMonths >= ResortStarRules.WatchMonthsNeeded && last.LiftPct < MaxLiftPct;
+                    return last.WatchMonths >= Months && last.LiftPct < MaxLiftPct;
                 case SeasonGoalKind.Groomed:
                     bool record = last.WatchMonths > 0 && last.GroomPct >= 0;
                     number = record ? Math.Max(LeastGroomPct, Math.Min(MaxGroomPct, last.GroomPct + GroomStep)) : FirstGroomPct;
-                    return f.GroomCounts && (record ? last.GroomPct < MaxGroomPct : f.Shed);
+                    return f.GroomCounts && f.WithGuns + f.NoGuns > 0 && f.SeasonMonths >= Months && (record ? last.WatchMonths >= Months && last.GroomPct < MaxGroomPct : f.Shed);
                 case SeasonGoalKind.Net:
                     number = (last.Net / 1000 + 1) * 1000;
                     return profit;
                 case SeasonGoalKind.Avalanches:
                     number = last.AvalancheMonths / 2;
-                    return f.AvalancheTrails > 0 && last.AvalancheMonths > 0 && now.AvalancheMonths <= number;
+                    return f.AvalancheTrails > 0 && f.SeasonMonths >= Months && last.WatchMonths >= Months && last.AvalancheMonths > 0 && now.AvalancheMonths <= number;
                 default: return false;
             }
         }

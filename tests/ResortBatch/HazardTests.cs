@@ -750,6 +750,15 @@ namespace ResortBatch
             }
         }
 
+        /// <summary>HZ-SHUT: a month counts for avalanches only when a trail would be open without them.</summary>
+        private static bool ShutsAlone()
+        {
+            const int open = HazardRules.FlagSnowOpen;
+            bool Shut(HazardReason r = HazardReason.Danger, bool served = true, bool dark = false, bool lit = false, int flags = open, byte kind = 1, bool bowl = true) => HazardRules.ShutByAvalanche(r, served, dark, lit, kind, flags, bowl);
+            return Shut() && Shut(HazardReason.Debris) && !Shut(HazardReason.Control) && !Shut(HazardReason.None) && !Shut(served: false) && !Shut(flags: 0) && !Shut(flags: open | HazardRules.FlagPlayerClosed) &&
+                   !Shut(dark: true) && Shut(dark: true, lit: true) && Shut(kind: HazardRules.TrailKindBowl, flags: 0) && !Shut(kind: HazardRules.TrailKindBowl, flags: 0, bowl: false);
+        }
+
         // ------------------------------------------------------------------------------------------------------------------------ HZ-OFF
 
         private static void HazardsOff()
@@ -768,6 +777,7 @@ namespace ResortBatch
             }
             Check(off, "HZ-OFF", "hazards off differs from the player's open state");
             Check(on, "HZ-OFF", "hazards on: a reason does not close, or None closes");
+            Check(ShutsAlone(), "HZ-SHUT", "a trail without snow, lift or light, or one that the player closed, counts as shut by an avalanche");
             Check(HazardRules.FlagPlayerClosed == 2 && HazardRules.TrailKindGroomed == 1 && HazardRules.TrailKindNatural == 2 && HazardRules.TrailKindBowl == 4,
                   "HZ-OFF", "TrailRules mirrors moved (saved values; LiftBatch LD-H checks them against TrailRules)");
         }

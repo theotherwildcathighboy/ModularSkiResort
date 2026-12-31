@@ -55,7 +55,8 @@ namespace ResortBatch
             FullMonths();
             BusGroomSlides();
             string system = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "SeasonGoalSystem.cs"));
-            C(system.Contains("SkiClimateCalendar.SeasonFirstMonth(") && !system.Contains("SkiSeasonSystem") && !system.Contains("SeasonWindow"), "SG-6", "the season year is the climate's: the system never reads the player's season dates");
+            C(system.Contains("SkiClimateCalendar.SeasonFirstMonth(") && !system.Contains("SkiSeasonSystem") && !system.Contains("SeasonWindow"), "SG-6", "the season year is the climate's, not the player's dates");
+            C(system.Split("DatesOf(").Length == 2 && system.Contains("MonthsAhead(m_Counter.Ledger.MonthKey, season, firstMonth, open, close)"), "SG-6", "the player's dates are read once, for the months ahead of a goal that is chosen");
         }
 
         private static void Rows()
@@ -335,31 +336,58 @@ namespace ResortBatch
 
             // Grooming: a shed, or trails left out last season; never above 90 %
             GoalSeason good = new GoalSeason { Months = 12, NetKnown = true, Net = 1500400, GuestMonths = 6, LiftPct = 95, WatchMonths = 6, GroomPct = -1 };
-            var shed = new GoalFacts { Shed = true, GroomCounts = true };
-            C(Is(R.RunGoal(good, K.LiftHours, shed), K.Groomed, 80) && R.RunGoal(good, K.LiftHours, new GoalFacts { GroomCounts = true }).Kind == K.Net && R.RunGoal(good, K.LiftHours, new GoalFacts { Shed = true }).Kind == K.Net, "SG-11",
+            var shed = new GoalFacts { Shed = true, GroomCounts = true, NoGuns = 4, SeasonMonths = 6 };
+            var trails = new GoalFacts { GroomCounts = true, WithGuns = 4, SeasonMonths = 6 };   // no shed
+            C(Is(R.RunGoal(good, K.LiftHours, shed), K.Groomed, 80) && R.RunGoal(good, K.LiftHours, trails).Kind == K.Net && R.RunGoal(good, K.LiftHours, new GoalFacts { Shed = true, NoGuns = 4, SeasonMonths = 6 }).Kind == K.Net, "SG-11",
               "a new shed: 80 %; no shed and nothing on record, or grooming needs none here: no such goal");
             good.GroomPct = 64;
-            C(Is(R.RunGoal(good, K.LiftHours, new GoalFacts { GroomCounts = true }), K.Groomed, 74), "SG-11", "trails were left out last season: 10 more, also without a shed");
+            C(Is(R.RunGoal(good, K.LiftHours, trails), K.Groomed, 74), "SG-11", "trails were left out last season: 10 more, also without a shed");
             good.GroomPct = 12;
             C(R.RunGoal(good, K.LiftHours, shed).Number == 50, "SG-11", "at least 50 %");
             good.GroomPct = 85;
             C(R.RunGoal(good, K.LiftHours, shed).Number == 90, "SG-11", "at most 90 %");
             good.GroomPct = 90;
             C(R.RunGoal(good, K.LiftHours, shed).Kind == K.Net, "SG-11", "90 % and more: nothing to ask");
+            GoalFacts noTrails = shed, brief = shed;
+            noTrails.NoGuns = 0;
+            brief.SeasonMonths = 2;
+            foreach (int pct in new[] { -1, 64 })
+            {
+                good.GroomPct = pct;
+                C(R.RunGoal(good, K.LiftHours, noTrails).Kind == K.Net && R.RunGoal(good, K.LiftHours, brief).Kind == K.Net, "SG-11", $"no groomed trail, or a season of two months: no such goal (last season {pct} %)");
+            }
+            GoalSeason two = good;
+            two.WatchMonths = 2;
+            C(R.RunGoal(two, K.LiftHours, shed).Kind == K.Net, "SG-11", "a record of two months: no such goal");
+            good.GroomPct = 90;
             var clean = new SeasonGoal { Kind = K.Groomed, Number = 80 };
             C(R.AtTheEnd(K.Groomed) && R.Holds(clean, shed, new GoalSeason { GroomPct = 80, WatchMonths = 3 }) && !R.Holds(clean, shed, new GoalSeason { GroomPct = 79, WatchMonths = 6 }) && !R.Holds(clean, shed, new GoalSeason { GroomPct = 100, WatchMonths = 2 }), "SG-11", "three months, as the lift hours");
 
             // Avalanches: only with a start zone and with months lost before, and never one that is lost already
-            var steep = new GoalFacts { AvalancheTrails = 2 };
-            var flat = new GoalFacts();
+            var steep = new GoalFacts { AvalancheTrails = 2, SeasonMonths = 6 };
+            var flat = new GoalFacts { SeasonMonths = 6 };
             GoalSeason lost = good;
             lost.AvalancheMonths = 3;
             C(Is(R.RunGoal(lost, K.Net, steep), K.Avalanches, 1) && R.RunGoal(good, K.Net, steep).Kind == K.Net && R.RunGoal(lost, K.Net, flat).Kind == K.Net, "SG-11", "three months lost: at most one; none lost, or no zone (a flat map, avalanches off): no such goal");
+            foreach (int length in new[] { 1, 2, 3 })
+            {
+                GoalSeason of = lost;
+                of.WatchMonths = length;
+                GoalFacts dates = steep;
+                dates.SeasonMonths = length;
+                C(R.RunGoal(of, K.Net, steep).Kind == (length < 3 ? K.Net : K.Avalanches) && R.RunGoal(lost, K.Net, dates).Kind == (length < 3 ? K.Net : K.Avalanches), "SG-11", $"{length} month(s), last season or by the dates now");
+            }
             lost.AvalancheMonths = 1;
             C(Is(R.RunGoal(lost, K.Net, steep), K.Avalanches, 0) && R.RunGoal(lost, K.Net, steep, new GoalSeason { AvalancheMonths = 1 }).Kind == K.Net, "SG-11", "one month lost: none; the season that runs has one already: not asked for");
             var calm = new SeasonGoal { Kind = K.Avalanches, Number = 1 };
             C(R.AtTheEnd(K.Avalanches) && R.Holds(calm, steep, new GoalSeason { AvalancheMonths = 1, GuestMonths = 4, WatchMonths = 5 }) && !R.Holds(calm, steep, new GoalSeason { AvalancheMonths = 2, GuestMonths = 4, WatchMonths = 5 }) &&
               !R.Holds(calm, steep, new GoalSeason { WatchMonths = 12 }) && !R.Holds(calm, steep, new GoalSeason { GuestMonths = 2, WatchMonths = 2 }), "SG-11", "a year without guests or two watched months reach nothing");
+
+            // The months of the season still ahead. Its first month is First (firstMonth = its place in the year); December to February, all year, never, and a season over the turn
+            int start = SkiMoneyRules.MonthOfKey(First), at = start - 1, year0 = SeasonReportRules.SeasonOfKey(First, start);
+            int Ahead(int from, int open, int close) => R.MonthsAhead(First + from, year0, start, (at + open) % 12, (at + close) % 12);
+            C(Ahead(0, 5, 7) == 3 && Ahead(-12, 5, 7) == 3 && Ahead(5, 5, 7) == 3 && Ahead(6, 5, 7) == 2 && Ahead(8, 5, 7) == 0 && Ahead(0, 5, 5) == 1, "SG-11", "three months, from the one that runs on");
+            C(Ahead(0, 0, 11) == 12 && Ahead(0, 10, 13) == 4 && Ahead(2, 10, 13) == 2 && R.MonthsAhead(First, year0, start, -1, -1) == 0, "SG-11", "all year; over the turn of the season year; never");
 
             // Money does not follow money while something else fits
             GoalSeason loss = lost;
@@ -373,7 +401,7 @@ namespace ResortBatch
             // Thirty years of every mix of a stop, a shed and avalanches: never the same subject twice, each open one comes up, each is within reach
             for (int mix = 0; mix < 8; mix++)
             {
-                var f = new GoalFacts { BusStops = mix & 1, Shed = (mix & 2) != 0, GroomCounts = (mix & 2) != 0, AvalancheTrails = mix & 4 };
+                var f = new GoalFacts { BusStops = mix & 1, Shed = (mix & 2) != 0, GroomCounts = (mix & 2) != 0, AvalancheTrails = mix & 4, NoGuns = 5, SeasonMonths = 5 };
                 var seen = new HashSet<K>();
                 K guests = K.None, run = K.None;
                 for (int year = 0; year < 30; year++)

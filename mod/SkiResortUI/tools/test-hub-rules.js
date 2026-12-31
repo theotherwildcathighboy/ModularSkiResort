@@ -5301,10 +5301,10 @@ function run(srcDir) {
     eq("T-star.6 the nearest condition comes first, one thing to build is near, a loss is far; what is there goes to the tip",
       [ST.missingNeeds(long).map((n) => n.kind), ST.doneNeeds(long).map((n) => n.kind), [need(N.Hotel, 0, 1), need(N.GoodMonths, 3, 4), need(N.YearProfit, 0, 0, { months: 3, monthsNeeded: 12 })].map(ST.isOneThing)],
       [[N.MonthGuests, N.MountainLodge, N.Hotel, N.GoodMonths, N.Attraction, N.Lift, N.YearProfit], [N.Trail], [true, false, false]]);
-    const P = BIND.STAR_PART, uses = { sign: A, stars: 2, needs: [need(N.Lift, 2, 3), need(N.Trail, 12, 10, { done: true })], uses: [{ part: P.Lift, need: N.Lift }, { part: P.Trail, need: N.Trail }, { part: P.Park, need: 77 }] };
-    const use = (area, part) => { const u = ST.starUse(area, part); return u && [u.need.kind, u.need.now, u.need.goal, u.star]; };
-    eq("T-star.11 what one more of a part does for the next star: its need and that star; nothing for a need that is met or not known, at five stars or without an area",
-      [use(uses, P.Lift), use(uses, P.Trail), use(uses, P.Park), use(uses, P.School), use(Object.assign({}, uses, { stars: 5 }), P.Lift), use(null, P.Lift)], [[N.Lift, 2, 3, 3], null, null, null, null, null]);
+    const P = BIND.STAR_PART, uses = { sign: A, stars: 2, needs: [need(N.Lift, 2, 3), need(N.Trail, 12, 10, { done: true })], uses: [{ part: P.Lift, need: N.Lift, now: 2, goal: 3, tooShort: 1 }, { part: P.Lights, need: N.Lit, now: 0, goal: 3, tooShort: 0 }, { part: P.Park, need: 77, now: 0, goal: 1, tooShort: 0 }] };
+    const use = (area, part) => { const u = ST.starUse(area, part); return u && [u.use.need, u.use.now, u.use.goal, u.star]; };
+    eq("T-star.11 what one more of a part does for the next star: its need and that star, the lit trails for the lights; nothing for a need that is met or not known, at five stars or without an area",
+      [use(uses, P.Lift), use(uses, P.Lights), use(uses, P.Trail), use(uses, P.Park), use(uses, P.School), use(Object.assign({}, uses, { stars: 5 }), P.Lift), use(null, P.Lift)], [[N.Lift, 2, 3, 3], [N.Lit, 0, 3, 3], null, null, null, null, null]);
     const partCs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/ResortStarRules.cs"), "utf8");
     eq("T-star.12 the parts are the C# ones", Object.entries(P), [...partCs.slice(partCs.indexOf("enum StarPart"), partCs.indexOf("enum StarNeedKind")).matchAll(/^\s+(\w+) = (\d+),/gm)].filter((x) => x[1] !== "None").map((x) => [x[1], Number(x[2])]));
     const m = (guests, open, full, good, fullBy) => ({ month: 0, guests, open, full, fullBy: fullBy || 0, good: !!good });

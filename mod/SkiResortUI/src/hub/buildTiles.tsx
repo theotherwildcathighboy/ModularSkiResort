@@ -21,7 +21,7 @@ import type { TipLine } from "./parts";
 import { TOOL_GLYPH } from "./hubIcons";
 import type { ToolGlyphName } from "./hubIcons";
 import { IconText } from "./iconText";
-import { starTip } from "./StarLine";
+import { starTips } from "./StarLine";
 import styles from "./hub.module.scss";
 
 // Index = RunKind. 3 (natural) is drawn separately (two bars). 4 (cat track) is green.
@@ -173,15 +173,15 @@ function runStepRows(item: BuildItem, t: Translate): TipLine[] {
   ];
 }
 
-/* The part of a ski area that a tile builds (STAR_PART), 0 = none that a star asks for. */
-export function starPartOf(id: BuildItemId): number {
-  if (id === "runGroomed") return STAR_PART.Trail;
+/* The parts of a ski area that a tile builds (STAR_PART), none where no star asks for it. A Ski Bus Stop has data (STAR_PART.BusStop) and no line yet. */
+export function starPartsOf(id: BuildItemId): number[] {
+  if (id === "runGroomed") return [STAR_PART.Trail];
   switch (kindOf(id)) {
-    case "lodge": return STAR_PART.RoadFreeLodge;   // each lodge can stand without a road (SkiCatalog.Lodges)
-    case "station": case "line": return STAR_PART.Lift;
-    case "school": return STAR_PART.School;
-    case "patrol": return STAR_PART.Patrol;
-    default: return 0;
+    case "lodge": return [STAR_PART.Lodge, STAR_PART.RoadFreeLodge];   // each lodge can stand without a road (SkiCatalog.Lodges)
+    case "station": case "line": return [STAR_PART.Lift];
+    case "school": return [STAR_PART.School];
+    case "patrol": return [STAR_PART.Patrol];
+    default: return [];
   }
 }
 
@@ -202,7 +202,7 @@ export function tileTip(e: OrderedBuildItem, t: Translate, key = "", stars: Reso
           : k === "lodge" ? <LocText key="hint" entry={HUB_FMT.buildHintLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} /> // the reach in the player's unit
             : hint && t(hint),
         run && t(HUB_LOC.buildTipReshape),
-        starTip(stars, starPartOf(e.id)),
+        ...starTips(stars, ...starPartsOf(e.id)),
         ...runStepRows(e.item, t),
         ROAD_OPTIONAL_LODGES.has(e.id) && <LocText key="road" entry={HUB_FMT.buildTipRoadOptional} args={{ DIST: numArg(RULE_DIST_M.catTrackLink, Unit.Length) }} />, // the cat track chain instead of city utilities
         LUXURY_LODGES.has(e.id) && <LocText key="lux" entry={HUB_FMT.buildTipLuxury} args={{ FULL: numArg(priceFullWith(LUXURY_PRICE_TOLERANCE), Unit.Money) }} />, // the luxury label and its price tolerance

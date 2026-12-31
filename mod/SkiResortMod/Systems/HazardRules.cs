@@ -105,6 +105,12 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>An avalanche danger or a slide's snow is the only thing that keeps the trail shut now: it has its snow, the player leaves it open, a lift that
+        /// runs serves it (<paramref name="served"/>), and it is day or the trail is lit. Not the morning control: it is over soon after the lifts open.</summary>
+        public static bool ShutByAvalanche(HazardReason reason, bool served, bool dark, bool lit, byte trailKind, int trailFlags, bool bowlSnowOpen) =>
+            (reason == HazardReason.Danger || reason == HazardReason.Debris) && served && (!dark || lit) &&
+            RoutesSkiers((trailFlags & FlagPlayerClosed) == 0, trailKind, trailFlags, bowlSnowOpen);
+
         /// <summary>A run with no SkiTrail (a 1.0.x area run) the skier graph routes new skiers onto: it takes skiers (<paramref name="takesSkiers"/>,
         /// the catalog's Open, always true for such a row) and the old-run conversion does not keep it out of service (<paramref name="outOfService"/>,
         /// TrailSystem.IsOutOfService: frozen until the player chooses Convert or Keep). The patrol's rule for the same rows

@@ -26,8 +26,8 @@ sign. The resort stars read all of them. A month that fell out of a full record 
     them in daylight, full for 1.3 hours: 2.6 hours are booked, 20 %.
   - `m_Flags` bits 0 to 2 say what set the room at the last full pass: trails, lodges or lifts. Parking never does: it holds back only guests who drive.
 - **Guests by Ski Bus (area):** `m_Flags` bits 8 to 27, up to 1,048,575 a month. `SkiDaySystem` reports them with each area pass (`NoteBusGuests`).
-- **Avalanches (area):** `m_Flags` bit 3. An avalanche danger or debris kept a trail shut in the lift hours of the month (`SkiHazardSystem.ShutAreas`). The
-  morning control and a trail that the player keeps closed do not count.
+- **Avalanches (area):** `m_Flags` bit 3. An avalanche danger or debris alone kept a trail shut in the lift hours of the month (`SkiHazardSystem.ShutAreas`).
+  The trail has snow, a running lift and light after dark, and the player leaves it open (`HazardRules.ShutByAvalanche`). The morning control does not count.
 - **Groomed trails (area):** `m_GroomDue` and `m_Groomed`, valid with `m_Flags` bit 4. One look per night of the open season, in the hour from 5:00
   (`SkiOperationsSystem.TryNightEnd`): the trails whose turn it was, and those groomed in full. A load in that hour can count the night twice.
   - No release wrote the two fields before 1.2.0. A test save can have a bus depot's time there: without the bit they mean nothing.

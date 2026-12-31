@@ -1856,8 +1856,9 @@
       // The resort stars and the season card: a season that is over, with and without a record
       const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
       // C# ResortStarRules.UseOf without the parks and the lit trails that stand
-      const USE_OF = [[1, [1]], [2, [3, 16, 17, 18]], [3, [2]], [4, [10, 2]], [5, [11]], [6, [12]], [7, [18, 13]], [8, [13]]];
-      const usesOf = (needs) => USE_OF.map(([part, kinds]) => ({ part, need: kinds.find((k) => needs.some((n) => n.kind === k && !n.done)) })).filter((u) => u.need !== undefined);
+      const USE_OF = [[1, [1]], [2, [3, 16, 17, 18]], [3, [2]], [4, [10]], [5, [11]], [6, [12]], [7, [18, 13]], [8, [13]], [9, [13]]];
+      const usesOf = (needs) => USE_OF.map(([part, kinds]) => [part, kinds.map((k) => needs.find((n) => n.kind === k && !n.done)).find((n) => n)]).filter((u) => u[1])
+        .map(([part, n]) => (part === 8 ? { part, need: 19, now: 0, goal: 3, tooShort: 0 } : { part, need: n.kind, now: n.now, goal: n.goal, tooShort: part === 2 && n.kind === 3 ? 1 : 0 }));
       const starred = (stars, needs, specialties, o) => ({ resortStars: [Object.assign({ sign: SIGN, stars, waits: false, needs, months: [], specialties: specialties || [], uses: usesOf(needs) }, o)] });
       const has = { done: true }, starMonth = (month, guests, open, full, good, fullBy) => ({ month, guests, open, full, fullBy: fullBy || 0, good: !!good });
       S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(3, 18, 18, has), need(1, 5, 5, has), need(2, 3, 3, has), need(13, 1, 1, has), need(15, 4, 4, has), need(10, 1, 1, has), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));

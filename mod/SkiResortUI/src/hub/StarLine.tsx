@@ -3,13 +3,13 @@
  * view tiles and the building card. No binding is read here: the building card is always mounted.
  */
 import { Unit } from "cs2/l10n";
-import { STAR_NEED } from "../bindings";
+import { STAR_NEED, STAR_PART } from "../bindings";
 import type { ResortStarsArea } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry } from "../l10n";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { LocText, numArg } from "./parts";
-import { starUse } from "./starRules";
+import { LocText, meterArg, numArg, useUnits } from "./parts";
+import { COUNT_FROM_M, starUse } from "./starRules";
 
 /** The name of each need, in the list of the next star too (ResortStars.tsx). */
 export const NEED_NAME: Readonly<Record<number, LocEntry>> = {
@@ -29,9 +29,16 @@ export const NEED_NAME: Readonly<Record<number, LocEntry>> = {
   [STAR_NEED.Green]: HUB_LOC.starGreen,
   [STAR_NEED.Blue]: HUB_LOC.starBlue,
   [STAR_NEED.Black]: HUB_LOC.starBlack,
+  [STAR_NEED.Lit]: HUB_LOC.goalLit,
 };
 
 const COUNTED: readonly number[] = [STAR_NEED.Lift, STAR_NEED.Lodge, STAR_NEED.Trail];
+
+/** What counts as a lift or a trail, with the shortest length (ResortStarRules.CountFromM). */
+export function LengthTip({ lift }: { lift: boolean }): JSX.Element {
+  const args = { LENGTH: meterArg(COUNT_FROM_M, Unit.Length, useUnits().lengthImperial) };
+  return lift ? <LocText entry={HUB_FMT.starTipLift} args={args} /> : <LocText entry={HUB_FMT.starTipTrail} args={args} />;
+}
 
 export function StarLine({ kind, now, goal, star }: { kind: number; now: number; goal: number; star: number }): JSX.Element {
   const t = useT(), THING = t(NEED_NAME[kind]), STAR = String(star);
@@ -39,8 +46,15 @@ export function StarLine({ kind, now, goal, star }: { kind: number; now: number;
   return <LocText entry={HUB_FMT.starFor} args={{ THING, N: numArg(now, Unit.Integer), GOAL: numArg(goal, Unit.Integer), STAR }} />;
 }
 
-/** The line about one more `part` (STAR_PART) for a tooltip. null while the next star asks for none. */
-export function starTip(area: ResortStarsArea | null, part: number): JSX.Element | null {
-  const use = starUse(area, part);
-  return use && <StarLine key="star" kind={use.need.kind} now={use.need.now} goal={use.need.goal} star={use.star} />;
+/** The lines about one more of each part (STAR_PART) for a tooltip, none while the next star asks for none. The shortest length stands below only where one
+ *  of the area's lifts or trails is left out by it. */
+export function starTips(area: ResortStarsArea | null, ...parts: number[]): JSX.Element[] {
+  const lines: JSX.Element[] = [];
+  for (const part of parts) {
+    const u = starUse(area, part);
+    if (!u) continue;
+    lines.push(<StarLine key={"star" + part} kind={u.use.need} now={u.use.now} goal={u.use.goal} star={u.star} />);
+    if (u.use.tooShort > 0) lines.push(<LengthTip key={"long" + part} lift={part === STAR_PART.Lift} />);
+  }
+  return lines;
 }

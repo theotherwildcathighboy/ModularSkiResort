@@ -4,7 +4,7 @@
  * tools/test-hub-rules.js holds the oracles.
  */
 import { SKI_DAY_LIMIT, STAR_NEED, sameEntity } from "../bindings";
-import type { HistoryArea, RecordRow, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarMonth, StarNeed } from "../bindings";
+import type { HistoryArea, RecordRow, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarMonth, StarNeed, StarUse } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { monthBuckets, seasonFirstKey, seasonTotals } from "./historyRules";
 import type { HistoryBucket } from "./historyRules";
@@ -25,10 +25,9 @@ export function starsOf(rows: readonly ResortStarsArea[], sign: Entity | null): 
 }
 
 /** What one more `part` (STAR_PART) does for the next star, and which star that is. null = nothing: no line about it. */
-export function starUse(area: ResortStarsArea | null, part: number): { need: StarNeed; star: number } | null {
-  const use = area && area.stars < MAX_STARS ? area.uses.find((u) => u.part === part) : undefined;
-  const need = use && known(area).find((n) => n.kind === use.need && !n.done);
-  return area && need ? { need, star: area.stars + 1 } : null;
+export function starUse(area: ResortStarsArea | null, part: number): { use: StarUse; star: number } | null {
+  const use = area && area.stars < MAX_STARS ? area.uses.find((u) => u.part === part && KINDS.indexOf(u.need) >= 0) : undefined;
+  return area && use ? { use, star: area.stars + 1 } : null;
 }
 
 /** Five marks, true = earned. */

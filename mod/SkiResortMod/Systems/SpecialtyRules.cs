@@ -55,8 +55,8 @@ namespace SkiResortMod.Systems
 
         private static double BusStrength(int guests, int pct) => Math.Min(guests / (double)BusPeople, pct / (double)BusPart);
 
-        /// <summary>The month of the last BusMonths closed ones in which the Ski Bus did most for the area: its guests by bus, and their part of all who came to
-        /// ski. A month whose ski days are not on record does not count.</summary>
+        /// <summary>The month of the last BusMonths closed ones in which the Ski Bus did most for the area: its guests by bus, and their part of all its guests.
+        /// Not of its ski days: a load in the middle of a month starts those again at 0, while both numbers here go on from the save.</summary>
         public static void BusMonth(List<StarMonth> months, List<SkiSeasonMonthRow> watched, int nowKey, out int guests, out int pct)
         {
             guests = pct = 0;
@@ -65,9 +65,9 @@ namespace SkiResortMod.Systems
                 if (w.BusGuests <= 0 || w.Key >= nowKey || w.Key < nowKey - BusMonths)
                     continue;
                 int at = months.FindIndex(m => m.Key == w.Key);
-                if (at < 0 || months[at].SkiDays <= 0)
+                if (at < 0 || months[at].Guests <= 0)
                     continue;
-                int part = (int)Math.Min(100L, 100L * w.BusGuests / months[at].SkiDays);
+                int part = (int)Math.Min(100L, 100L * w.BusGuests / months[at].Guests);
                 if (BusStrength(w.BusGuests, part) <= BusStrength(guests, pct))
                     continue;
                 guests = w.BusGuests;
@@ -139,6 +139,15 @@ namespace SkiResortMod.Systems
         }
 
         public static bool Has(int mask, Specialty s) => (mask & 1 << (int)s) != 0;
+
+        /// <summary>The area can take this name beside the ones it has.</summary>
+        public static bool Room(int mask, Specialty s)
+        {
+            int names = 0;
+            for (Specialty x = Specialty.Families; x <= Last; x++)
+                names += Has(mask, x) ? 1 : 0;
+            return names < AtMost && !Has(mask, s);
+        }
 
         /// <summary>The factor on this guest's chance of a ski day here: MorePct more when one of the specialties is his. Two of them count once.</summary>
         public static double Factor(int mask, bool tourist, bool young, bool expert, bool beginner, bool boarder, double hour, bool noCar = false) =>

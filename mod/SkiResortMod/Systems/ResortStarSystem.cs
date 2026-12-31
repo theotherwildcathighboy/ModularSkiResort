@@ -358,6 +358,17 @@ namespace SkiResortMod.Systems
             Revision++;
         }
 
+        private SkiSeasonSystem m_Seasons;   // lazily: the areas' season dates
+
+        /// <summary>The months in which the area's season opens and closes, 0..11, -1 = never. No part of Stock: dates say nothing about what stands there.</summary>
+        internal void DatesOf(Entity sign, out int openMonth, out int closeMonth)
+        {
+            m_Seasons ??= World.GetOrCreateSystemManaged<SkiSeasonSystem>();
+            SeasonWindow dates = m_Seasons.WindowOf(sign);
+            openMonth = SeasonWindowRules.OpenMonth(dates);
+            closeMonth = SeasonWindowRules.CloseMonth(dates);
+        }
+
         /// <summary>What stands in the area, open or closed: a season, a night, avalanche danger, control work, debris, no snow, no power and a Close by the
         /// player change nothing. False while the area has no score.</summary>
         // One walk over the catalog's rows, a few hundred at most, at a check and at a hub push.
@@ -374,11 +385,15 @@ namespace SkiResortMod.Systems
             f.Patrols = m_Attractiveness.PatrolsBuilt(sign);
             f.Shed = m_Operations.HasShed(sign);
             f.GroomCounts = m_Operations.InForceFor(sign);
-            f.BusStops = m_Attractiveness.BusStopsBuilt(sign);
+            f.BusStops = m_Attractiveness.BusStopsThatRun(sign, m_OffSeason, RowOf(sign).BusGuests > 0);
             f.AvalancheTrails = SkiHazardSystem.TrailsWithZone(sign);
             m_Attractiveness.CopyLiftViews(m_LiftViews);
             foreach (SkiResortAttractivenessSystem.LiftScoreView lift in m_LiftViews)
-                f.Lifts += lift.Sign == sign && lift.Complete && lift.LengthM >= ResortStarRules.CountFromM ? 1 : 0;
+            {
+                bool stands = lift.Sign == sign && lift.Complete, counts = stands && lift.LengthM >= ResortStarRules.CountFromM;
+                f.Lifts += counts ? 1 : 0;
+                f.ShortLifts += stands && !counts ? 1 : 0;
+            }
             m_Attractiveness.CopyActiveLodgeInfo(sign, m_Lodges);
             foreach (SkiResortAttractivenessSystem.LodgeInfo lodge in m_Lodges)
                 f.MountainLodges += NoRoad(lodge, lodge.Supplied) ? 1 : 0;
@@ -443,6 +458,8 @@ namespace SkiResortMod.Systems
             f.Lifts = g.Lifts;
             f.Lodges = g.Lodges;
             f.Trails = g.Trails;
+            f.ShortLifts = g.ShortLifts;
+            f.ShortTrails = g.ShortTrails;
             f.Attraction = g.Attraction;
             f.MountainLodges = g.MountainLodges;
             f.School = g.School;

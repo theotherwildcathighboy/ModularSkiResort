@@ -24,7 +24,7 @@ import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, REGRADE_WHY, bandEn
 import { BandMarker, CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg, useUnits, volumeArg } from "./parts";
 import type { TipLine } from "./parts";
 import { IconText } from "./iconText";
-import { starTip } from "./StarLine";
+import { starTips } from "./StarLine";
 import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH, TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PumpFeedLine } from "./Operations";
@@ -224,7 +224,7 @@ function pickedCells(draw: DrawRun, t: Translate, stars: ResortStarsArea | null)
         op("split", HUB_LOC.dockSplit, TRAIL_OP.Split),
         op("cut", HUB_LOC.dockCut, TRAIL_OP.Cut),
         op("point", HUB_LOC.dockPoint, TRAIL_OP.Point),
-        { key: "park", label: t(HUB_LOC.dockPark), on: false, tip: <TipLines lines={[t(HUB_LOC.dockParkTip), starTip(stars, STAR_PART.Park)]} />, disabled: draw.pickedKind !== TRAIL_KIND.Groomed,
+        { key: "park", label: t(HUB_LOC.dockPark), on: false, tip: <TipLines lines={[t(HUB_LOC.dockParkTip), ...starTips(stars, STAR_PART.Park)]} />, disabled: draw.pickedKind !== TRAIL_KIND.Groomed,
           onSelect: () => hubTriggers.setDrawRun("park", 1) },
         { key: "trees", label: t(HUB_LOC.sectionTrees), on: false, tip: t(HUB_LOC.treesApplyTo), onSelect: () => hubTriggers.gladeToggle() },
       ]} />
@@ -325,7 +325,7 @@ function gunsLines(draw: DrawRun, t: Translate): TipLine[] {
  *  two pages would not hold them all. */
 function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null, eu: boolean, stars: ResortStarsArea | null): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
-  const tip = (what: "guns" | "lights"): JSX.Element => <TipLines lines={[...featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [starTip(stars, STAR_PART.Lights)])]} />;
+  const tip = (what: "guns" | "lights"): JSX.Element => <TipLines lines={[...featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : starTips(stars, STAR_PART.Lights))]} />;
   const toggle = (key: "lights" | "signs", text: LocEntry, on: boolean, tipOf: ReactNode, disabled?: boolean) =>
     ({ key, label: t(text), on, tip: tipOf, disabled, onSelect: () => hubTriggers.setDrawRun(key, on ? 0 : 1) });
   // the signs of the trail list's toggles: two words would not fit beside Keep to

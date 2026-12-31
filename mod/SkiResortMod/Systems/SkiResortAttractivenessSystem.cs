@@ -945,19 +945,27 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
-        /// <summary>The Ski Bus Stops and Stations of <paramref name="sign"/> with a road, the ones closed for the season or switched off too. A station
-        /// at a lodge on the hill is none: nobody gets on there in the morning (SkiBusStationPlan.IsDropOff). Main thread.</summary>
-        internal int BusStopsBuilt(Entity sign)
+        /// <summary>The Ski Bus Stops and Stations of <paramref name="sign"/> from which a bus runs in the season (SkiCoachSystem.CanRun). One that the resort
+        /// closed for the season counts when a bus brought guests in the last months (<paramref name="ran"/>) or the area has a lodge by a road; one that the
+        /// player switched off does not. A station at a lodge on the hill is none: nobody gets on there in the morning (SkiBusStationPlan.IsDropOff).
+        /// Main thread.</summary>
+        internal int BusStopsThatRun(Entity sign, OffSeasonStaffSystem offSeason, bool ran)
         {
-            if (!m_Cur.TryGetSlot(sign, out AreaSlot slot))
+            if (!m_Cur.TryGetSlot(sign, out AreaSlot slot) || slot.DepotActive.Count + slot.DepotRest.Count == 0)
                 return 0;
+            ran |= ByRoad(slot.ActiveInfo) || ByRoad(slot.InactiveInfo);
+            m_Coaches ??= World.GetExistingSystemManaged<SkiCoachSystem>();
             int n = 0;
             for (int i = 0; i < slot.DepotActive.Count; i++)
-                n += slot.DepotRoad[i] && !AtHill(slot, slot.DepotActive[i]) ? 1 : 0;
+                n += slot.DepotRoad[i] && !AtHill(slot, slot.DepotActive[i]) && (m_Coaches == null || m_Coaches.CanRun(slot.DepotActive[i])) ? 1 : 0;
             foreach (Entity rests in slot.DepotRest)
-                n += AtHill(slot, rests) ? 0 : 1;
+                n += ran && offSeason.IsClosedByResort(rests) && !AtHill(slot, rests) ? 1 : 0;
             return n;
         }
+
+        private SkiCoachSystem m_Coaches;   // lazily: the Ski Bus
+
+        private static bool ByRoad(List<LodgeInfo> lodges) => lodges.Exists(l => l.HasRoad && !l.Merged);
 
         private bool AtHill(AreaSlot slot, Entity depot)
         {

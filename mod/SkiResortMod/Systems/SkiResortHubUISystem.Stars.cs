@@ -115,14 +115,20 @@ namespace SkiResortMod.Systems
                 writer.ArrayBegin((uint)count);
                 for (StarPart p = StarPart.Lift; p <= ResortStarRules.LastPart; p++)
                 {
-                    StarNeedKind use = ResortStarRules.UseOf(p, m_StarNeeds, facts).Kind;
-                    if (use == StarNeedKind.None)
+                    StarNeed use = ResortStarRules.UseOf(p, m_StarNeeds, facts);
+                    if (use.Kind == StarNeedKind.None)
                         continue;
                     writer.TypeBegin("SkiResortMod.StarUse");
                     writer.PropertyName("part");
                     writer.Write((int)p);
                     writer.PropertyName("need");
-                    writer.Write((int)use);
+                    writer.Write((int)use.Kind);
+                    writer.PropertyName("now");
+                    writer.Write(use.Now);
+                    writer.PropertyName("goal");
+                    writer.Write(use.Goal);
+                    writer.PropertyName("tooShort");
+                    writer.Write(ResortStarRules.TooShort(p, use, facts));
                     writer.TypeEnd();
                 }
                 writer.ArrayEnd();

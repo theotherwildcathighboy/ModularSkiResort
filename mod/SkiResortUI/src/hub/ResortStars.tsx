@@ -18,7 +18,7 @@ import {
   doneNeeds, isOneThing, missingNeeds, monthWhy, needShare, starMarks, starsOf,
 } from "./starRules";
 import type { MonthWhy } from "./starRules";
-import { NEED_NAME } from "./StarLine";
+import { LengthTip, NEED_NAME } from "./StarLine";
 import styles from "./hub.module.scss";
 
 export const STAR_GLYPH = "Media/Glyphs/RatingStar.svg";
@@ -78,12 +78,6 @@ function MonthLine({ m, star, t }: { m: StarMonth; star: number; t: Translate })
   if (m.open < 0) return <LocText entry={HUB_FMT.starMonthOld} args={{ MONTH, N, WHY }} />;
   return star < MAX_STARS ? <LocText entry={HUB_FMT.starMonthFour} args={{ MONTH, N, OPEN: numArg(m.open, Unit.Percentage), WHY }} />
     : <LocText entry={HUB_FMT.starMonthLine} args={{ MONTH, N, OPEN: numArg(m.open, Unit.Percentage), FULL: numArg(m.full, Unit.Percentage), WHY }} />;
-}
-
-/** What counts as a trail or as a lift: for the stars and for the season goals. */
-export function LengthTip({ lift }: { lift: boolean }): JSX.Element {
-  const args = { LENGTH: meterArg(COUNT_FROM_M, Unit.Length, useUnits().lengthImperial) };
-  return lift ? <LocText entry={HUB_FMT.starTipLift} args={args} /> : <LocText entry={HUB_FMT.starTipTrail} args={args} />;
 }
 
 /** The tips with a number in them. */
