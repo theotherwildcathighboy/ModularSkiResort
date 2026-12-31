@@ -172,11 +172,21 @@ Notes...
 **Ski Bus Stop:**
 - The Ski Bus Depot is now the Ski Bus Stop. You build it in a neighborhood far from the hill. The depots in your saves become stops when you load the city.
 - People who live within about 500 m of the stop ride the ski bus to the nearest hill lodge. The bus picks them up early in the morning and brings them home in the afternoon or evening. Until now the bus drove empty.
-- While you place a stop, the map shows how far people walk to it and which homes count. A line at the cursor says how many people live there.
+- While you place a stop or a station, the map shows how far people walk to it and which homes count. A line at the cursor says how many people live there.
 - The bus drives on the roads of your city, so traffic slows it down. The ride is free.
-- Each stop has its own bus with 80 seats, and you can buy up to three more. The ski bus needs no bus depot and no bus line.
+- A stop has its own bus with 80 seats, or it shares the buses of another stop. You can buy up to three more buses. The ski bus needs no bus depot and no bus line.
 - The prices stay: 60,000 to build the stop and 2,000 a month. Each bus costs 1,500 a month, plus 300 a month for each km to the lodge.
 - The stop and the hill lodge need a road.
+
+**Ski Bus Station:**
+- The Ski Bus Station is a new building: a bus stop with four bays. The buses turn around on its lot, not on the street.
+- In a neighborhood, the station picks people up like a Ski Bus Stop. Within 200 m of a lodge, it is the place where all ski buses of the ski area arrive.
+- Up to four stops can share the buses of one stop or station. Each stop on the way makes the ride to the hill about 15 minutes longer, plus the detour.
+- While you place a stop, a line at the cursor says how long the ride takes, or how many minutes the stop adds to a shared route.
+- The departure board of the station shows the hour of the next bus and its free seats.
+- Park and ride: people who live too far away to walk can drive to the station, park within 150 m of it and take the bus.
+- The station costs 100,000 to build and 6,000 a month. Its first bus is included.
+- The station is built for right-hand traffic.
 
 **Prices and passes:**
 - The attraction of a ski area goes up to 300, before it was 200. Only a very large ski area gets above 200.

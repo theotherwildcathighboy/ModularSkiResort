@@ -1,0 +1,109 @@
+---
+title: Ski Bus
+description: The Ski Bus Stop and the Ski Bus Station. Where to place them, what the buses cost, shared routes, and park and ride.
+---
+
+import { Aside } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
+import Icon from '../../../components/Icon.astro'
+
+The ski bus is an express from a neighborhood far from the hill. Early in the morning a painted bus picks up the people who wait at its stop. It takes them to the hill on the roads of your city. In the afternoon or evening it brings them home. The ride is free.
+
+- <Icon name="building-bus-depot" alt="Ski Bus Stop icon" /> **Ski Bus Stop:** a small shelter at the side of the road.
+- <Icon name="building-bus-station" alt="Ski Bus Station icon" /> **Ski Bus Station:** a stop with four bays, a departure board and park and ride. Beside a lodge it is the place where all ski buses arrive.
+
+You find both in the hub under **Services**. Costs and lot sizes: [Buildings](/reference/buildings/#ski-bus-stop).
+
+<Shot label="A Ski Bus Station in a neighborhood in the morning. People wait on the platforms, and two ski buses stand in their bays." />
+
+## Ski Bus or City Bus Line
+
+| Your ski area | Better choice |
+|---|---|
+| The homes are farther from the hill than the option *Longest ski-day trip* allows (**7 km** by default). | Ski bus. That limit does not count for its guests. |
+| The city has no bus depot yet. | Ski bus. It needs no depot and no line, and there is nothing to unlock. |
+| The homes are within the longest ski-day trip, and many people there have no car. | City bus line with a stop within **300 m** (985 ft) of a lodge. |
+| The bus must also take people to work, to school or to the shops. | City bus line. The ski bus carries only guests of the ski area. |
+
+A ski area can have both. How guests without a car choose their way: [The Trip to the Ski Area](/guides/how-demand-works/#the-trip-to-the-ski-area).
+
+## Where to Place It
+
+### In a Neighborhood
+
+- **Who rides:** people who live within about **500 m** (1,640 ft) of the stop, also families with children. Tourists in a hotel that near ride too.
+- **Who does not:** people who live within **900 m** of a lodge. They walk to the lodge.
+- **On the map:** while you place a stop or a station, a turquoise circle shows how far people walk. Each home that counts gets a dot. Homes that are nearer to another stop do not count.
+- **At the cursor:** one line says how many people live within the walk. Another line says how long the ride to the hill takes. If the ride takes too long for a ski day, the line says so before you build.
+- **Road:** the stop and the hill lodge both need a road.
+
+<Shot label="A Ski Bus Station being placed. A turquoise circle shows the walk, and each home that counts has a dot. The lines at the cursor show the people and the ride." />
+
+### At the Hill
+
+You do not need a station at the hill. Without one, the buses stop on the road at the lodge.
+
+- **Drop-off:** a station within **200 m** (655 ft) of a lodge of the ski area is the drop-off. The ski buses of the ski area arrive and leave there. They turn around on its lot, not on the street.
+- **Short walk:** put the station as close to the lodge as you can. Guests walk between the two in the morning and in the evening.
+- **No buses of its own:** a drop-off needs no buses and picks up nobody who lives nearby. You pay its upkeep, but no bus.
+
+<Shot label="A Ski Bus Station as the drop-off at the hill: a ski bus in a bay, and guests on their way to the lodge." />
+
+<Aside type="caution" title="Right-Hand Traffic">
+The Ski Bus Station is built for right-hand traffic in version 1.2.
+</Aside>
+
+## Buses
+
+- **Seats:** a ski bus has **80** seats.
+- **Number:** a stop or a station has one bus from the start. You can buy more, up to **4**. Beside a short curb a Ski Bus Stop has room for fewer, and its row in the hub says how many.
+- **Price of one more bus:** **45,000**. When you sell the bus, you get half of that back. The first bus belongs to the stop, so you cannot sell it.
+- **Upkeep of a bus:** **1,500** a month, plus **300** a month for each km (straight line) to the nearest hill lodge. The upkeep of a station includes its first bus.
+- **Overnight:** the buses stay at the stop or in the bays of the station, ready for the morning.
+- **Off-season:** the stop closes with the ski area, unless a tram runs there in summer. While the stop is closed, no bus runs and the buses cost nothing.
+
+### A Day of a Ski Bus
+
+- **Morning:** the first bus reaches the hill about when the lifts open. It leaves the stop at 05:15 or later. The mod learns how long the ride takes, so a slow road means an earlier start.
+- **Powder day:** the first of two or more buses leaves up to an hour earlier. On a shared route it leaves at the usual time.
+- **One trip up, one trip home:** on a long ride each bus makes one trip up and one trip home a day. One bus then brings **80** guests at most. On a short ride a bus drives up again while guests still have two hours to ski.
+- **Way home:** a bus stands at the hill from about 14:00. The last one leaves about an hour after the lifts close.
+- **No seat:** the hub counts the people who found no seat today. To take everyone, add a bus.
+
+### Departure Board
+
+The board of a station shows one bus: its hour and its free seats. In a neighborhood, that is the next bus to the hill. At the hill, it is the next bus home. The board is dark while no bus runs.
+
+<Shot label="The departure board of a Ski Bus Station up close, with the hour of the next bus and its free seats." />
+
+## Stops That Share Buses
+
+A second Ski Bus Stop does not always need its own bus. Up to **four** stops can share the buses of one of them. The buses pick up people at each stop on the way to the hill. In the evening they bring everybody back to their own stop. All stops of the route share the same seats.
+
+- **A new stop:** it shares a route by itself when the ride gets at most **30 minutes** longer. While you place it, the map shows the road of that route. The line at the cursor says how many minutes the stop adds. Without such a route, the stop gets its own bus.
+- **A new station:** it always starts with its own bus.
+- **Change it:** open the stop in the hub's **Buildings** view and select its bus there. *Own bus* or another stop: each choice shows the minutes it adds.
+- **Buses you bought:** a stop keeps them while it shares the buses of another stop. They cost nothing until the stop has its own bus again.
+
+### What Another Stop Costs in Time
+
+Each stop on the way makes the ride to the hill about **15 minutes** longer, plus the detour. The ride home gets about **2 minutes** longer, plus the detour. People at the first stop get up earlier for that, and fewer of them go when the ride is very long. One or two extra stops along the road are a good route. For a neighborhood off the road, build a stop with its own bus.
+
+<Shot label="A selected Ski Bus Station with its route. A turquoise line follows the roads to the hill, with a dot at each stop." />
+
+## Park and Ride
+
+People who live too far away to walk can drive to a Ski Bus Station in a neighborhood, park there and take the bus.
+
+- **Who:** people who live within **3 km** of the station. They must live beyond the longest ski-day trip, or find no parking space at the hill. All others drive to the hill as before.
+- **Where they park:** the game's own parking spaces within **150 m** (490 ft) of the station. Build a parking lot there.
+- **How many:** one adult of a household a day, and never more cars than there are free spaces. The cars stand there until the evening.
+- **In the hub:** the row of the station shows *Came by car today* and *Free parking spaces nearby*.
+
+<Shot label="A Ski Bus Station with a parking lot beside it in the morning. People walk from their cars to the bays." />
+
+## In the Hub
+
+- **Buildings view:** the row of a stop shows the next bus to the hill, its free seats and the last bus home. It also shows the skiers brought today. You buy and sell buses there.
+- **No bus:** when no bus runs, the row and the card of the stop say why. For example, a road is missing or the ride takes too long. What to do: [Troubleshooting](/guides/troubleshooting/).
+- **Finances view:** the row *Ski bus* shows the guests who came by bus this month and the bill of all buses.
