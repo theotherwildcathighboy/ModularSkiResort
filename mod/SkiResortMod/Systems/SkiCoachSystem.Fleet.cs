@@ -299,8 +299,8 @@ namespace SkiResortMod.Systems
             m_Stops.TryGetValue(coach.Stop, out Stop stop);
             int call = stop?.Route?.CallOf(to) ?? -1;
             bool calls = up ? call > 0 : to != coach.Stop, on = coach.Calls && coach.Up == up;   // on: the same ride
-            double leg = stop == null ? double.NaN : !calls && !on && stop.Route == null ? stop.WayH : coach.AtEnd ? LegHours(coach.Target, to) : double.NaN;
-            coach.DoneH = (on ? coach.DoneH + SkiBusRouteRules.CallHours : 0.0) + leg;
+            double leg = stop == null ? double.NaN : !calls && !on && stop.Route == null ? up ? stop.WayH : stop.WayHomeH : coach.AtEnd ? LegHours(coach.Target, to) : double.NaN;
+            coach.DoneH = (on ? coach.DoneH + (up ? SkiBusRouteRules.CallHours : SkiBusRouteRules.CallHomeHours) : 0.0) + leg;
             coach.Call = call > 0 ? call : coach.Call;
             coach.Up = up;
             coach.Calls = calls;
@@ -442,14 +442,14 @@ namespace SkiResortMod.Systems
             planned &= stop.Working && stop.Known;
             if (planned)
             {
-                double share = route.Share(call);
+                SkiBusRouteRules.Both share = route.Share(call);
                 SkiBusPlanRules.Offer run = SkiBusRouteRules.OfferAt(home.Offer, hour, share), passing = default;
                 run.Seats = SkiBusRouteRules.SeatsAt(free, m_ByCall, call);
                 int seats = 0, bus = home.Day.Runs ? SkiBusRouteRules.Passing(m_ByCall, m_OnRoad, call, out seats) : -1;
                 if (bus >= 0)
                 {
-                    double up = home.Times.Up(hour), toCall = m_OnRoad[bus].ToNext + math.max(0.0, route.Share(m_OnRoad[bus].Next) - share) * up;
-                    if (hour + toCall + share * up <= home.Day.LastArrive)
+                    double up = home.Times.Up(hour), toCall = m_OnRoad[bus].ToNext + math.max(0.0, route.Share(m_OnRoad[bus].Next).Up - share.Up) * up;
+                    if (hour + toCall + share.Up * up <= home.Day.LastArrive)
                         passing = SkiBusRouteRules.OfferOf(home.Offer, hour, share, toCall, seats);
                 }
                 m_Offers.Add(new SkiDaySystem.BusStop

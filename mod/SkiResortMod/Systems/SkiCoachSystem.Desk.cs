@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
             Stop home = its.Home ?? its;
             if (!its.Working || !its.Known || !home.Times.Known || !its.Day.Runs)
                 return false;
-            next.Hour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave + (home.Route == null ? 0.0 : (1.0 - home.Route.Share(home.Route.CallOf(its.Entity))) * home.Times.UpMorning);
+            next.Hour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave + (home.Route == null ? 0.0 : (1.0 - home.Route.Share(home.Route.CallOf(its.Entity)).Up) * home.Times.UpMorning);
             next.Seats = its.Offer.Runs ? its.Offer.Seats : m_Seats;
             return true;
         }
@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
             card.Home = its.Home == null ? default : LiftCensusSystem.Ref(its.Home.Entity);
             card.RouteStops = its.Home == null && route != null ? route.Calls.Count - 1 : 0;
             if (home.Times.Known)
-                card.RideHours = home.Times.UpMorning * (route == null ? 1.0 : route.Share(route.CallOf(its.Entity)));
+                card.RideHours = home.Times.UpMorning * (route == null ? 1.0 : route.Share(route.CallOf(its.Entity)).Up);
             if (!its.Working || its.Route != null)
                 return;   // others ride along with it: they choose, it does not
             card.Choices = new List<BusChoice>(2);

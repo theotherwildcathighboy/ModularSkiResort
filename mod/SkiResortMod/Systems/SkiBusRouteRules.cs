@@ -24,8 +24,23 @@ namespace SkiResortMod.Systems
         /// <summary>A new stop joins a route that grows by this many hours at most.</summary>
         public const double MostGrowth = 0.5;
 
-        /// <summary>What a call costs the ride: to the curb, the doors, back into the traffic. An estimate, not measured in the game.</summary>
-        public const double CallHours = 0.2;
+        /// <summary>What a call costs the ride up: to the curb, the people who get on, back into the traffic. Measured in the game: 0.18 to 0.33 h.</summary>
+        public const double CallHours = 0.25;
+
+        /// <summary>What a call costs the ride home, where people only get off. Measured in the game: up to 0.06 h, on average 0.03 h.</summary>
+        public const double CallHomeHours = 2.0 / 60.0;
+
+        /// <summary>Hours of the way, or a part of it, in each direction: only the calls make them differ.</summary>
+        public struct Both
+        {
+            public double Up, Home;
+
+            public Both(double up, double home)
+            {
+                Up = up;
+                Home = home;
+            }
+        }
 
         /// <summary>A bus on the way up waits this long for people who are on the way to the stop, and at most twice that for those who are getting on.</summary>
         public const double CallStand = 0.25;
@@ -99,34 +114,38 @@ namespace SkiResortMod.Systems
             return least;
         }
 
-        /// <summary>The hours from each call to the hill with the calls on the way, by its place in <paramref name="order"/>. The first is the whole ride.</summary>
-        public static void Way(double[,] legs, IReadOnlyList<int> order, List<double> rest)
+        /// <summary>The hours between each call and the hill with the calls on the way, by its place in <paramref name="order"/>. The first is the whole ride.</summary>
+        public static void Way(double[,] legs, IReadOnlyList<int> order, List<Both> rest)
         {
             rest.Clear();
-            double hours = 0.0;
+            var hours = new Both();
             for (int i = order.Count - 1; i >= 0; i--)
             {
                 bool last = i == order.Count - 1;
-                hours += legs[order[i], last ? legs.GetLength(0) - 1 : order[i + 1]] + (last ? 0.0 : CallHours);
+                double leg = legs[order[i], last ? legs.GetLength(0) - 1 : order[i + 1]];
+                hours = new Both(hours.Up + leg + (last ? 0.0 : CallHours), hours.Home + leg + (last ? 0.0 : CallHomeHours));
                 rest.Insert(0, hours);
             }
         }
 
         /// <summary>The part of the whole ride that lies between this call and the hill. 1 for the home, whatever the hours are.</summary>
-        public static double Share(IReadOnlyList<double> rest, int call) => call <= 0 || !(rest[0] > 0.0) ? 1.0 : Math.Min(1.0, rest[call] / rest[0]);
+        public static Both Share(IReadOnlyList<Both> rest, int call) =>
+            call <= 0 || !(rest[0].Up > 0.0) || !(rest[0].Home > 0.0) ? new Both(1.0, 1.0) : new Both(Math.Min(1.0, rest[call].Up / rest[0].Up), Math.Min(1.0, rest[call].Home / rest[0].Home));
 
         /// <summary>The ride times of a part of the ride, or of a ride that has grown: the same day, another way.</summary>
-        public static RideTimes Scaled(RideTimes times, double factor)
+        public static RideTimes Scaled(RideTimes times, double factor) => Scaled(times, new Both(factor, factor));
+
+        public static RideTimes Scaled(RideTimes times, Both factor)
         {
-            if (factor == 1.0 || !times.Known || !(factor > 0.0) || double.IsInfinity(factor))
+            if (!times.Known)
                 return times;
-            double Next(double hours) => Math.Max(SkiBusRideRules.MinRide, Math.Min(SkiBusRideRules.MaxRide, hours * factor));
-            times.UpMorning = Next(times.UpMorning);
-            times.UpLater = Next(times.UpLater);
-            times.DownMorning = Next(times.DownMorning);
-            times.DownLater = Next(times.DownLater);
-            times.Home = Next(times.Home);
-            times.Night = Next(times.Night);
+            double Next(double hours, double by) => by == 1.0 || !(by > 0.0) || double.IsInfinity(by) ? hours : Math.Max(SkiBusRideRules.MinRide, Math.Min(SkiBusRideRules.MaxRide, hours * by));
+            times.UpMorning = Next(times.UpMorning, factor.Up);
+            times.UpLater = Next(times.UpLater, factor.Up);
+            times.DownMorning = Next(times.DownMorning, factor.Home);
+            times.DownLater = Next(times.DownLater, factor.Home);
+            times.Home = Next(times.Home, factor.Home);
+            times.Night = Next(times.Night, factor.Home);
             return times;
         }
 
@@ -306,11 +325,11 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- what the people are told
 
         /// <summary>The hours until a bus on the way home is at the home. <paramref name="toCall"/>: to its next call, which has <paramref name="share"/> of the
-        /// way to the hill. <paramref name="down"/>: the whole ride.</summary>
+        /// way from the hill. <paramref name="down"/>: the whole ride.</summary>
         public static double RestHome(double toCall, double share, double down) => toCall + (1.0 - share) * down;
 
         /// <summary>A bus on the way up as a stop ahead of it has it (Passing). <paramref name="toCall"/>: the hours until it is there.</summary>
-        public static Offer OfferOf(in Offer home, double hour, double share, double toCall, int seats)
+        public static Offer OfferOf(in Offer home, double hour, Both share, double toCall, int seats)
         {
             Offer offer = OfferAt(home, hour, share);
             offer.Ready = offer.Latest = hour + toCall;
@@ -322,16 +341,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>The run <paramref name="home"/> of the home as a stop on the way has it. The bus waits at the home for people there, so it can come later
         /// than Ready, and never before it. At the stop it waits for CallStand only: who would come later is told the next run.</summary>
-        public static Offer OfferAt(in Offer home, double hour, double share)
+        public static Offer OfferAt(in Offer home, double hour, Both share)
         {
             Offer offer = home;
-            if (share == 1.0)
+            if (share.Up == 1.0 && share.Home == 1.0)
                 return offer;
-            offer.Ready = Math.Max(hour, home.Ready) + home.Up * (1.0 - share);
+            offer.Ready = Math.Max(hour, home.Ready) + home.Up * (1.0 - share.Up);
             offer.Latest = offer.Ready;
-            offer.Up = home.Up * share;
-            offer.Home = home.Home * share;
-            offer.Night = home.Night * share;
+            offer.Up = home.Up * share.Up;
+            offer.Home = home.Home * share.Home;
+            offer.Night = home.Night * share.Home;
             return offer;
         }
     }

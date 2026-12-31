@@ -312,8 +312,10 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   Longer waits at the home for later buses did not help. A bus drives past a stop where nobody waits or comes (`NextUp`, `NextDown`).
 - **What people are told** (`OfferAt`): the bus is at a stop on the way when the home's part of the ride is over. The share of the way (`Share`) splits all learned
   times, so one ride teaches the times of all its stops.
-- **The numbers that are guesses:** `CallHours` 0.2 h for a call. The log measures it (`SkiBus [call]`, `MeasureCall`): from 100 m before a stop to 100 m after it,
-  less the time of these meters at the pace before.
+- **The cost of a call:** 15 minutes on the way up (`CallHours`) and 2 minutes on the way home (`CallHomeHours`). The first estimate was 12 minutes for both. The log measures it
+  (`SkiBus [call]`, `MeasureCall`): from 100 m before a stop to 100 m after it, less the time of these meters at the pace before. The game test r464 had normal wind. A call there
+  cost 0.18 to 0.33 h on the way up and up to 0.06 h on the way home. In the next test it was 0.12 to 0.31 h up. The streets of the village were full that evening.
+  So its numbers for the way home say nothing (-0.36 to 0.68 h, with a stand of 0.05 h at most). The way now has two lengths (`Both`), and the learned times of each direction grow by their own part.
 
 `SkiCoachSystem.Route.cs` uses the rules in the game:
 

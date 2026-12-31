@@ -38,14 +38,14 @@ namespace SkiResortMod.Systems
         private sealed class Route
         {
             public readonly List<Stop> Calls = new List<Stop>(Routes.MostStops);   // [0] = the home, the last one is nearest the hill
-            public readonly List<double> Rest = new List<double>(Routes.MostStops); // hours from each to the hill, by the road search
+            public readonly List<Routes.Both> Rest = new List<Routes.Both>(Routes.MostStops); // hours between each and the hill, by the road search
             public float RoadM;
             public int Revision;   // of the roads it was made with
 
             public int CallOf(Entity stop) => Calls.FindIndex(s => s.Entity == stop);
 
             /// <summary>The part of the ride between this call and the hill. The hill = the number of calls. Not one of its stops: all of it.</summary>
-            public double Share(int call) => call >= Calls.Count ? 0.0 : Routes.Share(Rest, call);
+            public Routes.Both Share(int call) => call >= Calls.Count ? default : Routes.Share(Rest, call);
         }
 
         /// <summary>The road between two stops, in the direction of the way home.</summary>
@@ -172,12 +172,14 @@ namespace SkiResortMod.Systems
                         Mod.Log.Info($"SkiBus [route] {RouteText(home.Route)}");
                 }
             }
-            double way = home.Route != null ? home.Route.Rest[0] : home.DirectH;
-            if (home.Times.Known && home.WayH > 0.0 && way > 0.0 && way != home.WayH && !double.IsInfinity(way))
+            Routes.Both way = home.Route != null ? home.Route.Rest[0] : new Routes.Both(home.DirectH, home.DirectH);
+            if (home.Times.Known && home.WayH > 0.0 && way.Up > 0.0 && way.Up != home.WayH && !double.IsInfinity(way.Up))
             {
-                home.Times = Routes.Scaled(home.Times, way / home.WayH);
-                home.FirstTimes = Routes.Scaled(home.FirstTimes, way / home.WayH);
-                home.WayH = way;
+                var grows = new Routes.Both(way.Up / home.WayH, way.Home / home.WayHomeH);
+                home.Times = Routes.Scaled(home.Times, grows);
+                home.FirstTimes = Routes.Scaled(home.FirstTimes, grows);
+                home.WayH = way.Up;
+                home.WayHomeH = way.Home;
             }
             if (home.Route == null)
                 return;
@@ -202,8 +204,8 @@ namespace SkiResortMod.Systems
         {
             var text = new System.Text.StringBuilder($"the buses of stop {SkiLog.Ent(route.Calls[0].Entity)} call at");
             for (int i = 1; i < route.Calls.Count; i++)
-                text.Append(i > 1 ? ", " : " ").Append(SkiLog.Ent(route.Calls[i].Entity)).Append($" ({route.Rest[i]:F2} h from the hill)");
-            return text.Append($"; {route.Rest[0]:F2} h for the whole way by the road search, {route.Calls[0].DirectH:F2} h without them").ToString();
+                text.Append(i > 1 ? ", " : " ").Append(SkiLog.Ent(route.Calls[i].Entity)).Append($" ({route.Rest[i].Up:F2} h from the hill)");
+            return text.Append($"; {route.Rest[0].Up:F2} h for the whole way up by the road search, {route.Calls[0].DirectH:F2} h without them").ToString();
         }
 
         /// <summary>The home and these stops in the order with the shortest ride (SkiBusRouteRules.BestOrder).</summary>
@@ -489,9 +491,9 @@ namespace SkiResortMod.Systems
             double[,] legs = LegsOf(home, others, out _, out known);
             if (double.IsInfinity(Routes.BestOrder(legs, m_CallOrder)))
                 return double.PositiveInfinity;
-            var rest = new List<double>(Routes.MostStops);
+            var rest = new List<Routes.Both>(Routes.MostStops);
             Routes.Way(legs, m_CallOrder, rest);
-            return rest[0];
+            return rest[0].Up;
         }
 
         // ---------------------------------------------------------------- the people
@@ -517,13 +519,13 @@ namespace SkiResortMod.Systems
             double to = SkiBusPlanRules.RestHours(coach.RestM, stop.Route?.RoadM ?? stop.RoadM, ride);
             if (stop.Route == null || !coach.Calls)
                 return to;
-            double share = stop.Route.Share(stop.Route.CallOf(coach.Target));
-            return coach.Up ? to + share * ride : Routes.RestHome(to, share, ride);
+            Routes.Both share = stop.Route.Share(stop.Route.CallOf(coach.Target));
+            return coach.Up ? to + share.Up * ride : Routes.RestHome(to, share.Home, ride);
         }
 
         /// <summary>The meters it still has to the stop where it sleeps.</summary>
         private float RestHomeM(Stop stop, Coach coach) =>
-            stop.Route == null || !coach.Calls ? coach.RestM : coach.RestM + (float)(1.0 - stop.Route.Share(stop.Route.CallOf(coach.Target))) * stop.Route.RoadM;
+            stop.Route == null || !coach.Calls ? coach.RestM : coach.RestM + (float)(1.0 - stop.Route.Share(stop.Route.CallOf(coach.Target)).Home) * stop.Route.RoadM;
 
         /// <summary>A bus on the way up as the stops ahead of it see it.</summary>
         private Routes.OnRoad OnRoadOf(Stop stop, Coach coach, int aboard, uint frame)
@@ -616,7 +618,7 @@ namespace SkiResortMod.Systems
             coach.CameWith = m_Riders.BusLoad(coach.Vehicle);
         }
 
-        /// <summary>What a call costs, for SkiBusRouteRules.CallHours: the time from 100 m before the stop to 100 m after it, less what the bus needs for those
+        /// <summary>What a call costs, for SkiBusRouteRules.CallHours and CallHomeHours: the time from 100 m before the stop to 100 m after it, less what the bus needs for those
         /// meters at the pace it came with. A line for each of the first calls of a session.</summary>
         private void MeasureCall(Coach coach, in CoachRow row, uint frame)
         {
@@ -633,7 +635,7 @@ namespace SkiResortMod.Systems
             {
                 float overM = row.DrivenM - coach.NearM;
                 double took = (frame - coach.NearSince) / SkiDayRules.FramesPerHour;
-                Mod.Log.Info($"SkiBus [call] {Who(coach)}: {NowText()}, on the way {Way(coach)}: {coach.CallText}; the call cost {took - overM * coach.PaceHm:F2} h, planned {Routes.CallHours:F2} h " +
+                Mod.Log.Info($"SkiBus [call] {Who(coach)}: {NowText()}, on the way {Way(coach)}: {coach.CallText}; the call cost {took - overM * coach.PaceHm:F2} h, planned {(coach.Up ? Routes.CallHours : Routes.CallHomeHours):F2} h " +
                              $"({took:F2} h for {overM:F0} m, before it {overM * coach.PaceHm:F2} h for that many)");
             }
             coach.CallText = null;
