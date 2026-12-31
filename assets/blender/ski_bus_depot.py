@@ -1154,9 +1154,9 @@ def _plank_panels(mesh, uv, start, total, free):
     return groups
 
 
-def depot_pack_v1(obj, mesh, A, reserved, margin_px=None, equalise=True, density_layer=cs2_uv.DENSITY_ATTR, share=None):
+def depot_pack_v1(obj, mesh, A, reserved, margin_px=None, equalise=True, density_layer=cs2_uv.DENSITY_ATTR, share=None, panels=None):
     """The texture pass's packer (same contract as depot_pack: exact mip-safe margins, one density scale, density_w per
-    island, no rotation). Two changes: plank panels pack as one island each (_plank_panels), and the placement is a
+    island, no rotation). panels = another building's own _plank_panels. Two changes: plank panels pack as one island each (_plank_panels), and the placement is a
     bottom-left skyline tried in four sort orders (the shelf rows of depot_pack leave the space beside every tall island
     empty). All of it is integer / float arithmetic in a fixed order: deterministic."""
     margin = cs2_uv.default_margin_px(A) if margin_px is None else int(margin_px)
@@ -1168,7 +1168,7 @@ def depot_pack_v1(obj, mesh, A, reserved, margin_px=None, equalise=True, density
     free = [i for i in range(len(mesh.polygons)) if i not in hold]
     uv = cs2_uv.loop_uvs(layer)
     start, total = cs2_uv.face_loop_table(mesh)
-    panel = _plank_panels(mesh, uv, start, total, free)
+    panel = (panels or _plank_panels)(mesh, uv, start, total, free)
     cs2_uv.set_loop_uvs(layer, uv)
     wa = cs2_uv.face_world_areas(mesh)
     ua = cs2_uv.face_uv_areas(mesh, uv)
@@ -1725,9 +1725,10 @@ def paint_weather_v1(me, A, table, base, msk, tp):
     return h
 
 
-def make_post(obj, band_paths, A, table, rects, tp=None):
-    """cs2_bake post_compose: band back over AO, weathering, relief, compose (welcome_sign.make_post's order)."""
-    dspecs = {n: EDGE_ROUND for n in table if n.startswith(EDGE_ROUND_PREFIXES)}
+def make_post(obj, band_paths, A, table, rects, tp=None, paint=None, edges=EDGE_ROUND_PREFIXES):
+    """cs2_bake post_compose: band back over AO, weathering, relief, compose (welcome_sign.make_post's order). paint and edges =
+    the weathering and the rounded parts of another building of the family."""
+    dspecs = {n: EDGE_ROUND for n in table if n.startswith(edges)}
     roof_detail = tp["roof_detail"] if tp else CORR        # a scanned roof brings its own corrugation
     if roof_detail is not None:
         dspecs.update({n: roof_detail for n in table if n.startswith("roof_")})
@@ -1742,7 +1743,7 @@ def make_post(obj, band_paths, A, table, rects, tp=None):
             msk[sl][..., 0] = px["MaskMap"][sl][..., 0]
             msk[sl][..., 3] = px["MaskMap"][sl][..., 3]
             ctl[sl][..., 0:3] = px["ControlMask"][sl][..., 0:3]
-        h_paint = paint_weather_v1(mesh, A, table, base, msk, tp) if tp else paint_weather(mesh, A, table, base, msk)
+        h_paint = (paint or paint_weather_v1)(mesh, A, table, base, msk, tp) if tp else paint_weather(mesh, A, table, base, msk)
         part_map, ppm = cs2_compose.rasterise_face_fields(mesh, A)
         h = cs2_compose.detail_height(mesh, A, dspecs, part_table=table)
         h = h + h_paint
