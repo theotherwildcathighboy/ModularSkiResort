@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
         private void ForgetBays()
         {
             foreach (BayWay way in m_BayWays)
-                if (EntityManager.Exists(way.Search))
+                if (EntityManager.Exists(way.Search) && EntityManager.GetChunk(way.Search).Archetype == m_BayArchetype)   // after a load the number may belong to another entity
                     EntityManager.DestroyEntity(way.Search);   // perf-sync-ok: at a load
             m_BayWays.Clear();
             m_BayAsked = m_BayLed = m_BayNone = m_BayLate = 0;

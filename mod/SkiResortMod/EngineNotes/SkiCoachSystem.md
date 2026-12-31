@@ -305,6 +305,8 @@ People who live too far away to walk to a stop drive to a station in town, park 
   seats beyond that. Before each home was looked at once with a bus to come, drivers get none.
 - **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`). The learned time of a car trip does not fit. It also holds the people who had a car and
   took the city's buses.
+- **A plan that fails** (step C, the person is busy at the hand-over) keeps no seat and no space. `ScheduleBus` fills `BusStops` again for each pass, from the claims.
+  `HandPlans` adds the claim only when the plan was handed over, else `BusPlanDropped` also takes the driver out of `DriverSeen`.
 - **People who cannot drive to the hill.** Step D asks homes within 3 km of a station that are not within the walk of a stop. A home from where one can drive to the hill
   today is not asked (`DrivesToHill`). That takes a road lodge within the longest trip in Options, with a parking space. At most 400 buildings a day are asked for each station.
 - **One adult of a household a day.** Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.

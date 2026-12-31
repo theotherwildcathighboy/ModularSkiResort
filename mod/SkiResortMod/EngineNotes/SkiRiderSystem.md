@@ -64,7 +64,12 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   bay 1. Each second on foot counts 1.25 to 10 (`CitizenUtils.GetPathfindWeights`), and the random part of an area at most 60. The next bus can be in bay 2, 3
   or 4 (`BusView.UpBay`). Then a guest within 60 m of the station gets one search for a way to the platform there.
   - The search is a pathfind to `SetupTargetType.AreaLocation` with the area as its entity.
-  - It runs on an entity of our own. `LivePath` keeps that entity out of the save.
+  - It runs on an entity of our own. `LivePath` keeps that entity out of the save: it is in the `None` list of `SerializerSystem`'s query (1.7.0f1).
+  - An answer for an entity that is gone does nothing. `PathfindJobs.ProcessResultsJob` finds its owner by `TryGetComponent` and `TryGetBuffer`.
+  - A guest who is gone before the search starts gives no start lane, and an area that is gone gives no target (`PathfindTargetSeeker.FindTargets`,
+    `AreaPathfindSetup.SetupAreaLocationJob`). Then the answer has no origin, which counts as no way. `PathfindSetupSystem.PreDeserialize` drops the waiting searches at a load.
+  - The new way is handed over as `ResidentAISystem.CurrentVehicleDisembarking` does it: other elements, `m_ElementIndex` 0, `PathFlags.Updated`.
+  - `HumanNavigationSystem` first ends his step on the lane he is on. So the new way starts at `HumanCurrentLane.m_CurvePosition.y`.
   - The new way replaces the rest of his path only when he is on it and all of it is on foot. His bus must still be in that bay.
   - His `Target` does not change.
   - `PathFlags.Updated` then makes the game look at the way as at its own (`ResidentAISystem.CheckPath`). That also picks a random place in the area.
