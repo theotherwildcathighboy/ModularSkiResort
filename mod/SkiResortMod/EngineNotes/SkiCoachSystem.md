@@ -317,6 +317,7 @@ People who live too far away to walk to a stop drive to a station in town, park 
   The game may have no car for him. Then `BusCar` goes back to 0 when he sets out (`KeepsCar`). It can also choose a bus of the city for him although he has a car.
   So the card counts a guest only when he set out by car (`BusCar`) and his car is parked near the station (`SkiRiderSystem.NoteCar`).
   The car alone proves nothing. A guest who lives near the stop walks there, and his parked car can stand near his home.
+  `BusCar` also goes back to 0 when his car is parked within 600 m of the station as he sets out. He may walk. If he drives those few hundred meters, the card misses him.
 - **The spaces** are the game's own within 150 m, from the census of the lodge parking (`SkiLodgeParkingSystem.TryGetStation`). Drivers on the way count
   until they are at the hill. So a parked car counts twice for a while, and the station gets a car too few rather than one too many.
 - **The evening.** The guest gets off without a target and the game sends him home. That search starts at his parked car (`ResidentAISystem.cs:3303-3320`).

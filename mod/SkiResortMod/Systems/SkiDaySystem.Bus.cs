@@ -346,8 +346,9 @@ namespace SkiResortMod.Systems
                 if (c.BusOut == 0 && (c.Flags & ClaimFlag.Departed) != 0)
                 {
                     c.BusOut = 1;
-                    if (c.BusCar != 0 && !KeepsCar(c.Citizen))
-                        c.BusCar = 0;   // the household's car was gone: he comes another way and needs no space
+                    // The household's car was gone: he comes another way and needs no space. Or his car stands near the stop already, at his home: he may walk.
+                    if (c.BusCar != 0 && (!KeepsCar(c.Citizen) || m_RiderSys != null && m_RiderSys.StopOfCar(c.Citizen) == c.Lodge))
+                        c.BusCar = 0;
                     BusMorning m = MorningOf(c.Bus == BusLeg.ToStop ? c.Lodge : c.BusStop);
                     m.SetOut++;
                     m.CarsOut += c.BusCar;
@@ -392,6 +393,7 @@ namespace SkiResortMod.Systems
                                          m_Time.normalizedTime, SkiDayRules.GuestKind.Resident);
                 c.BusOut = 1;
                 c.BusCar = (byte)(DrivesNow(citizen) ? 1 : 0);
+                MorningOf(stop.Stop).CarsOut += c.BusCar;
                 c.Flags |= ClaimFlag.Departed;
                 m_Claims.Add(c);
                 m_BusClaims++;
