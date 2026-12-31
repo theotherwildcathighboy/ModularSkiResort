@@ -55,6 +55,25 @@ namespace ResortBatch
             check(later == 0 && lost > 0, w, "nobody gets a plan because of the walk, and who has too little time gets none");
             WholeEvenings(check);
             Lanes(check);
+            Ground(check);
+        }
+
+        /// <summary>The ground object lies on the station and is no obstacle. Without the file (before its import) there is nothing to check.</summary>
+        private static void Ground(Func<bool, string, string, bool> check)
+        {
+            const string w = "bus station ground", name = SkiCatalog.Names.BusStation + "Ground";   // RoofSnowRules.PlowedPrefab
+            string file = Path.Combine("gamedata-mirror", "ImportedData", name, name + ".Prefab");
+            if (!File.Exists(file))
+                return;
+            string ground = File.ReadAllText(file), station = File.ReadAllText(Path.Combine("gamedata-mirror", "ImportedData", SkiCatalog.Names.BusStation, SkiCatalog.Names.BusStation + ".Prefab"));
+            Match id = Regex.Match(File.ReadAllText(file + ".cid"), "[0-9a-f]{32}");
+            check(id.Success && Regex.Matches(station, "\"m_Object\": \\$fstrref:\"CID:" + id.Value).Count == 1, w, "the station has one row with its ground");
+            Match volume = Regex.Match(ground, "Game\\.Prefabs\\.CollisionVolume, Game\".*?\"m_OccupyZone\"", RegexOptions.Singleline);
+            check(volume.Success, w, "it has a CollisionVolume, else the game hides it at a road and people walk around it");
+            check(Regex.Matches(volume.Value, "\"m_(Pedestrian|Vehicle)Avoidance\": false").Count == 2 && volume.Value.Contains("\"m_Circular\": false"), w, "nobody walks or drives around the ground");
+            Match size = Regex.Match(volume.Value, "\"x\": ([0-9.]+).*?\"z\": ([0-9.]+)", RegexOptions.Singleline);
+            check(size.Success && double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture) <= 39.0 && double.Parse(size.Groups[2].Value, CultureInfo.InvariantCulture) <= 39.0, w,
+                  "its volume ends 0.5 m inside the lot, so no road at the edge hides it");
         }
 
         /// <summary>The prefab has a lane through each bay of the table.</summary>

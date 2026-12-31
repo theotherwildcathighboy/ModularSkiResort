@@ -43,6 +43,7 @@ namespace SkiResortMod.Systems
             public bool Home;
             public uint OffAt;     // Home: the frame he got off at the hill, 0 = before the load
             public uint CalledAt;  // Home: his day was ended for the coach, 0 = it was not
+            public uint Until;     // Home: his ski day ends by this frame
             public float2 Mark;
             public uint MarkAt, SeenAt, LookAt;   // SeenAt 0: not near the door yet
             public uint InsideSince;              // Home: he is in another building next to the lodge since, 0 = he is not
@@ -57,6 +58,7 @@ namespace SkiResortMod.Systems
             public int Skiing, HomeWaiting, HomeLoaded, HomeRiding;     // home: still busy at the hill, at the lodge, in the coach there, on the road
             public int HomeComing;                                      // of HomeWaiting: on the way to the coach at the drop-off
             public double Longest;                                      // hours the first of HomeWaiting and HomeLoaded has been ready
+            public double FirstIn, LastIn;                              // hours until the first and the last of Skiing end their day as planned, 0 = overdue
         }
 
         private readonly Dictionary<Entity, Rider> m_BusRiders = new Dictionary<Entity, Rider>();
@@ -144,6 +146,9 @@ namespace SkiResortMod.Systems
                 if (HoursInside(w, now) >= SkiBusRideRules.InsideHold || w.CalledAt != 0 && (now - w.CalledAt) / SkiDayRules.FramesPerHour >= SkiBusRideRules.CallHold)
                     continue;   // the buses no longer wait for him
                 into.TryGetValue(w.Stop, out BusCount count);
+                double left = w.CalledAt != 0 ? 0.0 : math.max(0.0, (int)(w.Until - now) / SkiDayRules.FramesPerHour), first = math.max(0.0, left - DayEndsWithin);
+                count.FirstIn = count.Skiing == 0 ? first : math.min(count.FirstIn, first);
+                count.LastIn = math.max(count.LastIn, left);
                 count.Skiing++;
                 into[w.Stop] = count;
             }
@@ -664,7 +669,7 @@ namespace SkiResortMod.Systems
             {
                 Citizen = citizen, Stop = stop, Lodge = view.Lodge, Sign = view.Sign, LodgeXz = view.LodgeXz, Deadline = leisure.m_LastPossibleFrame, RideFrom = r.HeldSince,
             });
-            m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = view.Lodge, Home = true, OffAt = math.max(1u, now), LookAt = now + BusLookFrames };
+            m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = view.Lodge, Home = true, OffAt = math.max(1u, now), Until = leisure.m_LastPossibleFrame, LookAt = now + BusLookFrames };
             DayOfStop(stop).Up++;
             if (view.LodgeHasRoad || !IntoLine(r, view.Lodge, walkH, DayDeadline(leisure.m_LastPossibleFrame), now))
             {

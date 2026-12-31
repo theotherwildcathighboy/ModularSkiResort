@@ -148,6 +148,8 @@ namespace SkiResortMod.Systems
             public uint Undecided;   // a new stop, since then without a route
             public Entity LoadsUp, LoadsHome;   // the coach that took people at each end at the last look
             public SkiBusPlanRules.Offer Offer; // what the people were told last
+            public SkiBusPlanRules.Offer Loads; // the run of the bus that stands at the stop and takes people, with its own free seats. For the board
+            public bool Parks;      // that bus stands there until the next guest comes
             public SkiBusBoard.Next NextHome;   // for the board of its drop-off
         }
 

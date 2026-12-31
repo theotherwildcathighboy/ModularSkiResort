@@ -137,9 +137,11 @@ namespace SkiResortMod.Systems
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             foreach (KeyValuePair<Entity, SkiBusBoard.Next> its in m_Next)
             {
-                m_Shown.TryGetValue(its.Key, out SkiBusBoard.Shown shown);
+                bool lit = m_Shown.TryGetValue(its.Key, out SkiBusBoard.Shown shown) && shown.Minute >= 0, first = !m_Shown.ContainsKey(its.Key);
                 if (!shown.Take(its.Value, hour))
                     continue;
+                if (first || lit != shown.Minute >= 0)
+                    Mod.Log.Info($"SkiBus [board] station {SkiLog.Ent(its.Key)}: {(shown.Minute < 0 ? "dark, no bus" : $"{SkiBusRideRules.Clock(shown.Minute / 60.0)}, {shown.Seats} free seats")}");
                 m_Shown[its.Key] = shown;
                 MarkDirty(its.Key);
             }

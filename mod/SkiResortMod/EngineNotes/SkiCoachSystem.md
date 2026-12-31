@@ -333,9 +333,15 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 - **People who only ask** count for the next call too (`NextUp`). Far from the home nobody sets out before the bus has left there. A bus that calls only where
   people wait would drive past them.
 - **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
-  digits are flat objects of the building, as on the lift towers. In town it is the same bus as on the hub's card. At a drop-off it is the first bus home of all
-  stops whose buses end there (`NextHome`). While people still ski, its hour is the latest one at which it leaves. New seats show every quarter of an hour. No bus:
-  no digits. The board has a 24-hour clock. The digits glow: their archetype has the light buffers because their mesh has `EmissiveProperties`
+  digits are flat objects of the building, as on the lift towers. New seats show every quarter of an hour. No bus today or tomorrow: no digits.
+  - **In town** (`BoardUp`) it is the bus that stands at the stop and takes people, with its own free seats. Before its time the board has the hour of the hub's card. After
+    that the card says "Due now". The board then has the hour by which the bus leaves. A bus that waits for its first guest shows the next quarter of an hour. With no
+    bus at the stop it is the next one, as on the card. A stop that works has the verdict `NoBusRun`, never `None`: do not ask for `None`.
+  - **At a drop-off** (`NextHome`) it is the first bus home of all stops whose buses end there. Its hour is the expected one: when the last
+    guest ends his day as planned (`BusWalker.Until`), or after the longest wait of the first one. With nobody at the hill it is `HomeFrom` (14:00), today or
+    tomorrow. No plan has a ride home before that hour. A stop with guests at the hill comes before one without.
+  - The log has one line `SkiBus [board]` for each station after a load, and one each time a board goes dark or comes back.
+- **The digits of the board.** The board has a 24-hour clock. The digits glow: their archetype has the light buffers because their mesh has `EmissiveProperties`
   (`ObjectGeometryPrefab.GetArchetypeComponents`). Without power at the station they are dark (`ObjectInterpolateSystem.RequireElectricity`).
 - **Before a stop is placed** (`SkiCoachSystem.Preview`, `SkiBusRidePreviewSystem`, `SkiBusPreviewRules`). A line at the cursor says whose buses the new stop would
   have and how long the ride is. The stop on the cursor is a `Stop` without an entity. Its road searches end at the street in front of it. They come from the hill

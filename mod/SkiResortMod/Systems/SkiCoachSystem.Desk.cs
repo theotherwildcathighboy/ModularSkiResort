@@ -103,11 +103,21 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The board in town: the bus that stands there with its own free seats, else the next bus as on the hub's card.</summary>
+        private SkiBusBoard.Next BoardUp(Stop its, double hour)
+        {
+            SkiBusPlanRules.Offer bus = its.Loads.Runs ? its.Loads : its.Offer;
+            if (NextUp(its, out SkiBusBoard.Next next) && bus.Runs)
+                next = new SkiBusBoard.Next { Hour = SkiBusBoard.LeavesAt(bus.Ready, bus.Latest, hour, its.Parks && its.Loads.Runs), Seats = bus.Seats };
+            return next;
+        }
+
         /// <summary>What the board of every Ski Bus Station shows: in town the next bus to the hill, at a drop-off the first bus home of all stops whose buses end
-        /// there.</summary>
+        /// there. A stop with guests at the hill comes before one without.</summary>
         internal void Boards(Dictionary<Entity, SkiBusBoard.Next> into)
         {
             into.Clear();
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             foreach (SkiDaySystem.DepotView view in m_Views)
             {
                 if (!view.Station || !Alive(view.Depot))
@@ -115,13 +125,13 @@ namespace SkiResortMod.Systems
                 var next = new SkiBusBoard.Next { Hour = -1.0 };
                 if (!view.DropOff)
                 {
-                    if (m_Stops.TryGetValue(view.Depot, out Stop its) && view.Verdict == SkiDayRules.LodgeReject.None)
-                        NextUp(its, out next);
+                    if (m_Stops.TryGetValue(view.Depot, out Stop its))
+                        next = BoardUp(its, hour);
                 }
                 else
                     foreach (Stop stop in m_Stops.Values)
                         if (stop.Home == null && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && stop.HillEnd.Station == view.Depot && stop.NextHome.Hour >= 0.0 &&
-                            (next.Hour < 0.0 || stop.NextHome.Hour < next.Hour))
+                            (next.Hour < 0.0 || (stop.NextHome.Guess == next.Guess ? stop.NextHome.Hour < next.Hour : next.Guess)))
                             next = stop.NextHome;
                 into[view.Depot] = next;
             }

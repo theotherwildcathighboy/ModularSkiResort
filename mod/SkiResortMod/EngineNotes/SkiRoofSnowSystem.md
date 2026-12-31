@@ -1,7 +1,7 @@
 # SkiRoofSnowSystem: the roofs of our buildings follow the ground's snow
 
 The system writes the snow of our buildings' roofs from the snow on the ground beside them. The rules are pure (`RoofSnowRules.cs`,
-tests/BuildingBatch RW1 to RW11). Engine citations are `File.cs:line` against the Game.dll decompile 1.7.0f1.
+tests/BuildingBatch RW1 to RW12). Engine citations are `File.cs:line` against the Game.dll decompile 1.7.0f1.
 
 ## What the game does
 
@@ -53,6 +53,31 @@ A change of the Snow flag rebuilds the building's props. `Accumulated` keeps the
 most 10 on a bare one. A roof counts as snowy from a cover of 30 and as bare again under 15. In season the season dress holds the building
 snowy, and this system follows it (`SkiSeasonDressSystem.DressOf`). The season dress asks for the rebuild when the flag changed.
 
+## The plowed ground of the Ski Bus Station
+
+The islands, curbs, paint and asphalt of the station are an object of their own, `SkiBusStationGround`. It is a sub-object of the building. Without a
+`Surface` it would take the snow of the building (BatchDataSystem.cs:795-817). With its own one it does not.
+
+`FindPlowed` puts `Surface` into the archetype in the `ObjectData` of that prefab, once per load. The game makes every sub-object from that archetype
+(SubObjectSystem.cs:2949-2956). So the station on the cursor, a new one, and the part that a rebuild adds all have it from their first frame. A new `Surface`
+is bare. The component goes with the object, so a move, an upgrade and a removal leave nothing behind. A part in a save without a `Surface` gets one at
+the load.
+
+`PlowJob` clears both snow bytes in the same pass as the roofs, right after the game's own write. It takes the list of the same pass, so a new station
+never shows the game's first step. The two wetness bytes stay the game's, so rain darkens the asphalt. The job looks only at the sub-objects of Ski Bus
+Stations. All other buildings are left alone.
+
+The object is a plain static one, so two rules of the game need the component `CollisionVolume` on its prefab (a test holds it to that):
+
+- The game hides an `Overridable` object that touches a road, a building or another object (OverrideSystem.cs:1575-1810). The slab reaches the edge of the
+  lot. So its volume ends at least 0.5 m inside.
+- People walk around a solid object, here a circle of 20 m (CreatureCollisionIterator.cs:283-303). Vehicles do so off the road
+  (VehicleCollisionIterator.cs:194-214). The volume has both avoidance switches off.
+
+A station that stood before the object existed gets it from `SubObjectRetrofitSystem`. The same rebuild removes the sub-objects whose row is gone
+(SubObjectSystem.cs:1283-1330). It does not touch painted lines (sub-lanes). Those go at the next update of the building, as in a move (LaneSystem.cs:754-803). The driving lanes of such
+a station keep their old height until it is built anew.
+
 ## Cost
 
 One pass every 256 simulation steps. The main thread reads the texels of each lot of ours, about 1 to 20. The scan of the city's buildings and the write
@@ -61,5 +86,5 @@ are Burst jobs. A pass reads the scan of the pass before, so it waits for nothin
 
 ## Saves
 
-Nothing new is saved. `Surface` is the game's own saved component. Without the mod the game lowers the value as soon as the city is above
+Nothing new is saved. On the plowed ground, `Surface` is saved with the object. `Surface` is the game's own saved component. Without the mod the game lowers the value as soon as the city is above
 0 degrees C.
