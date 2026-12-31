@@ -253,26 +253,29 @@ def shed(tag, y0, y1, d_hi, d_lo, line, rafters, rd=0.20, rw=0.09, sky=None):
     P += C.quads_part(f"roof_{tag}", [([pt(xl, a, zt), pt(xh, a, zt), pt(xh, b, zt), pt(xl, b, zt)], (0, 0, 1)) for a, b in runs], "roof_metal")
     if sky:
         a, b = sky
-        P += C.quads_part(f"skylight_{tag}", [([pt(xl, a, zt + 0.05), pt(xh, a, zt + 0.05), pt(xh, b, zt + 0.05), pt(xl, b, zt + 0.05)], (0, 0, 1)),
+        P += C.quads_part(f"skylight_{tag}", [([pt(xl, a, zt), pt(xh, a, zt), pt(xh, b, zt), pt(xl, b, zt)], (0, 0, 1)),
                                               ([pt(xl, a, zc), pt(xh, a, zc), pt(xh, b, zc), pt(xl, b, zc)], (0, 0, -1))], "skylight")
         for i, y in enumerate(sky):
             P += bar(f"skyframe_{tag}{i}", pt(xl, y, zt + 0.04), pt(xh, y, zt + 0.04), 0.09, 0.12, "steel_ox", caps=(True, True), chamfer=0.0)
         for i in range(1, 5):
             x = xl + (xh - xl) * i / 5
-            P += bar(f"skybar_{tag}{i}", pt(x, a, zt + 0.05), pt(x, b, zt + 0.05), 0.05, 0.05, "steel_ox", chamfer=0.0)
-    # the edge is a real fascia, 0.20 m deep, 1.5 cm proud, with a drip lip under the sheet
+            P += bar(f"skybar_{tag}{i}", pt(x, a, zt + 0.015), pt(x, b, zt + 0.015), 0.05, 0.05, "steel_ox", chamfer=0.0)
+    # the edge is a real fascia, 0.20 m deep, flush with the sheet and with the glass strip: a step there lets one look through
     fz = zt - 0.20
     q = []
     for y, out in ((y0, -1), (y1, 1)):
-        q.append(([pt(xl, y, fz), pt(xh, y, fz), pt(xh, y, zt + 0.015), pt(xl, y, zt + 0.015)], (0, out, 0)))
+        q.append(([pt(xl, y, fz), pt(xh, y, fz), pt(xh, y, zt), pt(xl, y, zt)], (0, out, 0)))
     for x, out in ((xl, -s), (xh, s)):
-        q.append(([pt(x, y0, fz), pt(x, y1, fz), pt(x, y1, zt + 0.015), pt(x, y0, zt + 0.015)], (out, 0, 0)))
+        q.append(([pt(x, y0, fz), pt(x, y1, fz), pt(x, y1, zt), pt(x, y0, zt)], (out, 0, 0)))
+    # its back: the edge hangs under the ceiling, and from below nobody may look through it. Bottom edge shared, 1.2 cm in at the ceiling
+    for (f, (nx, ny, _z)) in q[:4]:
+        q.append(([f[1], f[0], *((x - nx * 0.012, y - ny * 0.012, z - zt + zc + 0.005) for x, y, z in (f[3], f[2]))], (-nx, -ny, 0)))
     P += C.quads_part(f"roofedge_{tag}", q, "steel_ox")
-    # snow stop: a double rail 0.45 m up from the low edge on short feet; gutter below the edge
+    # snow stop: a double rail 0.45 m up from the low edge on short feet, its ends inside the last feet; gutter below the edge
     xs = xl + s * 0.45
     zs = line(xs) + zt
     for j, up in enumerate((0.10, 0.19)):
-        P += bar(f"snowrail_{tag}{j}", (xs, y0 + 0.25, zs + up), (xs, y1 - 0.25, zs + up), 0.035, 0.035, "steel_ox", chamfer=0.0)
+        P += bar(f"snowrail_{tag}{j}", (xs, y0 + 0.4, zs + up), (xs, y1 - 0.4, zs + up), 0.035, 0.035, "steel_ox", chamfer=0.0)
     m = max(2, int((y1 - y0) / 2.4))
     for j in range(m + 1):
         y = y0 + 0.4 + (y1 - y0 - 0.8) * j / m
@@ -378,7 +381,7 @@ def stone_base(tag, lo, hi, h=BASE_H):
 
 
 def ski_pair(tag, x, y, z0, turn, mat, length=1.68):
-    """A pair of skis that hangs on a wall hook, tips up, bases to the wall. Three pieces each, open toward the wall."""
+    """A pair of skis that hangs on a wall hook, tips up, bases to the wall. Three pieces each, open toward the wall but for the tip."""
     q = []
     for s in (-1, 1):
         c, w = y + s * 0.062, 0.050
@@ -389,6 +392,7 @@ def ski_pair(tag, x, y, z0, turn, mat, length=1.68):
             q.append(([(x + xa, a0, za), (x + xa, a1, za), (x + xb, b1, zb), (x + xb, b0, zb)], (1, 0, 0)))
             q.append(([(x + xa, a0, za), (x + xb, b0, zb), (x + xb - 0.022, b0, zb), (x + xa - 0.022, a0, za)], (0, -1, 0)))
             q.append(([(x + xa, a1, za), (x + xb, b1, zb), (x + xb - 0.022, b1, zb), (x + xa - 0.022, a1, za)], (0, 1, 0)))
+        q.append(([(x + xa - 0.022, a1, za), (x + xa - 0.022, a0, za), (x + xb - 0.022, b0, zb), (x + xb - 0.022, b1, zb)], (-1, 0, 0)))      # the tip stands off the wall
     P = C.quads_part(f"skiwall_{tag}", q, mat)
     zb = z0 + 0.45 * length
     for i, s in enumerate((-1, 1)):
@@ -462,7 +466,9 @@ def main_hall():
     P += cedar_wall("h", xs, Y[3] + h, Y[4] - h, zp, 9, 1, 7, rows=(1.42,), pitch=0.56)
     for i, (n, z, t, mat) in enumerate(((0, 0.0, 0.015, "ski_red"), (1, 0.05, -0.02, "ski_cream"), (3, -0.03, 0.01, "ski_blue"), (4, 0.04, 0.03, "ski_red"))):
         P += ski_pair(str(i), xs + 0.045, Y[3] + h + 0.42 + 0.56 * n, zp + 0.06 + z, t, mat)
-    P += glazing("e1", "Y", Y[4], xp + 1.9, xs - 0.1, SLAB + 0.25, 2.60, 1, 2)
+    P += glazing("e1", "Y", Y[4], xp + 1.9, xs - 0.08, SLAB + 0.25, 2.60, 1, 2)
+    a = xp + 1.9                                         # the free end of that frame gets a lid
+    P += C.quads_part("pfs_e1lid", [([(a, Y[4] - 0.03, 2.60), (a + 0.07, Y[4] - 0.03, 2.60), (a + 0.07, Y[4] + 0.03, 2.60), (a, Y[4] + 0.03, 2.60)], (0, 0, 1))], "steel_ox")
     # hanging screen over the passage, both ways
     P += screen("m", xd(7.6), 1.6, line, along="Y")
     # light strips in the ceiling, between rafters (never three at one spacing)
@@ -732,7 +738,7 @@ def build_parts():
     z, (a, b), (p, q, r, s, t) = SLAB, (DROP_A, DROP_B), PLAZA[10:15]
     P += ramp("plaza", [[(*a, z), (*q, FLUSH), (*r, FLUSH)], [(*a, z), (*r, FLUSH), (*b, z)], [(*b, z), (*r, FLUSH), (*s, FLUSH)]], "band_red")
     P += ramp("flare", [[(*p, z), (*q, FLUSH), (*a, z)], [(*b, z), (*s, FLUSH), (*t, z)]], "pad_edge")
-    P += C.quads_part("pad_ramp_foot", [([(xd(e[1]), e[0], 0.0), (xd(g[1]), g[0], 0.0), (xd(g[1]), g[0], ze), (xd(e[1]), e[0], zg)], (-(g[0] - e[0]), g[1] - e[1], 0))
+    P += C.quads_part("pad_ramp_foot", [([(xd(e[1]), e[0], 0.0), (xd(g[1]), g[0], 0.0), (xd(g[1]), g[0], ze), (xd(e[1]), e[0], zg)], (-(g[0] - e[0]), -(g[1] - e[1]), 0))
                                         for e, g, zg, ze in ((p, q, z, FLUSH), (q, r, FLUSH, FLUSH), (r, s, FLUSH, FLUSH), (s, t, FLUSH, z))], "pad_edge")
     w0, w1 = WALK_Y - WALK_W / 2, WALK_Y + WALK_W / 2
     # one color along the whole walk
@@ -845,7 +851,7 @@ DELETE2 = DELETE1 + ("pfs_", "strut_", "screenhang_", "screencase_", "planterbed
                      "ledface_n", "ledface_l_m", "ledface_l_1", "ledface_l_2", "ledface_l_3", "ltr_", "pad_num_", "pad_stop_", "skiwall_", "skyframe_", "pad_ramp_flare", "plank_1", "plank_2", "plank_3", "plank_e")
 
 
-PROTECT = ("pad_top", "pad_stop", "pad_cross", "pad_walk")          # the reduction leaves flat ground marks alone, else their feet lift off
+PROTECT = ("pad_top", "pad_stop", "pad_cross", "pad_walk", "pad_num")          # the reduction leaves flat ground marks alone, else their feet lift off
 
 
 def tris(o):
@@ -870,6 +876,7 @@ def lod_levels(obj, name, table):
             bmesh.ops.split(bm, geom=twice)
             bm.to_mesh(lod.data)
         bm.free()
+        K.check_base_mode(lod, table, "engine", GROUND)
         print(f"[station] {lod.name}: {len(twice)} doubled faces got their own corners")
     return lods
 
