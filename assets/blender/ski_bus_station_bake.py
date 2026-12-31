@@ -51,7 +51,7 @@ SWATCHES = {        # name: (sRGB, smoothness, metal, emissive sRGB)
     "skired": ((0.70, 0.07, 0.06), 0.60, 0.0, None), "skiblue": ((0.09, 0.30, 0.52), 0.60, 0.0, None),
     "cream": ((0.90, 0.88, 0.82), 0.60, 0.0, None),
     # The light of a building mesh is on day and night. In sunlight the paint color wins, at night the light does
-    "red": ((0.80, 0.06, 0.045), 0.38, 0.0, (0.98, 0.06, 0.035)),
+    "red": ((0.72, 0.024, 0.018), 0.38, 0.0, (0.98, 0.06, 0.035)),
     "warm": ((1.0, 0.86, 0.66), 0.50, 0.0, (1.0, 0.86, 0.66)),
     "sky": ((0.80, 0.83, 0.84), 0.62, 0.0, (0.72, 0.60, 0.44)),
 }
@@ -115,19 +115,20 @@ def paint_band(A, out_dir, name):
         if glow is not None:
             emis[sl][..., 0:3] = np.maximum(emis[sl][..., 0:3], np.array(glow, np.float32) * cov)
 
-    faces = {n: ((Vector(q[1]) - Vector(q[0])).length, (Vector(q[3]) - Vector(q[0])).length) for n, q in S.live_faces()}
+    size = lambda F: {n: ((Vector(q[1]) - Vector(q[0])).length, (Vector(q[3]) - Vector(q[0])).length) for n, q in F}
+    faces, plates = size(S.live_faces()), size(S.plate_faces())
     for key, face in (("plate", "pylonf"), ("screen", "1f")):
         sl, h, w = area(key)
-        wm, hm = faces[face]
+        (wm, hm), (wp, hp) = faces[face], plates[face]          # the fields count in the live face, the plate around it is larger
         base[sl][..., 0:3] = PLATE_RGB
         msk[sl][..., 3] = 0.42
         for what, u, v, fw, fh in S.digit_fields(face):
             cx, cy, r = (u - 0.5) * wm, (v - 0.5) * hm, fh * hm / 2
             if what == "colon":
                 T, _s = S.glyphs(":", "digits", fw * wm, fh * hm, res=6)
-                ink(key, [tuple((x + cx, y + cy) for x, y in t) for t in T], wm, hm, AMBER, AMBER_GLOW)
+                ink(key, [tuple((x + cx, y + cy) for x, y in t) for t in T], wp, hp, AMBER, AMBER_GLOW)
             elif not fw:
-                ink(key, [tuple((x * r + cx, y * r + cy) for x, y in t) for t in _icon(what)], wm, hm, ICON_RGB, [ICON_GLOW * c for c in ICON_RGB])
+                ink(key, [tuple((x * r + cx, y * r + cy) for x, y in t) for t in _icon(what)], wp, hp, ICON_RGB, [ICON_GLOW * c for c in ICON_RGB])
     for k in range(S.BAYS):
         key = f"n{k + 1}"
         sl, _h, _w = area(key)
@@ -250,7 +251,7 @@ def set_band_uvs(obj, table, A, keys):
     """Printed faces read their rect the right way round, one-color parts read their swatch. All other islands move out of the band."""
     rects = band_rects(A)
     f = Faces(obj, table)
-    quads = {f"ledface_l_{n}": ("plate" if n.startswith("pylon") else "screen", q) for n, q in S.live_faces()}
+    quads = {f"ledface_l_{n}": ("plate" if n.startswith("pylon") else "screen", q) for n, q in S.plate_faces()}
     for k in range(S.BAYS):
         y, d = S.sign_at(k)
         x = S.xd(d)
@@ -549,6 +550,7 @@ def run(a):
             area = K.area_report(obj, sizes=(A,), table=table)
             specs, info = K.material_specs([k for k in used if k != D.BAND_KEY], area["predicted_ppm_w1"][A])
             controls = dict(S.tp["controls"], cedar_dark=S.tp["controls"]["cedar"])
+            controls["corten"] = dict(controls["corten"], contrast=0.95, flatten_m=0.8)      # the pylon is one large rusty sheet, seen from far
             for k in ("pad_edge", "pad_warn", "band_red"):
                 controls[k] = controls["pad_concrete"]
             specs = D.controlled_specs(specs, info, work, controls)

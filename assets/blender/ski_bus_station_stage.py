@@ -186,14 +186,14 @@ BAKED = {}
 
 def baked_station(folder, tiles, light, at=(0, 0)):
     """The exported files with their maps, and the digit tiles at the places of the board table. The board shows a sample: 07:45, 41 seats."""
-    objs = AV.built_objects(folder, (1, 1, 1), 40.0)
+    objs = AV.built_objects(folder, ((1, 1, 1),) * 3, 40.0)
     c = np.array([v.co[:] for o in objs for v in o.data.vertices])
     lo, hi = c.min(0), c.max(0)
     print("[baked] bounds", lo.round(2), hi.round(2), "tris", [o["tris"] for o in objs])
     if abs(-hi[0] - S_BOUNDS[0]) > 0.02 and abs(lo[0] - S_BOUNDS[0]) > 0.02:
         raise RuntimeError("the files have another frame than the picture")
     turn = Matrix.Identity(4) if abs(lo[0] - S_BOUNDS[0]) < 0.02 else Matrix.Rotation(math.pi, 4, "Z")
-    glow = {"day": 1.0, "snow": 1.0, "dusk": 3.0}[light]
+    glow = 2.2 if light == "dusk" else 0.15                 # in sunlight the paint wins, as at the small stop
     for o in objs:
         o.matrix_world = Matrix.Translation((at[0], at[1], 0)) @ turn
         if o.get("glass"):
@@ -210,7 +210,7 @@ def baked_station(folder, tiles, light, at=(0, 0)):
     for i, row in enumerate(S.board_table()):
         name = f"SkiNumTileT{6 if row['face'].startswith('pylon') else 7}N{'074541'[i % 6]}C"
         if name not in lib:
-            lib[name] = AV.built_objects(os.path.join(tiles, name), (1, 1, 1), 0.5)[0]
+            lib[name] = AV.built_objects(os.path.join(tiles, name), ((1, 1, 1),) * 3, 0.5)[0]
             lib[name].hide_render = True
             next(n for n in lib[name].data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = glow
         q = lib[name].copy()
@@ -916,6 +916,14 @@ def job(a):
         shoot(st, P("03-waiting"), (5.3, -14.4, 1.72), (-4.0, -10.9, 1.95), 72)
         shoot(st, P("03b-platform"), (-5.4, -1.9, 1.75), (6.5, -2.0, 1.9), 66)
         shoot(st, P("03c-walk"), (9.6, -21.5, 1.75), (9.55, 6, 1.75), 58)
+    elif a.job == "close":
+        st, look, pr = scene(a, "day")
+        full(look, pr, "day", people=False, coaches=())
+        shoot(st, P("12-pylon"), (-12.6, -26.0, 4.6), (-10.2, -18, 5.4), 40)
+        shoot(st, P("12b-screen"), (1.6, -15.2, 2.3), (1.6, -12.4, 2.66), 30)
+        shoot(st, P("12c-screen-platform"), (7.0, -1.98, 2.3), (4.05, -1.98, 2.59), 30)
+        shoot(st, P("12d-stop"), (13.5, -9.0, 3.2), (7.0, -4.5, 0.0), 50)
+        shoot(st, P("12e-hooks"), (4.6, -21.5, 1.7), (4.4, -15.6, 1.6), 50)
     elif a.job == "pair":
         st, look, pr = scene(a, "day")
         full(look, pr, "day")

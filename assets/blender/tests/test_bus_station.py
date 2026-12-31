@@ -36,7 +36,7 @@ import ski_bus_station_bake as B             # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 QUICK = "--quick" in sys.argv
-LOD, GLASS = [7915, 2500, 490], 28           # the released mesh: a change here is a new model
+LOD, GLASS = [7921, 2500, 489], 28           # the released mesh: a change here is a new model
 ROAD, CAR, WALK = "81c9e0309f4803a4a954aff614f9e944", "54aa39404a85cc74cbe22cea747b59c6", "934ebd9cc66c40041bc631f0c53821d0"
 FAILS = []
 
@@ -112,7 +112,7 @@ def main():
         for r in data["board"]:
             faces.setdefault(r["face"], []).append(r)
             off = sum((a - b) ** 2 for a, b in zip(r["at"], r["center"])) ** 0.5
-            ok(0.012 < off < 0.0145, f"S2 {r['face']} {r['field']}: the tile is {off:.3f} m from the plate")
+            ok(0.0125 < off < 0.0145, f"S2 {r['face']} {r['field']}: the tile is {off:.3f} m from the plate")
         ok(len(faces) == 10 and all([r["field"] for r in f] == ["hour 10", "hour 1", "minute 10", "minute 1", "seats 10", "seats 1"] for f in faces.values()),
            f"S2 the fields of the board: { {k: len(v) for k, v in faces.items()} }")
         for face, rows in faces.items():
@@ -139,7 +139,7 @@ def main():
             png = [{f: r["sha1"] for f, r in m["files"].items() if f.endswith(".png")} for m in (m0, m1)]
             ok(len(png[0]) == 5 and png[0] == png[1], f"S5 PNGs differ: {png}")
             t = m0["tris"]
-            ok([t["lod0"], t["lod1"], t["lod2"], t["glass"]] == [LOD[0], 2499, LOD[2], GLASS], f"S5 triangles {t}")
+            ok([t["lod0"], t["lod1"], t["lod2"], t["glass"]] == LOD + [GLASS], f"S5 triangles {t}")
             ok(sum(f.endswith(".fbx") for f in m0["files"]) == 5, f"S5 files {sorted(m0['files'])}")
             for f, r in m0["files"].items():
                 with open(os.path.join(d0, f), "rb") as fh:

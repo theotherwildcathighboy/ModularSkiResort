@@ -1,0 +1,20 @@
+{
+  "sharedAssets": {
+    "SkiBusStationA_LOD1_BaseColor.png": "SkiBusStationA_BaseColor.png",
+    "SkiBusStationA_LOD1_ControlMask.png": "SkiBusStationA_ControlMask.png",
+    "SkiBusStationA_LOD1_MaskMap.png": "SkiBusStationA_MaskMap.png",
+    "SkiBusStationA_LOD1_Normal.png": "SkiBusStationA_Normal.png",
+    "SkiBusStationA_LOD2_BaseColor.png": "SkiBusStationA_BaseColor.png",
+    "SkiBusStationA_LOD2_ControlMask.png": "SkiBusStationA_ControlMask.png",
+    "SkiBusStationA_LOD2_MaskMap.png": "SkiBusStationA_MaskMap.png",
+    "SkiBusStationA_LOD2_Normal.png": "SkiBusStationA_Normal.png",
+    "SkiBusStationA_LOD1_Emissive.png": "SkiBusStationA_Emissive.png",
+    "SkiBusStationA_LOD2_Emissive.png": "SkiBusStationA_Emissive.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

@@ -616,9 +616,25 @@ def live_faces():
     return F
 
 
+PLATE_IN = 0.005             # the plate lies this far behind the live face, in the plane of the case's edges
+
+
+def plate_faces():
+    """The plates behind the live faces: the same middle, wider and higher by the margin up to the case."""
+    out = []
+    for n, q in live_faces():
+        P = [Vector(p) for p in q]
+        ex, ez = (P[1] - P[0]).normalized(), (P[3] - P[0]).normalized()
+        a, b = (0.025, 0.03) if n.startswith("pylon") else (0.02, 0.02)
+        back = ex.cross(ez) * PLATE_IN
+        out.append((n, [tuple(p + ex * (a * i) + ez * (b * j) - back) for p, i, j in zip(P, (-1, 1, 1, -1), (-1, -1, 1, 1))]))
+    return out
+
+
 def board_plates():
-    """The black plates of the board. The clock, the colon and the seat are printed on them, the digits are tiles in front of them."""
-    return [p for n, q in live_faces() for p in C.quads_part(f"ledface_l_{n}", [(q, (Vector(q[1]) - Vector(q[0])).cross(Vector(q[3]) - Vector(q[0])).normalized()[:])], FACE)]
+    """The black plates of the board, each closes the front of its case. The clock, the colon and the seat are printed on them, the
+    digits are tiles in front of them."""
+    return [p for n, q in plate_faces() for p in C.quads_part(f"ledface_l_{n}", [(q, (Vector(q[1]) - Vector(q[0])).cross(Vector(q[3]) - Vector(q[0])).normalized()[:])], FACE)]
 
 
 def walk():
@@ -679,8 +695,8 @@ def digit_fields(face):
                 ("minute 10", 0.675, 0.73, w, h), ("minute 1", 0.845, 0.73, w, h), ("seat", 0.455, 0.27, 0, 0.36),
                 ("seats 10", 0.675, 0.27, w, h), ("seats 1", 0.845, 0.27, w, h)]
     w, h = 0.095, 0.58
-    return [("clock", 0.085, 0.5, 0, 0.36), ("hour 10", 0.205, 0.5, w, h), ("hour 1", 0.31, 0.5, w, h), ("colon", 0.375, 0.5, 0.03, 0.34),
-            ("minute 10", 0.44, 0.5, w, h), ("minute 1", 0.545, 0.5, w, h), ("seat", 0.70, 0.5, 0, 0.46), ("seats 10", 0.82, 0.5, w, h),
+    return [("clock", 0.075, 0.5, 0, 0.29), ("hour 10", 0.205, 0.5, w, h), ("hour 1", 0.31, 0.5, w, h), ("colon", 0.3715, 0.5, 0.022, 0.30),
+            ("minute 10", 0.44, 0.5, w, h), ("minute 1", 0.545, 0.5, w, h), ("seat", 0.695, 0.5, 0, 0.42), ("seats 10", 0.82, 0.5, w, h),
             ("seats 1", 0.925, 0.5, w, h)]
 
 
@@ -694,7 +710,7 @@ def board_table():
         n = ey.cross(ex).normalized()                    # the prefab frame is left-handed
         for what, u, v, w, h in digit_fields(name):
             if w and what != "colon":
-                c = P[0] + ex * u + ey * v
+                c = P[0] + ex * u + ey * v - n * PLATE_IN
                 T.append(dict(face=name, field=what, center=[round(t, 3) for t in c], width=round(ex.length * w, 3), height=round(ey.length * h, 3),
                               at=[round(t, 3) + 0.0 for t in c + n * (OVER + 0.003)], yaw=round(math.degrees(math.atan2(n.x, n.z))) % 360))
     return T
@@ -727,9 +743,9 @@ def build_parts():
         c = curb_d(k)
         top = PLATFORM[:7] + [(y0, at(y0)), (y0, -3.0)]
         P += slab(f"p{k}", [(y, c + d) for y, d in top], SLAB, open_=[((y0, c + at(y0)), (y0, c - 3.0))])
-        P += ramp(f"p{k}", [[(y0, c + at(y0), SLAB), (y1, c + at(y1), FLUSH), (y1, c - 3.0, FLUSH), (y0, c - 3.0, SLAB)],
-                            [(y0, c + at(y0), SLAB), (y0, c + at(y0), 0.0), (y1, c + at(y1), 0.0), (y1, c + at(y1), FLUSH)][:3],
-                            [(y0, c - 3.0, SLAB), (y1, c - 3.0, 0.0), (y0, c - 3.0, 0.0)]], "pad_edge")
+        P += ramp(f"p{k}", [[(y0, c + at(y0), SLAB), (y1, c + at(y1), FLUSH), (y1, c - 3.0, FLUSH), (y0, c - 3.0, SLAB)]], "pad_edge")
+        P += C.quads_part(f"pad_ramp_side{k}", [([(xd(da), y0, 0.0), (xd(db), y1, 0.0), (xd(db), y1, FLUSH), (xd(da), y0, SLAB)], (out, 0, 0))
+                                                for da, db, out in ((c + at(y0), c + at(y1), -1), (c - 3.0, c - 3.0, 1))], "pad_edge")
     P += walk() + bay_numbers() + stop_lines()
     P += slab("lift", LIFT_PAD, LIFT_Z)
     P += C.quads_part("pad_band_1", [([(xd(d), y, LIFT_Z + OVER) for y, d in ((w0, 37.3), (w1, 37.3), (w1, 39.75), (w0, 39.75))], (0, 0, 1))], "band_red")
