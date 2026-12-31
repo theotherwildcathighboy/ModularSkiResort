@@ -134,7 +134,7 @@ $KnownVanilla = @{
     "0d01c98e6f7cd9b44ac31084b6ba7ccd" = "FirewoodPileRandom01 placeholder (inferred: variants FirewoodPile01 back-ref it; dump-verified subobj_bounds.json)"
     "c1d98e3e6f5e1204cb071deaf0f74020" = "FirewoodShelterRandom01 placeholder (inferred: variants FirewoodShelter01/FirewoodShelter03 back-ref it; dump-verified subobj_bounds.json)"
     # The Ski Bus Station (tools/make-bus-station-prefab.js): the lanes, lines and paving of the vanilla BusStation02, whose prefab in the
-    # dump holds these ids (2026-12-30), and four vanilla props by name (tools/vanilla-guid-map.py).
+    # dump holds these ids, and four vanilla props by name (tools/vanilla-guid-map.py).
     "54aa39404a85cc74cbe22cea747b59c6" = "Invisible Car Path 1xOneway (the bays)"
     "81c9e0309f4803a4a954aff614f9e944" = "Invisible Road Path 1xOneway (the two side lanes)"
     "934ebd9cc66c40041bc631f0c53821d0" = "Invisible Pedestrian Path (under the red walk)"

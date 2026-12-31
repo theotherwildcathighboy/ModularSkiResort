@@ -7,8 +7,7 @@
  *   ... --draft <folder outside the repo>                     before the import: the building alone, with the small stop's model in its place
  * What it writes: the building, the light and the levels of its mesh, 20 digits (SkiNumTileT6N0..9 for the pylon, SkiNumTileT7N0..9 for the
  * screens) and the two menu pictures. Places of benches, lamps, areas and marks come from assets/blender/ski_bus_station.data.json, which the
- * model's own script writes. Prefab ids are fixed. Every check runs before the first write, a second run changes nothing.
- * --data <ImportedData> and --imports <folder with the manifests> take other places than the game's and assets/import.
+ * model's own script writes. Every check runs before the first write. --data <ImportedData> and --imports <manifests> take other places.
  */
 "use strict";
 const fs = require("fs");
