@@ -9,7 +9,7 @@ import { Unit } from "cs2/l10n";
 import { PROBLEM } from "../bindings";
 import type { ProblemRow, ResortLive } from "../bindings";
 import type { Translate } from "../l10n";
-import { Lever, Problem } from "./cardParts";
+import { Lever, Problem, StarNumber } from "./cardParts";
 import { PIC_COLOR, attractionBar } from "./cardRules";
 import { PARK_GLYPH, PIC_GLYPH, hubIconOf } from "./hubIcons";
 import { SCORE_MAX, SCORE_TICKS, gainShown, lodgeBaseLabelKey, varietyMissing } from "./hubRules";
@@ -23,7 +23,7 @@ import styles from "./hub.module.scss";
 const int = (v: number): ReturnType<typeof numArg> => numArg(v, Unit.Integer);
 const at = (share: number): string => `${share * 100}%`;
 
-/** The heading and the bar: 55 of the 100 that the next star asks for. */
+/** The heading and the bar: 55 of the 100 that the next star asks for. The number stands in the bar, without room there in the heading. */
 export function AttractionPicture({ l, t }: { l: ResortLive | null; t: Translate }): JSX.Element {
   const held = !!l && l.attractionHeld, total = l && !held ? l.attraction : -1;
   const bar = attractionBar(l && !held ? [l.partLodge, l.partTrails, l.partLifts, l.partSchool, l.partParks] : [], total, SCORE_TICKS, SCORE_MAX);
@@ -32,7 +32,7 @@ export function AttractionPicture({ l, t }: { l: ResortLive | null; t: Translate
   const value: ReactNode = held ? "…" : bar.goal > 0 ? <LocText entry={HUB_FMT.todayOfTotal} args={{ N: int(total), TOTAL: int(bar.goal) }} /> : int(total);
   return (
     <>
-      <InfoLine header label={t(HUB_LOC.receiptResult)} value={bar.beside ? int(total) : value}
+      <InfoLine header label={t(HUB_LOC.receiptResult)} value={bar.beside ? "" : value}
         tip={<TipLines lines={[t(HUB_LOC.receiptTipResult), held && t(HUB_LOC.tileTipHeld)]} />} />
       <Tip tip={<TipLines lines={[
         ...bar.parts.map((p) => ({ label: t(names[p.part]), value: int(p.points) })),
@@ -50,8 +50,7 @@ export function AttractionPicture({ l, t }: { l: ResortLive | null; t: Translate
           <div className={styles.atStars}>
             {bar.stars.map((s) => (
               <div key={s.star} className={cx(styles.atStar, s.share >= 1 && styles.atStarEnd)} style={s.share >= 1 ? undefined : { left: at(s.share) }}>
-                <Glyph src={PIC_GLYPH.star} className={cx(styles.atIcon, styles.glyphGoldTone)} />
-                <div>{String(s.star)}</div>
+                <StarNumber n={s.star} />
               </div>
             ))}
           </div>

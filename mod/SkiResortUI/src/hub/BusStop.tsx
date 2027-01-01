@@ -158,11 +158,11 @@ function TripPicture({ s, sub, t }: { s: BusStopRow; sub: boolean; t: Translate 
   );
 }
 
-/** One bus on the board: its hour and its seats, or where it is and who is aboard. */
+/** One bus on the board: its hour and its seats, or the symbol of a bus that is out, where it is and who is aboard. */
 function BoardRow({ b, seats, first, t }: { b: BusTrip; seats: number; first: boolean; t: Translate }): JSX.Element {
   const clock = clockText(b.min, useTwelveHour());
   const leaves = b.state === BUS_TRIP.Leaves && !!clock;
-  const time = <div className={cx(styles.boardTime, !leaves && styles.boardTimeNone)}>{!leaves ? NO_HOUR : b.day === BUS_DAY.Now ? t(HUB_LOC.busDueWord) : clock}</div>;
+  const time = <div className={cx(styles.boardTime, !leaves && styles.boardPlace)}>{!leaves ? <Glyph src={PIC_GLYPH.bus} className={styles.boardBus} /> : b.day === BUS_DAY.Now ? t(HUB_LOC.busDueWord) : clock}</div>;
   if (!leaves) {
     return (
       <div className={styles.boardRow}>
@@ -195,7 +195,7 @@ function BuyRow({ s, trips, t }: { s: BusStopRow; trips: number; t: Translate })
   useResetAfter(armed, () => setArmed(false), 4000);
   return (
     <Tip tip={<TipLines lines={[
-      <LocText key="what" entry={HUB_FMT.busBuyTip} args={{ SEATS: int(s.seats), COST: monthly(Math.max(0, s.oneBusMonthly)) }} />,
+      <LocText key="what" entry={HUB_FMT.busBuyTip} args={{ PRICE: money(s.buyPrice), SEATS: int(s.seats), COST: monthly(Math.max(0, s.oneBusMonthly)) }} />,
       t(HUB_LOC.busMoreTip),
     ]} />}>
       <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.boardRow, styles.boardBuy, armed && styles.boardBuyArmed) }} disabled={!s.canBuy}
@@ -235,7 +235,7 @@ function LeftBehind({ s, sub, t }: { s: BusStopRow; sub: boolean; t: Translate }
   const all = s.left + Math.max(0, s.brought), help = busesForAll(s);
   return (
     <>
-      <Meter glyph={PIC_GLYPH.guests} sub={sub} value={<LocText entry={HUB_FMT.busLeftOut} args={{ N: int(s.left) }} />}
+      <Meter glyph={PIC_GLYPH.guests} sub={sub}
         tip={<TipLines lines={[{ label: t(HUB_LOC.busBrought), value: int(Math.max(0, s.brought)) }, { label: t(HUB_LOC.busNoSeat), value: int(s.left) }]} />}>
         <MeterFill share={1 - s.left / all} /><MeterOver share={s.left / all} />
       </Meter>

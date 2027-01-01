@@ -4550,9 +4550,10 @@ function run(srcDir) {
             /busNext\)|busUnits|BusRoute|busSpaces|busBrought|busesMonthly/.test(ofDropOff), /s\.dropOff \? <DropOffFold /.test(busTsx)], [[], false, true]);
         eq("TB.22 a traffic jam: the row under a stop says it, one bus without a number",
           [/s\.why !== BUS_WHY_NOT\.None \? <BusWhy [^:]+: s\.stuck > 0 \? <BusStuck/.test(busTsx), /of > 1 \? <LocText entry=\{HUB_FMT\.busStuckOf\}/.test(busTsx), busTsx.includes("t(HUB_LOC.busStuck)")], [true, true, true]);
-        const sb = (o) => Object.assign({ buses: 1, maxBuses: 4, buyPrice: 45000, seats: 80, dayTrips: 2, left: 0 }, o);
-        eq("TB.23 the buy row: so many more trips as one bus makes, 0 when that is not known, no row without room or price",
-          [BR.busGain(sb({})), BR.busGain(sb({ dayTrips: 1 })), BR.busGain(sb({ dayTrips: -1 })), BR.busGain(sb({ buses: 4 })), BR.busGain(sb({ buyPrice: -1 })), BR.busGain(sb({ buses: -1, maxBuses: -1 }))], [2, 1, 0, null, null, null]);
+        const sb = (o) => Object.assign({ buses: 1, maxBuses: 4, buyPrice: 45000, seats: 80, dayTrips: 2, left: 0, why: 0 }, o);
+        eq("TB.23 the buy row: so many more trips as one bus makes, 0 when that is not known, no row without room or price, and none for any reason why no bus runs",
+          [BR.busGain(sb({})), BR.busGain(sb({ dayTrips: 1 })), BR.busGain(sb({ dayTrips: -1 })), BR.busGain(sb({ buses: 4 })), BR.busGain(sb({ buyPrice: -1 })), BR.busGain(sb({ buses: -1, maxBuses: -1 })),
+            Object.values(BIND.BUS_WHY_NOT).filter((why) => BR.busGain(sb({ why })) !== null)], [2, 1, 0, null, null, null, [0]]);
         eq("TB.24 the buses that take everybody who was left behind: by their seats on all trips of a day, no more than the stop has room for",
           [sb({ left: 57 }), sb({ left: 161 }), sb({ left: 161, dayTrips: 1 }), sb({ left: 700, dayTrips: -1 }), sb({ left: 57, buses: 4 }), sb({}), sb({ left: -1 })].map(BR.busesForAll),
           [{ n: 1, all: true }, { n: 2, all: true }, { n: 3, all: true }, { n: 3, all: false }, null, null, null]);

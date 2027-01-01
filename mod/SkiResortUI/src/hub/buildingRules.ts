@@ -3,7 +3,7 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, BUS_DAY, BUS_TRIP, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, isNullEntity, sameEntity } from "../bindings";
+import { BUS_WHY_NOT, BUILDING_KIND, BUILDING_STATE, BUS_DAY, BUS_TRIP, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, isNullEntity, sameEntity } from "../bindings";
 import type { BuildingRow, BusStopRow, BusTrip, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
@@ -97,9 +97,9 @@ export function busStopFolds(s: BusStopRow): boolean {
 }
 
 /** What one more bus brings: so many more trips to the hill a day at most, 0 = not known (the season is over, or no ride has been timed). Null: no more
- *  bus to buy. */
+ *  bus to buy, or no bus runs: whatever stops the first one stops another one too. */
 export function busGain(s: BusStopRow): number | null {
-  return s.buyPrice < 0 || s.buses < 0 || s.buses >= s.maxBuses ? null : Math.max(0, s.dayTrips);
+  return s.why !== BUS_WHY_NOT.None || s.buyPrice < 0 || s.buses < 0 || s.buses >= s.maxBuses ? null : Math.max(0, s.dayTrips);
 }
 
 /** The buses that would have seated everybody who found no seat today. all = that many fit at the stop, else n is what still fits. Null: nobody was left

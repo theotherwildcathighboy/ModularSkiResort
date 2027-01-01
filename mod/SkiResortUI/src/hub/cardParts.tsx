@@ -46,14 +46,14 @@ export function MeterMark({ share }: { share: number }): JSX.Element {
 
 /** A symbol, a bar and its value. */
 export function Meter({ glyph, warn, value, tip, sub, tall, children }: {
-  glyph: string; warn?: boolean; value: ReactNode; tip?: ReactNode; sub?: boolean; tall?: boolean; children?: ReactNode;
+  glyph: string; warn?: boolean; value?: ReactNode; tip?: ReactNode; sub?: boolean; tall?: boolean; children?: ReactNode;
 }): JSX.Element {
   return (
     <Tip tip={tip}>
       <div className={cx(styles.meter, sub && styles.meterSub)}>
         <Glyph src={warn ? PIC_GLYPH.warning : glyph} className={cx(styles.picIcon, warn && styles.glyphWarnTone)} />
         <div className={cx(styles.meterTrack, tall && styles.meterTall)}>{children}</div>
-        <div className={styles.meterValue}>{value}</div>
+        {value !== undefined && <div className={styles.meterValue}>{value}</div>}
       </div>
     </Tip>
   );
@@ -87,6 +87,16 @@ export function IconLine({ glyph, label, value, tip, sub }: { glyph: readonly st
   );
 }
 
+/** A star with its number, as close as one sign: "the third star" or "two stars", never a number of the word behind it. */
+export function StarNumber({ n, className }: { n: number; className?: string }): JSX.Element {
+  return (
+    <div className={cx(styles.starNumber, className)}>
+      <Glyph src={PIC_GLYPH.star} className={cx(styles.starNumberMark, styles.glyphGoldTone)} />
+      <div>{String(n)}</div>
+    </div>
+  );
+}
+
 /** What this kind of thing does for the next star: the star's number, the need, and how far the ski area is. Nothing without an open need. */
 export function StarRow({ gain, sub }: { gain: StarGain | null | undefined; sub?: boolean }): JSX.Element | null {
   const t = useT();
@@ -99,8 +109,7 @@ export function StarRow({ gain, sub }: { gain: StarGain | null | undefined; sub?
       gain.kind === STAR_NEED.MonthGuests && t(HUB_LOC.starTipMonth),
     ]} />}>
       <div className={cx(styles.starRow, sub && styles.meterSub)}>
-        <Glyph src={PIC_GLYPH.star} className={cx(styles.picIcon, styles.glyphGoldTone)} />
-        <div className={styles.starRowNumber}>{String(gain.star)}</div>
+        <StarNumber n={gain.star} className={styles.starRowNumber} />
         <div className={styles.starRowName}>{t(NEED_NAME[gain.kind])}</div>
         {count && textScale() < 1.4 && <div className={styles.starRowTrack}><MeterFill share={gain.now / gain.goal} className={styles.starRowFill} /></div>}
         <div className={styles.meterValue}>

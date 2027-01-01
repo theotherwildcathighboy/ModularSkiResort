@@ -6617,20 +6617,9 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .starCount {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-shrink: 0;
   margin-left: 7rem;
   font-size: var(--fontSizeS);
   color: var(--hubTextDim);
-}
-
-.starCountMark {
-  flex-shrink: 0;
-  width: calc(14rem * var(--fontScale));
-  height: calc(14rem * var(--fontScale));
-  margin-left: 2rem;
 }
 
 .areaItemHead {
@@ -8947,9 +8936,23 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: normal;
 }
 
-.starRowNumber {
+// A star with its number as one sign
+.starNumber {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   flex-shrink: 0;
-  margin-right: 8rem;
+  white-space: nowrap;
+}
+
+.starNumberMark {
+  flex-shrink: 0;
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+}
+
+.starRowNumber {
+  margin-right: 14rem;
   font-weight: bold;
 }
 
@@ -9481,6 +9484,19 @@ $tabH: calc(24rem * var(--fontScale));
   font-size: var(--fontSizeL);
   font-weight: bold;
   white-space: nowrap;
+}
+
+// A bus that is out has its symbol where the others have their hour
+.boardPlace {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.boardBus {
+  width: calc(20rem * var(--fontScale));
+  height: calc(20rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
 }
 
 .boardTimeNone {

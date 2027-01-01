@@ -1612,14 +1612,14 @@
       if (!r.spots) r.spots = shown && r.trips.length > 0 ? [spot(2, 1, r.onBoard, r.stuck > 0)] : [];
       return r;
     };
-    const noBus = (stop, why, o) => busRow(stop, Object.assign({ nextMin: -1, free: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, why }, o));
+    const noBus = (stop, why, o) => busRow(stop, Object.assign({ nextMin: -1, free: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, dayTrips: -1, why }, o));
     const withStops = (rows) => { const own = buildings.filter((r) => r.building.index !== 445), at = own.findIndex((r) => r.sign !== SIGN);
       return own.slice(0, at).concat(rows.map((o, i) => bRow(SIGN, E(8501 + i), 3, "busDepot", Object.assign({ number: i + 1 }, o))), own.slice(at)); };
     const fourBuses = { buses: 4, canBuy: false, canSell: true, nextDay: 2, lastMin: 15, onBoard: 212, allSeats: 320, brought: 1284, busesMonthly: 13200 };
     S["Ash Flat (runs, lifts, problems), ski bus stops"] = ashWith({ buildings: withStops([{}, {}, { name: "Schlossplatz" }, {}]),
       busStops: [busRow(E(8501)), busRow(E(8502), fourBuses), busRow(E(8503), { nextMin: 390, nextDay: 1, onBoard: 80, brought: 160, left: 57 })] });
     // Routes: a home with two other stops, one that shares its bus and keeps two of its own, one with its own bus and a choice of each kind
-    const shares = { home: E(8501), buses: -1, maxBuses: -1, canBuy: false, onBoard: -1, allSeats: -1, busesMonthly: 0, kept: 2 };
+    const shares = { home: E(8501), buses: -1, maxBuses: -1, canBuy: false, onBoard: -1, allSeats: -1, busesMonthly: 0, dayTrips: -1, kept: 2 };
     S["Ash Flat (runs, lifts, problems), ski bus routes"] = ashWith({ buildings: withStops([{}, { name: "Schlossplatz" }, {}, { name: "Old Town Station" }]),
       busStops: [busRow(E(8501), { routeStops: 2, rideMin: 125 }), busRow(E(8502), Object.assign({}, shares, { choices: [{ home: E(8501), addMin: 15, can: 0 }, { home: E(8504), addMin: 40, can: 0 }] })),
         busRow(E(8503), Object.assign({}, shares, { kept: -1, rideMin: 45 })), busRow(E(8504), { station: true, cars: 14, spaces: 0, choices: [{ home: E(8501), addMin: 40, can: 0 }, { home: E(8505), addMin: -1, can: 1 }, { home: E(8506), addMin: 10, can: 2 }, { home: E(8507), addMin: 180, can: 3 }] })] });
@@ -1629,7 +1629,7 @@
       busStops: [noBus(E(8501), 5)].concat([1, 2, 3, 4, 5, 6, 7].map((why, i) => noBus(E(8502 + i), why, why === 5 ? { openMonth: 10 } : why === 6 ? { lastMin: 780, onBoard: 12, allSeats: 80, brought: 64 } : {}))) });
     // A traffic jam: the only bus is late, one of three, the day's first run is lost; and the building card of each
     S["Ash Flat (runs, lifts, problems), ski bus in a traffic jam"] = ashWith({ buildings: withStops([{}, {}, {}, {}]),
-      busStops: [busRow(E(8504), { slowHome: 11, brought: 21 }), busRow(E(8501), { stuck: 1 }), busRow(E(8502), { buses: 3, canSell: true, stuck: 1, allSeats: 240 }), busRow(E(8503), { why: 9, stuck: 1, nextMin: 470, nextDay: 1, lastMin: -1, onBoard: 0, brought: 0 })] });
+      busStops: [busRow(E(8504), { slowHome: 11, brought: 21 }), busRow(E(8501), { stuck: 1 }), busRow(E(8502), { buses: 3, canSell: true, stuck: 1, allSeats: 240 }), busRow(E(8503), { why: 9, stuck: 1, dayTrips: -1, nextMin: 470, nextDay: 1, lastMin: -1, onBoard: 0, brought: 0 })] });
     // Drop-offs at the hill: a bus home at 16:10, no run home planned, no stop that sends buses, a closed ski area; and their building cards
     const dropOff = (stop, o) => busRow(stop, Object.assign({ buses: -1, maxBuses: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: 970, nowMin: 850, dayTrips: -1, onBoard: -1, allSeats: -1, brought: -1, stopMonthly: 6000, busesMonthly: -1, oneBusMonthly: -1,
       rideMin: -1, free: 42, dropOff: true, fromStops: 3 }, o));
@@ -1642,19 +1642,19 @@
       ["on the road", "busDepot", busRow(E(8501), { buses: 2, canSell: true, onBoard: 78, allSeats: 160, nextMin: 710, free: 62, lastMin: 1380, rideMin: 210, dayTrips: 1, spaces: 0, trips: [trip(0, 710, 0, 62, 0), trip(0, 905, 0, 80, 0)], spots: [spot(2, 1, 18), spot(3, 1, 60)] }), [3, 61, 406, 412, 500]],
       ["at the hill", "busDepot", busRow(E(8501), { nextMin: 820, free: 80, onBoard: 0, trips: [trip(0, 820, 0, 80, 0)], spots: [spot(4, 1, 0)] })],
       ["away for today", "busDepot", busRow(E(8501), { buses: 3, canSell: true, nextMin: 480, nextDay: 1, free: 80, onBoard: 74, allSeats: 240, trips: [trip(0, 480, 1, 80, 0), trip(0, 510, 1, 80, 0), trip(5, -1, -1, 0, 74)], spots: [spot(4, 2, 0), spot(5, 1, 74)] })],
-      ["four buses", "busDepot", busRow(E(8501), Object.assign({}, fourBuses, { free: 0, dayTrips: 1, trips: [trip(0, 530, 2, 0, 0), trip(0, 640, 0, 68, 0), trip(0, 760, 0, 80, 0), trip(3, -1, -1, 0, 80)], spots: [spot(2, 1, 80), spot(3, 1, 80), spot(5, 2, 52)] }))],
+      ["four buses", "busDepot", busRow(E(8501), Object.assign({}, fourBuses, { free: 0, trips: [trip(0, 530, 2, 0, 0), trip(0, 640, 0, 68, 0), trip(0, 760, 0, 80, 0), trip(3, -1, -1, 0, 80)], spots: [spot(2, 1, 80), spot(3, 1, 80), spot(5, 2, 52)] }))],
       ["full, people left", "busDepot", busRow(E(8501), { nextMin: 820, free: 80, onBoard: 80, brought: 160, left: 57, dayTrips: 1, rideMin: 210, trips: [trip(0, 820, 0, 80, 0)], spots: [spot(3, 1, 80)] })],
       ["tomorrow", "busDepot", busRow(E(8501), { buses: 2, canSell: true, nextMin: 480, nextDay: 1, free: 80, lastMin: -1, onBoard: 0, allSeats: 160, trips: [trip(0, 480, 1, 80, 0), trip(0, 545, 1, 80, 0)], spots: [spot(2, 2, 0)] })],
       ["powder day", "busDepot", busRow(E(8501), { nextMin: 390, nextDay: 3, free: 12, onBoard: 68, trips: [trip(0, 390, 3, 12, 0)] })],
       ["leaves with guests", "busDepot", busRow(E(8501), { nextMin: -1, nextDay: 4, free: -1, lastMin: -1, onBoard: 0, brought: 0 })],
       ["traffic jam", "busDepot", busRow(E(8501), { buses: 2, canSell: true, stuck: 1, allSeats: 160, trips: [trip(0, 555, 0, 49, 0), trip(3, -1, -1, 0, 64, true)], spots: [spot(2, 1, 31), spot(3, 1, 64, true)] })],
-      ["jam, no ride today", "busDepot", busRow(E(8501), { why: 9, stuck: 1, nextMin: 470, nextDay: 1, lastMin: -1, onBoard: 0, brought: 0, trips: [trip(0, 470, 1, 80, 0, true)], spots: [spot(5, 1, 0, true)] })],
+      ["jam, no ride today", "busDepot", busRow(E(8501), { why: 9, stuck: 1, dayTrips: -1, nextMin: 470, nextDay: 1, lastMin: -1, onBoard: 0, brought: 0, trips: [trip(0, 470, 1, 80, 0, true)], spots: [spot(5, 1, 0, true)] })],
       ["slow way home", "busDepot", busRow(E(8501), { slowHome: 11, brought: 21 })],
       ["shares a bus", "busDepot", busRow(E(8501), Object.assign({}, shares, { home: E(8502), homeName: "Schlossplatz", choices: [{ home: E(8502), name: "Schlossplatz", addMin: 15, can: 0 }, { home: E(8504), name: "Kurfürstendamm 112", addMin: 40, can: 0 }] }))],
       ["parking, cars", "busDepot", busRow(E(8501), { station: true, cars: 14, spaces: 26, choices: [{ home: E(8504), name: "Kurfürstendamm 112", addMin: 40, can: 0 }, { home: E(8505), name: "Old Town", addMin: -1, can: 1 }] })],
       ["cannot pay", "busDepot", busRow(E(8501), { canBuy: false, maxBuses: 2 })],
       ["buses not known", "busDepot", busRow(E(8501), { buses: -1, maxBuses: -1, seats: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, rideMin: -1, free: -1, busesMonthly: -1, oneBusMonthly: -1, dayTrips: -1 })],
-    ].concat([1, 2, 3, 4, 5, 6, 7, 8].map((why) => ["no bus " + why, "busDepot", noBus(E(8501), why, why === 5 ? { openMonth: 10, stopMonthly: 200, busesMonthly: 330, dayTrips: -1, rideMin: -1 } : why === 6 ? { lastMin: 780, onBoard: 12, allSeats: 80, brought: 64 } : {})]), [
+    ].concat([1, 2, 3, 4, 5, 6, 7, 8].map((why) => ["no bus " + why, "busDepot", noBus(E(8501), why, why === 5 ? { openMonth: 10, stopMonthly: 200, busesMonthly: 330, rideMin: -1 } : why === 6 ? { lastMin: 780, onBoard: 12, allSeats: 80, brought: 64 } : {})]), [
       ["hill, a bus home", "busStation", dropOff(E(8501)), [3, 61, 406, 412, 500]],
       ["hill, after midnight", "busStation", dropOff(E(8501), { nextMin: 90, nextDay: 1, lastMin: 90, nowMin: 1380, fromStops: 7, free: 0 })],
       ["hill, tomorrow", "busStation", dropOff(E(8501), { nextMin: 560, nextDay: 1, lastMin: -1, nowMin: 1330, free: 80, fromStops: 1 })],
