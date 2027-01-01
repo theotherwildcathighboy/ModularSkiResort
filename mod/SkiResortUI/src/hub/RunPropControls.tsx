@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from "react";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_GROUND, TRAIL_KIND, hubTriggers } from "../bindings";
+import { PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_GROUND, TRAIL_KIND, hubTriggers } from "../bindings";
 import type { DrawRun, JoinRefused, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -113,7 +113,7 @@ function ParkRows({ row, editing }: { row: RunRow; editing: boolean }): JSX.Elem
             <Caption text={t(HUB_LOC.trailParkFeatures)} />
             <Act label={t(HUB_LOC.trailEdit)} tip={t(HUB_LOC.trailParkEditTip)} on={editing}
               onSelect={() => {
-                reshapeRun$.update(editing ? NULL_ENTITY : row.entity);
+                reshapeRun$.update(row.entity);   // the closing tool clears it (BuildStrip)
                 hubTriggers.editParkFeatures(row.entity);
               }} />
             <Act label={t(HUB_LOC.trailParkAuto)} tip={t(HUB_LOC.trailParkAutoTip)} next onSelect={() => hubTriggers.parkAutoLine(row.entity)} />
@@ -191,7 +191,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
         edit={{
           on: editing && !draw.park,
           onSelect: () => {
-            reshapeRun$.update(editing && !draw.park ? NULL_ENTITY : row.entity);
+            reshapeRun$.update(row.entity);   // the closing tool clears it: cleared here, the panel would be the small card until then
             hubTriggers.editTrail(row.entity);
           },
         }}

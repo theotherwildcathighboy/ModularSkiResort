@@ -22,7 +22,7 @@ const pct = (share: number): string => `${100 * share}%`;
 
 /** One bar: the tourists, the residents on top of them. A month without the two parts is gray. */
 function MonthBar({ b }: { b: MonthChart["bars"][number] }): JSX.Element {
-  const high = Math.max(2, b.share * BAR_H), tourists = Math.round(high * b.touristShare);
+  const high = Math.max(2, b.share * BAR_H), tourists = b.residents > 0 ? Math.round(high * b.touristShare) : high;
   const parts: [string, number, number][] = b.touristShare < 0 ? [[HISTORY_COLOR.lastSeasonBar, 0, high]]
     : [[HISTORY_COLOR.tourists, 0, tourists], [HISTORY_COLOR.residents, tourists, high]];
   return (

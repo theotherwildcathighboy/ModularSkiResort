@@ -694,7 +694,7 @@ export function useRowRename<R extends { entity: Entity }>(idOf: (row: R) => str
 
 /** Delete of a picked trail (deleteTrail), an old cat track (deleteCatTrack) or a lift (deleteLift).
  *  The first click arms (red, the label asks again). The second click calls onDelete. 4 s disarm. A plain two-click confirm: the hub
- *  has no modal confirm. `lines` = the tooltip. `labels` = the button's word, the armed one. Always visible, never .rowPen. */
+ *  has no modal confirm. `lines` = the tooltip. `labels` = the button's word, the armed one. It is as wide as the longer one, so it stays under the mouse. Always visible, never .rowPen. */
 export function DeleteButton({ labels, lines, armed, setArmed, onDelete }: {
   labels: readonly [string, string]; lines: readonly TipLine[]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
 }): JSX.Element {
@@ -714,7 +714,7 @@ export function DeleteButton({ labels, lines, armed, setArmed, onDelete }: {
           onDelete();
         }}
       >
-        {armed ? labels[1] : labels[0]}
+        <StableWidth samples={labels} align="center">{armed ? labels[1] : labels[0]}</StableWidth>
       </Button>
     </Tip>
   );
