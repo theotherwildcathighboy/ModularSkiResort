@@ -1323,7 +1323,7 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080]]) {
 // The short cards. The ski bus: every state on the building card and in the hub. `--list=r487`, `--only=<regex>` picks some.
 const R487 = [];
 const BUS_CARDS = ["one bus", "on the road", "at the hill", "away for today", "four buses", "full, people left", "tomorrow", "powder day", "leaves with guests", "traffic jam", "jam, no ride today", "slow way home", "shares a bus", "parking, cars", "cannot pay", "buses not known",
-  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => "no bus " + n), "hill, a bus home", "hill, no ride home", "hill, no stop", "hill, closed ski area"];
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => "no bus " + n), "hill, a bus home", "hill, after midnight", "hill, tomorrow", "hill, two close together", "hill, no ride home", "hill, no stop", "hill, closed ski area"];
 for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   for (const what of BUS_CARDS) {

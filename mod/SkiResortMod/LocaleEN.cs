@@ -1624,6 +1624,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUS_STOP[InTown]", "At the stop" },
                 { "SkiResort.Hub.BUS_STOP[Tomorrow]", "Tomorrow" },
                 { "SkiResort.Hub.BUS_STOP[DueNow]", "Now" },
+                { "SkiResort.Hub.BUS_STOP[NextWord]", "Next" },
+                { "SkiResort.Hub.BUS_STOP[LastWord]", "Last" },
                 { "SkiResort.Hub.BUS_STOP[LeavesWithGuests]", "Leaves when guests come" },
                 { "SkiResort.Hub.BUS_STOP[FullBus]", "Full" },
                 { "SkiResort.Hub.BUS_STOP[MoreTrip]", "+ 1 more trip a day" },

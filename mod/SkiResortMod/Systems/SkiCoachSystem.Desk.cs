@@ -50,6 +50,7 @@ namespace SkiResortMod.Systems
             card.Known = true;
             if (view.DropOff)
             {
+                card.Seats = m_Seats > 0 ? m_Seats : -1;
                 SkiBusCardRules.DropOff(ref card, HillOf(stop), WhyNot(view, null), !m_Riders.CustodyOff);
                 return true;
             }

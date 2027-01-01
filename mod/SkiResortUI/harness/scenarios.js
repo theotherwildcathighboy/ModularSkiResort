@@ -1631,7 +1631,7 @@
     S["Ash Flat (runs, lifts, problems), ski bus in a traffic jam"] = ashWith({ buildings: withStops([{}, {}, {}, {}]),
       busStops: [busRow(E(8504), { slowHome: 11, brought: 21 }), busRow(E(8501), { stuck: 1 }), busRow(E(8502), { buses: 3, canSell: true, stuck: 1, allSeats: 240 }), busRow(E(8503), { why: 9, stuck: 1, nextMin: 470, nextDay: 1, lastMin: -1, onBoard: 0, brought: 0 })] });
     // Drop-offs at the hill: a bus home at 16:10, no run home planned, no stop that sends buses, a closed ski area; and their building cards
-    const dropOff = (stop, o) => busRow(stop, Object.assign({ buses: -1, maxBuses: -1, seats: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: 970, onBoard: -1, allSeats: -1, brought: -1, stopMonthly: 6000, busesMonthly: -1, oneBusMonthly: -1,
+    const dropOff = (stop, o) => busRow(stop, Object.assign({ buses: -1, maxBuses: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: 970, nowMin: 850, dayTrips: -1, onBoard: -1, allSeats: -1, brought: -1, stopMonthly: 6000, busesMonthly: -1, oneBusMonthly: -1,
       rideMin: -1, free: 42, dropOff: true, fromStops: 3 }, o));
     const dark = { nextMin: -1, free: -1, lastMin: -1 };
     S["Ash Flat (runs, lifts, problems), ski bus drop-offs"] = ashWith({ buildings: withStops([{}].concat([0, 1, 2, 3].map(() => ({ item: "busStation" })))),
@@ -1656,6 +1656,9 @@
       ["buses not known", "busDepot", busRow(E(8501), { buses: -1, maxBuses: -1, seats: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, rideMin: -1, free: -1, busesMonthly: -1, oneBusMonthly: -1, dayTrips: -1 })],
     ].concat([1, 2, 3, 4, 5, 6, 7, 8].map((why) => ["no bus " + why, "busDepot", noBus(E(8501), why, why === 5 ? { openMonth: 10, stopMonthly: 200, busesMonthly: 330, dayTrips: -1, rideMin: -1 } : why === 6 ? { lastMin: 780, onBoard: 12, allSeats: 80, brought: 64 } : {})]), [
       ["hill, a bus home", "busStation", dropOff(E(8501)), [3, 61, 406, 412, 500]],
+      ["hill, after midnight", "busStation", dropOff(E(8501), { nextMin: 90, nextDay: 1, lastMin: 90, nowMin: 1380, fromStops: 7, free: 0 })],
+      ["hill, tomorrow", "busStation", dropOff(E(8501), { nextMin: 560, nextDay: 1, lastMin: -1, nowMin: 1330, free: 80, fromStops: 1 })],
+      ["hill, two close together", "busStation", dropOff(E(8501), { nextMin: 1020, lastMin: 1080, nowMin: 1000 })],
       ["hill, no ride home", "busStation", dropOff(E(8501), { nextMin: -1, nextDay: 4, free: -1, fromStops: 1 })],
       ["hill, no stop", "busStation", dropOff(E(8501), Object.assign({ why: 8, fromStops: -1 }, dark))],
       ["hill, closed ski area", "busStation", dropOff(E(8501), Object.assign({ why: 5, openMonth: 10 }, dark))],

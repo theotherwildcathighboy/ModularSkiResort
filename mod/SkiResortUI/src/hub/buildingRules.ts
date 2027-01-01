@@ -111,6 +111,32 @@ export function busesForAll(s: BusStopRow): { n: number; all: boolean } | null {
   return want <= room ? { n: want, all: true } : { n: room, all: false };
 }
 
+/** Before this hour it is still the evening of the day before (minutes). */
+const NIGHT_END = 300;
+/** Where the line of the day begins: nobody rides home earlier. */
+const HOME_START = 600;
+/** The least distance of two hours on the line of the day, so that their texts do not touch. */
+const HOME_GAP = 0.24;
+const HOME_EDGE = 0.12;
+
+export interface HomePoint { min: number; x: number; last: boolean }
+
+/** The line of the day of a station at the hill: where the next and the last bus home are on it, 0 to 1. A time after midnight belongs to the evening before.
+ *  tomorrow: the next bus home leaves on another day, so there is no "now". Null: no bus home is planned. */
+export function homeLine(s: BusStopRow): { now: number; points: HomePoint[]; tomorrow: boolean } | null {
+  if (s.nextMin < 0 && s.lastMin < 0) return null;
+  const evening = s.nowMin >= NIGHT_END;
+  const at = (min: number): number => (min < NIGHT_END ? min + 1440 : min);
+  const now = evening ? s.nowMin : s.nowMin + 1440;
+  const tomorrow = s.nextMin >= NIGHT_END && s.nextDay === BUS_DAY.Tomorrow;
+  const hours = [s.nextMin, ...(tomorrow || s.lastMin === s.nextMin || at(s.lastMin) < now ? [] : [s.lastMin])].filter((m) => m >= 0);
+  const end = Math.max(1440, ...hours.map(at));
+  const x = (min: number): number => Math.max(0, (min - HOME_START) / (end - HOME_START)) * (1 - 2 * HOME_EDGE) + HOME_EDGE;
+  const points = hours.map((min) => ({ min, x: x(at(min)), last: min === s.lastMin }));
+  if (points.length === 2 && points[1].x - points[0].x < HOME_GAP) points[0].x = points[1].x - HOME_GAP;
+  return points.length === 0 ? null : { now: tomorrow ? -1 : Math.min(x(now), points[0].x - 0.05), points, tomorrow };
+}
+
 /** The board's rows, with the one where tomorrow's buses begin. */
 export function boardRows(trips: readonly BusTrip[]): { trip: BusTrip; tomorrow: boolean }[] {
   const late = (b: BusTrip | undefined): boolean => !!b && b.state === BUS_TRIP.Leaves && b.day === BUS_DAY.Tomorrow;

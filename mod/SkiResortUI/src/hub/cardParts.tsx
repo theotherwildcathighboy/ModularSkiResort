@@ -11,6 +11,7 @@ import { useT } from "../l10n";
 import { Fold } from "./fit";
 import { PIC_GLYPH } from "./hubIcons";
 import { HUB_FMT, HUB_LOC } from "./hubText";
+import { textScale } from "./iconKey";
 import { Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { LengthTip, NEED_NAME, StarLine } from "./StarLine";
 import { hasCount } from "./starRules";
@@ -101,7 +102,7 @@ export function StarRow({ gain, sub }: { gain: StarGain | null | undefined; sub?
         <Glyph src={PIC_GLYPH.star} className={cx(styles.picIcon, styles.glyphGoldTone)} />
         <div className={styles.starRowNumber}>{String(gain.star)}</div>
         <div className={styles.starRowName}>{t(NEED_NAME[gain.kind])}</div>
-        {count && <div className={styles.starRowTrack}><MeterFill share={gain.now / gain.goal} className={styles.starRowFill} /></div>}
+        {count && textScale() < 1.4 && <div className={styles.starRowTrack}><MeterFill share={gain.now / gain.goal} className={styles.starRowFill} /></div>}
         <div className={styles.meterValue}>
           {count ? <LocText entry={HUB_FMT.starNow} args={{ N: numArg(gain.now, Unit.Integer), GOAL: numArg(gain.goal, Unit.Integer) }} /> : t(HUB_LOC.starNone)}
         </div>

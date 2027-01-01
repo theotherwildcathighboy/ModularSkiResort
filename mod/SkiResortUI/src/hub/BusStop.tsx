@@ -13,8 +13,9 @@ import { BUS_DAY, BUS_JOIN, BUS_TRIP, BUS_WHY_NOT, NULL_ENTITY, entityId, hubTri
 import type { BusChoice, BusSpot, BusStopRow, BusTrip } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { boardRows, busGain, busesForAll } from "./buildingRules";
+import { boardRows, busGain, busesForAll, homeLine } from "./buildingRules";
 import { FiguresFold, IconLine, Lever, Meter, MeterFill, MeterOver, Problem, StarRow } from "./cardParts";
+import { GLYPH_FOLD_CLOSED } from "./fit";
 import { PIC_GLYPH } from "./hubIcons";
 import { RULE_DIST_M } from "./hubRules";
 import { textScale } from "./iconKey";
@@ -81,6 +82,8 @@ export function BusWhyLine({ s }: { s: BusStopRow | undefined }): JSX.Element | 
 
 /** SkiBusFleetRules.MaxBuses. A stop with a lower maximum has a short curb. */
 const MOST_BUSES = 4;
+/** So many houses fit before a number tells how many stops there are. */
+const MOST_HOUSES = 4;
 const NO_HOUR = "--:--";
 
 const NO_JOIN: Readonly<Record<number, LocEntry>> = {
@@ -304,6 +307,69 @@ function DropOffFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Element {
   );
 }
 
+/** The stops that send their buses to a station at the hill. */
+function FromStopsPicture({ s, sub, t }: { s: BusStopRow; sub: boolean; t: Translate }): JSX.Element {
+  return (
+    <Tip tip={<TipLines lines={[{ label: t(HUB_LOC.busFromStops), value: int(s.fromStops) }, t(HUB_LOC.busFromStopsTip)]} />}>
+      <div className={cx(styles.trip, styles.tripIn, sub && styles.meterSub)}>
+        {DASHES.slice(0, Math.min(s.fromStops, MOST_HOUSES)).map((i) => <Glyph key={i} src={PIC_GLYPH.town} className={styles.tripHouse} />)}
+        {s.fromStops > MOST_HOUSES && <div className={styles.tripTimes}>{"×"}{int(s.fromStops)}</div>}
+        <div className={styles.tripLine} />
+        <Glyph src={PIC_GLYPH.bus} className={cx(styles.tripBusIcon, styles.tripBusOn)} />
+        <div className={styles.tripLine} />
+        <Glyph src={GLYPH_FOLD_CLOSED} className={styles.tripHead} />
+        <Glyph src={PIC_GLYPH.hill} className={styles.tripHill} />
+      </div>
+    </Tip>
+  );
+}
+
+/** The day at a station at the hill: now, the next and the last bus home. */
+function HomeDay({ s, sub, t }: { s: BusStopRow; sub: boolean; t: Translate }): JSX.Element | null {
+  const line = homeLine(s), twelve = useTwelveHour();
+  if (!line) return null;
+  const left = (x: number): { left: string } => ({ left: `${x * 100}%` });
+  return (
+    <Tip tip={<TipLines lines={[
+      s.nextMin >= 0 && { label: t(HUB_LOC.busNextHome), value: <NextBus min={s.nextMin} day={s.nextDay} /> },
+      s.nextMin >= 0 && t(HUB_LOC.busNextHomeTip),
+      s.lastMin >= 0 && { label: t(HUB_LOC.busLast), value: <BusClock min={s.lastMin} /> },
+      s.lastMin >= 0 && t(HUB_LOC.busLastHereTip),
+    ]} />}>
+      <div className={cx(styles.day, sub && styles.daySub)}>
+        <div className={styles.dayTrack} />
+        {line.now >= 0 && <div className={styles.dayGone} style={{ width: `${line.now * 100}%` }} />}
+        {line.now >= 0 && <div className={styles.dayNow} style={left(line.now)} />}
+        {line.points.map((p) => (
+          <div key={p.min} className={styles.dayPoint} style={left(p.x)}>
+            <div className={styles.dayIcons}><Glyph src={PIC_GLYPH.bus} className={styles.dayIcon} /><Glyph src={PIC_GLYPH.town} className={styles.dayIcon} /></div>
+            <div className={styles.dayDot} />
+            <div className={styles.dayTime}>{!p.last && s.nextDay === BUS_DAY.Now ? t(HUB_LOC.busDueWord) : clockText(p.min, twelve)}</div>
+            <div className={styles.dayWord}>{t(line.tomorrow ? HUB_LOC.busTomorrowWord : p.last ? HUB_LOC.busLastWord : HUB_LOC.busNextWord)}</div>
+          </div>
+        ))}
+      </div>
+    </Tip>
+  );
+}
+
+/** A station at the hill: where its buses come from, the day's buses home, and the seats on the next one. */
+function HillPicture({ s, sub, t }: { s: BusStopRow; sub: boolean; t: Translate }): JSX.Element {
+  return (
+    <>
+      {s.fromStops > 0 && s.why === BUS_WHY_NOT.None && <FromStopsPicture s={s} sub={sub} t={t} />}
+      <HomeDay s={s} sub={sub} t={t} />
+      {s.nextDay === BUS_DAY.WithGuests && <IconLine sub={sub} glyph={[PIC_GLYPH.bus, PIC_GLYPH.town]} label={t(HUB_LOC.busNextHome)} value={<NextBus min={s.nextMin} day={s.nextDay} />} />}
+      {s.free >= 0 && s.seats > 0 && (
+        <Meter glyph={PIC_GLYPH.seat} sub={sub} tip={<TipLines lines={[{ label: t(HUB_LOC.busFree), value: int(s.free) }, t(HUB_LOC.busFreeHomeTip)]} />}
+          value={s.free > 0 ? <LocText entry={HUB_FMT.busFreeN} args={{ N: int(s.free) }} /> : t(HUB_LOC.busFullWord)}>
+          <MeterFill share={1 - s.free / s.seats} />
+        </Meter>
+      )}
+    </>
+  );
+}
+
 /** Every figure of a stop with buses, in the order of the day. */
 function StopFigures({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t: Translate }): JSX.Element {
   return (
@@ -361,10 +427,10 @@ export function BusStopCard({ s, place, nameOf, gain, purpose, t }: {
     <>
       {problem && <Problem sub={sub}>{problem}</Problem>}
       {!s.dropOff && s.trips.length > 0 && <TripPicture s={s} sub={sub} t={t} />}
-      {!s.dropOff && <Board s={s} sub={sub} t={t} />}
+      {s.dropOff ? <HillPicture s={s} sub={sub} t={t} /> : <Board s={s} sub={sub} t={t} />}
       <LeftBehind s={s} sub={sub} t={t} />
       {!own && <IconLine sub={sub} glyph={[PIC_GLYPH.bus]} label={<LocText entry={HUB_FMT.busSharedLine} args={{ NAME: s.homeName || named(s.home) }} />} />}
-      {s.lastMin >= 0 && <IconLine sub={sub} glyph={[PIC_GLYPH.bus, PIC_GLYPH.town]} label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(s.dropOff ? HUB_LOC.busLastHereTip : HUB_LOC.busLastTip)} />}
+      {!s.dropOff && s.lastMin >= 0 && <IconLine sub={sub} glyph={[PIC_GLYPH.bus, PIC_GLYPH.town]} label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(HUB_LOC.busLastTip)} />}
       {s.spaces === 0 && s.why === BUS_WHY_NOT.None && <Lever sub={sub}><LocText entry={HUB_FMT.busParkLever} args={{ DIST: numArg(RULE_DIST_M.busParking, Unit.Length) }} /></Lever>}
       <StarRow gain={gain} sub={sub} />
       <FiguresFold sub={sub} view={sub ? "figures" : "cardFigures"} id={entityId(s.stop)} value={cost === undefined ? "" : monthly(cost)}>

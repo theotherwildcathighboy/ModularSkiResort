@@ -51,6 +51,7 @@ namespace SkiResortMod.Systems
         public bool Known;
         public int Buses, MaxBuses;
         /// <summary>The seats of ONE bus.</summary>
+        /// <summary>Of one bus. Also at a drop-off, for the bus home.</summary>
         public int Seats;
         /// <summary>Money for one more bus, and what a sold one brings back.</summary>
         public int BuyPrice, SellPrice;

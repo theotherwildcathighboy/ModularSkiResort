@@ -97,6 +97,8 @@ export const HUB_LOC = {
   busInTown: ["SkiResort.Hub.BUS_STOP[InTown]", "At the stop"],
   busTomorrowWord: ["SkiResort.Hub.BUS_STOP[Tomorrow]", "Tomorrow"],
   busDueWord: ["SkiResort.Hub.BUS_STOP[DueNow]", "Now"],
+  busNextWord: ["SkiResort.Hub.BUS_STOP[NextWord]", "Next"],
+  busLastWord: ["SkiResort.Hub.BUS_STOP[LastWord]", "Last"],
   busLeavesWithGuests: ["SkiResort.Hub.BUS_STOP[LeavesWithGuests]", "Leaves when guests come"],
   busFullWord: ["SkiResort.Hub.BUS_STOP[FullBus]", "Full"],
   busMoreTrip: ["SkiResort.Hub.BUS_STOP[MoreTrip]", "+ 1 more trip a day"],
