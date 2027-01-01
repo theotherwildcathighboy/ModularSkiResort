@@ -1618,6 +1618,9 @@
     const fourBuses = { buses: 4, canBuy: false, canSell: true, nextDay: 2, lastMin: 15, onBoard: 212, allSeats: 320, brought: 1284, busesMonthly: 13200 };
     S["Ash Flat (runs, lifts, problems), ski bus stops"] = ashWith({ buildings: withStops([{}, {}, { name: "Schlossplatz" }, {}]),
       busStops: [busRow(E(8501)), busRow(E(8502), fourBuses), busRow(E(8503), { nextMin: 390, nextDay: 1, onBoard: 80, brought: 160, left: 57 })] });
+    // A long list of stops: an open one stands at every height of the page, and its card is never cut
+    S["Ash Flat (runs, lifts, problems), many ski bus stops"] = ashWith({ buildings: withStops(Array.from({ length: 12 }, () => ({}))),
+      busStops: Array.from({ length: 12 }, (_, i) => busRow(E(8501 + i), i % 3 === 0 ? fourBuses : i % 3 === 1 ? { left: 57, onBoard: 80, brought: 160 } : {})) });
     // Routes: a home with two other stops, one that shares its bus and keeps two of its own, one with its own bus and a choice of each kind
     const shares = { home: E(8501), buses: -1, maxBuses: -1, canBuy: false, onBoard: -1, allSeats: -1, busesMonthly: 0, dayTrips: -1, kept: 2 };
     S["Ash Flat (runs, lifts, problems), ski bus routes"] = ashWith({ buildings: withStops([{}, { name: "Schlossplatz" }, {}, { name: "Old Town Station" }]),
@@ -1692,6 +1695,8 @@
     // The Guests page. [name, the area's numbers, the months, the goal (0 = the star asks for none), the skiers of today by level, the missing level]
     const guestMonth = (month, guests) => ({ month, guests, open: 80, full: 0, fullBy: 0, good: false });
     const guestStates = [
+      ["only a later star needs more guests", { guestsThisMonth: 869, guestsLastMonth: 909 }, [guestMonth(10, 640), guestMonth(11, 720), guestMonth(0, 909)], [2, 909, 250], [90, 140, 60, 22], -1],
+      ["guests enough for every star", { guestsThisMonth: 869, guestsLastMonth: 909 }, [guestMonth(11, 1193), guestMonth(0, 909)], [2, 1193, 250], [90, 140, 60, 22], -1],
       ["normal day", { guestsThisMonth: 140, guestsLastMonth: 180, touristsThisMonth: 96, residentsThisMonth: 44, paidThisMonth: 104 }, [guestMonth(10, 60), guestMonth(11, 120), guestMonth(0, 180)], [2, 180, 250], [18, 30, 16, 0], 2],
       ["the star's month is there", { guestsThisMonth: 420, guestsLastMonth: 610 }, [guestMonth(11, 310), guestMonth(0, 610)], [3, 610, 500], [90, 140, 60, 22], -1],
       ["no need for the star", { guestsThisMonth: 3860, guestsLastMonth: 4120 }, [guestMonth(10, 1200), guestMonth(11, 2900), guestMonth(0, 4120)], [5, 0, 0], [900, 1400, 800, 310], -1],
@@ -1755,6 +1760,7 @@
       ["every star", { attraction: 236, attractionFull: 236, efficiencyPct: 100, lodgePart: 84, terrain: 152, runsValue: 420, runsValueFull: 420, liftsValue: 560, parkValue: 24, terrainSum: 1444 }],
       ["lodges closed for the off-season", { attraction: 20, attractionFull: 22, lodgesOffSeason: 3, lodgePart: 2 }],
       ["after a load", { attractionHeld: true }],
+      ["no tourist spending", { cityIncomeEst: 0 }],
     ];
     for (const [what, o, rows] of attractStates) S["Ash Flat (runs, lifts, problems), attraction, " + what] = attract(o, rows);
     // The skier card on the way with the ski bus: at the stop, up, home

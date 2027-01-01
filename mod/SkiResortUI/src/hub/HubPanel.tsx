@@ -203,7 +203,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   // The Today card is the History view's first page (HistoryView); its end is a page break (styles.pageBreak, fit.tsx breakClass)
   const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && !card && view !== "runs" && view !== "lifts",
     `${view}|${fold}|${areaKey}|${dayFirst ? "day" : ""}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
-    [], [], styles.divider, `${view}|${areaKey}|${card ? "card" : ""}|${dayFirst ? "day" : ""}`, styles.pageBreak, styles.infoHeader, styles.pagePart);
+    [], [], styles.divider, `${view}|${areaKey}|${card ? "card" : ""}|${dayFirst ? "day" : ""}`, styles.pageBreak, styles.infoHeader, styles.pagePart, styles.pagerHold);
 
   // Plain markup only: an error-boundary fallback must not be able to throw
   const title = t(LOC.title);

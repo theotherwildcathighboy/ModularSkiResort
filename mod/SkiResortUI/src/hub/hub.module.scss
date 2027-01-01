@@ -7004,6 +7004,11 @@ $tabH: calc(24rem * var(--fontScale));
   order: 0;
 }
 
+// An open building: the view pager keeps its row and its card on one page, down to the next fold (fit.tsx, hubRules.holdBlocks)
+.pagerHold {
+  order: 0;
+}
+
 // The expanded "+N more problems" list (T-r3): IN the flow under the band, so the view tiles and the view slide down and the pager
 // shortens the view page (the old absolute card lay over the tiles). Same card look as .overlayCard. z-index keeps it above the
 // click-away backdrop.
@@ -9279,9 +9284,14 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
+// Text beside an element breaks into two lines in the game's engine, unless the box is a row
 .tripTimes {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
   margin-left: 2rem;
   font-weight: bold;
+  white-space: nowrap;
 }
 
 .tripDashes {

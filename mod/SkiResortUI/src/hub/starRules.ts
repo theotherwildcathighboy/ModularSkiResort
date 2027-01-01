@@ -13,8 +13,8 @@ import { seasonAhead } from "./recordRules";
 export const MAX_STARS = 5;
 /** C# SpecialtyRules: MorePct, ExpertVerticalM, BigVerticalM, SmallVerticalM. */
 export const SPECIALTY_PCT = 15, EXPERT_VERTICAL_M = 400, BIG_VERTICAL_M = 600, SMALL_VERTICAL_M = 200;
-/** C# ResortStarRules: CountFromM, GoodMonthGuests of the fourth and of the fifth star, LiftOpenPct, FullMaxPct. HotelWalkRules: WalkM. */
-export const COUNT_FROM_M = 300, GOOD_GUESTS: readonly number[] = [300, 750], LIFT_OPEN_PCT = 80, FULL_MAX_PCT = 25, HOTEL_WALK_M = 900;
+/** C# ResortStarRules: CountFromM, GoodMonthGuests of the fourth and of the fifth star, GuestGoal by star, LiftOpenPct, FullMaxPct. HotelWalkRules: WalkM. */
+export const COUNT_FROM_M = 300, GOOD_GUESTS: readonly number[] = [300, 750], GUEST_GOALS: readonly number[] = [0, 1, 100, 250, 500, 1000], LIFT_OPEN_PCT = 80, FULL_MAX_PCT = 25, HOTEL_WALK_M = 900;
 /** The hub shows so many of the open conditions, the others behind a click. */
 export const NEEDS_SHOWN = 3;
 /** The hint of the Overview that opens the season card (C# HiddenHintRules.IsId: small letters and digits). */
@@ -38,6 +38,15 @@ export function starGain(area: ResortStarsArea | null, ...parts: number[]): Star
     const u = starUse(area, part);
     if (u) return { kind: u.use.need, now: u.use.now, goal: u.use.goal, star: u.star };
   }
+  return null;
+}
+
+/** The first star whose guests in one month the area did not reach yet. The next star may wait for something else, so it can be a later one. Null: none is left. */
+export function guestGain(area: ResortStarsArea | null): StarGain | null {
+  const need = area ? area.needs.find((n) => n.kind === STAR_NEED.MonthGuests) : undefined;
+  if (!area || !need) return null;
+  for (let star = area.stars + 1; star <= MAX_STARS; star++)
+    if (need.now < GUEST_GOALS[star]) return { kind: need.kind, now: need.now, goal: GUEST_GOALS[star], star };
   return null;
 }
 

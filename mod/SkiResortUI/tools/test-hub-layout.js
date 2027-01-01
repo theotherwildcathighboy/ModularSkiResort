@@ -1331,7 +1331,7 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
     const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), lift card, " + what;
     R487.push([`r487-lift-${n}-${tag}`, h, { scenario, view: 2, clickLift: "Meadow Quad", fs }], [`r487-lift-all-${n}-${tag}`, h, { scenario, view: 2, clickLift: "Meadow Quad", thenFold: ["^All figures", "^Riders"], fs }]);
   }
-  for (const what of ["a black trail missing", "every level open", "two levels missing", "no lodge", "no green trail for the school", "terrain parks", "every star", "lodges closed for the off-season", "after a load"]) {
+  for (const what of ["a black trail missing", "every level open", "two levels missing", "no lodge", "no green trail for the school", "terrain parks", "every star", "lodges closed for the off-season", "after a load", "no tourist spending"]) {
     const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), attraction, " + what;
     R487.push([`r487-attraction-${n}-${tag}`, h, { scenario, view: 8, fs }], [`r487-attraction-all-${n}-${tag}`, h, { scenario, view: 8, foldText: "^All figures", fs }]);
   }
@@ -1340,7 +1340,7 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
     R487.push([`r487-lodge-card-${n}-${tag}`, h, { scenario: card, whole: 1, fs, selPanel: "household" }], [`r487-lodge-hub-${n}-${tag}`, h, { scenario: hub, view: 3, foldText: "^(Chalet|A-Frame|Hut|Base)", fs }],
       [`r487-lodge-all-${n}-${tag}`, h, { scenario: hub, view: 3, foldText: "^(Chalet|A-Frame|Hut|Base);;^All figures", fs }]);
   }
-  for (const what of ["normal day", "the star's month is there", "no need for the star", "first month", "no trail open", "full, the price is too high"]) {
+  for (const what of ["normal day", "only a later star needs more guests", "guests enough for every star", "the star's month is there", "no need for the star", "first month", "no trail open", "full, the price is too high"]) {
     const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), guests, " + what;
     R487.push([`r487-guests-${n}-${tag}`, h, { scenario, view: 4, fs }], [`r487-guests-all-${n}-${tag}`, h, { scenario, view: 4, allFolds: 1, fs }]);
   }
@@ -1348,6 +1348,7 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
     const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), trail card, " + what;
     R487.push([`r487-trail-${n}-${tag}`, h, { scenario, view: 1, clickRun: "12 Falcon", fs }], [`r487-trail-all-${n}-${tag}`, h, { scenario, view: 1, clickRun: "12 Falcon", thenFold: ["^All figures", "^Settings"], fs }]);
   }
+  for (const k of [2, 4, 5, 6, 7, 8, 10]) R487.push([`r487-many-stops-${k}-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), many ski bus stops", view: 3, foldText: `^Services;;^Bus stop ${k}(?![0-9])`, fs }]);
   for (const what of BUS_CARDS) {
     const n = what.replace(/[^a-z0-9]+/g, "-");
     R487.push([`r487-bus-card-${n}-${tag}`, h, { scenario: "Ash Flat, building card, ski bus, " + what, whole: 1, fs, selPanel: "household" }],

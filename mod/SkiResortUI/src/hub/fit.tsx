@@ -17,7 +17,7 @@ import { Unit } from "cs2/l10n";
 import { useT } from "../l10n";
 import { hubTriggers } from "../bindings";
 import { foldLast$, folds$, isFoldOpen, toggleFold, viewRoom$ } from "./hubState";
-import { PAGER_DOTS_MAX, anchoredPage, breakBeforeHeading, cssPx, nextAnchorRow, nextPageTitleRow, rootFontPx } from "./hubRules";
+import { PAGER_DOTS_MAX, anchoredPage, breakBeforeHeading, cssPx, holdBlocks, nextAnchorRow, nextPageTitleRow, rootFontPx } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, MarkSlot, Tip, cx, numArg } from "./parts";
 import { CLICK_SOUND } from "./sounds";
@@ -274,6 +274,7 @@ const SETTLE_MS = 500;
  * open fold's page in view.
  * A section heading (`headingClass`, never a fold row) is never the last row of a page: the break moves up to it and to the markers that open its
  * part (`skipClass` divider, `partClass` PagePart), so a heading and its first row always share a page (hubRules.breakBeforeHeading).
+ * An open building (`holdClass` on its row) shares one page with its card, down to the next fold (hubRules.holdBlocks). A card higher than a page splits.
  * between a pass and the next, the shown page follows its first row (hubRules.anchoredPage) until the player pages.
  * A row that grows, appears or goes above the next page (an edit in the Finances view) re-cuts the pages, but the rows in view stay.
  *
@@ -290,7 +291,7 @@ const SETTLE_MS = 500;
  */
 export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject<HTMLElement>, enabled: boolean, resetKey: string,
   foldRowClass: string, geometryKey = "", openRowClass = "", foldSeq = 0, keepTailClass = "",
-  titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = "", settleKey = "", breakClass = "", headingClass = "", partClass = ""): FitPage {
+  titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = "", settleKey = "", breakClass = "", headingClass = "", partClass = "", holdClass = ""): FitPage {
   const [pages, setPagesState] = useState(1);
   const [page, setPage] = useState(0);
   // the next page's title (nextPageTitleRow over the rows' titles) and the pager row, drawn in the footer by HubPanel
@@ -468,6 +469,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
         if (tail <= room) for (let i = from; i < to; i++) keepBlockOf[i] = from;
       }
       const isHeading = rows.map((r) => has(r, headingClass) && !has(r, foldRowClass));
+      const holdOf = holdBlocks(rows.map((r) => has(r, holdClass)), rows.map((r) => has(r, foldRowClass)), rows.map((r) => has(r, headingClass)), isMarker, heights, room);
       const pageOf: number[] = [];
       let p = 0, acc = 0, start = 0;
       for (let i = 0; i < rows.length; i++) {
@@ -477,6 +479,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
           // Rows moved to the next page with row i: the whole keep block when i is inside it, else a fold header (kept with its first row)
           let from = i;
           if (forced) from = i;
+          else if (holdOf[i] > start) from = holdOf[i];   // a block takes along what belongs to it, no more: it must fit
           else if (keepBlockOf[i] >= 0 && i > keepBlockOf[i] && keepBlockOf[i] > start) from = keepBlockOf[i];
           else if (i - 1 > start && rows[i - 1].className.indexOf(foldRowClass) >= 0) from = breakBeforeHeading(i - 1, start, isHeading, isMarker, heights);   // with its section's heading
           else {

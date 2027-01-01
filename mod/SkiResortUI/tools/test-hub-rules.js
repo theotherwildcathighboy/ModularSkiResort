@@ -678,10 +678,10 @@ function run(srcDir) {
     R.cityIncomeShown({ cityIncomeEst: -1 }, { tourismOverhaul: false }), R.cityIncomeShown({ cityIncomeEst: 4200 }, { tourismOverhaul: true }),
     R.cityIncomeShown(null, { tourismOverhaul: false })], [true, true, false, true, false]);
   // T226 / T225 (contract 50): the Overview tourism group.
-  eq("T16.4 touristSpendingDrawn: the city-income estimate alone (never added to the net), only where that row is drawn",
+  eq("T16.4 touristSpendingDrawn: the city-income estimate alone (never added to the net), only where that row is drawn and never as 0",
     [R.touristSpendingDrawn({ netMonth: 138600, cityIncomeEst: 390000 }, { tourismOverhaul: false }), R.touristSpendingDrawn({ netMonth: -5000, cityIncomeEst: 2000 }, { tourismOverhaul: false }),
       R.touristSpendingDrawn({ netMonth: 138600, cityIncomeEst: -1 }, { tourismOverhaul: false }), R.touristSpendingDrawn({ netMonth: 138600, cityIncomeEst: 390000 }, { tourismOverhaul: true }),
-      R.touristSpendingDrawn(null, { tourismOverhaul: false })], [390000, 2000, null, 390000, null]);
+      R.touristSpendingDrawn(null, { tourismOverhaul: false }), R.touristSpendingDrawn({ netMonth: 138600, cityIncomeEst: 0 }, { tourismOverhaul: false }), R.touristSpendingDrawn({ netMonth: 138600, cityIncomeEst: 0.4 }, { tourismOverhaul: false })], [390000, 2000, null, 390000, null, null, null]);
   eq("T16.5 hotelShown", [R.hotelShown({ hotelGuests: 0 }), R.hotelShown({ hotelGuests: 1240 }), R.hotelShown({ hotelGuests: -1 }), R.hotelShown({}), R.hotelShown(null)],
     [true, true, false, false, false]);
   eq("T16.6 bonusCapped", [R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 12.5 }), R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 10 }),
@@ -1937,6 +1937,11 @@ function run(srcDir) {
         R.breakBeforeHeading(5, 0, h, m, [0, 0, 0, 0, 30, 200]), R.breakBeforeHeading(5, 1, h, m, ht),
         R.breakBeforeHeading(6, 0, [false, false, false, false, true, true, false], [true, false, true, true, false, false, false], [0, 40, 0, 9, 30, 30, 200])],
       [2, 2, 5, 5, 5, 2, 2]);
+    // rows: 0 a family's fold heading, 1 a closed building, 2 an open one, 3 picture, 4 board, 5 "All figures", 6 a closed building
+    const hold = (o) => { const x = Object.assign({ open: [2], fold: [0, 1, 2, 5, 6], heading: [0], marker: [], ht: [30, 30, 30, 60, 90, 30, 30], room: 400 }, o), on = (a) => x.ht.map((_, i) => a.includes(i)); return R.holdBlocks(on(x.open), on(x.fold), on(x.heading), on(x.marker), x.ht, x.room); };
+    eq("T-cards.11 holdBlocks: an open building and its card, down to the next fold / a divider ends it too / right under its heading it takes that along / two open ones / higher than a page: free / exactly a page",
+      [hold({}), hold({ marker: [4] }), hold({ open: [1], fold: [0, 1, 4] }), hold({ open: [2, 6] }), hold({ room: 179 }), hold({ room: 180 })],
+      [[-1, -1, 2, 2, 2, -1, -1], [-1, -1, 2, 2, -1, -1, -1], [0, 0, 0, 0, -1, -1, -1], [-1, -1, 2, 2, 2, -1, 6], [-1, -1, -1, -1, -1, -1, -1], [-1, -1, 2, 2, 2, -1, -1]]);
   }
   {
     // 2026-11-02 small calls: a band row whose tooltip only repeated it has none. The CAR SPACES header names every lodge, its rows
@@ -4685,6 +4690,13 @@ function run(srcDir) {
     const mc = (guests, goal) => { const c = CR.monthChart(guests.map((n, i) => ({ month: i, guests: n, now: false })), goal); return [c.goal, c.bars.map((b) => [b.share, b.inside])]; };
     eq("T-cards.8 the months and the star's line have one scale; a number stands in its bar when the line crosses the place above it",
       [mc([50, 200], 250), mc([500, 250], 250), mc([0], -1)], [[1, [[0.2, false], [0.8, true]]], [0.5, [[1, false], [0.5, true]]], [-1, [[0, false]]]]);
+    // The game draws a text beside an element in a plain div as two lines, and its amount per month ends with "/mo."
+    const tsx = fs.readdirSync(path.join(srcDir, "hub")).filter((n) => n.endsWith(".tsx")).map((n) => read(path.join("hub", n))).join("\n"), css = read(path.join("hub", "hub.module.scss"));
+    const beside = [...tsx.matchAll(/<div className=\{styles\.(\w+)\}>(?:\{"[^"]+"\}|[^<>{}\n]*[^<>{}\s][^<>{}\n]*)\{[a-zA-Z]/g)].map((m) => m[1]);
+    eq("T-cards.12 a text and a number side by side stand in a row", [beside.includes("tripTimes"), beside.filter((c) => !new RegExp("\\." + c + "\\b[^{}]*\\{[^}]*display: flex;").test(css))], [true, []]);
+    const perMonth = [...tsx.matchAll(/entry=\{HUB_FMT\.(\w+)\} args=\{\{(.*?)\}\} \/>/gs)].flatMap(([, key, args]) => [...args.matchAll(/(\w+): (?:monthly\(|upkeepOfOne|numArg\([^,]*, Unit\.MoneyPerMonth)/g)].map((m) => [key, m[1]]));
+    const fmtOf = (key) => (new RegExp("^  " + key + ': \\["[^"]+", "(.*?)"\\]', "m").exec(read(path.join("hub", "hubText.ts"))) || [])[1];
+    eq("T-cards.13 no sentence ends with an amount per month", [perMonth.length >= 6, perMonth.filter(([key, arg]) => !fmtOf(key) || fmtOf(key).includes("{" + arg + "}."))], [true, []]);
     eq("T-cards.5 the bonus for a trail of every level is the model's", [halfSum, read(path.join("hub", "AttractionCard.tsx")).includes(`>+${halfSum}%<`)], ["15", true]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
     const ov126 = read(path.join("hub", "AttractionView.tsx"));
@@ -5327,8 +5339,11 @@ function run(srcDir) {
     const starKinds = [...starCs.slice(starCs.indexOf("enum StarNeedKind"), starCs.indexOf("internal struct StarNeed")).matchAll(/^\s+(\w+) = (\d+),/gm)].filter((x) => x[1] !== "None").map((x) => [x[1], Number(x[2])]);
     const starTsx = fs.readFileSync(path.join(srcDir, "hub", "StarLine.tsx"), "utf8"), starNum = (n) => Number(starCs.match(new RegExp("\\b" + n + " = ([\\d.]+)f?;"))[1]);
     eq("T-star.8 the kinds and the numbers in the tips are the C# ones, and every kind has a name",
-      [Object.entries(N), starKinds.filter(([n]) => !starTsx.includes("[STAR_NEED." + n + "]: HUB_LOC.")), ST.COUNT_FROM_M, ST.LIFT_OPEN_PCT, ST.FULL_MAX_PCT, [0, 0, 0, 0, ...ST.GOOD_GUESTS], ST.HOTEL_WALK_M],
-      [starKinds, [], starNum("CountFromM"), starNum("LiftOpenPct"), starNum("FullMaxPct"), starCs.match(/GoodMonthGuests = \{ ([\d, ]+) \}/)[1].split(",").map(Number), Number(walkCs.match(/WalkMaxM = ([\d.]+);/)[1])]);
+      [Object.entries(N), starKinds.filter(([n]) => !starTsx.includes("[STAR_NEED." + n + "]: HUB_LOC.")), ST.COUNT_FROM_M, ST.LIFT_OPEN_PCT, ST.FULL_MAX_PCT, [0, 0, 0, 0, ...ST.GOOD_GUESTS], ST.GUEST_GOALS, ST.HOTEL_WALK_M],
+      [starKinds, [], starNum("CountFromM"), starNum("LiftOpenPct"), starNum("FullMaxPct"), starCs.match(/GoodMonthGuests = \{ ([\d, ]+) \}/)[1].split(",").map(Number), starCs.match(/ GuestGoal = \{ ([\d, ]+) \}/)[1].split(",").map(Number), Number(walkCs.match(/WalkMaxM = ([\d.]+);/)[1])]);
+    eq("T-star.13 the guests in one month: the first star that needs more than the best month had; none left, or no such need: no line",
+      [[2, 180], [2, 1193], [2, 869], [2, 250], [3, 499], [2, -1]].map(([stars, now]) => { const g = ST.guestGain({ sign: A, stars, needs: [need(N.Attraction, 1, 50), need(N.MonthGuests, now, ST.GUEST_GOALS[stars + 1])] }); return g && [g.star, g.now, g.goal]; }).concat(ST.guestGain({ sign: A, stars: 0, needs: [need(N.FirstGuest, 0, 1)] }), ST.guestGain(null)),
+      [[3, 180, 250], null, [5, 869, 1000], [4, 250, 500], [4, 499, 500], [3, -1, 250], null, null]);
     const starText = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), night = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SpecialtyRules.cs"), "utf8").match(/NightLit = (\d+)/)[1];
     eq("T-star.9 the tips name the lit trails and the months of a season that count", [starText.includes(`A terrain park, ${night} lit trails`), starText.includes(`At most ${starNum("GoodMonthsASeason")} good months count per ski season`)], [true, true]);
     eq("T-star.2 the bar: the months until all are there, then the value; a loss is empty; never outside 0 to 1",
