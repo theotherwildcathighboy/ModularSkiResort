@@ -90,18 +90,22 @@ namespace SkiResortMod.Systems
 
         public static double DriveHours(double meters) => SetOutHours + Math.Max(0.0, meters) / 1000.0 * HoursPerKm;
 
-        /// <summary>How many times DriveHours the way to one station takes, from 1 on. Two hours become six at most: nobody could set out early enough for more.</summary>
-        public const double MostSlow = 3.0;
+        /// <summary>People set out for one station so early that the way may take so many times DriveHours, from 1 on. Never much more: two buses leave less than two hours apart, so each
+        /// half hour halves the number of people who can come at all. Who misses the bus has only lost a drive.</summary>
+        public const double MostSlow = 1.25;
 
-        private const double LateStep = 0.2, InTimeStep = 0.03;
+        /// <summary>The hours that they set out sooner for it. Only for that: for the way home and for the wish to ski the way takes DriveHours, because nobody misses a bus then.</summary>
+        public static double Spare(double meters, double slow) => DriveHours(meters) * (slow - 1.0);
 
-        /// <summary>A guest came by car and needed longer than he was given. <paramref name="hours"/>: from his decision to the stop.</summary>
-        public static bool IsLate(double slow, double meters, double hours) => hours > slow * DriveHours(meters);
+        private const double LateStep = 0.1, InTimeStep = 0.03;
 
-        /// <summary><paramref name="slow"/> after one guest who came by car, also when no bus was left for him. The steps are fixed, so it does not matter how late somebody is. It stays
-        /// where about 1 in 8 is late, and a few who always need much longer do not hold it up.</summary>
-        public static double LearnDrive(double slow, double meters, double hours)
-            => !(hours > 0.0) ? slow : Math.Max(1.0, Math.Min(MostSlow, IsLate(slow, meters, hours) ? slow + LateStep : slow - InTimeStep));
+        /// <summary>A guest came by car when no bus was left (<paramref name="missed"/>), and he needed longer than he was given. Who needed longer and still got on was early enough.
+        /// <paramref name="hours"/>: from his decision to the stop.</summary>
+        public static bool IsLate(double slow, double meters, double hours, bool missed) => missed && hours > slow * DriveHours(meters);
+
+        /// <summary><paramref name="slow"/> after one guest who came by car. The steps are fixed, so it does not matter how late somebody is. It stays where about 1 in 4 is late, and a few
+        /// who always need much longer do not hold it up.</summary>
+        public static double LearnDrive(double slow, bool late) => Math.Max(1.0, Math.Min(MostSlow, late ? slow + LateStep : slow - InTimeStep));
 
         /// <summary>After a day on which nobody was late, also when nobody came by car. With long ways only the near homes can still set out, or none, and a few guests a day teach little.</summary>
         public static double ForgetDrive(double slow) => 1.0 + (slow - 1.0) / 2.0;

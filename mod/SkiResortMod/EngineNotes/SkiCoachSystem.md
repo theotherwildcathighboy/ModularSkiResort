@@ -86,6 +86,7 @@ learned rides of the stop:
 | Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on a coach leaves with the first guest who is ready when another one is there for the rest. The last one calls the rest and waits for them. Also when the area closes early |
 | Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
 | The first run, and nobody comes yet | It waits. For a guest who still skis at the hill it leaves at the first run's latest hour. For one who waits there it leaves at once |
+| An empty bus behind the one that loads | It stays while the people on the way to the stop need its seats, also when guests wait at the hill (`KeepsSeats`). The bus before it leaves at its latest hour and is there for them. Without this rule one guest at the hill took the second bus away at 05:38. Then 75 people with a seat had none (r487) |
 | Drives up again in the evening | After a quarter of an hour when people wait at the lodge |
 | The night | At the stop, from the last ride home until the first ride up |
 
@@ -352,17 +353,21 @@ People who live too far away to walk to a stop drive to a station in town, park 
   - In the model (`TwoStations`), a station with 5,143 people near it is full on every day after the first. The cars of both stations together go from 20 to 35 a day.
   - **Known limit.** With 600 people near the stop and 4 buses, all walkers find a seat. Nobody who chooses the bus gets one (see the table below).
     Such a station is not full, and the homes near it stay with it.
-- **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`), times what the station has learned (`LearnDrive`, not saved).
-  - In one jammed town (r487) 7 guests came when the last bus was gone. A bus took 7 to 11 hours for a ride of 2.4.
-    So each guest who comes by car teaches the next ones, also when he is too late. One who needed longer than he was given adds 0.2, each other one takes 0.03 away.
-    So about 1 in 8 is late in the model, with ways up to 2.2 times as long. How late somebody is does not matter: 1 in 20 who always needs much longer does not hold the factor up.
-  - The factor is from 1 to 3. After a day on which nobody was late, half of the extra time is forgotten, also when nobody came by car. Else a few cars a day would need weeks to undo one
-    jammed morning. And while only the near homes can set out in time, nobody could show that the streets are free again.
+- **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`).
+  - In one jammed town (r487) 7 guests came when the last bus was gone. So each station learns how much sooner people set out (`LearnDrive`, not saved).
+    A guest who misses the bus and needed longer than he was given adds 0.1. Each other one takes 0.03 away. So about 1 in 4 may miss the bus before people set out sooner.
+  - The factor is from 1 to 1.25 (`MostSlow`), so at most about half an hour. It is `Offer.Spare` and moves only the time to set out.
+    It counts neither for the way home nor for the wish to ski (`TripWorth`): nobody misses a bus then.
+  - The game showed why (r487). A factor of 2.4 counted for the whole day, and the station went from 21 drivers to none. Nobody had 2 hours of skiing left, and the log said "no wish to ski".
+    The model of that day (`SecondDay`) has 12 drivers with a factor of 1, 5 with 1.25, 2 with 1.5 and none with 2. Two buses leave less than two hours apart, and people are told only the next run.
+  - After a day on which nobody was late, half of the extra time is forgotten, also when nobody came by car.
+  - Who has too little time and would go with enough of it counts as too late in the log, and not as without a wish (`StaysHome`). It is the same for people who walk.
+    A season pass holder among them may drive to the hill, as others whom the bus cannot take (`CannotRide`).
   - The first morning after a load knows nothing yet. Who gives up on the way teaches nothing.
   - Who finds no bus goes into the station, and his outing is over there: the station is no place for leisure. The game looks for another one for him, or he goes home (`LeisureSystem`, 1.7.0f1).
     His car is parked near, and he keeps it. He can still ski that day by a leisure decision of the game. Seen in the game: unverified.
   - The learned time of a car trip to the hill does not fit. It also holds the people who had a car and took the city's buses.
-  - The plan counts the same time for the drive home in the evening.
+  - The plan counts `DriveHours` for the drive home in the evening.
   - The last bus waits for a driver as for everybody else, in his last 80 m on foot ("The last minutes"). While he is in the car, nobody can tell the hour.
     To wait for all who come within the half hour would add only 45 m.
 - **A plan that fails** (step C, the person is busy at the hand-over) keeps no seat and no space. `ScheduleBus` fills `BusStops` again for each pass, from the claims.

@@ -150,6 +150,7 @@ namespace SkiResortMod.Systems
             public double Home, Night;   // the way home a plan allows for, before and after SkiBusRideRules.NightFrom
             public bool NightRide;       // the last coach leaves the hill at night
             public double Walk;     // on foot between the hill end and the lodge, each way. 0: the bus stops at the lodge
+            public double Spare;    // for who comes by car: he sets out so much sooner, because the streets may be full (SkiBusParkRules.Spare). It makes his day no shorter
             public int Seats;       // free, with everybody at the stop and on the way counted
             public int MoreSeats;   // free on a later run of another bus
         }
@@ -233,7 +234,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="onHours"/>: the last part of his walk, from the street on to the farthest bay of a station. For this part the bus waits when it can.</summary>
         public static BusAnswer Judge(in Offer offer, double hour, double walkHours, double homeBy, double closes, double onHours = 0.0)
         {
-            if (!offer.Runs || hour + walkHours - Math.Min(onHours, offer.Waits) > offer.Latest)
+            if (!offer.Runs || hour + walkHours + offer.Spare - Math.Min(onHours, offer.Waits) > offer.Latest)
                 return BusAnswer.NoTimeUp;
             double there = Arrives(offer, hour, walkHours), until = SkiUntil(offer, walkHours, homeBy);
             // No coach leaves the hill for home before HomeFrom.
@@ -241,7 +242,7 @@ namespace SkiResortMod.Systems
                 return BusAnswer.NoTimeHome;
             if (there + SkiDayRules.MinStayHours > closes)
                 return BusAnswer.NoTimeUp;
-            return offer.Seats <= 0 ? offer.MoreSeats > 0 ? BusAnswer.Early : BusAnswer.NoSeat : !offer.Sure || hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
+            return offer.Seats <= 0 ? offer.MoreSeats > 0 ? BusAnswer.Early : BusAnswer.NoSeat : !offer.Sure || hour + walkHours + offer.Spare < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
         }
 
         /// <summary>Somebody who is not free now could still take this run: he is free from <paramref name="freeFrom"/> on.</summary>
@@ -254,7 +255,7 @@ namespace SkiResortMod.Systems
         /// <summary>The same for a run that leaves when he is at the stop.</summary>
         public static bool MayComeAnyTime(Offer offer, double freeFrom, double walkHours, double homeBy, double closes)
         {
-            offer.Ready = offer.Latest = Math.Max(offer.Ready, freeFrom + walkHours);
+            offer.Ready = offer.Latest = Math.Max(offer.Ready, freeFrom + walkHours + offer.Spare);
             return Arrives(offer, freeFrom, walkHours) <= SkiBusRideRules.HomeFrom && MayCome(offer, freeFrom, walkHours, homeBy, closes);
         }
 
@@ -275,6 +276,14 @@ namespace SkiResortMod.Systems
         /// of skiing.</summary>
         public static double TripWorth(double skiHours, double travelHours)
             => !(skiHours >= SkiDayRules.MinStayHours) ? 0.0 : Math.Min(1.0, 2.0 * skiHours / (skiHours + Math.Max(0.0, travelHours)));
+
+        /// <summary>So many hours of skiing that the way takes nothing of the wish (TripWorth).</summary>
+        public const double EnoughSki = 24.0;
+
+        /// <summary>The answer of somebody whose household does not go today. Who has no time for the bus and would go with enough of it (<paramref name="withTime"/>) stays at home for the
+        /// time, and not because nobody there wants to ski.</summary>
+        public static BusAnswer StaysHome(BusAnswer answer, bool withTime) =>
+            answer <= BusAnswer.NotToday || withTime && (answer == BusAnswer.NoTimeUp || answer == BusAnswer.NoTimeHome) ? answer : BusAnswer.NotToday;
 
         /// <summary>The household's chance of a ski day by bus today. <paramref name="decision"/>: the area's chance for one leisure decision without
         /// the distance. A season pass holder goes at least as often as the holders who live near (<paramref name="holderShare"/>).</summary>
