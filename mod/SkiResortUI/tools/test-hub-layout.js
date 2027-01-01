@@ -100,7 +100,6 @@ const CUT_DECIDED = {
   mapTitle: "the trail map panel's one-line title, \"Trail map: \" and an area name the player chose (T6)",
   mapAreaLabel: "a row label of the card that changes a trail map area; over the list it is the picked lift's name, which the player chose",
   buildStatusLine: "the build footer's one status line; every tile is hovered in turn and the fullest line is reported",
-  quickLineText: "the picked run's name above its feature rows, a name the player chose (whole in the run row's tooltip)",
   dockFact: "r25: a dock option row's value (a cost, a fact, the picked trail's name the player chose) in the fixed-height dock; the tile's tooltip has the whole fact",
   loadLinkName: "a trail link in the row for several large avalanches, a name the player chose; the click opens the trail's card with the whole name",
   pagerLabel: "the pager's next-page button shows the fixed name of the part that page starts in, one line in the pinned pager row (fixed height, pager math)",
@@ -863,7 +862,7 @@ for (const h of [1080, 2160]) for (const fsv of [1, 1.25, 1.5]) {
 const T355C = [];
 for (const h of [1080, 2160, 720]) T355C.push(
   [`pk-rows-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", thenFold: ["^Settings"] }],
-  [`pk-edit-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", thenFold: ["^Settings"], clickLast: "Edit" }],
+  [`pk-edit-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", thenFold: ["^Settings"], clickIn: "Edit" }],
   [`pk-mode-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), park mode", view: 1 }],
   [`pk-receipt-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), terrain parks", view: 8, fold: 0, hover: "Trails, lifts, school and parks" }],
   [`pk-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1 }],
@@ -1100,7 +1099,7 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) {
     [`r29-02-lift-edit-on-${tag}`, h, { scenario: PICK, view: 2, clickLift: "Meadow Quad", clickInLift: "Edit" }],
     [`r29-03-lift-unfinished-${tag}`, h, { scenario: PICK, view: 2, clickLift: "Lift 3" }],
     [`r29-04-trail-picked-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2" }],
-    [`r29-05-trail-closed-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", thenFold: ["^Settings"], clickLast: "Close trail" }],
+    [`r29-05-trail-closed-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", clickIn: "Close trail" }],
     [`r29-06-closed-row-tip-${tag}`, h, { scenario: "Ash Flat, no tool on, a closed trail", view: 1, hover: "Trail 2" }],
     [`r29-07-map-closed-${tag}`, h, { scenario: "Trail map open, Ash Flat, a closed trail", view: 1, tab: "runs", whole: 1 }],
   );
@@ -1355,6 +1354,23 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
       [`r487-bus-hub-${n}-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus, " + what, view: 3, foldText: "^Services;;^Bus st", fs }],
       [`r487-bus-all-${n}-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus, " + what, view: 3, foldText: "^Services;;^Bus st;;^All figures", fs }]);
   }
+}
+
+// One way to open a card: a trail, a lift and a building under their own rows, the buttons of each, the Attraction row of the Overview. `--list=r494`.
+const R494 = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`, MANY = "Big resort, thirty trails with long names", ASH = "Ash Flat (runs, lifts, problems)";
+  R494.push([`r494-1-trail-${tag}`, h, { scenario: ASH + ", trail card, open", view: 1, clickRun: "12 Falcon", fs }], [`r494-1-trail-wrong-${tag}`, h, { scenario: ASH + ", trail card, patchy, three things wrong", view: 1, clickRun: "12 Falcon", thenFold: ["^Settings"], fs }],
+    [`r494-1-lift-${tag}`, h, { scenario: ASH + ", lift card, normal day", view: 2, clickLift: "Meadow Quad", fs }], [`r494-1-lodge-${tag}`, h, { scenario: ASH + ", lodge, normal", view: 3, foldText: "^(Chalet|A-Frame|Hut|Base)", fs }],
+    [`r494-1-trails-${tag}`, h, { scenario: ASH, view: 1, fs }], [`r494-1-lifts-${tag}`, h, { scenario: ASH, view: 2, fs }], [`r494-1-buildings-${tag}`, h, { scenario: ASH, view: 3, fs }],
+    [`r494-2-first-${tag}`, h, { scenario: MANY, view: 1, foldText: "^Green", clickRun: "1 Obere", fs }], [`r494-2-last-${tag}`, h, { scenario: MANY, view: 1, foldText: "^Cat", clickRun: "Lower Meadow Traverse to the Valley Lift 30", fs }],
+    [`r494-2-season-${tag}`, h, { scenario: MANY + ", season over", view: 1, foldText: "^Green", clickRun: "1 Obere", fs }],
+    [`r494-3-overview-${tag}`, h, { scenario: "Overview, winter day", view: 0, foldText: "^Attraction", fs }], [`r494-3-overview-fault-${tag}`, h, { scenario: ASH, view: 0, foldText: "^Attraction", fs }],
+    [`r494-3-overview-stars-${tag}`, h, { scenario: ASH + ", attraction, every star", view: 0, foldText: "^Attraction", fs }], [`r494-3-new-area-${tag}`, h, { scenario: "Overview, new ski area", view: 0, foldText: "^Attraction", fs }],
+    ...["normal day", "first month", "the star's month is there", "no need for the star"].map((w) => [`r494-4-guests-${w.replace(/[^a-z]+/g, "-")}-${tag}`, h, { scenario: ASH + ", guests, " + w, view: 4, fs }]),
+    [`r494-5-merged-${tag}`, h, { scenario: ASH, view: 3, foldText: "^Landhaus", fs }], [`r494-5-shed-${tag}`, h, { scenario: ASH + ", shed and pump house", view: 3, foldText: "^Services;;^Grooming", fs }],
+    [`r494-6-card-stop-${tag}`, h, { scenario: "Ash Flat, building card, used as a lodge", whole: 1, fs, selPanel: "household" }], [`r494-6-card-use-${tag}`, h, { scenario: "Ash Flat, building card, use as lodge for the next star", whole: 1, fs, selPanel: "household" }],
+    [`r494-6-edit-${tag}`, h, { scenario: ASH + ", trail card, open", view: 1, clickRun: "12 Falcon", clickIn: "Edit", fs }]);
 }
 
 // The season goals: the line of the Overview, its bars, and the result on the season card. The stars in the title bar and the area list. `--list=r391`.
@@ -1975,8 +1991,8 @@ async function shots(b, base, dir, list) {
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, thenFold, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
-    delete p.steps; delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
+    const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickIn, clickLift, thenFold, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
+    delete p.steps; delete p.hideHint; delete p.clickRun; delete p.clickIn; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
@@ -2019,11 +2035,11 @@ async function shots(b, base, dir, list) {
         f.click(); await new Promise((r) => setTimeout(r, 300)); } return true; })()`, 10000);
     };
     if (clickRun) await openFolds();
-    if (clickLast) {   // 1.1 T355c: after the run pick, the LAST panel button with this text (the trail's Features Edit after its own Edit)
-      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickLast)};
-        const el = Array.from(document.querySelectorAll('.h-panel button')).filter((e) => (e.textContent || '').trim() === want).pop();
+    if (clickIn) {   // after the trail pick, the first button of its card with this text (the park's Edit in Settings stands above the trail's own)
+      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickIn)};
+        const el = Array.from(document.querySelectorAll('.h-panel [data-open] button')).find((e) => (e.textContent || '').trim() === want);
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
-      if (!ok) console.log(`shot ${file}: button "${clickLast}" not found`);
+      if (!ok) console.log(`shot ${file}: button "${clickIn}" not found`);
     }
     if (clickLift) {   // 1.1 L3: pick a lift row by its name (the lift table's first liftFly buttons; rider names come after a pick)
       const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickLift)};
@@ -2039,14 +2055,14 @@ async function shots(b, base, dir, list) {
           const el = tile >= 0 ? document.querySelectorAll('.h-panel [class*="sr-tileRow_"] button')[tile]
             : Array.from(document.querySelectorAll('.h-panel button[class*="liftFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
           if (!el) return null; el.click(); await new Promise((r) => setTimeout(r, 400));
-          const o = document.querySelector('.h-panel [class*="liftOpen"] button[class*="liftFly"]');
+          const o = document.querySelector('.h-panel [data-open] button[class*="liftFly"]');
           return o ? (o.textContent || '').trim().slice(0, 24) : "none"; })()`, 10000);
         console.log(`shot ${file}: ${step} -> open lift block: ${open === null ? "STEP NOT FOUND" : open}`);
       }
     }
     if (clickInLift) {   // then a button of the picked lift's block by its exact text (e.g. "Close lift": the mock answers like C#)
       const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickInLift)};
-        const el = Array.from(document.querySelectorAll('.h-panel [class*="liftDetail"] button')).find((e) => (e.textContent || '').trim() === want);
+        const el = Array.from(document.querySelectorAll('.h-panel [data-open] button')).find((e) => (e.textContent || '').trim() === want);
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: button "${clickInLift}" not found in the lift block`);
     }
@@ -2070,7 +2086,7 @@ async function shots(b, base, dir, list) {
       } else console.log(`shot ${file}: slider ${k} not found`);
     }
     if (scrollY) {   // scroll the panel's content (a long Runs view: the lower rows) by this many px
-      const n = await evalAsync(b, `(() => { const e = document.querySelector('.h-panel [class*="panelContent"]'); if (!e) return 0; e.scrollTop = ${Number(scrollY)}; return 1; })()`, 10000);
+      const n = await evalAsync(b, `(() => { const e = document.querySelector('.h-panel .h-pscroll-content'); if (!e) return 0; e.scrollTop = ${Number(scrollY)}; return 1; })()`, 10000);
       if (!n) console.log(`shot ${file}: no panel content to scroll`);
       await sleep(300);
     }
@@ -2121,7 +2137,9 @@ async function shots(b, base, dir, list) {
       const left = Math.min(r.left, tr ? tr.left : r.left), right = Math.max(r.right, tr ? tr.right : r.right);
       const top = Math.min(r.top, tr ? tr.top : r.top), bottom = Math.max(r.bottom, tr ? tr.bottom : r.bottom);
       return { x: Math.max(0, left - 20), y: Math.max(0, top - 20), width: Math.min(innerWidth, right + 20) - Math.max(0, left - 20), height: Math.min(innerHeight, bottom + 20) - Math.max(0, top - 20) }; })()`, 10000);
-    const shot = await b.send("Page.captureScreenshot", { format: "png", clip: Object.assign({ scale: 1 }, rect), captureBeyondViewport: !hover && !hoverSel && hoverPlot === undefined && !scrollY && !scrollIn });   // a pointer shot stays in the viewport. Growing it re-lays the page under the pointer, and the bucket hover drops
+    // a capture beyond the viewport makes the panel higher for a moment, which takes a list back to its top
+    const scrolled = await evalAsync(b, `((document.querySelector('.h-panel .h-pscroll-content') || {}).scrollTop || 0) > 0`, 10000);
+    const shot = await b.send("Page.captureScreenshot", { format: "png", clip: Object.assign({ scale: 1 }, rect), captureBeyondViewport: !hover && !hoverSel && hoverPlot === undefined && !scrolled && !scrollIn });   // a pointer shot stays in the viewport. Growing it re-lays the page under the pointer, and the bucket hover drops
     const out = path.join(dir, file + ".png");
     fs.writeFileSync(out, Buffer.from(shot.data, "base64"));
     if (list === LEGEND) {
@@ -2328,6 +2346,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
     if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }
+    if (shotsArg && process.argv.includes("--list=r494")) { await shots(b, base, path.resolve(shotsArg), R494.filter(([n]) => !arg("only") || new RegExp(arg("only")).test(n))); return 0; }
     if (shotsArg && process.argv.includes("--list=r487")) { await shots(b, base, path.resolve(shotsArg), R487.filter(([n]) => !arg("only") || new RegExp(arg("only")).test(n))); return 0; }
     if (shotsArg && process.argv.includes("--list=r485")) { await shots(b, base, path.resolve(shotsArg), R485); return 0; }
     if (shotsArg && process.argv.includes("--list=r421")) { await shots(b, base, path.resolve(shotsArg), R421); return 0; }
@@ -2410,6 +2429,10 @@ async function main() {
         for (const f of r.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
         console.log(`test-hub-layout: card ${w}x${h}: ${r.done.length} state(s), ${r.fails.length} failure(s)`);
         failures += r.fails.length + (r.done.length ? 0 : 1);
+        const o = await evalAsync(b, "window.SkiLayout.openCardPass({})", 120000);
+        for (const f of o.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
+        console.log(`test-hub-layout: open ${w}x${h}: ${o.done.join(", ")}: ${o.fails.length} failure(s)`);
+        failures += o.fails.length + (o.done.length ? 0 : 1);
         const e = await evalAsync(b, "window.SkiLayout.editPass({})", 120000);
         for (const f of e.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
         console.log(`test-hub-layout: edit ${w}x${h}: ${e.done.join(", ")}: ${e.fails.length} failure(s)`);

@@ -1717,7 +1717,6 @@
   "SkiResort.Hub.LIFT_SIGN_TIP": "A lift belongs to its base station's ski area.",
   "SkiResort.Hub.LIFT_CLOSE": "Close lift",
   "SkiResort.Hub.LIFT_CLOSE_TIP": "Boarding stops. The lift runs until the last rider is off.",
-  "SkiResort.Hub.LIFT_EDIT": "Edit",
   "SkiResort.Hub.LIFT_DELETE": "Delete lift",
   "SkiResort.Hub.LIFT_DELETE_TIP": "Removes the whole line and its stations.",
   "SkiResort.Hub.LIFT_DELETE_TIP_LINE": "The refund is the same as with the bulldozer. Deleting cannot be undone.",

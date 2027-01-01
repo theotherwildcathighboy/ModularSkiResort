@@ -6,7 +6,7 @@
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  * Engine notes: EngineNotes/LiftRiders.tsx.md
  */
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
@@ -15,12 +15,13 @@ import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bind
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { FiguresFold, StarRow } from "./cardParts";
+import { CardButtons } from "./CardRow";
 import { Fold } from "./fit";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
 import { liftRidersSightseeing, summerPairCost } from "./hubRules";
 import { LiftFigures, LiftPicture, LiftState, LiftTimesBars, liftPictureShown } from "./LiftCard";
 import type { LiftInfo } from "./LiftTable";
-import { Act, BandMarker, DeleteButton, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
+import { Act, BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
 import type { StarGain } from "./starRules";
 import styles from "./hub.module.scss";
 
@@ -72,18 +73,6 @@ export interface LiftEdit {
   onSelect: () => void;
 }
 
-/** The whole lift with its stations; the second click within 4 s does it. One section goes with Edit or the bulldozer. */
-function DeleteAct({ row }: { row: LiftRow }): JSX.Element {
-  const t = useT();
-  const [armed, setArmed] = useState(false);
-  return (
-    <div className={styles.liftDelete}>
-      <DeleteButton labels={[t(HUB_LOC.liftDelete), t(HUB_LOC.deleteAgain)]} lines={[t(HUB_LOC.liftDeleteTip), t(HUB_LOC.liftDeleteTipLine)]}
-        armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteLift(row.entity, row.top)} />
-    </div>
-  );
-}
-
 /** The names of the lift's riders and the number of the others. `riders.open` = the lift that C# lists. */
 function RiderList({ row, riders, total, t }: { row: LiftRow; riders: LiftRidersState; total: number; t: Translate }): JSX.Element {
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
@@ -99,26 +88,26 @@ function RiderList({ row, riders, total, t }: { row: LiftRow; riders: LiftRiders
   );
 }
 
-/** Close lift, Edit, Follow a skier, Delete lift. A lift without a rider count, or a ruin, has no Close lift. */
+/** Close lift, Edit, Follow a skier, Delete lift. A lift without a rider count, or a ruin, has no Close lift. Delete takes the whole lift with its stations:
+ *  one section goes with Edit or the bulldozer. */
 function LiftButtons({ row, c, edit, total, sightseeing, t }: { row: LiftRow; c: LiftRiderCount | undefined; edit: LiftEdit; total: number; sightseeing: boolean; t: Translate }): JSX.Element {
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
   return (
-    <div className={cx(styles.quickRow, styles.liftButtons)}>
-      {c && complete && (
-        <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
-          tip={<TipLines lines={[
-            t(HUB_LOC.liftCloseTip),
-            t(HUB_LOC.liftCloseTipLine),
-            row.costRunning >= 0 && { label: t(HUB_LOC.liftCostWhileRunning), value: <Num value={row.costRunning} unit={Unit.MoneyPerMonth} /> },
-            row.costClosed >= 0 && { label: t(HUB_LOC.liftCostWhileClosed), value: <Num value={row.costClosed} unit={Unit.MoneyPerMonth} /> },
-            t(HUB_LOC.liftCloseTipDay),
-            c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
-          ]} />} />
-      )}
-      <Act label={t(HUB_LOC.liftEdit)} on={edit.on} next={!!c && complete} onSelect={edit.onSelect} />
+    <CardButtons edit={edit}
+      close={c && complete ? {
+        label: t(HUB_LOC.liftClose), on: !!c.closed, onSelect: () => hubTriggers.setLiftClosed(row.entity, !c.closed),
+        tip: <TipLines lines={[
+          t(HUB_LOC.liftCloseTip),
+          t(HUB_LOC.liftCloseTipLine),
+          row.costRunning >= 0 && { label: t(HUB_LOC.liftCostWhileRunning), value: <Num value={row.costRunning} unit={Unit.MoneyPerMonth} /> },
+          row.costClosed >= 0 && { label: t(HUB_LOC.liftCostWhileClosed), value: <Num value={row.costClosed} unit={Unit.MoneyPerMonth} /> },
+          t(HUB_LOC.liftCloseTipDay),
+          c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
+        ]} />,
+      } : undefined}
+      del={{ label: t(HUB_LOC.liftDelete), lines: [t(HUB_LOC.liftDeleteTip), t(HUB_LOC.liftDeleteTipLine)], onDelete: () => hubTriggers.deleteLift(row.entity, row.top) }}>
       {total > 0 && <Act label={t(sightseeing ? HUB_LOC.followRider : HUB_LOC.followSkier)} tip={t(sightseeing ? HUB_LOC.followRiderTip : HUB_LOC.followSkierTip)} next onSelect={() => hubTriggers.followSkier(row.entity)} />}
-      <DeleteAct row={row} />
-    </div>
+    </CardButtons>
   );
 }
 

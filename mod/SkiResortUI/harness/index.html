@@ -84,7 +84,7 @@
     background-color: var(--panelColorNormal); background-image: linear-gradient(var(--panelGradientStart, transparent), var(--panelGradientEnd, transparent)); backdrop-filter: var(--panelBlur); }
   /* The vanilla Scrollable and its content box (live game DOM): block, sized by the shown page, capped by the panel content */
   .h-pscroll { display: block; flex: 0 0 auto; height: auto; max-height: 100%; overflow: hidden; }
-  .h-pscroll-content { display: block; flex: 0 0 auto; height: auto; max-height: 100%; }
+  .h-pscroll-content { display: block; flex: 0 0 auto; height: auto; max-height: 100%; overflow-y: auto; scrollbar-width: none; }   /* this one scrolls (.scrollable .content) */
   /* As the game's Panel footer: layout .footer_pD5 (no padding, no rule) plus the theme's .footer_Pa9 (the dark band, round 2). */
   .h-panel-footer { background-color: var(--panelColorDark); backdrop-filter: var(--panelBlur); color: var(--accentColorNormal); }
   .h-foldout { border: 1px solid var(--dividerColor); border-radius: 4rem; margin: 6rem 0; }

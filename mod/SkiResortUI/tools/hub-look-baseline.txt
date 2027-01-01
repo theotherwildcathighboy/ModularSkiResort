@@ -9,14 +9,14 @@ a01-start-card-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a01-start-card-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a01-start-card-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a01-start-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a01-start-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a01-start-card-1080 | font | 12 | bldHeadArea buildLeadText buildStatusLine.buildLineNormal buildTileLabel famLabel
 a01-start-card-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel
-a01-start-card-1080 | font | 16 | bldHeadName h-btn.actionButton.fitText plainTitle
+a01-start-card-1080 | font | 16 | bldHeadName plainTitle
 a01-start-card-1080 | font | 22 | h-panel-close
-a01-start-card-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel
+a01-start-card-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel
 a01-start-card-1080 | color | rgb(255, 255, 255) | h-btn.segButton
 a01-start-card-1080 | color | rgb(75, 195, 241) | bldHeadName plainTitle
 a01-start-card-1080 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText famLabel
@@ -31,33 +31,33 @@ a01-start-card-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a01-start-card-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a01-start-card-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a01-start-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a01-start-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a01-start-card-2160 | font | 12 | bldHeadArea buildLeadText buildStatusLine.buildLineNormal buildTileLabel famLabel
 a01-start-card-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel
-a01-start-card-2160 | font | 16 | bldHeadName h-btn.actionButton.fitText plainTitle
+a01-start-card-2160 | font | 16 | bldHeadName plainTitle
 a01-start-card-2160 | font | 22 | h-panel-close
-a01-start-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel
+a01-start-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel
 a01-start-card-2160 | color | rgb(255, 255, 255) | h-btn.segButton
 a01-start-card-2160 | color | rgb(75, 195, 241) | bldHeadName plainTitle
 a01-start-card-2160 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText famLabel
-a02-not-connected-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a02-not-connected-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a02-not-connected-1080 | control | h-floating | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a02-not-connected-1080 | control | h-btn | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a02-not-connected-1080 | font | 12 | bldHeadArea
-a02-not-connected-1080 | font | 14 | cardFactName cardFactValue
-a02-not-connected-1080 | font | 16 | bldHeadName h-btn.actionButton.fitText
-a02-not-connected-1080 | color | rgb(240, 251, 255) | cardFactName cardFactValue h-btn.actionButton.fitText
+a02-not-connected-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton
+a02-not-connected-1080 | font | 16 | bldHeadName
+a02-not-connected-1080 | color | rgb(240, 251, 255) | cardFactName cardFactValue h-btn.segButton
 a02-not-connected-1080 | color | rgb(75, 195, 241) | bldHeadName
 a02-not-connected-1080 | color | rgba(240, 251, 255, 0.7) | bldHeadArea
-a02-not-connected-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a02-not-connected-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a02-not-connected-2160 | control | h-floating | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a02-not-connected-2160 | control | h-btn | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a02-not-connected-2160 | font | 12 | bldHeadArea
-a02-not-connected-2160 | font | 14 | cardFactName cardFactValue
-a02-not-connected-2160 | font | 16 | bldHeadName h-btn.actionButton.fitText
-a02-not-connected-2160 | color | rgb(240, 251, 255) | cardFactName cardFactValue h-btn.actionButton.fitText
+a02-not-connected-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton
+a02-not-connected-2160 | font | 16 | bldHeadName
+a02-not-connected-2160 | color | rgb(240, 251, 255) | cardFactName cardFactValue h-btn.segButton
 a02-not-connected-2160 | color | rgb(75, 195, 241) | bldHeadName
 a02-not-connected-2160 | color | rgba(240, 251, 255, 0.7) | bldHeadArea
 a03-attraction-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -89,14 +89,14 @@ a03-attraction-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a03-attraction-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a03-attraction-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a03-attraction-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a03-attraction-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a03-attraction-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a03-attraction-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a03-attraction-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a03-attraction-1080 | font | 22 | h-panel-close
-a03-attraction-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a03-attraction-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a03-attraction-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a03-attraction-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a03-attraction-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -131,14 +131,14 @@ a03-attraction-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a03-attraction-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a03-attraction-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a03-attraction-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a03-attraction-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a03-attraction-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a03-attraction-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a03-attraction-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a03-attraction-2160 | font | 22 | h-panel-close
-a03-attraction-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a03-attraction-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a03-attraction-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a03-attraction-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a03-attraction-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -172,14 +172,14 @@ a04-attraction-fold0-1080 | control | famButton.famButtonOn.h-selected "Trails" 
 a04-attraction-fold0-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a04-attraction-fold0-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a04-attraction-fold0-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoOp infoValue meterValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
-a04-attraction-fold0-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a04-attraction-fold0-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoOp infoValue meterValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
+a04-attraction-fold0-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a04-attraction-fold0-1080 | font | 22 | h-panel-close
-a04-attraction-fold0-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a04-attraction-fold0-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a04-attraction-fold0-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a04-attraction-fold0-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a04-attraction-fold0-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -213,14 +213,14 @@ a04-attraction-fold0-2160 | control | famButton.famButtonOn.h-selected "Trails" 
 a04-attraction-fold0-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a04-attraction-fold0-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a04-attraction-fold0-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoOp infoValue meterValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
-a04-attraction-fold0-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a04-attraction-fold0-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoOp infoValue meterValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
+a04-attraction-fold0-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a04-attraction-fold0-2160 | font | 22 | h-panel-close
-a04-attraction-fold0-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a04-attraction-fold0-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a04-attraction-fold0-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a04-attraction-fold0-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a04-attraction-fold0-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -255,14 +255,14 @@ a05-attraction-fold1-1080 | control | famButton.famButtonOn.h-selected "Trails" 
 a05-attraction-fold1-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a05-attraction-fold1-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a05-attraction-fold1-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a05-attraction-fold1-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a05-attraction-fold1-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a05-attraction-fold1-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a05-attraction-fold1-1080 | font | 22 | h-panel-close
-a05-attraction-fold1-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a05-attraction-fold1-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a05-attraction-fold1-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a05-attraction-fold1-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a05-attraction-fold1-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -297,14 +297,14 @@ a05-attraction-fold1-2160 | control | famButton.famButtonOn.h-selected "Trails" 
 a05-attraction-fold1-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a05-attraction-fold1-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a05-attraction-fold1-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a05-attraction-fold1-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a05-attraction-fold1-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a05-attraction-fold1-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a05-attraction-fold1-2160 | font | 22 | h-panel-close
-a05-attraction-fold1-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a05-attraction-fold1-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a05-attraction-fold1-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a05-attraction-fold1-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a05-attraction-fold1-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -339,14 +339,14 @@ a06-attraction-fold2-1080 | control | famButton.famButtonOn.h-selected "Trails" 
 a06-attraction-fold2-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a06-attraction-fold2-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a06-attraction-fold2-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap stableValue statusHint.statusHintOn tileCaption
-a06-attraction-fold2-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a06-attraction-fold2-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a06-attraction-fold2-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a06-attraction-fold2-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a06-attraction-fold2-1080 | font | 22 | h-panel-close
-a06-attraction-fold2-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a06-attraction-fold2-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a06-attraction-fold2-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a06-attraction-fold2-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a06-attraction-fold2-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -381,14 +381,14 @@ a06-attraction-fold2-2160 | control | famButton.famButtonOn.h-selected "Trails" 
 a06-attraction-fold2-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a06-attraction-fold2-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a06-attraction-fold2-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap stableValue statusHint.statusHintOn tileCaption
-a06-attraction-fold2-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a06-attraction-fold2-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a06-attraction-fold2-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a06-attraction-fold2-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a06-attraction-fold2-2160 | font | 22 | h-panel-close
-a06-attraction-fold2-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a06-attraction-fold2-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a06-attraction-fold2-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a06-attraction-fold2-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a06-attraction-fold2-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -448,15 +448,15 @@ a07-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=
 a07-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a07-runs-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a07-runs-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a07-runs-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a07-runs-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch colLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftMarkSlot pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a07-runs-1080 | font | 14 | cardFactName cardFactValue infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
-a07-runs-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a07-runs-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
+a07-runs-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a07-runs-1080 | font | 22 | h-panel-close
 a07-runs-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a07-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a07-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
 a07-runs-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a07-runs-1080 | color | rgb(255, 255, 255) | seasonDash stableValue
 a07-runs-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -516,15 +516,15 @@ a07-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=
 a07-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a07-runs-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a07-runs-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a07-runs-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a07-runs-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch colLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftMarkSlot pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a07-runs-2160 | font | 14 | cardFactName cardFactValue infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
-a07-runs-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a07-runs-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
+a07-runs-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a07-runs-2160 | font | 22 | h-panel-close
 a07-runs-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a07-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a07-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
 a07-runs-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a07-runs-2160 | color | rgb(255, 255, 255) | seasonDash stableValue
 a07-runs-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -561,16 +561,16 @@ a08-lifts-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad
 a08-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a08-lifts-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftLastRide liftLine2Main liftLine2Main.liftWordWarn stableValue statusHint.statusHintOn tileCaption
 a08-lifts-1080 | font | 12.9 | liftPlate
-a08-lifts-1080 | font | 14 | cardFactName cardFactValue infoLabel infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
-a08-lifts-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a08-lifts-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
+a08-lifts-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a08-lifts-1080 | font | 22 | h-panel-close
 a08-lifts-1080 | color | rgb(142, 27, 36) | liftPlate
-a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a08-lifts-1080 | color | rgb(255, 203, 0) | liftLine2Main.liftWordWarn stableValue statusText.statusHintWarn
 a08-lifts-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08-lifts-1080 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
@@ -606,16 +606,16 @@ a08-lifts-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad
 a08-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a08-lifts-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftLastRide liftLine2Main liftLine2Main.liftWordWarn stableValue statusHint.statusHintOn tileCaption
 a08-lifts-2160 | font | 12.9 | liftPlate
-a08-lifts-2160 | font | 14 | cardFactName cardFactValue infoLabel infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
-a08-lifts-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a08-lifts-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
+a08-lifts-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a08-lifts-2160 | font | 22 | h-panel-close
 a08-lifts-2160 | color | rgb(142, 27, 36) | liftPlate
-a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a08-lifts-2160 | color | rgb(255, 203, 0) | liftLine2Main.liftWordWarn stableValue statusText.statusHintWarn
 a08-lifts-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08-lifts-2160 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
@@ -659,14 +659,14 @@ a08b-buildings-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a08b-buildings-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08b-buildings-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a08b-buildings-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08b-buildings-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08b-buildings-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08b-buildings-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a08b-buildings-1080 | font | 14 | cardFactName cardFactValue infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
-a08b-buildings-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a08b-buildings-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
+a08b-buildings-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a08b-buildings-1080 | font | 22 | h-panel-close
-a08b-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a08b-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a08b-buildings-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08b-buildings-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08b-buildings-1080 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
@@ -710,14 +710,14 @@ a08b-buildings-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a08b-buildings-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08b-buildings-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a08b-buildings-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08b-buildings-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08b-buildings-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08b-buildings-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a08b-buildings-2160 | font | 14 | cardFactName cardFactValue infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
-a08b-buildings-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a08b-buildings-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
+a08b-buildings-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a08b-buildings-2160 | font | 22 | h-panel-close
-a08b-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a08b-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a08b-buildings-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08b-buildings-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08b-buildings-2160 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
@@ -736,10 +736,10 @@ a08c-buildings-folds-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; f
 a08c-buildings-folds-1080 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.pagerHold "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.infoSub.foldRowOpen "All figures" | h=28.2; pad=1 10 1 14; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.pagerHold "City ParkNot countedOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.pagerHold "Landhaus DresdenOpenOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.pagerHold "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.infoSub.foldRowOpen "All figures" | h=28.2; pad=1 10 1 14; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.pagerHold "City ParkNot countedOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.pagerHold "Landhaus DresdenOpenOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Hotels482 of 1,029 rooms tak" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | pagerButton.pagerButtonText "Back" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-1080 | control | pagerButton.pagerButtonText "Next page" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
@@ -754,14 +754,14 @@ a08c-buildings-folds-1080 | control | famButton.famButtonOn.h-selected "Trails" 
 a08c-buildings-folds-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08c-buildings-folds-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a08c-buildings-folds-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08c-buildings-folds-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a08c-buildings-folds-1080 | font | 14 | cardFactName cardFactValue infoLabel infoValue lodgeNameLabel meterValue pagerLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
-a08c-buildings-folds-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a08c-buildings-folds-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue lodgeNameLabel meterValue pagerLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
+a08c-buildings-folds-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a08c-buildings-folds-1080 | font | 22 | h-panel-close
-a08c-buildings-folds-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08c-buildings-folds-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a08c-buildings-folds-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08c-buildings-folds-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08c-buildings-folds-1080 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords pagerLabel.pagerLabelNext problemMoreButton
@@ -780,10 +780,10 @@ a08c-buildings-folds-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; f
 a08c-buildings-folds-2160 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.pagerHold "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.infoSub.foldRowOpen "All figures" | h=28.2; pad=0.5 10 0.5 14; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.pagerHold "City ParkNot countedOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.pagerHold "Landhaus DresdenOpenOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.pagerHold "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.infoSub.foldRowOpen "All figures" | h=28.2; pad=0.5 10 0.5 14; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.pagerHold "City ParkNot countedOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.pagerHold "Landhaus DresdenOpenOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Hotels482 of 1,029 rooms tak" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | pagerButton.pagerButtonText "Back" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-2160 | control | pagerButton.pagerButtonText "Next page" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
@@ -798,14 +798,14 @@ a08c-buildings-folds-2160 | control | famButton.famButtonOn.h-selected "Trails" 
 a08c-buildings-folds-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08c-buildings-folds-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a08c-buildings-folds-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08c-buildings-folds-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a08c-buildings-folds-2160 | font | 14 | cardFactName cardFactValue infoLabel infoValue lodgeNameLabel meterValue pagerLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
-a08c-buildings-folds-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a08c-buildings-folds-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue lodgeNameLabel meterValue pagerLabel pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
+a08c-buildings-folds-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a08c-buildings-folds-2160 | font | 22 | h-panel-close
-a08c-buildings-folds-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08c-buildings-folds-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a08c-buildings-folds-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08c-buildings-folds-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08c-buildings-folds-2160 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords pagerLabel.pagerLabelNext problemMoreButton
@@ -839,19 +839,19 @@ a09-guests-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pa
 a09-guests-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a09-guests-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a09-guests-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a09-guests-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap monthName statusHint.statusHintOn tileCaption
-a09-guests-1080 | font | 14 | cardFactName cardFactValue cardProblemText div guestState iconLineLabel iconLineText iconLineText.iconGap infoLabel infoValue lever meterValue monthCount problemMoreButton problemText stableValue statusText.statusHintWarn
-a09-guests-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a09-guests-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel histLegendText keyCap monthName statusHint.statusHintOn tileCaption
+a09-guests-1080 | font | 14 | cardFactName cardFactValue cardProblemText div guestState h-btn.segButton iconLineLabel iconLineText iconLineText.iconGap infoLabel infoValue lever meterValue monthCount problemMoreButton problemText stableValue statusText.statusHintWarn
+a09-guests-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a09-guests-1080 | font | 22 | h-panel-close
-a09-guests-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a09-guests-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a09-guests-1080 | color | rgb(255, 203, 0) | cardProblemText iconLineText iconLineText.iconGap statusText.statusHintWarn
 a09-guests-1080 | color | rgb(255, 255, 255) | guestState iconLineLabel lever monthCount
 a09-guests-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a09-guests-1080 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
-a09-guests-1080 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText div dockChip.dockChipNext dockLabel famLabel monthName tileCaption
+a09-guests-1080 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText div dockChip.dockChipNext dockLabel famLabel histLegendText monthName tileCaption
 a09-guests-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -881,19 +881,19 @@ a09-guests-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pa
 a09-guests-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a09-guests-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a09-guests-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a09-guests-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a09-guests-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap monthName statusHint.statusHintOn tileCaption
-a09-guests-2160 | font | 14 | cardFactName cardFactValue cardProblemText div guestState iconLineLabel iconLineText iconLineText.iconGap infoLabel infoValue lever meterValue monthCount problemMoreButton problemText stableValue statusText.statusHintWarn
-a09-guests-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a09-guests-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel histLegendText keyCap monthName statusHint.statusHintOn tileCaption
+a09-guests-2160 | font | 14 | cardFactName cardFactValue cardProblemText div guestState h-btn.segButton iconLineLabel iconLineText iconLineText.iconGap infoLabel infoValue lever meterValue monthCount problemMoreButton problemText stableValue statusText.statusHintWarn
+a09-guests-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a09-guests-2160 | font | 22 | h-panel-close
-a09-guests-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a09-guests-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a09-guests-2160 | color | rgb(255, 203, 0) | cardProblemText iconLineText iconLineText.iconGap statusText.statusHintWarn
 a09-guests-2160 | color | rgb(255, 255, 255) | guestState iconLineLabel lever monthCount
 a09-guests-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a09-guests-2160 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
-a09-guests-2160 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText div dockChip.dockChipNext dockLabel famLabel monthName tileCaption
+a09-guests-2160 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText div dockChip.dockChipNext dockLabel famLabel histLegendText monthName tileCaption
 a10-finances-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -926,14 +926,14 @@ a10-finances-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a10-finances-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a10-finances-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a10-finances-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap priceRowText.priceHeadText statusHint.statusHintOn tileCaption
-a10-finances-1080 | font | 14 | cardFactName cardFactValue infoLabel infoValue problemMoreButton problemText scoreGood stableValue statusText.statusHintWarn
-a10-finances-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue
+a10-finances-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue problemMoreButton problemText scoreGood stableValue statusText.statusHintWarn
+a10-finances-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue
 a10-finances-1080 | font | 22 | h-panel-close
-a10-finances-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a10-finances-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a10-finances-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a10-finances-1080 | color | rgb(65, 216, 128) | scoreGood
 a10-finances-1080 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
@@ -970,14 +970,14 @@ a10-finances-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a10-finances-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a10-finances-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a10-finances-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap priceRowText.priceHeadText statusHint.statusHintOn tileCaption
-a10-finances-2160 | font | 14 | cardFactName cardFactValue infoLabel infoValue problemMoreButton problemText scoreGood stableValue statusText.statusHintWarn
-a10-finances-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue
+a10-finances-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue problemMoreButton problemText scoreGood stableValue statusText.statusHintWarn
+a10-finances-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue
 a10-finances-2160 | font | 22 | h-panel-close
-a10-finances-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a10-finances-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a10-finances-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a10-finances-2160 | color | rgb(65, 216, 128) | scoreGood
 a10-finances-2160 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords problemMoreButton
@@ -1008,14 +1008,14 @@ a11-history-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; p
 a11-history-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a11-history-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a11-history-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a11-history-1080 | font | 14 | cardFactName cardFactValue infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn todayName
-a11-history-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a11-history-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn todayName
+a11-history-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a11-history-1080 | font | 22 | h-panel-close
-a11-history-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn statusText.statusHintWarn tileValue todayName
+a11-history-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn statusText.statusHintWarn tileValue todayName
 a11-history-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a11-history-1080 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords pagerLabel.pagerLabelNext problemMoreButton
 a11-history-1080 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel tileCaption
@@ -1045,14 +1045,14 @@ a11-history-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; p
 a11-history-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a11-history-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a11-history-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a11-history-2160 | font | 14 | cardFactName cardFactValue infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn todayName
-a11-history-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a11-history-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn todayName
+a11-history-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a11-history-2160 | font | 22 | h-panel-close
-a11-history-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn statusText.statusHintWarn tileValue todayName
+a11-history-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn statusText.statusHintWarn tileValue todayName
 a11-history-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a11-history-2160 | color | rgb(75, 195, 241) | bldHeadName cardSwitch h-btn.headerWords pagerLabel.pagerLabelNext problemMoreButton
 a11-history-2160 | color | rgba(240, 251, 255, 0.7) | bldHeadArea buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel tileCaption
@@ -1083,14 +1083,14 @@ a12-tab-lifts-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; 
 a12-tab-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a12-tab-lifts-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div famLabel keyCap statusHint.statusHintOn tileCaption
-a12-tab-lifts-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
-a12-tab-lifts-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a12-tab-lifts-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
+a12-tab-lifts-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a12-tab-lifts-1080 | font | 22 | h-panel-close
-a12-tab-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
+a12-tab-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
 a12-tab-lifts-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a12-tab-lifts-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a12-tab-lifts-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1123,14 +1123,14 @@ a12-tab-lifts-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; 
 a12-tab-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a12-tab-lifts-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div famLabel keyCap statusHint.statusHintOn tileCaption
-a12-tab-lifts-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
-a12-tab-lifts-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a12-tab-lifts-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
+a12-tab-lifts-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a12-tab-lifts-2160 | font | 22 | h-panel-close
-a12-tab-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
+a12-tab-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
 a12-tab-lifts-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a12-tab-lifts-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a12-tab-lifts-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1165,14 +1165,14 @@ a13-tab-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a13-tab-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a13-tab-runs-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a13-tab-runs-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a13-tab-runs-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a13-tab-runs-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a13-tab-runs-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a13-tab-runs-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a13-tab-runs-1080 | font | 22 | h-panel-close
-a13-tab-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a13-tab-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a13-tab-runs-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a13-tab-runs-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a13-tab-runs-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1207,14 +1207,14 @@ a13-tab-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a13-tab-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a13-tab-runs-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a13-tab-runs-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a13-tab-runs-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a13-tab-runs-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a13-tab-runs-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a13-tab-runs-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a13-tab-runs-2160 | font | 22 | h-panel-close
-a13-tab-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a13-tab-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a13-tab-runs-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a13-tab-runs-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a13-tab-runs-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1251,14 +1251,14 @@ a14-tab-buildings-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=
 a14-tab-buildings-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a14-tab-buildings-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div famLabel keyCap statusHint.statusHintOn tileCaption
-a14-tab-buildings-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
-a14-tab-buildings-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a14-tab-buildings-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
+a14-tab-buildings-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a14-tab-buildings-1080 | font | 22 | h-panel-close
-a14-tab-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
+a14-tab-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
 a14-tab-buildings-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a14-tab-buildings-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a14-tab-buildings-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1295,14 +1295,14 @@ a14-tab-buildings-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=
 a14-tab-buildings-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a14-tab-buildings-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div famLabel keyCap statusHint.statusHintOn tileCaption
-a14-tab-buildings-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
-a14-tab-buildings-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a14-tab-buildings-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
+a14-tab-buildings-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a14-tab-buildings-2160 | font | 22 | h-panel-close
-a14-tab-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
+a14-tab-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span statusHint.statusHintOn tileValue
 a14-tab-buildings-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a14-tab-buildings-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a14-tab-buildings-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1340,14 +1340,14 @@ a15-problems-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a15-problems-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a15-problems-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a15-problems-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel famLabel statusHint.statusHintOn tileCaption
-a15-problems-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton.problemMoreOn problemText statusText.statusHintWarn valueLead
-a15-problems-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a15-problems-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton.problemMoreOn problemText statusText.statusHintWarn valueLead
+a15-problems-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a15-problems-1080 | font | 22 | h-panel-close
-a15-problems-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
+a15-problems-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
 a15-problems-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a15-problems-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a15-problems-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1385,14 +1385,14 @@ a15-problems-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a15-problems-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a15-problems-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a15-problems-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel famLabel statusHint.statusHintOn tileCaption
-a15-problems-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton.problemMoreOn problemText statusText.statusHintWarn valueLead
-a15-problems-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a15-problems-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton.problemMoreOn problemText statusText.statusHintWarn valueLead
+a15-problems-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a15-problems-2160 | font | 22 | h-panel-close
-a15-problems-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
+a15-problems-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
 a15-problems-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a15-problems-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a15-problems-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1433,14 +1433,14 @@ a16-areas-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad
 a16-areas-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a16-areas-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a16-areas-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | font | 12 | areaHeadName bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap lookDetail statusHint.statusHintOn tileCaption
 a16-areas-1080 | font | 14 | areaHeadName areaItemName areaItemName.areaNameOn cardFactName cardFactValue div h-btn.segButton h-btn.segButton.segButtonNext iconLineLabel infoLabel infoValue meterValue overlayItemName problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a16-areas-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a16-areas-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a16-areas-1080 | font | 22 | h-panel-close
-a16-areas-1080 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue overlayItemName problemText span stableValue statusHint.statusHintOn tileValue
+a16-areas-1080 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue overlayItemName problemText span stableValue statusHint.statusHintOn tileValue
 a16-areas-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a16-areas-1080 | color | rgb(255, 255, 255) | div h-btn.segButton h-btn.segButton.segButtonNext iconLineLabel stableValue
 a16-areas-1080 | color | rgb(65, 216, 128) | stableValue tileValue.tileValueGood
@@ -1481,14 +1481,14 @@ a16-areas-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad
 a16-areas-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a16-areas-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a16-areas-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | font | 12 | areaHeadName bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap lookDetail statusHint.statusHintOn tileCaption
 a16-areas-2160 | font | 14 | areaHeadName areaItemName areaItemName.areaNameOn cardFactName cardFactValue div h-btn.segButton h-btn.segButton.segButtonNext iconLineLabel infoLabel infoValue meterValue overlayItemName problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a16-areas-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a16-areas-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a16-areas-2160 | font | 22 | h-panel-close
-a16-areas-2160 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue overlayItemName problemText span stableValue statusHint.statusHintOn tileValue
+a16-areas-2160 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue overlayItemName problemText span stableValue statusHint.statusHintOn tileValue
 a16-areas-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a16-areas-2160 | color | rgb(255, 255, 255) | div h-btn.segButton h-btn.segButton.segButtonNext iconLineLabel stableValue
 a16-areas-2160 | color | rgb(65, 216, 128) | stableValue tileValue.tileValueGood
@@ -1524,14 +1524,14 @@ a17-merge-card-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12;
 a17-merge-card-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a17-merge-card-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a17-merge-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel famLabel statusHint.statusHintOn tileCaption
-a17-merge-card-1080 | font | 14 | cardFactName cardFactValue cardProblemText div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
-a17-merge-card-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a17-merge-card-1080 | font | 14 | cardFactName cardFactValue cardProblemText div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
+a17-merge-card-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a17-merge-card-1080 | font | 22 | h-panel-close
-a17-merge-card-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
+a17-merge-card-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
 a17-merge-card-1080 | color | rgb(255, 203, 0) | cardProblemText statusText.statusHintWarn
 a17-merge-card-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a17-merge-card-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1567,14 +1567,14 @@ a17-merge-card-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12;
 a17-merge-card-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a17-merge-card-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a17-merge-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel famLabel statusHint.statusHintOn tileCaption
-a17-merge-card-2160 | font | 14 | cardFactName cardFactValue cardProblemText div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
-a17-merge-card-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a17-merge-card-2160 | font | 14 | cardFactName cardFactValue cardProblemText div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText statusText.statusHintWarn valueLead
+a17-merge-card-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a17-merge-card-2160 | font | 22 | h-panel-close
-a17-merge-card-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
+a17-merge-card-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabel infoValue meterValue problemText span statusHint.statusHintOn tileValue
 a17-merge-card-2160 | color | rgb(255, 203, 0) | cardProblemText statusText.statusHintWarn
 a17-merge-card-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a17-merge-card-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1646,16 +1646,16 @@ a18-planner-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; p
 a18-planner-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a18-planner-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a18-planner-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot pisteToggle.h-selected planCardDim planCardNote planMixItem planRowSub.warnText quickCaption quickLine quickLine.warnText statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
 a18-planner-1080 | font | 14 | cardFactName cardFactValue h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoLabelText infoValue planCardName planCardPrice planCardPrice.planCardTooDear problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
-a18-planner-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a18-planner-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a18-planner-1080 | font | 22 | h-panel-close
 a18-planner-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
 a18-planner-1080 | color | rgb(223, 95, 127) | planCardPrice.planCardTooDear
-a18-planner-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.fitText h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected planCardName planCardPrice planMixItem problemText quickLine quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a18-planner-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockStep.dockStepNext.dockStepNow famLabel h-btn.segButton h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected planCardName planCardPrice planMixItem problemText quickLine quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
 a18-planner-1080 | color | rgb(255, 203, 0) | planCardNote planRowSub.warnText statusText.statusHintWarn
 a18-planner-1080 | color | rgb(255, 255, 255) | h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext seasonDash stableValue
 a18-planner-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1727,16 +1727,16 @@ a18-planner-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; p
 a18-planner-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a18-planner-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a18-planner-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot pisteToggle.h-selected planCardDim planCardNote planMixItem planRowSub.warnText quickCaption quickLine quickLine.warnText statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
 a18-planner-2160 | font | 14 | cardFactName cardFactValue h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoLabelText infoValue planCardName planCardPrice planCardPrice.planCardTooDear problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
-a18-planner-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a18-planner-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a18-planner-2160 | font | 22 | h-panel-close
 a18-planner-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
 a18-planner-2160 | color | rgb(223, 95, 127) | planCardPrice.planCardTooDear
-a18-planner-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.fitText h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected planCardName planCardPrice planMixItem problemText quickLine quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a18-planner-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue div dockStep.dockStepNext.dockStepNow famLabel h-btn.segButton h-panel-close infoLabelText infoValue keyCap pisteToggle.h-selected planCardName planCardPrice planMixItem problemText quickLine quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
 a18-planner-2160 | color | rgb(255, 203, 0) | planCardNote planRowSub.warnText statusText.statusHintWarn
 a18-planner-2160 | color | rgb(255, 255, 255) | h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext seasonDash stableValue
 a18-planner-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1894,15 +1894,15 @@ a19-runs-big-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a19-runs-big-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a19-runs-big-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a19-runs-big-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a19-runs-big-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a19-runs-big-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel colLabel famLabel liftMarkSlot pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a19-runs-big-1080 | font | 14 | cardFactName cardFactValue infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
-a19-runs-big-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a19-runs-big-1080 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
+a19-runs-big-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a19-runs-big-1080 | font | 22 | h-panel-close
 a19-runs-big-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a19-runs-big-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabelText infoValue pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a19-runs-big-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabelText infoValue pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
 a19-runs-big-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a19-runs-big-1080 | color | rgb(255, 255, 255) | seasonDash stableValue
 a19-runs-big-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -2060,15 +2060,15 @@ a19-runs-big-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; 
 a19-runs-big-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a19-runs-big-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a19-runs-big-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a19-runs-big-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a19-runs-big-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel colLabel famLabel liftMarkSlot pisteToggle.h-selected statusHint.statusHintOn tileCaption toggleLegendWord
-a19-runs-big-2160 | font | 14 | cardFactName cardFactValue infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
-a19-runs-big-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a19-runs-big-2160 | font | 14 | cardFactName cardFactValue h-btn.segButton infoLabel infoLabelText infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
+a19-runs-big-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a19-runs-big-2160 | font | 22 | h-panel-close
 a19-runs-big-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a19-runs-big-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.actionButton.fitText h-panel-close infoLabelText infoValue pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
+a19-runs-big-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue famLabel h-btn.segButton h-panel-close infoLabelText infoValue pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn tileValue
 a19-runs-big-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a19-runs-big-2160 | color | rgb(255, 255, 255) | seasonDash stableValue
 a19-runs-big-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -2103,14 +2103,14 @@ a20-tip-status-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a20-tip-status-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a20-tip-status-1080 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a20-tip-status-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a20-tip-status-1080 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a20-tip-status-1080 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a20-tip-status-1080 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a20-tip-status-1080 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a20-tip-status-1080 | font | 22 | h-panel-close
-a20-tip-status-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a20-tip-status-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a20-tip-status-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a20-tip-status-1080 | color | rgb(255, 255, 255) | div iconLineLabel
 a20-tip-status-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -2145,14 +2145,14 @@ a20-tip-status-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24
 a20-tip-status-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a20-tip-status-2160 | control | h-btn.segButton "Use as lodge" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a20-tip-status-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | font | 12 | bldHeadArea buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap statusHint.statusHintOn tileCaption
-a20-tip-status-2160 | font | 14 | cardFactName cardFactValue div iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
-a20-tip-status-2160 | font | 16 | areaNameText bldHeadName h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
+a20-tip-status-2160 | font | 14 | cardFactName cardFactValue div h-btn.segButton iconLineLabel infoLabel infoValue meterValue problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
+a20-tip-status-2160 | font | 16 | areaNameText bldHeadName h-btn.headerWords span tileValue tileValue.tileValueGood
 a20-tip-status-2160 | font | 22 | h-panel-close
-a20-tip-status-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
+a20-tip-status-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardFactName cardFactValue dockChip.dockChipOn.h-selected famLabel h-btn.segButton h-panel-close infoLabel infoValue keyCap meterValue problemText span stableValue statusHint.statusHintOn tileValue
 a20-tip-status-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a20-tip-status-2160 | color | rgb(255, 255, 255) | div iconLineLabel
 a20-tip-status-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood

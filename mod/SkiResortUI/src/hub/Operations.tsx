@@ -21,6 +21,7 @@ import {
 } from "./buildingRules";
 import type { OrderWord } from "./buildingRules";
 import { BuyRow } from "./cardParts";
+import { CardButtons } from "./CardRow";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
@@ -75,16 +76,16 @@ export function OperationsFold({ r, state, area, t }: { r: BuildingRow; state: O
             tip={shed ? <LocText entry={HUB_FMT.opsBuyGroomerTip} args={{ PRICE: price, COST: upkeepOfOne }} /> : <LocText entry={HUB_FMT.opsBuyPumpTip} args={{ PRICE: price, COST: upkeepOfOne }} />} />
         </div>
       )}
-      <div className={styles.opsActions}>
-        <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} disabled={r.units <= 1}
-          onSelect={() => hubTriggers.operationsUnits(r.building, false)}>
-          <LocText entry={HUB_FMT.opsSell} args={{ COST: money(shed ? state.groomerSell : state.pumpSell) }} />
-        </Button>
-      </div>
       {!state.needed
         ? <InfoLine sub label={t(HUB_LOC.opsNeeded)} value={monthName(state.startMonth, t)} />
         : works && area && (shed ? <ShedWork area={area} open={state.open} units={r.units} t={t} /> : <PumpWork area={area} season={state.gunSeason} units={r.units} t={t} />)}
       <InfoLine sub label={t(HUB_LOC.liftCost)} value={<Num value={r.monthly} unit={Unit.MoneyPerMonth} />} />
+      <CardButtons>
+        <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} disabled={r.units <= 1}
+          onSelect={() => hubTriggers.operationsUnits(r.building, false)}>
+          <LocText entry={HUB_FMT.opsSell} args={{ COST: money(shed ? state.groomerSell : state.pumpSell) }} />
+        </Button>
+      </CardButtons>
     </>
   );
 }

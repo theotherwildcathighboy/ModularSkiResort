@@ -1,13 +1,12 @@
-# RunsView.tsx: the context area, the notes above the list and the joins
+# RunsView.tsx: the card of the picked trail, the notes above the list and the joins
 
-## Context area
+## The card and the planner
 
-The context area holds the Resort Planner's (Quick runs) rows or the picked run's rows, and it is empty when idle. The prop rows
-(`RunPropRows`) act on the focused run. A click on the row of a run picks it. While the trail tool is on for the picked trail's Edit, the
-area keeps that trail's rows.
+A click on the row of a trail picks it, and its card (`RunPropRows`) opens under the row (CardRow.tsx). A pick from the map or from another page
+opens the group of the trail first. The card stays while the trail tool is on for its Edit, and while the planner is open.
 
-The plan sheet of the Resort Planner holds its proposed lifts and their build state. It stays at the top while the planner is closed
-and the sheet has rows.
+Above the list stand only the rows of the Resort Planner (Quick runs). Its plan sheet holds the proposed lifts and their build state. The sheet
+stays there while the planner is closed and the sheet has rows.
 
 ## Snow visuals note
 

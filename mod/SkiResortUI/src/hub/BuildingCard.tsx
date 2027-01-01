@@ -5,10 +5,7 @@
  * decides nothing. A fact this build does not know draws no line.
  * Engine notes: EngineNotes/SkiMergeSystem.md
  */
-import { useState } from "react";
 import { useValue } from "cs2/api";
-import { Button } from "cs2/ui";
-import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { CARD_ACTION, CARD_FACT, CARD_KIND, CARD_SLOT, CARD_WHY, buildingCard$, entityId, hubTriggers } from "../bindings";
 import type { BuildItemId, BuildingCardLine, BuildingCardState, MergeOverlayState } from "../bindings";
@@ -18,11 +15,12 @@ import styles from "./hub.module.scss";
 import { hintEntry, nameEntry } from "./buildTiles";
 import { BusStopCard } from "./BusStop";
 import { StarRow } from "./cardParts";
+import { CardButtons } from "./CardRow";
 import type { LodgeFacts } from "./cardRules";
 import { PIC_GLYPH } from "./hubIcons";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
 import { LodgeCard } from "./LodgeCard";
-import { Glyph, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
+import { Act, Glyph, LocText, Num, Tip, areaArg, cx, numArg, ofTotal, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
 import type { StarGain } from "./starRules";
 import { areaHa } from "./units";
@@ -145,35 +143,14 @@ function isWarning(l: BuildingCardLine): boolean {
   return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
 }
 
-/** Unmerge gives no money back, so the first click arms it and the second one ends the lodge. */
+/** Unmerge gives no money back, so it takes the place and the two clicks of Delete. */
 function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX.Element | null {
-  const [armed, setArmed] = useState(false);
-  useResetAfter(armed, () => setArmed(false), 4000);
   if (card.action === CARD_ACTION.None) return null;
-  const stop = card.action === CARD_ACTION.Stop;
+  if (card.action !== CARD_ACTION.Stop) return <CardButtons><Act label={t(HUB_LOC.mergeOverlay)} disabled={!card.payable} onSelect={() => hubTriggers.makeLodge(card.building)} /></CardButtons>;
   const again = card.lines.find((l) => l.fact === CARD_FACT.Restart);
   const never = card.lines.some((l) => l.fact === CARD_FACT.NoRestart);
-  const button = (
-    <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText, armed && styles.deleteArmed)} disabled={!stop && !card.payable}
-      onSelect={() => {
-        if (!stop) hubTriggers.makeLodge(card.building);
-        else if (armed) hubTriggers.stopLodge(card.building);
-        setArmed(stop && !armed);
-      }}>
-      {t(!stop ? HUB_LOC.mergeOverlay : armed ? HUB_LOC.cardStopAgain : HUB_LOC.cardStop)}
-    </Button>
-  );
-  return (
-    <div className={styles.mergeActions}>
-      {!stop ? button : (
-        <Tip tip={<TipLines lines={[t(HUB_LOC.cardStopTip),
-          again && <LocText key="again" entry={HUB_FMT.cardRestart} args={{ COST: numArg(again.a, Unit.Money) }} />,
-          never && t(HUB_LOC.cardNoRestart)]} />}>
-          {button}
-        </Tip>
-      )}
-    </div>
-  );
+  return <CardButtons del={{ label: t(HUB_LOC.cardStop), again: t(HUB_LOC.cardStopAgain), onDelete: () => hubTriggers.stopLodge(card.building),
+    lines: [t(HUB_LOC.cardStopTip), again && <LocText key="again" entry={HUB_FMT.cardRestart} args={{ COST: numArg(again.a, Unit.Money) }} />, never && t(HUB_LOC.cardNoRestart)] }} />;
 }
 
 /** The StarNeed fact: a = 100 x the star + STAR_NEED, b of c. */

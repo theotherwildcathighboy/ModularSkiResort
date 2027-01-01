@@ -16,6 +16,7 @@ import type { RunLive, RunRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
 import { DANGER_WORDS, NIGHT_CLOSE_MIN, PATROL_RADIUS_M, TRAIL_SEASON_DONE, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm, trailHazardShown, trailStateShown } from "./hubRules";
+import { CardMark } from "./CardRow";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, runFeaturesEntry } from "./hubText";
@@ -332,6 +333,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   const twelve = useTwelveHour();
   const inner = (
     <>
+      <CardMark open={focused} />
       <RunDot state={state} hazard={hazard} />
       <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
       <div className={styles.rowName}>

@@ -1,29 +1,26 @@
 /*
- * src/hub/RunPropControls.tsx - the Runs view's per-trail rows for the picked trail or 1.0.x run area, in the dock's words (the
+ * src/hub/RunPropControls.tsx - the card of the picked trail or 1.0.x run area under its row, in the dock's words (the
  * trail tool's draw rows and the park palette are in BuildDock.tsx).
  * The values are C#'s (RunRow fields; spacing 0 = off, -1 = it carries none): a click sends one trigger and C# answers by pushing the row.
  * No hub path paints a 1.0-style run area, so a picked run area has no Reshape.
  * Panel file: no subscription of its own. RunsView passes the row and whether this trail's Edit opened the tool (reshapeRun$).
  * Engine notes: EngineNotes/RunPropControls.tsx.md
  */
-import { useState } from "react";
 import type { ReactNode } from "react";
-import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { Button } from "cs2/ui";
 import { NULL_ENTITY, PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_GROUND, TRAIL_KIND, hubTriggers } from "../bindings";
 import type { DrawRun, JoinRefused, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
+import { CardButtons } from "./CardRow";
+import { RUN_PROP_SPACING_STOPS } from "./hubRules";
 import { HUB_FMT, HUB_LOC, JOIN_WHY, TRAIL_JOIN_WHY } from "./hubText";
-import { Act, BandMarker, Caption, DeleteButton, Glyph, LocText, Tip, TipLines, ToggleAct, cx, depthValue, numArg, useUnits } from "./parts";
+import { Act, Caption, LocText, TipLines, ToggleAct, depthValue, numArg, useUnits } from "./parts";
 import type { TipLine } from "./parts";
 import { Slider } from "./Slider";
-import { CLICK_SOUND } from "./sounds";
-import { Fold, GLYPH_FOLD_OPEN } from "./fit";
-import { NO_FOCUS, focused$, reshapeRun$ } from "./hubState";
-import { LitTrailTip, runTitle } from "./RunList";
+import { Fold } from "./fit";
+import { reshapeRun$ } from "./hubState";
+import { LitTrailTip } from "./RunList";
 import { Problem } from "./cardParts";
 import { TrailCard } from "./TrailCard";
 import type { TrailCardProps } from "./TrailCard";
@@ -138,26 +135,6 @@ type StatsProps = Omit<TrailCardProps, "row" | "more">;
 /** The names of the trails the picked trail's loose top / bottom stops short of (RunRow.joinTop / joinBottom), null = none. */
 export interface JoinNames { top: string | null; bottom: string | null; refused: JoinRefused | null }
 
-/* The picked run's title: band marker and name (area-name size, bold), the row's buttons at the right. The full name is the tooltip.
-   A click on the name folds the detail, as a second click on the trail's row does: the list is back without scrolling to that row. */
-function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): JSX.Element {
-  const t = useT();
-  const name = runTitle(row, t);
-  return (
-    <div className={cx(styles.quickLine, styles.quickLineRow)}>
-      <Tip tip={name}>
-        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.detailFold }} selectSound={CLICK_SOUND.fold}
-          onSelect={() => { reshapeRun$.update(NULL_ENTITY); focused$.update(NO_FOCUS); }}>
-          <Glyph src={GLYPH_FOLD_OPEN} className={styles.foldMark} />
-          <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
-          <div className={styles.quickLineText}>{name}</div>
-        </Button>
-      </Tip>
-      {children}
-    </div>
-  );
-}
-
 /* Why Connect left the picked trail's or cat track's end as it was, or why the trail was not graded. */
 function JoinRefusedNote({ r, catTrack }: { r: JoinRefused; catTrack: boolean }): JSX.Element {
   const t = useT();
@@ -189,23 +166,36 @@ function GroundRow({ row }: { row: RunRow }): JSX.Element {
   );
 }
 
-/* A picked trail's rows. */
+/* The card of a trail. */
 function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: RunRow; editing: boolean; draw: DrawRun; parkWhy: ParkWhy; stats: StatsProps; joins: JoinNames }): JSX.Element {
   const t = useT();
-  const [armed, setArmed] = useState(false);
   const kind = row.trailKind;
   const bowl = kind === TRAIL_KIND.Bowl;
   const catTrack = kind === TRAIL_KIND.CatTrack;
   const back = <LocText entry={HUB_FMT.trailRefund} args={{ MONEY: numArg(row.refund, Unit.Money) }} />;
   return (
     <>
-      <DetailTitle row={row}>
-        {/* No tooltip: Edit explains itself, and the drag readout shows the edit fee (TrailTooltipSystem) */}
-        <Act label={t(HUB_LOC.trailEdit)} on={editing && !draw.park}
-          onSelect={() => {
+      {joins.refused && (joins.refused.ground || joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} catTrack={catTrack} />}
+      {/* Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
+      <TrailCard row={row} {...stats} more={kind === TRAIL_KIND.Groomed && <ParkProblems row={row} why={parkWhy} />} />
+      <Fold view="trailCard" id="settings" label={t(HUB_LOC.settings)} value={row.closed ? t(HUB_LOC.trailClosed) : catTrack ? t(HUB_LOC.dockRoad) : row.park ? t(HUB_LOC.trailPark) : ""}>
+        {!bowl && <GroundRow row={row} />}
+        <div className={styles.quickRow}>
+          <ToggleAct label={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)} on={!bowl && !row.signsOff} disabled={bowl}
+            onSelect={() => hubTriggers.setTrailSigns(row.entity, row.signsOff)} />
+        </div>
+        {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} />}
+      </Fold>
+      <CardButtons
+        close={{ label: t(HUB_LOC.trailClose), tip: t(HUB_LOC.trailClosedTip), on: !!row.closed, onSelect: () => hubTriggers.setTrailClosed(row.entity, !row.closed) }}
+        edit={{
+          on: editing && !draw.park,
+          onSelect: () => {
             reshapeRun$.update(editing && !draw.park ? NULL_ENTITY : row.entity);
             hubTriggers.editTrail(row.entity);
-          }} />
+          },
+        }}
+        del={{ label: t(catTrack ? HUB_LOC.runDelete : HUB_LOC.trailDelete), lines: [back], onDelete: () => hubTriggers.deleteTrail(row.entity) }}>
         {/* only while an end stops short of another trail; the tooltip names it */}
         {(joins.top !== null || joins.bottom !== null) && (
           <Act label={t(HUB_LOC.trailJoinEnd)} next onSelect={() => hubTriggers.joinLooseEnd(row.entity)}
@@ -217,24 +207,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
             ]} />} />
         )}
         {row.undo && <Act label={t(HUB_LOC.trailUndo)} next onSelect={() => hubTriggers.undoTrail(row.entity)} />}
-        <DeleteButton labels={[t(HUB_LOC.dockDelete), t(HUB_LOC.deleteAgain)]} lines={[t(catTrack ? HUB_LOC.runDelete : HUB_LOC.trailDelete), back]}
-          armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
-      </DetailTitle>
-      {joins.refused && (joins.refused.ground || joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} catTrack={catTrack} />}
-      {/* Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
-      <TrailCard row={row} {...stats} more={kind === TRAIL_KIND.Groomed && <ParkProblems row={row} why={parkWhy} />} />
-      <Fold view="trailCard" id="settings" label={t(HUB_LOC.settings)} value={row.closed ? t(HUB_LOC.trailClosed) : catTrack ? t(HUB_LOC.dockRoad) : row.park ? t(HUB_LOC.trailPark) : ""}>
-        <div className={styles.quickRow}>
-          <ToggleAct label={t(HUB_LOC.trailClose)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
-            onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
-        </div>
-        {!bowl && <GroundRow row={row} />}
-        <div className={styles.quickRow}>
-          <ToggleAct label={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)} on={!bowl && !row.signsOff} disabled={bowl}
-            onSelect={() => hubTriggers.setTrailSigns(row.entity, row.signsOff)} />
-        </div>
-        {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} />}
-      </Fold>
+      </CardButtons>
     </>
   );
 }
@@ -242,18 +215,11 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
 /* A picked 1.0.x run area's rows: its stats and the spacing sliders (Groomed is the row's toggle). An old cat track has its Delete. No Reshape. */
 function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.Element {
   const t = useT();
-  const [armed, setArmed] = useState(false);
   const guns = row.gunSpacingM;
   const lights = row.lightSpacingM;
   const catTrack = row.kind === RUN_KIND.CatTrack;
   return (
     <>
-      <DetailTitle row={row}>
-        {catTrack && (
-          <DeleteButton labels={[t(HUB_LOC.dockDelete), t(HUB_LOC.deleteAgain)]} lines={[t(HUB_LOC.runDelete), t(HUB_LOC.runDeleteTip)]}
-            armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
-        )}
-      </DetailTitle>
       <TrailCard row={row} {...stats} />
       <SpacingRow
         caption={t(HUB_LOC.runPropsGuns)}
@@ -267,6 +233,7 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
         value={lights}
         onSet={(m) => hubTriggers.setRunLightSpacing(row.entity, m)}
       />
+      {catTrack && <CardButtons del={{ label: t(HUB_LOC.runDelete), lines: [t(HUB_LOC.runDeleteTip)], onDelete: () => hubTriggers.deleteCatTrack(row.entity) }} />}
     </>
   );
 }

@@ -1399,13 +1399,12 @@ function run(srcDir) {
   // T31 (DECISIONS 423b) the cat track delete: only for a picked cat track or trail, armed by the first click
   // and sent by the second. The trigger is the deleteCatTrack one (C# queues it and applies it in OnUpdate).
   const runList = read(path.join("hub", "RunList.tsx"));
-  // Since the 2026-11-07 redesign the Delete button sits on the picked cat track's name line in the Runs view's context area (RunPropRows), so
-  // every list row keeps the same columns without an empty slot.
+  // The Delete button is the last one of the picked trail's card (CardButtons), so every list row keeps the same columns.
   const propRowsSrc = read(path.join("hub", "RunPropControls.tsx"));
-  // 1.1 T6: a picked trail's name line carries it too (deleteTrail, refunded); an old cat track keeps deleteCatTrack.
+  // A trail is refunded (deleteTrail); an old cat track keeps deleteCatTrack.
   eq("T31.1 Delete is the picked cat track's or trail's only (RunPropRows), no list row draws one",
-    [/\{catTrack && \(\s*<DeleteButton [^]*?onDelete=\{\(\) => hubTriggers\.deleteCatTrack\(row\.entity\)\} \/>/.test(propRowsSrc),
-      propRowsSrc.includes("onDelete={() => hubTriggers.deleteTrail(row.entity)}"), runList.includes("<DeleteButton")], [true, true, false]);
+    [/\{catTrack && <CardButtons del=\{[^]*?onDelete: \(\) => hubTriggers\.deleteCatTrack\(row\.entity\) \}\} \/>/.test(propRowsSrc),
+      propRowsSrc.includes("onDelete: () => hubTriggers.deleteTrail(row.entity) }}>"), runList.includes("<DeleteButton")], [true, true, false]);
   // r99: DeleteButton lives in parts.tsx (the shared widgets)
   const partsTsx = read(path.join("hub", "parts.tsx"));
   const trashAt = partsTsx.indexOf("export function DeleteButton(");
@@ -1849,14 +1848,12 @@ function run(srcDir) {
   }
   const propRows = read(path.join("hub", "RunPropControls.tsx"));
   const runsView = read(path.join("hub", "RunsView.tsx"));
-  eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
+  eq("T35.2 the rows send the two triggers, read C#'s value and are the card of the picked row, with the planner open too",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
-      // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} gain=\{starGain\(starsOf\(stars, selected\), STAR_PART\.Trail\)\} \/>/.test(runsView)],
-    [true, true, true, true, true]);
-  eq("T35.3 a picked trail folds like a picked lift: a second click on its row, or a click on the detail's title",
-    [/if \(pickFolds\(f\.kind === "run" \? entityId\(f\.entity\) : "", runId\(row\)\)\) \{\s*focused\$\.update\(NO_FOCUS\);/.test(runsView),
-      /styles\.detailFold \}\}[^>]*\s*onSelect=\{\(\) => \{ reshapeRun\$\.update\(NULL_ENTITY\); focused\$\.update\(NO_FOCUS\); \}\}/.test(propRows)], [true, true]);
+      /const detail = focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} gain=\{starGain\(starsOf\(stars, selected\), STAR_PART\.Trail\)\} \/>/.test(runsView), /\}>\{id === focusedId && detail\}<\/CardRow>/.test(runsView)],
+    [true, true, true, true, true, true]);
+  eq("T35.3 a picked trail folds like a picked lift: a second click on its row",
+    [/if \(pickFolds\(f\.kind === "run" \? entityId\(f\.entity\) : "", runId\(row\)\)\) \{\s*focused\$\.update\(NO_FOCUS\);/.test(runsView)], [true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
   eq("T35.4 Edit (T6, was Reshape T170)", [propRows.includes("hubTriggers.editTrail(row.entity)") && !propRows.includes('hubTriggers.launch("runGroomed")'),
@@ -2002,7 +1999,7 @@ function run(srcDir) {
     const TEXT = "calc(26rem * var(--fontScale))";
     const CONTROL_HEIGHT = {
       // text buttons: one height
-      actionButton: TEXT, segButton: TEXT, mornOption: TEXT, treeToolButton: TEXT, areaName: TEXT, detailFold: TEXT,
+      actionButton: TEXT, segButton: TEXT, mornOption: TEXT, treeToolButton: TEXT, areaName: TEXT,
       // icon buttons, tabs, chips, check rows
       headerButton: "calc(24rem * var(--fontScale))", famButton: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
@@ -3754,10 +3751,9 @@ function run(srcDir) {
       eq("T-r214.3 the stake's room and the lift name's room grow with the text scale",
         [/\.stake \{[^}]*width: calc\(46rem \+ 46rem \* var\(--fontScaleChange\)\)/.test(scss), /\.infoValueName \{\s*max-width: calc\(170rem \+ 230rem \* var\(--fontScaleChange\)\)/.test(scss)],
         [true, true]);
-      eq("T-r201.5 the picked run has a title row (marker, name in the title size, Edit); Close trail is the check box's label; the Events part breaks to page 2 past 3 events",
-        [rd("RunPropControls.tsx").includes("function DetailTitle("), /\.quickLineRow \{[^}]*font-size: var\(--fontSizeM\)/.test(scss), /\.quickLineText \{[^}]*font-weight: bold/.test(scss),
-          rd("RunPropControls.tsx").includes("label={t(HUB_LOC.trailClose)}"), rd("TodayCard.tsx").includes("events.rows.length > SKI_DAY_EVENTS_FIRST_PAGE && <div className={styles.pageBreak} />")],
-        [true, true, true, true, true]);
+      eq("T-r201.5 Close trail is the check box's label; the Events part breaks to page 2 past 3 events",
+        [rd("RunPropControls.tsx").includes("close={{ label: t(HUB_LOC.trailClose)"), rd("TodayCard.tsx").includes("events.rows.length > SKI_DAY_EVENTS_FIRST_PAGE && <div className={styles.pageBreak} />")],
+        [true, true]);
     }
   }
 
@@ -4089,13 +4085,24 @@ function run(srcDir) {
     const mapCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.TrailMap.cs"), "utf8");
     eq("T-r29.1 Edit: editLift opens, liftLineToggle closes, lit only while the tool is on from this lift; every picked lift has it",
       [liftsTsx.includes("hubTriggers.editLift(focusedRow.entity, focusedRow.top)"), liftsTsx.includes("hubTriggers.liftLineToggle()"),
-        liftsTsx.includes("liftTool.active && editing === focusedId"), liftsTsx.includes("<LiftDetail key={focusedId} row={focusedRow}"), ridersTsx.includes("<Act label={t(HUB_LOC.liftEdit)} on={edit.on}")],
+        liftsTsx.includes("liftTool.active && editing === focusedId"), liftsTsx.includes("<LiftDetail key={focusedId} row={focusedRow}"), ridersTsx.includes("<CardButtons edit={edit}")],
       [true, true, true, true, true]);
     eq("T-r29.1b Delete lift: every picked lift has it, with the row's own (entity, top), and only the second click sends it",
-      [(ridersTsx.match(/<DeleteAct row=\{row\} \/>/g) || []).length, /<DeleteButton[^]*?onDelete=\{\(\) => hubTriggers\.deleteLift\(row\.entity, row\.top\)\}/.test(ridersTsx),
+      [(ridersTsx.match(/<CardButtons /g) || []).length, /del=\{\{[^}]*onDelete: \(\) => hubTriggers\.deleteLift\(row\.entity, row\.top\) \}\}/.test(ridersTsx),
         /if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(rd("hub", "parts.tsx"))], [1, true, true]);
     eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
-      [/<ToggleAct label=\{t\(HUB_LOC\.trailClose\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
+      [/close=\{\{ label: t\(HUB_LOC\.trailClose\)[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx), /\{close && <ToggleAct /.test(rd("hub", "CardRow.tsx"))], [true, true]);
+    const cardRow = rd("hub", "CardRow.tsx"), at = ["{close && <ToggleAct", "{edit && <Act", "{children}", "{del && ("].map((s) => cardRow.indexOf(s, cardRow.indexOf("styles.cardButtons")));
+    eq("T-one.1 the buttons of a card stand in one order, whatever it is the card of: Close, Edit, its own, Delete", [at.every((i, k) => i > 0 && (k === 0 || i > at[k - 1])),
+      ["LiftRiders.tsx", "RunPropControls.tsx", "BuildingCard.tsx", "Operations.tsx"].map((f) => rd("hub", f).includes("<CardButtons"))], [true, [true, true, true, true]]);
+    const css0 = rd("hub", "hub.module.scss").replace(/\r/g, "");
+    eq("T-one.2 trails, lifts and buildings open in one box with one mark", [["RunsView.tsx", "LiftsView.tsx"].map((f) => rd("hub", f).includes("<CardRow ") && rd("hub", f).includes("useOpenCard(listRef, ")),
+      ["RunList.tsx", "LiftTable.tsx", "BuildingsView.tsx"].map((f) => rd("hub", f).includes("<CardMark open={")), rd("hub", "BuildingsView.tsx").includes("styles.pagerGroup, open ? styles.cardOpen : styles.cardShut"), /\n\.pagerGroup \{/.test(css0)], [[true, true], [true, true, true], true, true]);
+    eq("T-one.6 every class that a hub file names is in the stylesheet (cx drops one that is not, without a word)",
+      fs.readdirSync(path.join(srcDir, "hub")).filter((f) => f.endsWith(".tsx")).flatMap((f) => [...new Set([...rd("hub", f).matchAll(/\bstyles\.(\w+)/g)].map((m) => m[1]))].filter((c) => !new RegExp("\\." + c + "\\b").test(css0)).map((c) => f + " " + c)), []);
+    eq("T-one.3 a card comes into sight with the smallest move; one higher than the view starts at its row", [R.scrollToCard(0, 500, 100, 200), R.scrollToCard(0, 500, 450, 200), R.scrollToCard(300, 500, 100, 200), R.scrollToCard(50, 500, 100, 700), R.scrollToCard(-20, 500, 0, 100)],
+      [0, 150, 100, 100, 0]);
+    eq("T-one.4 a close keeps the rows in place; a row that had gone out at the top comes back in", [R.scrollAfterClose(300, 400), R.scrollAfterClose(300, 120), R.scrollAfterClose(0, 50), R.scrollAfterClose(10, -5)], [300, 120, 0, 0]);
     eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
       [R.trailStateShown(2, true, 0) === 0, listTsx.includes("!!p.row.closed && p.t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
         /mt\.OpenState = r\.Closed \? \(int\)RunOpenState\.Closed/.test(mapCs)],

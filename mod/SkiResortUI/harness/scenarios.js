@@ -758,6 +758,13 @@
   window.SkiScenarios["Big resort (long name, 30 runs, 12 lifts, 5 unfinished)"] = Object.assign({}, base, { hubOpen: true, resorts: bigResorts,
     resortLive: [bigLive, live, live2], selectedResort: BIG, runs: bigRuns.concat(runs), runLive: bigRunLive.concat(runLive), lifts: bigLifts.concat(lifts),
     problems: bigProblems.concat(problems), history: [Object.assign({}, history[0], { sign: BIG }), history[0], history[1]], build: buildItems({ built: ["school"] }) });
+  // Thirty trails of every rating and long names from the first row to the last; and the same area with its season over.
+  const LONG_TRAIL = ["Obere Mittelstation Verbindungsabfahrt Sonnenhang", "Grand Couloir of the Seven Forgotten Chimneys", "Lower Meadow Traverse to the Valley Lift"];
+  const longRuns = bigRuns.map((r, i) => Object.assign({}, r, r.trailKind === 0 ? { trailKind: 1 } : {}, { name: LONG_TRAIL[i % 3] + " " + (i + 1), customName: true, number: r.trailKind === 3 ? 0 : i + 1 }));
+  const longArea = (o) => Object.assign({}, window.SkiScenarios["Big resort (long name, 30 runs, 12 lifts, 5 unfinished)"], { runs: longRuns.concat(runs), problems }, o);
+  window.SkiScenarios["Big resort, thirty trails with long names"] = longArea({});
+  window.SkiScenarios["Big resort, thirty trails with long names, season over"] = longArea({ resortLive: [Object.assign({}, bigLive, { summer: true, openSeason: false, seasonHint: 1, runsOpen: 0, runsPartly: 0 }), live, live2],
+    runLive: bigRunLive.map((l) => Object.assign({}, l, { openState: 0, snowPct: 0, snowDepthCm: 0, gunWhy: 4, hazard: 0 })).concat(runLive) });
   // Every note and sub-line the Guests and Finances views can show, on the tightest resort: the ticket note while no run is open, the
   // trip planner notes (unknown, and a detected mod with a long name that blocks ski days), Tourism Overhaul's note instead of the
   // Estimated tourists row, Realistic Workplaces' line. Notes wrap (2026-11-02 round 2: a cut note hid half its sentence), so these
