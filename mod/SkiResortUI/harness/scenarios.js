@@ -134,7 +134,7 @@
     // the receipt's sum before the root: 4 x sqrt(51.82) = 28.8 (the terrain above).
     signPanel: { efficiencyPct: 81, jobs: 20, filled: 14, eduJobs: [4, 8, 6, 2, 0], eduFilled: [4, 6, 3, 1, 0], upkeepMonth: 2400, wagesMonth: 11200,
       factors: [{ factor: "Staffing", pct: -12, result: 88 }, { factor: "ElectricitySupply", pct: -7, result: 81 }] },
-    terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, dangerCause: 0, patrolCoveragePct: -1,
+    terrainSum: 51.82, partLodge: 5, partTrails: 22, partLifts: 18, partSchool: 6, partParks: 4, hazardsOn: false, dangerLevel: -1, dangerCause: 0, patrolCoveragePct: -1,
     // Contract 89 (r15): closures in the Trails and Lifts tiles. Lift 2 has no power, so it takes no riders (the tile reads 1 / 3)
     // and adds no capacity (C# HubRules.LiftCapacityShown / LiftCapacityNow): the area's 2,400/h is Meadow Quad's alone
     runsClosed: 0, liftsClosed: 1, catTracksOpen: 1, catTracksPartly: 0, catTracksClosed: 0,
@@ -152,7 +152,7 @@
     dayWorthPct: 100, passLimit: 430, passesInForce: 420, passLimitBy: 1, passTicket: 65, seasonPassTicket: 65, passSeasonPct: 100, skiDaysRoom: 480,
     budgets: [144, 72, 63, 117, 108, 99, 90, 207, 26, 7, 8, 8, 7, 7, 8, 29],
   };
-  const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusStars: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
+  const live2 = Object.assign({}, live, { terrainSum: 0, partLodge: 0, partTrails: 0, partLifts: 0, partSchool: 0, partParks: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusStars: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
     { sign: SIGN, code: 5, severity: 2, subject: E(302), subjectTop: E(312), name: "Lift 2", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 51, buildItem: "" },   // B5b: attraction 44 -> 51 powered
     { sign: SIGN, code: 6, severity: 2, subject: E(303), subjectTop: E(313), name: "Lift 3", count: 1, pct: 0, factor: "", more: 0, detail: 1, ifFixed: 4, buildItem: "liftGondola" },
@@ -425,7 +425,7 @@
   // Not counted), Landhaus Dresden (merged, open), the school, two patrol huts (numbered; the second closed for the off-season), the HQ
   // switched off, the depot. The big resort: six lodges (the 64 character name, the not-read-yet lodge switched off), its merged lodge, a
   // school, a hut and a destroyed depot. Not linked: the Botanical Garden (merged, no area) and a patrol hut. Resort 2 has none.
-  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0, idle: 0 }, o);
+  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", street: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0, idle: 0 }, o);
   const bMerged = (m, state) => bRow(m.sign, m.building, 4, "", { name: m.name, state, tier: m.tier, merge: m.state, monthly: m.monthly });
   const buildings = [
     bRow(SIGN, E(401), 0, "lodgeMid", { jobs: 17, staff: 15, carried: 9 }),
@@ -453,7 +453,7 @@
   ];
   // The building card (ResortCardRules): a line is [slot, fact, a, b]. The offer: a landmark near the trails, before the click.
   const cardLines = (rows) => rows.map(([slot, fact, a, b, c]) => ({ slot, fact, a: a || 0, b: b || 0, c: c || 0 }));
-  const cardOf = (kind, lines, o) => Object.assign({ kind, building: E(435), area: "Ash Flat", item: "", action: 0, payable: true, lines: cardLines(lines) }, o);
+  const cardOf = (kind, lines, o) => Object.assign({ kind, building: E(435), area: "Ash Flat", item: "", action: 0, payable: true, lines: cardLines(lines), bus: [] }, o);
   const cardHidden = cardOf(0, [], { building: NULL, area: "" });
   const cardOffer = cardOf(2, [[0, 7, 2, 720], [0, 8], [0, 9, 61, 68], [2, 12, 410000], [2, 13, 4200]], { action: 1 });
   // The hotels within the walk of a lodge: three of Ash Flat (one is full, one is used as a lodge), one of the big resort with a long name.
@@ -528,7 +528,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 183, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, busStops: [], skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 184, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, busStops: [], skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "", midStation: "", typeFree: true }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -669,11 +669,6 @@
     "Ash Flat, building card, avalanche cannon": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 2], [1, 36, 6], [2, 37, 150]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, avalanche cannon, no start zone": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 38, 150]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, avalanche cannon too low": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 39]], { item: "avalancheCannon" }) }),
-    // The Ski Bus Stop: its buses not known yet, one bus, four buses with one at the stop, all buses full with people left behind
-    "Ash Flat, building card, bus stop, buses not known": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [2, 20, 2000]], { item: "busDepot" }) }),
-    "Ash Flat, building card, bus stop": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 41, 1, 4], [1, 42, 555, 0], [1, 43, 1080], [1, 44, 31, 80], [1, 45, 118], [2, 20, 2000], [2, 47, 3300]], { item: "busDepot" }) }),
-    "Ash Flat, building card, bus stop, four buses": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 41, 4, 4], [1, 42, 555, 2], [1, 43, 15], [1, 44, 212, 320], [1, 45, 1284], [2, 20, 2000], [2, 47, 13200]], { item: "busDepot" }) }),
-    "Ash Flat, building card, bus stop, people left behind": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 41, 1, 4], [1, 42, 390, 1], [1, 43, 1080], [1, 44, 80, 80], [1, 45, 160], [1, 46, 57], [2, 20, 2000], [2, 47, 3300], [3, 48]], { item: "busDepot" }) }),
     "Ash Flat, building card, closed school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 19, 1], [2, 20, 600]], { item: "school" }) }),
     "Ash Flat, skier card on a trail": Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({}) }),
     "Ash Flat, skier card on a lift": Object.assign({}, base, { buildingCard: cardHidden,
@@ -1604,8 +1599,19 @@
     S["Ash Flat (runs, lifts, problems), avalanche cannons without a patrol"] = ashWith({ buildings: cannonRows(true) });
     // Ski Bus Stops (busStops): one bus, four buses with one at the stop, full buses with people left behind, one whose buses are not known; and one per
     // reason why no bus runs (4: the longest), the first of them closed for the summer without a known month
-    const busRow = (stop, o) => Object.assign({ stop, buses: 1, maxBuses: 4, seats: 80, buyPrice: 45000, sellPrice: 22500, canBuy: true, canSell: false, nextMin: 555, nextDay: 0, lastMin: 1080,
-      onBoard: 31, allSeats: 80, brought: 118, left: -1, stopMonthly: 2000, busesMonthly: 3300, oneBusMonthly: 3300, why: 0, stuck: -1, slowHome: -1, openMonth: -1, home: NULL, kept: -1, routeStops: -1, rideMin: 95, free: 49, cars: -1, spaces: -1, station: false, dropOff: false, fromStops: -1, choices: [] }, o);
+    // trip/spot: BUS_TRIP (0 leaves, 1 with guests, 2 in town, 3 up, 4 at the hill, 5 down). A row without its own trips gets the lead bus from its next* fields.
+    const trip = (state, min, day, free, aboard, stuck) => ({ state, min, day, free, aboard, stuck: !!stuck });
+    const spot = (at, buses, aboard, stuck) => ({ at, buses, aboard, stuck: !!stuck });
+    const busRow = (stop, o) => {
+      const r = Object.assign({ stop, buses: 1, maxBuses: 4, seats: 80, buyPrice: 45000, sellPrice: 22500, canBuy: true, canSell: false, nextMin: 555, nextDay: 0, lastMin: 1080,
+        onBoard: 31, allSeats: 80, brought: 118, left: -1, stopMonthly: 2000, busesMonthly: 3300, oneBusMonthly: 3300, why: 0, stuck: -1, slowHome: -1, openMonth: -1, home: NULL, kept: -1, routeStops: -1, rideMin: 95, free: 49, cars: -1, spaces: -1,
+        station: false, dropOff: false, fromStops: -1, dayTrips: 2, nowMin: 530, homeName: "", trips: null, spots: null, choices: [] }, o);
+      r.choices = r.choices.map((c) => Object.assign({ name: "" }, c));
+      const shown = !r.dropOff && r.seats >= 0 && (r.why === 0 || r.why === 9);
+      if (!r.trips) r.trips = !shown ? [] : r.nextDay === 4 ? [trip(1, -1, 4, r.seats, 0)] : r.nextMin >= 0 ? [trip(0, r.nextMin, r.nextDay, Math.max(0, r.free), 0, r.stuck > 0)] : [];
+      if (!r.spots) r.spots = shown && r.trips.length > 0 ? [spot(2, 1, r.onBoard, r.stuck > 0)] : [];
+      return r;
+    };
     const noBus = (stop, why, o) => busRow(stop, Object.assign({ nextMin: -1, free: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, why }, o));
     const withStops = (rows) => { const own = buildings.filter((r) => r.building.index !== 445), at = own.findIndex((r) => r.sign !== SIGN);
       return own.slice(0, at).concat(rows.map((o, i) => bRow(SIGN, E(8501 + i), 3, "busDepot", Object.assign({ number: i + 1 }, o))), own.slice(at)); };
@@ -1621,20 +1627,44 @@
       busStops: [busRow(E(8501), { canBuy: false }), busRow(E(8502), Object.assign({}, fourBuses, { nextDay: 1 })), busRow(E(8503), { nextMin: 390, nextDay: 1, onBoard: 80, brought: 160, left: 57, canBuy: false })] });
     S["Ash Flat (runs, lifts, problems), ski bus stops without a bus"] = ashWith({ buildings: withStops([{ state: 1 }, {}, {}, {}, {}, { state: 1 }, {}, {}]),
       busStops: [noBus(E(8501), 5)].concat([1, 2, 3, 4, 5, 6, 7].map((why, i) => noBus(E(8502 + i), why, why === 5 ? { openMonth: 10 } : why === 6 ? { lastMin: 780, onBoard: 12, allSeats: 80, brought: 64 } : {}))) });
-    for (const why of [1, 2, 3, 4, 5, 6, 7]) S["Ash Flat, building card, bus stop, no bus " + why] = Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 49, why, why === 5 ? 10 : -1], [1, 41, 1, 4], [2, 20, why === 5 ? 200 : 2000], [2, 47, 3300]], { item: "busDepot" }) });
     // A traffic jam: the only bus is late, one of three, the day's first run is lost; and the building card of each
     S["Ash Flat (runs, lifts, problems), ski bus in a traffic jam"] = ashWith({ buildings: withStops([{}, {}, {}, {}]),
       busStops: [busRow(E(8504), { slowHome: 11, brought: 21 }), busRow(E(8501), { stuck: 1 }), busRow(E(8502), { buses: 3, canSell: true, stuck: 1, allSeats: 240 }), busRow(E(8503), { why: 9, stuck: 1, nextMin: 470, nextDay: 1, lastMin: -1, onBoard: 0, brought: 0 })] });
-    for (const [what, line] of [["late", [1, 59, 1, 1]], ["one of three late", [1, 59, 1, 3]], ["no run today", [1, 49, 9, -1]], ["slow way home", [1, 60, 11, 0]]])
-      S["Ash Flat, building card, bus stop, traffic jam, " + what] = Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], line, [1, 41, line[3] === 3 ? 3 : 1, 4], [1, 42, 470, 1], [2, 20, 2000], [2, 47, 3300]], { item: "busDepot" }) });
     // Drop-offs at the hill: a bus home at 16:10, no run home planned, no stop that sends buses, a closed ski area; and their building cards
     const dropOff = (stop, o) => busRow(stop, Object.assign({ buses: -1, maxBuses: -1, seats: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: 970, onBoard: -1, allSeats: -1, brought: -1, stopMonthly: 6000, busesMonthly: -1, oneBusMonthly: -1,
       rideMin: -1, free: 42, dropOff: true, fromStops: 3 }, o));
     const dark = { nextMin: -1, free: -1, lastMin: -1 };
     S["Ash Flat (runs, lifts, problems), ski bus drop-offs"] = ashWith({ buildings: withStops([{}].concat([0, 1, 2, 3].map(() => ({ item: "busStation" })))),
       busStops: [busRow(E(8501)), dropOff(E(8502)), dropOff(E(8503), { nextMin: -1, nextDay: 4, free: -1, fromStops: 1 }), dropOff(E(8504), Object.assign({ why: 8, fromStops: -1 }, dark)), dropOff(E(8505), Object.assign({ why: 5, openMonth: 10 }, dark))] });
-    for (const [what, lines] of [["a bus home", [[1, 57, 970, 0], [1, 52, 42], [1, 43, 1080], [1, 58, 3]]], ["no run home planned", [[1, 57, -1, 4], [1, 43, 1080], [1, 58, 1]]], ["no stop", [[1, 49, 8, -1]]], ["closed ski area", [[1, 49, 5, 10], [1, 58, 3]]]])
-      S["Ash Flat, building card, drop-off, " + what] = Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18]].concat(lines, [[2, 20, 6000]]), { item: "busStation" }) });
+    // The same row on the building card and in the hub, one pair of scenarios for each thing the board or the picture can say. [name, kind, the row, the star need]
+    const busStates = [
+      ["one bus", "busDepot", busRow(E(8501), { brought: 31, trips: [trip(0, 555, 0, 49, 0)], spots: [spot(2, 1, 31)] }), [3, 61, 406, 412, 500]],
+      ["on the road", "busDepot", busRow(E(8501), { buses: 2, canSell: true, onBoard: 78, allSeats: 160, nextMin: 710, free: 62, lastMin: 1380, rideMin: 210, dayTrips: 1, spaces: 0, trips: [trip(0, 710, 0, 62, 0), trip(0, 905, 0, 80, 0)], spots: [spot(2, 1, 18), spot(3, 1, 60)] }), [3, 61, 406, 412, 500]],
+      ["at the hill", "busDepot", busRow(E(8501), { nextMin: 820, free: 80, onBoard: 0, trips: [trip(0, 820, 0, 80, 0)], spots: [spot(4, 1, 0)] })],
+      ["away for today", "busDepot", busRow(E(8501), { buses: 3, canSell: true, nextMin: 480, nextDay: 1, free: 80, onBoard: 74, allSeats: 240, trips: [trip(0, 480, 1, 80, 0), trip(0, 510, 1, 80, 0), trip(5, -1, -1, 0, 74)], spots: [spot(4, 2, 0), spot(5, 1, 74)] })],
+      ["four buses", "busDepot", busRow(E(8501), Object.assign({}, fourBuses, { free: 0, dayTrips: 1, trips: [trip(0, 530, 2, 0, 0), trip(0, 640, 0, 68, 0), trip(0, 760, 0, 80, 0), trip(3, -1, -1, 0, 80)], spots: [spot(2, 1, 80), spot(3, 1, 80), spot(5, 2, 52)] }))],
+      ["full, people left", "busDepot", busRow(E(8501), { nextMin: 820, free: 80, onBoard: 80, brought: 160, left: 57, dayTrips: 1, rideMin: 210, trips: [trip(0, 820, 0, 80, 0)], spots: [spot(3, 1, 80)] })],
+      ["tomorrow", "busDepot", busRow(E(8501), { buses: 2, canSell: true, nextMin: 480, nextDay: 1, free: 80, lastMin: -1, onBoard: 0, allSeats: 160, trips: [trip(0, 480, 1, 80, 0), trip(0, 545, 1, 80, 0)], spots: [spot(2, 2, 0)] })],
+      ["powder day", "busDepot", busRow(E(8501), { nextMin: 390, nextDay: 3, free: 12, onBoard: 68, trips: [trip(0, 390, 3, 12, 0)] })],
+      ["leaves with guests", "busDepot", busRow(E(8501), { nextMin: -1, nextDay: 4, free: -1, lastMin: -1, onBoard: 0, brought: 0 })],
+      ["traffic jam", "busDepot", busRow(E(8501), { buses: 2, canSell: true, stuck: 1, allSeats: 160, trips: [trip(0, 555, 0, 49, 0), trip(3, -1, -1, 0, 64, true)], spots: [spot(2, 1, 31), spot(3, 1, 64, true)] })],
+      ["jam, no ride today", "busDepot", busRow(E(8501), { why: 9, stuck: 1, nextMin: 470, nextDay: 1, lastMin: -1, onBoard: 0, brought: 0, trips: [trip(0, 470, 1, 80, 0, true)], spots: [spot(5, 1, 0, true)] })],
+      ["slow way home", "busDepot", busRow(E(8501), { slowHome: 11, brought: 21 })],
+      ["shares a bus", "busDepot", busRow(E(8501), Object.assign({}, shares, { home: E(8502), homeName: "Schlossplatz", choices: [{ home: E(8502), name: "Schlossplatz", addMin: 15, can: 0 }, { home: E(8504), name: "Kurfürstendamm 112", addMin: 40, can: 0 }] }))],
+      ["parking, cars", "busDepot", busRow(E(8501), { station: true, cars: 14, spaces: 26, choices: [{ home: E(8504), name: "Kurfürstendamm 112", addMin: 40, can: 0 }, { home: E(8505), name: "Old Town", addMin: -1, can: 1 }] })],
+      ["cannot pay", "busDepot", busRow(E(8501), { canBuy: false, maxBuses: 2 })],
+      ["buses not known", "busDepot", busRow(E(8501), { buses: -1, maxBuses: -1, seats: -1, buyPrice: -1, sellPrice: -1, canBuy: false, nextMin: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, rideMin: -1, free: -1, busesMonthly: -1, oneBusMonthly: -1, dayTrips: -1 })],
+    ].concat([1, 2, 3, 4, 5, 6, 7, 8].map((why) => ["no bus " + why, "busDepot", noBus(E(8501), why, why === 5 ? { openMonth: 10, stopMonthly: 200, busesMonthly: 330, dayTrips: -1, rideMin: -1 } : why === 6 ? { lastMin: 780, onBoard: 12, allSeats: 80, brought: 64 } : {})]), [
+      ["hill, a bus home", "busStation", dropOff(E(8501)), [3, 61, 406, 412, 500]],
+      ["hill, no ride home", "busStation", dropOff(E(8501), { nextMin: -1, nextDay: 4, free: -1, fromStops: 1 })],
+      ["hill, no stop", "busStation", dropOff(E(8501), Object.assign({ why: 8, fromStops: -1 }, dark))],
+      ["hill, closed ski area", "busStation", dropOff(E(8501), Object.assign({ why: 5, openMonth: 10 }, dark))],
+    ]);
+    for (const [what, item, row, star] of busStates) {
+      S["Ash Flat, building card, ski bus, " + what] = Object.assign({}, base, { buildingCard: cardOf(5, star ? [star] : [], { item, bus: [row] }) });
+      S["Ash Flat (runs, lifts, problems), ski bus, " + what] = ashWith({ buildings: withStops([{ item, street: "Marktstrasse 12" }]), busStops: [row],
+        resortStars: [{ sign: SIGN, stars: 3, waits: false, needs: [], months: [], specialties: [], uses: star ? [{ part: 9, need: star[2] % 100, now: star[3], goal: star[4], tooShort: 0 }] : [] }] });
+    }
     // The skier card on the way with the ski bus: at the stop, up, home
     S["Ash Flat, skier card, waiting for the ski bus"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 18, placeKind: 4, place: E(8501), placeName: "Schlossplatz", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });
     S["Ash Flat, skier card, ski bus up"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 19, placeKind: 0, place: NULL, placeName: "", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });

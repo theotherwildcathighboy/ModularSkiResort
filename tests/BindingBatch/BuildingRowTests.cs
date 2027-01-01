@@ -14,7 +14,7 @@ namespace BindingBatch
 {
     internal static class BuildingRowTests
     {
-        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=.units=.idle=";
+        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.street=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=.units=.idle=";
 
         private static EntityRef E(int i) => new EntityRef(i, 1);
 
@@ -152,6 +152,9 @@ namespace BindingBatch
             var renamed = rows[0];
             renamed.Name = "Chalet";
             check(!renamed.SameAs(rows[0]), W, "SameAs sees a name change");
+            var moved = rows[0];
+            moved.Street = "Main Street 12";
+            check(!moved.SameAs(rows[0]), W, "SameAs sees a street");
             var ranked = rows[0];
             ranked.Rank = 3;
             check(!ranked.SameAs(rows[0]), W, "SameAs sees a rank change (the area order moved)");
@@ -174,13 +177,13 @@ namespace BindingBatch
             bool oneShape = true;
             foreach (string s in shapes)
                 oneShape &= s == Shape;
-            check(oneShape, W, "every row kind writes the fifteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
+            check(oneShape, W, "every row kind writes the sixteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
             check(text.StartsWith("A" + rows.Count + "(", StringComparison.Ordinal) && text.EndsWith("a;", StringComparison.Ordinal), W, "one array of the rows");
-            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;.units=i0;.idle=i0;"), W,
+            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.street=s\"\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;.units=i0;.idle=i0;"), W,
                 "a merged row writes item \"\", its name, NotCounted, its tier and merge state");
-            check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;.jobs=i9;.staff=i7;.carried=i5;"), W,
+            check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.street=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;.jobs=i9;.staff=i7;.carried=i5;"), W,
                 "an own lodge with no custom name writes name \"\" (never null), tier and merge -1");
-            check(text.Contains(".kind=i2;.item=s\"patrolHut\";.number=i2;.name=s\"\";.state=i1;"), W, "the closed second hut");
+            check(text.Contains(".kind=i2;.item=s\"patrolHut\";.number=i2;.name=s\"\";.street=s\"\";.state=i1;"), W, "the closed second hut");
 
             var slot = new HubWriterSlot();
             var shapesSeen = new Dictionary<string, ulong>();

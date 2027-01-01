@@ -155,6 +155,7 @@ namespace SkiResortMod.Systems
                     Number = kind == BuildingKind.Lodge ? m_Numbers.ShownNumberOf(b) : 0,
                     RawName = raw,
                     Name = LodgeNumberRule.DisplayName(raw),
+                    Street = kind == BuildingKind.Depot && raw == null ? StreetOf(b) : "",
                     State = BuildingRowRules.OwnState(hasData, switchedOn, destroyed, closed),
                     Tier = -1,
                     Merge = -1,

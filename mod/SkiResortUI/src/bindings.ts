@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 183;
+export const HUB_CONTRACT = 184;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -765,21 +765,21 @@ export const CARD_KIND = { None: 0, Hotel: 1, CanBeLodge: 2, UsedAsLodge: 3, Can
 export const CARD_SLOT = { Does: 0, Now: 1, Costs: 2, Helps: 3 } as const;
 /** BuildingCardState.action. C# CardAction. */
 export const CARD_ACTION = { None: 0, Use: 1, Stop: 2 } as const;
-/** BuildingCardLine.fact. C# CardFact says what a, b and c are. No card uses BusLodges and NeedsBusLine: the numbers stay taken. */
+/** BuildingCardLine.fact. C# CardFact says what a, b and c are. No card uses BusLodges, NeedsBusLine and 41 to 60 (a Ski Bus Stop has its row in `bus`): the numbers stay taken. */
 export const CARD_FACT = {
   HotelWalk: 0, HotelNoWalk: 1, HotelRooms: 2, HotelSkiing: 3, HotelFree: 4, HotelFull: 5, HotelRoomsFree: 6, LodgeSize: 7, GuestsElsewhere: 8,
   AttractionThen: 9, LodgeState: 10, SizeLowered: 11, OncePrice: 12, MonthlyFee: 13, NoFeeNow: 14, NoMoney: 15, Restart: 16, CannotWhy: 17,
   Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
-  BusCount: 41, BusNext: 42, BusLastHome: 43, BusOnBoard: 44, BusBrought: 45, BusNoSeat: 46, BusMonthly: 47, NeedsBus: 48, NoBusWhy: 49,
-  BusShared: 50, BusRouteStops: 51, BusFree: 52, BusCars: 53, BusSpaces: 54, NeedsBusParking: 55, BusOneTrip: 56,
-  BusNextHome: 57, BusFromStops: 58, BusStuck: 59, BusSlowHome: 60, StarNeed: 61,
+  /* 41 to 60 stay free */ StarNeed: 61, SeatSplit: 62, SeatPeak: 63,
 } as const;
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7, NoStop: 8, Traffic: 9 } as const;
 /** How the time of a stop's next bus reads. C# BusDay. */
 export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2, Powder: 3, WithGuests: 4 } as const;
+/** What one bus of a stop does (BusTrip.state, BusSpot.at). C# BusTripState. */
+export const BUS_TRIP = { Leaves: 0, WithGuests: 1, InTown: 2, ToHill: 3, AtHill: 4, ToTown: 5 } as const;
 /** May a stop share the buses of another one. C# BusJoin. */
 export const BUS_JOIN = { Can: 0, Unknown: 1, Full: 2, NoDay: 3 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
@@ -805,6 +805,8 @@ export interface BuildingCardState {
   /** The city can pay the button's price now. */
   payable: boolean;
   lines: readonly BuildingCardLine[];
+  /** The row of a Ski Bus Stop, as `busStops` has it. Empty for any other building. */
+  bus: readonly BusStopRow[];
 }
 
 /** One hotel of a ski area: a road lodge is within the walk, or it is used as a lodge itself. */
@@ -1523,6 +1525,12 @@ export interface ResortLive {
   /** The receipt's sum before the square root, C#'s Result.S = (runs + lifts [+ school]) x variety x vertical. terrain =
    *  K x sqrt(terrainSum). 0 = nothing counts yet, -1 = no result. */
   terrainSum: number;
+  /** The parts of `attraction` (C# HubRules.AttractionParts): whole points that add up to it. -1 each = no result. */
+  partLodge: number;
+  partTrails: number;
+  partLifts: number;
+  partSchool: number;
+  partParks: number;
   /** The Mountain hazards switch is on and the system runs. false = no danger row, no coverage row. */
   hazardsOn: boolean;
   /** The area's avalanche danger word, 0..4 (Low .. Extreme). -1 unknown (switch off, no trail with a start zone, before the first pass). */
@@ -2143,6 +2151,8 @@ export interface BuildingRow {
   number: number;
   /** Own: the name the player gave it, "" = none (the building word and number show). Merged: the building's name. A plain string argument. */
   name: string;
+  /** A Ski Bus Stop without a name of the player's: its street address. "" = none, and for every other kind. */
+  street: string;
   /** BUILDING_STATE. */
   state: number;
   /** Merged: its tier (MERGE_TIER_ITEM index). Own: -1. */
@@ -2264,13 +2274,44 @@ export interface BusStopRow {
   dropOff: boolean;
   /** Of a drop-off: the stops that send their buses there, above 0. */
   fromStops: number;
+  /** The most trips to the hill that one bus makes a day. */
+  dayTrips: number;
+  /** The clock, minutes since midnight. */
+  nowMin: number;
+  /** With a home: the player's name of that stop or its street address, "" = neither. */
+  homeName: string;
+  /** The board: one row per bus of the stop, at most four, those with an hour first. One that shares another stop's buses has the run that comes by. */
+  trips: readonly BusTrip[];
+  /** Where its buses are now, one entry per place. */
+  spots: readonly BusSpot[];
   /** Other stops with their own buses in the ski area. Empty also when others ride along with this one. */
   choices: readonly BusChoice[];
+}
+
+/** One bus on the board. state: BUS_TRIP. min and day (BUS_DAY) as nextMin, -1 = no hour. aboard: the people on one that is away. */
+export interface BusTrip {
+  state: number;
+  min: number;
+  day: number;
+  free: number;
+  aboard: number;
+  /** In a traffic jam. */
+  stuck: boolean;
+}
+
+/** The buses at one place (BUS_TRIP InTown, ToHill, AtHill, ToTown) and the people aboard. */
+export interface BusSpot {
+  at: number;
+  buses: number;
+  aboard: number;
+  stuck: boolean;
 }
 
 /** Another stop whose buses could serve this one. addMin: what that adds to the ride from there. can: BUS_JOIN. */
 export interface BusChoice {
   home: Entity;
+  /** As homeName. */
+  name: string;
   addMin: number;
   can: number;
 }
@@ -3015,7 +3056,7 @@ export const FALLBACK = {
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
   drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, pickedRefund: 0, op: 0, target: 0, regradeTo: 0, regrade: 0, regradeEarth: 0, regradeDepth: 0, regradeCost: 0, regradeWhy: "" } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } as KeyHints,
-  buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [] } as BuildingCardState,
+  buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [], bus: [] } as BuildingCardState,
   hotels: EMPTY_HOTELS,
   buildings: EMPTY_BUILDINGS,
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, hotels: 0, geometry: true, reachM: 0 } as MergeOverlayState,

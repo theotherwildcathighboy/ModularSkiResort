@@ -16,12 +16,13 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import styles from "./hub.module.scss";
 import { hintEntry, nameEntry } from "./buildTiles";
-import { BusClock, BusSlowHome, BusStuck, BusWhy, NextBus } from "./BusStop";
-import { RULE_DIST_M } from "./hubRules";
+import { BusStopCard } from "./BusStop";
+import { StarRow } from "./cardParts";
+import { PIC_GLYPH } from "./hubIcons";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
-import { InfoLine, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
+import { Glyph, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
-import { NEED_NAME, StarLine } from "./StarLine";
+import type { StarGain } from "./starRules";
 import { areaHa } from "./units";
 
 /** SkiCatalog.Lodges order: tier index -> its build item id (the LODGE_TIER word). */
@@ -74,10 +75,7 @@ const tierName = (tier: number, t: Translate): string => {
 /** BUILDING_STATE -> its word (an open building draws none). */
 const STATE: readonly LocEntry[] = [BUILDING_WORD.open, BUILDING_WORD.closed, BUILDING_WORD.off, BUILDING_WORD.destroyed, BUILDING_WORD.notCounted];
 
-const purpose: Line = (_l, t, card) => {
-  const entry = card.item !== "" ? hintEntry(card.item) : null;
-  return entry && t(entry);
-};
+const purpose: Line = (_l, t, card) => purposeOf(card, t);
 
 const WHY: Readonly<Record<number, LocEntry>> = {
   [CARD_WHY.Zoned]: HUB_LOC.cardWhyKind,
@@ -101,7 +99,7 @@ const lodgeSize: Line = (l, t, card, imperial) => (
   </>
 );
 
-/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line, and no card has BusLodges or NeedsBusLine. */
+/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. StarNeed is the star line under the parts (starGainOf). */
 const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.HotelWalk]: row(HUB_LOC.cardHotelWalk, (l) => meters(l.a)),
   [CARD_FACT.HotelRooms]: row(HUB_LOC.cardRooms, aOfB),
@@ -138,32 +136,11 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.CannonNoZone]: (l) => <LocText entry={HUB_FMT.cardCannonNoZone} args={{ M: meters(l.a) }} />,
   [CARD_FACT.CannonTooLow]: plain(HUB_LOC.cannonTooLow),
   [CARD_FACT.CannonTaken]: plain(HUB_LOC.cannonTaken),
-  [CARD_FACT.BusCount]: row(HUB_LOC.busCount, aOfB),
-  [CARD_FACT.BusNext]: row(HUB_LOC.busNext, (l) => <NextBus min={l.a} day={l.b} />),
-  [CARD_FACT.BusNextHome]: row(HUB_LOC.busNextHome, (l) => <NextBus min={l.a} day={l.b} />),
-  [CARD_FACT.BusFree]: row(HUB_LOC.busFree, count),
-  [CARD_FACT.BusLastHome]: row(HUB_LOC.busLast, (l) => <BusClock min={l.a} />),
-  [CARD_FACT.BusOnBoard]: row(HUB_LOC.busOnBoard, aOfB),
-  [CARD_FACT.BusBrought]: row(HUB_LOC.busBrought, count),
-  [CARD_FACT.BusCars]: row(HUB_LOC.busCars, count),
-  [CARD_FACT.BusSpaces]: row(HUB_LOC.busSpaces, count),
-  [CARD_FACT.NeedsBusParking]: () => <LocText entry={HUB_FMT.busParkingTip} args={{ DIST: numArg(RULE_DIST_M.busParking, Unit.Length) }} />,
-  [CARD_FACT.BusNoSeat]: row(HUB_LOC.busNoSeat, count),
-  [CARD_FACT.BusMonthly]: row(HUB_LOC.busMonthly, (l) => numArg(l.a, Unit.MoneyPerMonth)),
-  [CARD_FACT.NeedsBus]: plain(HUB_LOC.cardAddBus),
-  [CARD_FACT.NoBusWhy]: (l) => <BusWhy why={l.a} month={l.b} />,
-  [CARD_FACT.BusStuck]: (l) => <BusStuck n={l.a} of={l.b} />,
-  [CARD_FACT.BusSlowHome]: (l) => <BusSlowHome hours={l.a} />,
-  [CARD_FACT.BusShared]: plain(HUB_LOC.cardBusShared),
-  [CARD_FACT.BusOneTrip]: plain(HUB_LOC.cardBusOneTrip),
-  [CARD_FACT.BusRouteStops]: row(HUB_LOC.busRouteStops, count),
-  [CARD_FACT.BusFromStops]: row(HUB_LOC.busFromStops, count),
-  [CARD_FACT.StarNeed]: (l) => (NEED_NAME[l.a % 100] ? <StarLine kind={l.a % 100} now={l.b} goal={l.c} star={Math.floor(l.a / 100)} /> : null),
 };
 
 /** A line in the caution color: something keeps the building from working or the button off. */
 function isWarning(l: BuildingCardLine): boolean {
-  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || l.fact === CARD_FACT.NoBusWhy || l.fact === CARD_FACT.BusStuck || l.fact === CARD_FACT.BusSlowHome || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
+  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
 }
 
 /** Unmerge gives no money back, so the first click arms it and the second one ends the lodge. */
@@ -197,27 +174,47 @@ function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX
   );
 }
 
+/** The StarNeed fact: a = 100 x the star + STAR_NEED, b of c. */
+function starGainOf(card: BuildingCardState): StarGain | null {
+  const l = card.lines.find((x) => x.fact === CARD_FACT.StarNeed);
+  return l ? { kind: l.a % 100, now: l.b, goal: l.c, star: Math.floor(l.a / 100) } : null;
+}
+
+/** What the building does, in a sentence. */
+function purposeOf(card: BuildingCardState, t: Translate): string | null {
+  const entry = card.item !== "" ? hintEntry(card.item) : null;
+  return entry && t(entry);
+}
+
 export function BuildingCard(): JSX.Element | null {
   const t = useT();
   const card = useValue(buildingCard$);
   const imperial = useUnits().lengthImperial;
+  const stop = card.bus[0];
   const title = card.kind === CARD_KIND.Own && card.item !== "" ? nameEntry(card.item) : TITLE[card.kind];
   if (!title) return null;
   return (
     <SideCard className={styles.mergeCard} minRem={[300, 120]}>
-      <div className={styles.busCardTitle}>{t(title)}</div>
-      {card.area !== "" && <InfoLine label={t(HUB_LOC.resortCaption)} value={card.area} />}
-      {SLOTS.map(([slot, heading]) => {
+      <div className={styles.bldHead}>
+        {stop && <Glyph src={stop.dropOff ? PIC_GLYPH.hill : PIC_GLYPH.town} className={cx(styles.picIcon, styles.glyphTitleTone)} />}
+        <div className={styles.bldHeadName}>{t(title)}</div>
+        {card.area !== "" && <div className={styles.bldHeadArea}>{card.area}</div>}
+      </div>
+      {stop && <BusStopCard s={stop} place="card" gain={starGainOf(card)} purpose={purposeOf(card, t)} t={t} />}
+      {!stop && SLOTS.map(([slot, heading]) => {
         const lines = card.lines.map((l) => ({ l, text: l.slot === slot ? CARD_LINE[l.fact]?.(l, t, card, imperial) ?? null : null })).filter((x) => x.text !== null);
         return lines.length === 0 ? null : (
           <div key={slot} className={styles.cardSlot}>
             {!noHeadings(card.kind) && <div className={styles.cardSlotName}>{t(heading)}</div>}
             <div className={styles.cardSlotLines}>
-              {lines.map(({ l, text }) => <div key={l.fact} className={cx(styles.cardLine, isWarning(l) && styles.cardLineWarn)}>{text}</div>)}
+              {lines.map(({ l, text }) => isWarning(l)
+                ? <div key={l.fact} className={cx(styles.cardLine, styles.cardLineWarn)}><Glyph src={PIC_GLYPH.warning} className={cx(styles.picIcon, styles.glyphWarnTone)} /><div className={styles.problemText}>{text}</div></div>
+                : <div key={l.fact} className={styles.cardLine}>{text}</div>)}
             </div>
           </div>
         );
       })}
+      {!stop && <StarRow gain={starGainOf(card)} />}
       <CardButton key={`${entityId(card.building)}|${card.action}`} card={card} t={t} />
     </SideCard>
   );

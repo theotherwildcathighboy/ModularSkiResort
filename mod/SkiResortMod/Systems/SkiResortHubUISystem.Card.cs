@@ -248,8 +248,8 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Costs, CardFact.Upkeep, busRow ? bus.StopMonthly : (int)Math.Round(AtServiceBudget(b, own.Upkeep) * (on ? 1f : OperationsPrices.OffShare) +
                                                                        (operations ? OperationsPrices.UnitUpkeep(own.Kind == BuildingKind.GroomingShed, units, on) : 0f)));
             if (busRow)
-                SkiBusCardRules.AddLines(card, bus);
-            StarLine(card, sign, own.Kind == BuildingKind.Lodge ? StarPart.Lodge : own.Kind == BuildingKind.School ? StarPart.School : own.Kind == BuildingKind.Patrol ? StarPart.Patrol : StarPart.None);
+                card.Bus = new[] { bus };
+            StarLine(card, sign, busRow ? StarPart.BusStop : own.Kind == BuildingKind.Lodge ? StarPart.Lodge : own.Kind == BuildingKind.School ? StarPart.School : own.Kind == BuildingKind.Patrol ? StarPart.Patrol : StarPart.None);
         }
 
         private void StarLine(ResortCard card, Entity sign, StarPart part)
@@ -271,10 +271,11 @@ namespace SkiResortMod.Systems
         {
             bool road = LodgeSupplyRule.IsRoadLodge(own.Road, data.m_RoadEdge != Entity.Null);
             int inside = -1, seats = -1, cars = -1, carried = 0;
+            var seat = new SkiDayLunchShareSystem.SeatStat { Skiers = -1, Fullest = -1 };
             if (open)
             {
                 m_Lunch.FreshenWhilePaused(out _);
-                if (m_Lunch.TryGetSeat(b, out SkiDayLunchShareSystem.SeatStat seat))
+                if (m_Lunch.TryGetSeat(b, out seat))
                 {
                     inside = seat.Inside;
                     seats = seat.Seats;
@@ -285,6 +286,8 @@ namespace SkiResortMod.Systems
                 StaffNumbers(b, out _, out _, out carried);
             }
             ResortCardRules.AddLodge(card, own.Tier, CapacityOfTier(own.Tier), inside, seats, road, cars, carried);
+            if (inside >= 0 && seats > 0)
+                ResortCardRules.AddSeats(card, seat.Skiers, seat.Fullest, seat.FullestMin, seat.PerMonth);
         }
 
         /// <summary>A building used as a lodge. Stop and start again takes today's rule, so the card names that price and size before the click.</summary>

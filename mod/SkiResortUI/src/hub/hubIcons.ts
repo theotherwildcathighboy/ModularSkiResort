@@ -52,6 +52,14 @@ import glyphCaution from "./toolGlyphs/caution.svg";
 import glyphSlow from "./toolGlyphs/slow.svg";
 import glyphSignMerge from "./toolGlyphs/signMerge.svg";
 import glyphRope from "./toolGlyphs/rope.svg";
+import glyphSkier from "./toolGlyphs/skier.svg";
+import glyphSeat from "./toolGlyphs/seat.svg";
+import glyphWait from "./toolGlyphs/wait.svg";
+import glyphClock from "./toolGlyphs/clock.svg";
+import glyphBus from "./toolGlyphs/bus.svg";
+import glyphTown from "./toolGlyphs/town.svg";
+import glyphHill from "./toolGlyphs/hill.svg";
+import glyphLodge from "./toolGlyphs/lodge.svg";
 
 export interface HubIcon {
   /** The image URL: a webpack asset (coui://ui-mods/SkiResortMod-img/...) or a vanilla Media/ path. */
@@ -135,6 +143,14 @@ export const SIGN_KIND_ART: Readonly<Record<string, SignKindArt>> = {
   merge: { src: glyphSignMerge, mask: true, wide: false },
   rope: { src: glyphRope, mask: true, wide: false },
 };
+
+/** The symbols of the cards (cardParts.tsx), masks as the tool glyphs. One symbol has one meaning in the whole hub: guests = everybody who comes, skier =
+ *  guests on skis, seat = a seat in a bus or a lodge, wait = time in a line, clock = the length of a ride, town = where the guests live, hill = where they ski. */
+export const PIC_GLYPH = {
+  guests: "Media/Game/Icons/Tourist.svg", parking: "Media/Game/Icons/Parking.svg", warning: "Media/Glyphs/Warning.svg", star: "Media/Glyphs/RatingStar.svg",
+  snow: "Media/Game/Climate/Snow.svg", skier: glyphSkier, seat: glyphSeat, wait: glyphWait, clock: glyphClock, bus: glyphBus, town: glyphTown, hill: glyphHill,
+  lodge: glyphLodge, lift: glyphLift,
+} as const;
 
 /** the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */
 export const PARK_GLYPH: readonly string[] = [glyphKickS, glyphKickM, glyphKickL, glyphRail, glyphRailKink, glyphBox, glyphBoxWide, glyphPipe];

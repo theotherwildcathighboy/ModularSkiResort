@@ -3,8 +3,8 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, isNullEntity, sameEntity } from "../bindings";
-import type { BuildingRow, BusStopRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, BUS_DAY, BUS_TRIP, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, isNullEntity, sameEntity } from "../bindings";
+import type { BuildingRow, BusStopRow, BusTrip, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
 /** The word a row shows: the binding's state, and "full" for an open lodge whose people inside reach its seats. */
@@ -94,6 +94,27 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
 /** Something of the stop is known that its fold shows (the reason why no bus runs stands under the row). */
 export function busStopFolds(s: BusStopRow): boolean {
   return s.dropOff || s.buses >= 0 || !isNullEntity(s.home) || s.nextMin >= 0 || s.lastMin >= 0 || s.onBoard >= 0 || s.brought >= 0 || s.left > 0;
+}
+
+/** What one more bus brings: so many more trips to the hill a day at most, 0 = not known (the season is over, or no ride has been timed). Null: no more
+ *  bus to buy. */
+export function busGain(s: BusStopRow): number | null {
+  return s.buyPrice < 0 || s.buses < 0 || s.buses >= s.maxBuses ? null : Math.max(0, s.dayTrips);
+}
+
+/** The buses that would have seated everybody who found no seat today. all = that many fit at the stop, else n is what still fits. Null: nobody was left
+ *  behind, or no bus can be bought here. */
+export function busesForAll(s: BusStopRow): { n: number; all: boolean } | null {
+  const room = s.maxBuses - s.buses;
+  if (!(s.left > 0) || busGain(s) === null || !(s.seats > 0)) return null;
+  const want = Math.ceil(s.left / (s.seats * Math.max(1, s.dayTrips)));
+  return want <= room ? { n: want, all: true } : { n: room, all: false };
+}
+
+/** The board's rows, with the one where tomorrow's buses begin. */
+export function boardRows(trips: readonly BusTrip[]): { trip: BusTrip; tomorrow: boolean }[] {
+  const late = (b: BusTrip | undefined): boolean => !!b && b.state === BUS_TRIP.Leaves && b.day === BUS_DAY.Tomorrow;
+  return trips.map((trip, i) => ({ trip, tomorrow: late(trip) && !late(trips[i - 1]) }));
 }
 
 /** Why an avalanche cannon that is switched on fires for no trail (CANNON_IDLE). None: it works, or that is not known. */

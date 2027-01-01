@@ -38,7 +38,7 @@ export const FitContext = createContext<RefObject<HTMLDivElement> | null>(null);
 
 /** A fold: a header row (label and value) with a chevron. Every fold gives its result in `value`, open and closed
  *  (test-hub-rules "every fold heading carries its result"). Its children render only while it is open. Folds are independent. */
-export function Fold({ view, id, label, value, mark, tip, header, op, children }: {
+export function Fold({ view, id, label, value, mark, tip, header, sub, op, children }: {
   view: string;
   id: string;
   label: string | JSX.Element;
@@ -49,6 +49,8 @@ export function Fold({ view, id, label, value, mark, tip, header, op, children }
   mark?: "≈" | "…" | null;
   tip?: ReactNode;
   header?: boolean;
+  /** Indented under the row it belongs to */
+  sub?: boolean;
   children: ReactNode;
 }): JSX.Element {
   const folds = useValue(folds$);
@@ -57,7 +59,7 @@ export function Fold({ view, id, label, value, mark, tip, header, op, children }
   return (
     <>
       <Tip tip={tip}>
-        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, header && styles.infoHeader, open && styles.foldRowOpen, last && styles.foldRowLast) }}
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, header && styles.infoHeader, sub && styles.infoSub, open && styles.foldRowOpen, last && styles.foldRowLast) }}
           selectSound={CLICK_SOUND.fold} onSelect={() => toggleFold(view, id)}>
           <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
           {op !== undefined && <div className={styles.infoOp}>{op}</div>}

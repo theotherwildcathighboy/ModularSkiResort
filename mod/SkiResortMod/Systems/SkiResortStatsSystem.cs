@@ -183,6 +183,8 @@ namespace SkiResortMod.Systems
         // The receipt's S before the square root (SkiResortScore.Result.S: (runs + lifts + school) x variety x vertical), so
         // the Terrain fold's diminishing-returns line shows C#'s number. -1 without a result.
         public float TerrainSum;
+        /// <summary>HubRules.AttractionParts. -1 each without a result.</summary>
+        public int PartLodge, PartTrails, PartLifts, PartSchool, PartParks;
         // Mountain hazards. HazardsOn = the switch is on and the system runs; DangerLevel = the area's danger word 0..4
         // (-1 unknown: off, no trail with a start zone, before the first pass); PatrolCoveragePct = the share of the area's start zones a
         // patrol hut or HQ covers, 0..100 (-1 unknown).
@@ -3356,6 +3358,8 @@ namespace SkiResortMod.Systems
                     live.LodgePart = (float)HubRules.LodgePart(in r);
                     live.Terrain = (float)HubRules.Terrain(in r);
                     live.TerrainSum = r.S > 0.0 && !double.IsInfinity(r.S) ? (float)r.S : 0f;   // NaN or <= 0 gives 0 (Terrain 0)
+                    int[] parts = HubRules.AttractionParts(in r);
+                    (live.PartLodge, live.PartTrails, live.PartLifts, live.PartSchool, live.PartParks) = (parts[0], parts[1], parts[2], parts[3], parts[4]);
                     live.RunsValue = (float)r.RunsValue;
                     live.OpenSharePct = HubRules.OpenSharePct(r.RunsValue, work.RunsValueFull);
                     // The season's lift term of S, summed per type (equals LiftsValue x LiftShare for fixed-grip only: lambda is the one share).
@@ -3392,6 +3396,7 @@ namespace SkiResortMod.Systems
                     live.BandsWhenOpen = -1;
                     live.VerticalShortM = -1f;
                     live.TerrainSum = -1f;
+                    live.PartLodge = live.PartTrails = live.PartLifts = live.PartSchool = live.PartParks = -1;
                     live.DangerLevel = live.PatrolCoveragePct = -1;
                     live.RunsClosed = live.LiftsClosed = -1;
                     live.LiftsHeld = -1;
@@ -3739,7 +3744,7 @@ namespace SkiResortMod.Systems
                 RunsOpen = -1, RunsPartly = -1, Attraction = -1, AttractionFull = -1, LodgesActive = -1,
                 LiftsComplete = -1, LiftsCounted = -1, EfficiencyPct = -1, OpenSharePct = -1,
                 SnowPct = -1f, SnowDepthCm = -1f, SharePct = -1f, Snow = SnowReport.Unknown,
-                SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, DangerLevel = -1, PatrolCoveragePct = -1,
+                SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, PartLodge = -1, PartTrails = -1, PartLifts = -1, PartSchool = -1, PartParks = -1, DangerLevel = -1, PatrolCoveragePct = -1,
                 RunsClosed = -1, LiftsClosed = -1, UnlitOpenMin = -1, UnlitCloseMin = -1,
                 LiftsHeld = -1,
                 LodgeSeason = -1,
@@ -4717,6 +4722,9 @@ namespace SkiResortMod.Systems
                 // The Welcome Sign fold and the receipt's sum before the root
                 h = MixSignPanel(h, r.SignPanel);
                 h = MixF(h, r.TerrainSum);
+                h = Mix(h, (uint)(r.PartLodge + 1) | ((uint)(r.PartTrails + 1) << 16));
+                h = Mix(h, (uint)(r.PartLifts + 1) | ((uint)(r.PartSchool + 1) << 16));
+                h = Mix(h, (uint)(r.PartParks + 1));
                 h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)r.DangerCause << 4) | ((uint)(r.PatrolCoveragePct + 1) << 8));
                 h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));
                 h = MixF(h, r.ParkValue);

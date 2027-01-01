@@ -84,7 +84,10 @@ namespace SkiResortMod.Systems
                 card.OneBusMonthly = (int)Math.Round(one);
                 card.BusesMonthly = SkiBusRules.IsBilled(view.Verdict) && !shares ? (int)Math.Round(one * SkiBusStationPlan.Billed(owned, view.Station, view.DropOff)) : 0;
             }
-            if (its != null && its.Working && its.Known && (its.Home ?? its).Times.Known && its.Day.Runs)
+            bool planned = its != null && its.Working && its.Known && (its.Home ?? its).Times.Known && its.Day.Runs;
+            if (its != null)
+                CardTrips(its, planned, ref card);
+            if (planned)
             {
                 card.NextUpHour = its.NextUp.Hour;
                 card.OnDemand = its.NextUp.Hour < 0.0 && !m_Riders.CustodyOff;

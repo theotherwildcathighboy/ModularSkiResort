@@ -3,8 +3,8 @@
  * (BuildingRow, buildings$); a long list in the families of the build menu (buildingRules.buildingSections).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
- * A grooming shed or pump house folds into its panel, a Ski Bus Stop into its buses (BusStop.tsx); under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, hotels$, lodgeSeats$, lodgeParking$, operations$, busStops$ (no Demand: the joins are by
+ * A grooming shed or pump house folds into its panel, a Ski Bus Stop into its card (BusStop.tsx); under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, hotels$, lodgeSeats$, lodgeParking$, operations$, busStops$, resortStars$ (no Demand: the joins are by
  * entity), runs$ and runLive$ (the trails of the snowmaking order).
  * Engine notes: EngineNotes/BuildingsView.tsx.md
  */
@@ -14,13 +14,13 @@ import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import type { Entity } from "cs2/utils";
-import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, NULL_ENTITY, buildings$, busStops$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, NULL_ENTITY, STAR_PART, buildings$, busStops$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resortStars$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, BuildingRow, BusStopRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILDINGS_FOLDED_FROM, BUILDING_WORDS, buildingFold, buildingFoldId, buildingSections, buildingStateTip, buildingWord, buildingsOf, buildingsTile, byEntity, cannonIdle, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
-import { GlyphCard } from "./buildTiles";
+import { GlyphCard, hintEntry } from "./buildTiles";
 import { Fold, GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { RULE_DIST_M, SLOPESIDE_M, runLiveMap } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
@@ -28,9 +28,11 @@ import { BUILDING_WORD, BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_
 import { SeatLine } from "./LodgeSeats";
 import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./BuildingCard";
-import { BusStopFold, BusWhyLine } from "./BusStop";
+import { BusStopCard, BusWhyLine } from "./BusStop";
 import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, ofTotal } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
+import { starGain, starsOf } from "./starRules";
+import type { StarGain } from "./starRules";
 import styles from "./hub.module.scss";
 
 const VIEW = "buildings";
@@ -53,11 +55,12 @@ function staffOf(r: { staff: number; jobs: number }): JSX.Element {
   return ofTotal(numArg(r.staff, Unit.Integer), numArg(r.jobs, Unit.Integer));
 }
 
-/** An own building's word, numbered while its area has two or more of it ("Chalet 2", "Patrol hut 2"). */
+/** An own building's word, numbered while its area has two or more of it ("Chalet 2", "Patrol hut 2"). A bus stop has its street instead. */
 export function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {
   const id = r.item as BuildItemId;
   const entry = r.kind === BUILDING_KIND.Lodge ? LODGE_BUILDING[id] : SERVICE_WORD[id];
   if (!entry) return DASH;
+  if (r.street !== "") return <LocText key="w" entry={HUB_FMT.buildingAt} args={{ NAME: t(entry), STREET: r.street }} />;
   return r.number > 0 ? <LocText key="w" entry={HUB_FMT.lodgeBuildingNumbered} args={{ NAME: t(entry), N: numArg(r.number, Unit.Integer) }} /> : t(entry);
 }
 
@@ -81,8 +84,10 @@ function rowTip(r: BuildingRow, t: Translate): JSX.Element {
 }
 
 /** One building: its row, and its facts while its fold is open. */
-function BuildingLine({ r, seat, parking, stop, nameOf, ops, area, words, t }: {
+function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, t }: {
   r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; stop: BusStopRow | undefined; nameOf: (e: Entity) => JSX.Element | string;
+  /** What the building's kind does for the next star. */
+  gain: (part: number) => StarGain | null;
   ops: OperationsState; area: OperationsArea | null; words: readonly string[]; t: Translate;
 }): JSX.Element {
   const folds = useValue(folds$);
@@ -94,6 +99,7 @@ function BuildingLine({ r, seat, parking, stop, nameOf, ops, area, words, t }: {
   const named = merged || r.name !== "";
   const word = buildingWord(r, seat);
   const dim = word !== "open" && word !== "full";
+  const does = fold.bus ? hintEntry(r.item as BuildItemId) : null;
   const onSelect = (): void => {
     if (fold.any) toggleFold(VIEW, id);
     if (!open) hubTriggers.focusBuilding(r.building);   // a click that opens (or a row with no fold) flies; one that closes does not
@@ -124,7 +130,8 @@ function BuildingLine({ r, seat, parking, stop, nameOf, ops, area, words, t }: {
           ) : undefined} />
       )}
       {open && fold.ops && <OperationsFold r={r} state={ops} area={area} t={t} />}
-      {open && fold.bus && stop && <BusStopFold s={stop} nameOf={nameOf} t={t} />}
+      {open && fold.bus && stop && <BusStopCard s={stop} place="hub" nameOf={nameOf} gain={gain(STAR_PART.BusStop)} purpose={does && t(does)} t={t} />}
+      {!(open && fold.bus) && <BusWhyLine s={stop} />}
       {open && fold.cannon && <InfoLine sub label={t(HUB_LOC.cardCannonTrails)} value={numArg(r.units, Unit.Integer)} />}
       {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
       {open && fold.carSpaces && parking && (
@@ -183,6 +190,7 @@ export function BuildingsView(): JSX.Element {
   const parkingRows = useValue(lodgeParking$);
   const ops = useValue(operations$);
   const stopRows = useValue(busStops$);
+  const starRows = useValue(resortStars$);
   const runs = useValue(runs$);
   const runLive = useValue(runLive$);
   const live = useMemo(() => runLiveMap(runLive), [runLive]);
@@ -190,6 +198,7 @@ export function BuildingsView(): JSX.Element {
   const unlinked = cur.isUnlinked;
   const sign = cur.row && !unlinked ? cur.row.sign : NULL_ENTITY;
   const rows = buildingsOf(all, sign);
+  const stars = starsOf(starRows, sign);
   const areaHotels = hotels.filter((h) => sameEntity(h.sign, sign));
   const area = operationsAreaOf(ops, sign);
   const gunless = gunlessOffer(area, runs);
@@ -206,13 +215,13 @@ export function BuildingsView(): JSX.Element {
     const r = rows.find((b) => sameEntity(b.building, e));
     return !r ? DASH : r.name !== "" ? r.name : ownWord(r, t);
   };
+  const gain = (part: number): StarGain | null => starGain(stars, part);
   const line = (r: BuildingRow): JSX.Element => {
     const key = `${r.building.index}:${r.building.version}`;
     return (
       <Fragment key={key}>
-        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} stop={stops.get(key)} nameOf={nameOf} ops={ops} area={area} words={words} t={t} />
+        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} stop={stops.get(key)} nameOf={nameOf} gain={gain} ops={ops} area={area} words={words} t={t} />
         <CannonIdleLine r={r} t={t} />
-        <BusWhyLine s={stops.get(key)} />
         {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
       </Fragment>
     );

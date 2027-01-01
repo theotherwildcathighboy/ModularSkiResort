@@ -85,6 +85,10 @@ namespace BindingBatch
             check(Facts(hut) == "Does:LodgeSize(1,200) Now:Seats(3,40)", W, "a lodge without a road names no parking: " + Facts(hut));
             ResortCardRules.AddLodge(fresh, 1, 200, -1, -1, true, -1, 0);
             check(Facts(fresh) == "Does:LodgeSize(1,200)", W, "nothing counted yet: no line guesses: " + Facts(fresh));
+            ResortCard seats = Card(CardKind.Own);
+            ResortCardRules.AddSeats(seats, 14, 62, 735, 900);
+            ResortCardRules.AddSeats(seats, -1, -1, -1, -1);
+            check(Facts(seats) == "Now:SeatSplit(14,0) Now:SeatPeak(62,735)" && seats.Lines[1].C == 900, W, "who sits there, the most of today and the guests a month; no line for what is not known: " + Facts(seats));
             ResortCard patrol = Card(CardKind.Own), pump = Card(CardKind.Own), shed = Card(CardKind.Own);
             ResortCardRules.AddCapacity(patrol, 11.96, 12, 3, true, CardFact.NeedsPatrol);
             check(Facts(patrol) == "Now:HaInUse(120,120) Now:TrailsMissed(3,0) Helps:NeedsPatrol(0,0)", W, "a patrol at its limit: " + Facts(patrol));

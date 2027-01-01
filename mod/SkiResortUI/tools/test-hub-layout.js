@@ -1306,8 +1306,7 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080], [1, 2160]]) {
     [`r421-4b-stops-imperial-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus stops, imperial, no money", view: 3, foldText: "^Services;;^Bus stop", fs, hover: "Buses" }],
     [`r421-5-no-bus-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus stops without a bus", view: 3, foldText: "^Services;;^Bus stop 7", fs }],
     [`r421-6-problems-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus problems", view: 0, problems: 1, fs, hover: "Ski Bus Stop: ride too long" }]);
-  for (const [n, name] of [["7-card", "building card, bus stop"], ["7b-card-four", "building card, bus stop, four buses"], ["7c-card-left", "building card, bus stop, people left behind"], ["7d-card-unknown", "building card, bus stop, buses not known"],
-    ["7e-card-no-way", "building card, bus stop, no bus 4"], ["7f-card-closed", "building card, bus stop, no bus 5"], ["8-skier-stop", "skier card, waiting for the ski bus"], ["8b-skier-up", "skier card, ski bus up"], ["8c-skier-home", "skier card, ski bus home"]])
+  for (const [n, name] of [["8-skier-stop", "skier card, waiting for the ski bus"], ["8b-skier-up", "skier card, ski bus up"], ["8c-skier-home", "skier card, ski bus home"]])
     R421.push([`r421-${n}-${tag}`, h, { scenario: `Ash Flat, ${name}`, whole: 1, fs, selPanel: "household" }]);
 }
 
@@ -1319,6 +1318,20 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080]]) {
     [`r485-3-lifts-${tag}`, h, { scenario: "Overview, goal of the avalanches", view: 2, fs }], [`r485-4-services-${tag}`, h, { scenario: "Overview, goals of the bus, grooming and avalanches", view: 3, tab: "services", fs }],
     [`r485-5-lodges-${tag}`, h, { scenario: "Overview, goals of the bus, grooming and avalanches", view: 3, tab: "lodges", fs, hover: "Chalet" }],
     [`r485-6-card-${tag}`, h, { scenario: "Ash Flat, building card, lodge for the next star", whole: 1, fs, selPanel: "household" }], [`r485-7-card-use-${tag}`, h, { scenario: "Ash Flat, building card, use as lodge for the next star", whole: 1, fs, selPanel: "household" }]);
+}
+
+// The short cards. The ski bus: every state on the building card and in the hub. `--list=r487`, `--only=<regex>` picks some.
+const R487 = [];
+const BUS_CARDS = ["one bus", "on the road", "at the hill", "away for today", "four buses", "full, people left", "tomorrow", "powder day", "leaves with guests", "traffic jam", "jam, no ride today", "slow way home", "shares a bus", "parking, cars", "cannot pay", "buses not known",
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => "no bus " + n), "hill, a bus home", "hill, no ride home", "hill, no stop", "hill, closed ski area"];
+for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  for (const what of BUS_CARDS) {
+    const n = what.replace(/[^a-z0-9]+/g, "-");
+    R487.push([`r487-bus-card-${n}-${tag}`, h, { scenario: "Ash Flat, building card, ski bus, " + what, whole: 1, fs, selPanel: "household" }],
+      [`r487-bus-hub-${n}-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus, " + what, view: 3, foldText: "^Services;;^Bus st", fs }],
+      [`r487-bus-all-${n}-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus, " + what, view: 3, foldText: "^Services;;^Bus st;;^All figures", fs }]);
+  }
 }
 
 // The season goals: the line of the Overview, its bars, and the result on the season card. The stars in the title bar and the area list. `--list=r391`.
@@ -1769,7 +1782,7 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.
     [`r370-06-family-${t}`, h, { scenario: "Ash Flat, skier card, waiting for the family", whole: 1, fs }],
     [`r370-07-panel-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "alone" }],
     [`r370-08-list-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "household" }],
-    [`r370-09-bus-stop-${t}`, h, { scenario: "Ash Flat, building card, bus stop", whole: 1, fs, selPanel: "alone" }],
+    [`r370-09-bus-stop-${t}`, h, { scenario: "Ash Flat, building card, ski bus, one bus", whole: 1, fs, selPanel: "alone" }],
     [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, building card, cannot pay", whole: 1, fs, selPanel: "household" }],
     [`r370-11-list-tall-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs, selPanel: "tall" }],
     [`r370-12-lodge-${t}`, h, { scenario: "Ash Flat, building card, lodge", whole: 1, fs, selPanel: "household" }],
@@ -2286,6 +2299,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
     if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }
+    if (shotsArg && process.argv.includes("--list=r487")) { await shots(b, base, path.resolve(shotsArg), R487.filter(([n]) => !arg("only") || new RegExp(arg("only")).test(n))); return 0; }
     if (shotsArg && process.argv.includes("--list=r485")) { await shots(b, base, path.resolve(shotsArg), R485); return 0; }
     if (shotsArg && process.argv.includes("--list=r421")) { await shots(b, base, path.resolve(shotsArg), R421); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }

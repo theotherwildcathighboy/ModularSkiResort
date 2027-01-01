@@ -50,6 +50,12 @@ $tabH: calc(24rem * var(--fontScale));
   --hubKindNight: rgba(255, 196, 70, 1);
   --hubGold: rgba(255, 206, 84, 1);         // the resort stars and the season card's stamp
   --hubStarOff: rgba(255, 255, 255, 0.18);
+  --hubBoardBg: rgba(13, 17, 23, 1);        // the departure board of a bus stop, as the board at the building
+  --hubBoardTime: rgba(255, 183, 74, 1);
+  --hubBoardDash: rgba(255, 183, 74, 0.5);
+  --hubBuyEdge: rgba(240, 251, 255, 0.75);  // the frame of a row that can be bought
+  --hubBuyBg: rgba(255, 255, 255, 0.05);
+  --hubOther: rgba(169, 184, 197, 1);       // the second amount of a meter: other guests beside the skiers
   --hubPlanSale: rgba(76, 175, 80, 0.45);   // T284: a pass plan month on sale (MonthStrip)
   --hubPlanRise: rgba(255, 196, 70, 0.5);   // T284: a pass plan month that starts a price rise
   --hubKindCatTrack: rgba(110, 200, 120, 1);
@@ -2859,6 +2865,9 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .cardLineWarn {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
   color: var(--hubCaution);
 }
 
@@ -5266,6 +5275,11 @@ $tabH: calc(24rem * var(--fontScale));
 
 .foldRowOpen {
   background-color: var(--hubOpenTint);
+}
+
+// A fold inside an open row: its label stands over the indented lines
+.foldRow.infoSub {
+  padding-left: calc(14rem - 8rem * var(--fontScaleChange));
 }
 
 // The row that opens the season page (SeasonLink): a fold's button look, the plain rows' text indent, the arrow at the end.
@@ -8830,4 +8844,481 @@ $tabH: calc(24rem * var(--fontScale));
     transform: translateX(0rem);
     opacity: 1;
   }
+}
+
+// ---- the short cards (cardParts.tsx, BusStop.tsx): a picture, a board, meters. Cyan is an amount, gold a star, yellow a problem ----
+
+.bldHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 8rem;
+  padding-bottom: 6rem;
+  padding-left: 10rem;
+  padding-right: 10rem;
+}
+
+.bldHeadName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  padding-right: 10rem;
+  font-size: var(--fontSizeM);
+  color: var(--accentColorNormal);
+}
+
+.bldHeadArea {
+  flex-shrink: 1;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+.picIcon {
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+  margin-right: 7rem;
+}
+
+.picIconSmall {
+  width: calc(13rem * var(--fontScale));
+  height: calc(13rem * var(--fontScale));
+  margin-right: 3rem;
+}
+
+.glyphGoldTone {
+  background-color: var(--hubGold);
+}
+
+.glyphTitleTone {
+  background-color: var(--accentColorNormal);
+}
+
+.meter,
+.iconLine,
+.problem,
+.starRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  min-height: calc(1.3em + 9rem);
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.meterSub {
+  padding-left: 22rem;
+}
+
+.meterTrack {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 24rem;
+  height: calc(11rem * var(--fontScale));
+  background-color: var(--hubStarOff);
+  border-top-left-radius: 3rem;
+  border-top-right-radius: 3rem;
+  border-bottom-left-radius: 3rem;
+  border-bottom-right-radius: 3rem;
+}
+
+.meterTall {
+  height: calc(16rem * var(--fontScale));
+}
+
+.meterFill {
+  flex-grow: 0;
+  flex-shrink: 0;
+  background-color: var(--accentColorNormal);
+  border-top-left-radius: 3rem;
+  border-top-right-radius: 3rem;
+  border-bottom-left-radius: 3rem;
+  border-bottom-right-radius: 3rem;
+}
+
+.meterOver {
+  position: relative;
+  flex-grow: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 3rem;
+  border-top-color: var(--hubCaution);
+  border-right-color: var(--hubCaution);
+  border-bottom-color: var(--hubCaution);
+  border-left-color: var(--normalTextColor);
+}
+
+.meterStripes {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: calc(400rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+}
+
+.meterMark {
+  position: absolute;
+  top: -4rem;
+  bottom: -4rem;
+  width: 2rem;
+  background-color: var(--normalTextColor);
+}
+
+.meterValue {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-grow: 0;
+  flex-shrink: 0;
+  margin-left: 10rem;
+  color: var(--normalTextColor);
+  white-space: nowrap;
+}
+
+.problem {
+  align-items: flex-start;
+  padding-top: 4rem;
+  padding-bottom: 2rem;
+  min-height: 0rem;
+  color: var(--hubCaution);
+}
+
+.problemText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  white-space: normal;
+}
+
+.lever {
+  flex-shrink: 0;
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+  padding-left: calc(17rem + 16rem * var(--fontScale));
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  white-space: normal;
+}
+
+.leverSub {
+  padding-left: calc(29rem + 16rem * var(--fontScale));
+}
+
+.iconLineLabel {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  white-space: normal;
+}
+
+.starRowNumber {
+  flex-shrink: 0;
+  margin-right: 8rem;
+  font-weight: bold;
+}
+
+.starRowName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0rem;
+  white-space: normal;
+}
+
+.starRowTrack {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 24rem;
+  min-width: 24rem;
+  height: calc(5rem * var(--fontScale));
+  margin-left: 8rem;
+  background-color: var(--hubStarOff);
+}
+
+.starRowFill {
+  background-color: var(--hubGold);
+}
+
+// The way to the hill: the town, the road with the buses, the mountain
+.trip {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  flex-shrink: 0;
+  padding-top: 6rem;
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+}
+
+.trip.meterSub {
+  padding-left: 22rem;
+}
+
+.tripEnd {
+  width: calc(36rem * var(--fontScale));
+  height: calc(36rem * var(--fontScale));
+  margin-bottom: calc(14rem * var(--fontScale));
+}
+
+.tripRoad {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  margin-left: 6rem;
+  margin-right: 2rem;
+}
+
+.tripSpots {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  min-height: calc(38rem * var(--fontScale));
+}
+
+.tripSpot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+}
+
+.tripPeople,
+.tripBus,
+.tripRide {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.tripBusIcon {
+  width: calc(24rem * var(--fontScale));
+  height: calc(24rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
+}
+
+.tripArrow {
+  margin-left: 2rem;
+  margin-right: 2rem;
+  color: var(--hubTextDim);
+}
+
+.tripTimes {
+  margin-left: 2rem;
+  font-weight: bold;
+}
+
+.tripDashes {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.tripDash {
+  flex-grow: 0;
+  flex-shrink: 1;
+  width: 12rem;
+  height: 4rem;
+  background-color: var(--hubDiffPending);
+  border-top-left-radius: 2rem;
+  border-top-right-radius: 2rem;
+  border-bottom-left-radius: 2rem;
+  border-bottom-right-radius: 2rem;
+}
+
+.tripRide {
+  min-height: calc(18rem * var(--fontScale));
+  color: var(--hubTextDim);
+}
+
+// The departure board: amber hours on black, one row per bus
+.board {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+  margin-top: 4rem;
+  margin-bottom: 4rem;
+  margin-left: 10rem;
+  margin-right: 10rem;
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+  background-color: var(--hubBoardBg);
+  border-top-left-radius: 5rem;
+  border-top-right-radius: 5rem;
+  border-bottom-left-radius: 5rem;
+  border-bottom-right-radius: 5rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.boardSub {
+  margin-left: 22rem;
+}
+
+.boardRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: calc(28rem * var(--fontScale));
+  padding-top: 0rem;
+  padding-right: 8rem;
+  padding-bottom: 0rem;
+  padding-left: 8rem;
+}
+
+.boardRow .meter {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding-left: 0rem;
+  padding-right: 0rem;
+}
+
+.boardTime {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: calc(56rem * var(--fontScale));
+  margin-right: 8rem;
+  color: var(--hubBoardTime);
+  font-size: var(--fontSizeL);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.boardTimeNone {
+  color: var(--hubBoardDash);
+}
+
+.boardText {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  color: var(--normalTextColor);
+  white-space: normal;
+}
+
+.boardDay {
+  padding-left: 8rem;
+  padding-right: 8rem;
+  color: var(--hubTextDim);
+  font-size: var(--fontSizeXS);
+}
+
+.boardBuy,
+.boardBuy:hover {
+  margin-top: 2rem;
+  margin-right: 4rem;
+  margin-left: 4rem;
+  padding-right: 4rem;
+  padding-left: 4rem;
+  background-color: var(--hubBuyBg);
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubBuyEdge);
+  border-right-color: var(--hubBuyEdge);
+  border-bottom-color: var(--hubBuyEdge);
+  border-left-color: var(--hubBuyEdge);
+  border-top-left-radius: 4rem;
+  border-top-right-radius: 4rem;
+  border-bottom-left-radius: 4rem;
+  border-bottom-right-radius: 4rem;
+  text-align: left;
+}
+
+.boardBuy:hover {
+  background-image: linear-gradient(var(--hoverColorNormal), var(--hoverColorNormal));
+}
+
+.boardBuyArmed,
+.boardBuyArmed:hover {
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
+.boardBuy[disabled] {
+  opacity: 0.5;
+}
+
+// One of several answers
+.radio {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-grow: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.45em;
+  border-style: solid;
+  border-top-width: 2rem;
+  border-right-width: 2rem;
+  border-bottom-width: 2rem;
+  border-left-width: 2rem;
+  border-top-color: var(--hubTextDim);
+  border-right-color: var(--hubTextDim);
+  border-bottom-color: var(--hubTextDim);
+  border-left-color: var(--hubTextDim);
+  border-top-left-radius: 0.55em;
+  border-top-right-radius: 0.55em;
+  border-bottom-left-radius: 0.55em;
+  border-bottom-right-radius: 0.55em;
+}
+
+.radioOn {
+  border-top-color: var(--accentColorNormal);
+  border-right-color: var(--accentColorNormal);
+  border-bottom-color: var(--accentColorNormal);
+  border-left-color: var(--accentColorNormal);
+}
+
+.radioDot {
+  width: 0.45em;
+  height: 0.45em;
+  background-color: var(--normalTextColor);
+  border-top-left-radius: 0.25em;
+  border-top-right-radius: 0.25em;
+  border-bottom-left-radius: 0.25em;
+  border-bottom-right-radius: 0.25em;
 }
