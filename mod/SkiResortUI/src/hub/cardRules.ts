@@ -3,11 +3,20 @@
  * An SVG attribute reads no variable, so each color is a copy of a token of hub.module.scss (test-hub-rules T-cards.1 compares them).
  */
 
+import { OPEN_STATE } from "../bindings";
+import type { BandShape } from "./units";
+
 /** accent = --accentColorNormal, text = --normalTextColor, warn = --hubOnDarkCaution; the rest are the text color in parts. */
 export const PIC_COLOR = {
   accent: "rgb(75, 195, 241)", text: "rgb(240, 251, 255)", warn: "rgb(255, 203, 0)",
   hill: "rgba(240, 251, 255, 0.1)", snow: "rgba(240, 251, 255, 0.5)", way: "rgba(240, 251, 255, 0.45)",
 } as const;
+
+/** A level's color on a picture, as its mark has it (--hubDiff*). */
+export const LEVEL_COLOR: Readonly<Partial<Record<BandShape, string>>> = {
+  flat: "rgb(170, 180, 190)", green: "rgb(76, 175, 80)", blue: "rgb(52, 120, 220)", black: "rgb(14, 14, 18)", dblack: "rgb(14, 14, 18)",
+  euGreen: "rgb(76, 175, 80)", euBlue: "rgb(52, 120, 220)", euRed: "rgb(214, 48, 40)", euBlack: "rgb(14, 14, 18)", euRoute: "rgb(240, 130, 20)",
+};
 
 /** Both bars of a lift end here, or at the longer of the two times. */
 const BAR_MIN = 10;
@@ -38,6 +47,15 @@ export interface MonthChart { bars: (GuestMonth & { share: number; inside: boole
 export function monthChart(months: readonly GuestMonth[], goal: number): MonthChart {
   const scale = Math.max(1, goal, ...months.map((m) => m.guests)), line = goal > 0 ? goal / scale : -1;
   return { goal: line, bars: months.map((m) => { const share = m.guests / scale; return { ...m, share, inside: share >= 0.3 && line > share - 0.03 && line < share + 0.3 }; }) };
+}
+
+export interface TrailSnowBar { pct: number; share: number; /** OPEN_STATE, -1 = something else keeps the trail shut: the number alone. */ word: number; /** Where a closed trail opens, -1 = no mark. */ mark: number }
+
+/** The bar of the snow on a trail. Null: nothing was measured, or the season is over. shut: closed by the player, a hazard or the night.
+ *  openAt: hubRules.TRAIL_OPEN_SHARE_PCT. */
+export function trailSnowBar(live: { snowPct: number; snowEstimated: boolean; openState: number }, shut: boolean, seasonOver: boolean, openAt: number): TrailSnowBar | null {
+  if (live.snowEstimated || !(live.snowPct >= 0) || live.openState < 0 || (seasonOver && live.openState === OPEN_STATE.Closed)) return null;
+  return { pct: live.snowPct, share: Math.min(1, live.snowPct / 100), word: shut ? -1 : live.openState, mark: live.openState === OPEN_STATE.Open ? -1 : openAt / 100 };
 }
 
 /** A lodge as its card needs it, from the hub's rows or from the facts of the building card. -1 = not known. */

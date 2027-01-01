@@ -1417,7 +1417,7 @@ function run(srcDir) {
   eq("T31.2b Delete is a word in a visible button; only the list rows' pen has .rowPen", [trashSrc.includes("styles.rowPen"), /\{armed \? labels\[1\] : labels\[0\]\}/.test(trashSrc),
     fs.readdirSync(srcHub).filter((f) => f.endsWith(".tsx") && fs.readFileSync(path.join(srcHub, f), "utf8").includes("styles.rowPen"))], [false, true, ["parts.tsx"]]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} />")], [true, true]);
   // T32 one trail tile: a graded road (the cat track kind) and one that only digs are chips of the Shape row (setDrawRun("ground")), read from
   // drawRun; the old cat track tool's Delete mode, its value and both triggers are gone (the Runs row's trash still deletes a cat track).
   eq("T32.1 no cat track tool values or triggers left; drawRun carries catTrack and skiWay (off)",
@@ -1852,7 +1852,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} \/>/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} gain=\{starGain\(starsOf\(stars, selected\), STAR_PART\.Trail\)\} \/>/.test(runsView)],
     [true, true, true, true, true]);
   eq("T35.3 a picked trail folds like a picked lift: a second click on its row, or a click on the detail's title",
     [/if \(pickFolds\(f\.kind === "run" \? entityId\(f\.entity\) : "", runId\(row\)\)\) \{\s*focused\$\.update\(NO_FOCUS\);/.test(runsView),
@@ -1863,8 +1863,8 @@ function run(srcDir) {
     propRows.includes("reshapeRun$.update(editing ? NULL_ENTITY : row.entity)"),
     read(path.join("hub", "BuildStrip.tsx")).includes("useEffect(() => { if (!draw.active) reshapeRun$.update(NULL_ENTITY); }, [draw.active]);"),
     /const onPick = useCallback\(\(row: RunRow\) => \{\s*reshapeRun\$\.update\(NULL_ENTITY\);/.test(runsView)], [true, true, true, true]);
-  eq("T35.3 a cat track row shows its running cost (billed by plan area while its guns can run)",
-    [read(path.join("hub", "RunList.tsx")).includes("row.kind !== RUN_KIND.Natural && row.bound && (\n        <InfoLine label={t(HUB_LOC.runCost)}")], [true]);
+  eq("T35.3 every trail but a natural one shows its running cost, a cat track too (billed by plan area while its guns can run)",
+    [read(path.join("hub", "TrailCard.tsx")).includes("const cost = row.kind !== RUN_KIND.Natural && row.bound ?"), read(path.join("hub", "TrailCard.tsx")).includes("{cost && <InfoLine label={t(HUB_LOC.runCost)} value={cost} />}")], [true, true]);
 
   // T36 (geometry limits warn, never refuse: DECISIONS 600) code 30 LiftBend: a dim band row naming the lift, the bend (detail = tenths) and the
   // tower (count). Its click flies to the bent tower (focusLift with the tower node as subject and no top, SkiResortHubUISystem).
@@ -3736,7 +3736,7 @@ function run(srcDir) {
         [true, true, true, true]);
       eq("T-r201.4 the scrolling views keep one right gutter on the body (the list adds none); the serving lift's name shrinks with a tooltip",
         [rd("HubPanel.tsx").includes('(view === "runs" || view === "lifts") && styles.bodyScrolls'), /\.bodyScrolls \{\s*padding-right: 8rem;/.test(scss), /\.listAll \{\s*padding-right: 0rem;/.test(scss),
-          rd("RunList.tsx").includes("value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName}")],
+          rd("TrailCard.tsx").includes("value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName}")],
         [true, true, true, true]);
       eq("T-r214.1 a trail row with a loose end carries the caution Warning mark and names the host trail in its tooltip (RunsView passes both joins by name)",
         [rd("RunList.tsx").includes('(p.joinTop !== null || p.joinBottom !== null) && <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.rowLooseMark, styles.glyphWarnTone)} />'),
@@ -4806,6 +4806,12 @@ function run(srcDir) {
         [near(CR.liftTimes(80, 2400, 420)), near(CR.liftTimes(320, 2400, 420)), near(CR.liftTimes(0, 2400, 420)), near(CR.liftTimes(800, 2400, 420)), CR.liftTimes(5, -1, 420), CR.liftTimes(5, 2400, 0), R.lineLongerThanRide(320, 2400, 420), R.lineLongerThanRide(80, 2400, 420)],
         [[2, 7, 20, 70], [8, 7, 80, 70], [0, 7, 0, 70], [20, 7, 100, 35], null, null, true, false]);
       const tokens = read(path.join("hub", "hub.module.scss")), token = (n) => (new RegExp("--" + n + ": rgba\\(([^)]*), 1\\)").exec(tokens) || [])[1], hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", ");
+      const hue = { flat: "Flat", green: "Green", blue: "Blue", black: "Black", dblack: "Black", euGreen: "Green", euBlue: "Blue", euRed: "Red", euBlack: "Black", euRoute: "Route" };
+      eq("T-cards.9 the steep piece of a trail's slope has the color of its level's mark", CR.LEVEL_COLOR, Object.fromEntries(Object.entries(hue).map(([k, v]) => [k, `rgb(${token("hubDiff" + v)})`])));
+      const sb = (o, shut, over) => { const b = CR.trailSnowBar(Object.assign({ snowPct: 70, snowEstimated: false, openState: 1 }, o), !!shut, !!over, R.TRAIL_OPEN_SHARE_PCT); return b && [b.pct, b.share, b.word, b.mark]; };
+      eq("T-cards.10 the snow bar: the mark stands where a closed or patchy trail opens; no word while something else shuts it; nothing when not measured or off-season",
+        [sb({}), sb({ openState: 2, snowPct: 96 }), sb({ openState: 0, snowPct: 34 }), sb({}, true), sb({ openState: 0 }, false, true), sb({ openState: 2 }, false, true), sb({ snowEstimated: true }), sb({ snowPct: -1 }), sb({ openState: -1 })],
+        [[70, 0.7, 1, 0.6], [96, 0.96, 2, -1], [34, 0.34, 0, 0.6], [70, 0.7, -1, 0.6], null, [70, 0.7, 2, -1], null, null, null]);
       eq("T-cards.2 the colors of the pictures are the tokens'", [CR.PIC_COLOR.warn, CR.PIC_COLOR.accent], [`rgb(${token("hubOnDarkCaution")})`, `rgb(${hex(/--accentColorNormal: (#\w+)/.exec(fs.readFileSync(path.join(srcDir, "..", "harness", "index.html"), "utf8"))[1])})`]);
       // the minute words are gone from every player-facing wait
       const text = read(path.join("hub", "hubText.ts")), locale = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "LocaleEN.cs"), "utf8");

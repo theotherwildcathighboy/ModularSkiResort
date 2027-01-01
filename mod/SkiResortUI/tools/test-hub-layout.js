@@ -1344,6 +1344,10 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
     const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), guests, " + what;
     R487.push([`r487-guests-${n}-${tag}`, h, { scenario, view: 4, fs }], [`r487-guests-all-${n}-${tag}`, h, { scenario, view: 4, allFolds: 1, fs }]);
   }
+  for (const what of ["open", "patchy, three things wrong", "closed, too little snow", "closed, a gap in the snow", "opens in the morning", "avalanche danger", "closed by the player", "natural, no lift", "cat track", "estimated", "off-season", "night"]) {
+    const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), trail card, " + what;
+    R487.push([`r487-trail-${n}-${tag}`, h, { scenario, view: 1, clickRun: "12 Falcon", fs }], [`r487-trail-all-${n}-${tag}`, h, { scenario, view: 1, clickRun: "12 Falcon", thenFold: ["^All figures", "^Settings"], fs }]);
+  }
   for (const what of BUS_CARDS) {
     const n = what.replace(/[^a-z0-9]+/g, "-");
     R487.push([`r487-bus-card-${n}-${tag}`, h, { scenario: "Ash Flat, building card, ski bus, " + what, whole: 1, fs, selPanel: "household" }],

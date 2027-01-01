@@ -9150,6 +9150,47 @@ $tabH: calc(24rem * var(--fontScale));
   justify-content: center;
 }
 
+// The slope of a picked trail: one drawing for each trail, with the trail's own numbers
+.slope {
+  position: relative;
+  flex-shrink: 0;
+  width: calc(380rem * var(--fontScale));
+  height: calc(112rem * var(--fontScale));
+  font-size: var(--fontSizeM);
+}
+
+.slopeSvg {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: calc(380rem * var(--fontScale));
+  height: calc(112rem * var(--fontScale));
+}
+
+.slopeLift {
+  top: calc(18rem * var(--fontScale));
+  left: calc(34rem * var(--fontScale));
+}
+
+.slopePitch {
+  top: calc(18rem * var(--fontScale));
+  left: calc(118rem * var(--fontScale));
+}
+
+.slopeNumber {
+  margin-left: 6rem;
+}
+
+.slopeDrop {
+  top: calc(80rem * var(--fontScale));
+  left: calc(32rem * var(--fontScale));
+}
+
+.slopeLength {
+  top: calc(58rem * var(--fontScale));
+  right: calc(12rem * var(--fontScale));
+}
+
 .liftLine2Warn {
   flex-shrink: 0;
   width: 1.1em;

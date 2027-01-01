@@ -146,6 +146,7 @@ export const HUB_LOC = {
   busWhyTraffic: ["SkiResort.Hub.BUS_WHY[Traffic]", "No bus today because of a traffic jam."],
   busStuck: ["SkiResort.Hub.BUS_STOP[Stuck]", "The bus is stuck in traffic."],
   figures: ["SkiResort.Hub.CARD_FOLD[Figures]", "All figures"],
+  settings: ["SkiResort.Hub.CARD_FOLD[Settings]", "Settings"],
   lodgeNoParking: ["SkiResort.Hub.LODGE_CARD[NoParking]", "No parking space near the lodge."],
   lodgeParkingLever: ["SkiResort.Hub.LODGE_CARD[ParkingLever]", "To let guests come by car, build a parking lot nearby."],
   lodgeCars: ["SkiResort.Hub.LODGE_CARD[Cars]", "Parking spaces nearby"],
@@ -514,6 +515,8 @@ export const HUB_LOC = {
   runGroomNoShed: ["SkiResort.Hub.RUN_GROOMED[NoShed]", "Not groomed: no grooming shed"],
   runGroomShedOff: ["SkiResort.Hub.RUN_GROOMED[ShedOff]", "Not groomed: grooming shed deactivated"],
   runGroomNoGroomer: ["SkiResort.Hub.RUN_GROOMED[NoGroomer]", "Not groomed: no groomer free"],
+  trailSnowMark: ["SkiResort.Hub.TRAIL_SNOW_MARK", "The line on the bar marks the share of the trail that needs enough snow before the trail opens."],
+  trailGroomTip: ["SkiResort.Hub.TRAIL_GROOM_TIP", "The bar shows how much of the trail the groomers reach on a night when they groom it."],
   runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "The trail counts as open: \"Trails need snow to open\" is off in Options."],
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "The trail is not linked to a ski area."],
   /* a trail without lights on a day the sun does not rise (hubRules.trailNightMin -1) */
@@ -1900,6 +1903,10 @@ export const HUB_FMT = {
   // the same snow line on a trail a hazard keeps shut (it is not open)
   runOpenSnow: ["SkiResort.Hub.RUN_OPEN[Snow]", "Snow: {PCT} of the trail has at least {KEEP}"],
   runOpenPartly: ["SkiResort.Hub.RUN_OPEN[Partly]", "Patchy: {PCT} of the trail has enough snow"],
+  trailBarOpen: ["SkiResort.Hub.TRAIL_BAR[Open]", "Open {PCT}"],
+  trailBarPatchy: ["SkiResort.Hub.TRAIL_BAR[Patchy]", "Patchy {PCT}"],
+  trailBarClosed: ["SkiResort.Hub.TRAIL_BAR[Closed]", "Closed {PCT}"],
+  trailBarGroomed: ["SkiResort.Hub.TRAIL_BAR[Groomed]", "Groomed {PCT}"],
   runOpenClosed: ["SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of the trail has {OPEN} of snow. It opens at 60%."],
   runOpenClosedCheck: ["SkiResort.Hub.RUN_OPEN[ClosedCheck]", "Closed: {PCT} of the trail has {OPEN} of snow. It opens in the morning."],
   runOpenClosedGap: ["SkiResort.Hub.RUN_OPEN[ClosedGap]", "Closed: {PCT} of the trail has {OPEN} of snow"],
@@ -2303,7 +2310,7 @@ export const HUB_FMT = {
   runClimb: ["SkiResort.Hub.RUN_CLIMB", "Hike-out: {M}"],
   runGunsNoPump: ["SkiResort.Hub.RUN_GUNS[NoPump]", "Snow guns off: no pump free, number {N} in line"],
   runGunsPart: ["SkiResort.Hub.RUN_GUNS[Part]", "Snow guns: making snow on {PCT} of the trail"],
-  runGroomPart: ["SkiResort.Hub.RUN_GROOMED[Part]", "{PCT} of the trail groomed: too few groomers"],
+  runGroomPart: ["SkiResort.Hub.RUN_GROOMED[Part]", "Too few groomers: {PCT} of the trail is not groomed"],
   liftLastRide: ["SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}"],
   /* The lift row's clock while it takes riders (its posted last ride) and while it is closed for the night before any ride */
   liftOpens: ["SkiResort.Hub.LIFT_FMT[Opens]", "Opens {TIME}"],

@@ -1706,6 +1706,26 @@
         skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { skiers, levels, missingLevel, noLevel: [0, 0, 9, 0], boarders: Math.round(skiers / 4), residents: Math.round(skiers / 3), tourists: skiers - Math.round(skiers / 3) })] },
         resortStars: [{ sign: SIGN, stars, waits: false, needs: goal ? [{ kind: 6, now, goal, done: now >= goal, tooShort: 0, months: 0, monthsNeeded: 0 }] : [], months, specialties: [], uses: [] }] });
     }
+    // The picked trail's card. [name, the trail's row, its live row, the area's live row]
+    const snowy = { openState: 2, openFactor: 1, snowPct: 96, snowEstimated: false, snowDepthCm: 88, gunWhy: 1, gunPct: 100, groomWhy: 0, groomPct: 100, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1, costMonth: 4600 };
+    const trailStates = [
+      ["open", {}, {}],
+      ["patchy, three things wrong", {}, { openState: 1, snowPct: 70, snowDepthCm: 44, thinM: 120, thinCount: 2, icyM: 80, groomWhy: 4, groomPct: 70 }],
+      ["closed, too little snow", {}, { openState: 0, snowPct: 34, snowDepthCm: 21, gunWhy: 8, groomWhy: 1 }],
+      ["closed, a gap in the snow", {}, { openState: 0, snowPct: 72, snowDepthCm: 61, snowGap: 1, runEnd: 2 }],
+      ["opens in the morning", {}, { openState: 0, snowPct: 81, snowDepthCm: 61 }],
+      ["avalanche danger", { band: 3, gradePct: 42, steepestPct: 71 }, { hazard: 2, hazardLevel: 3 }],
+      ["closed by the player", { closed: true }, {}],
+      ["natural, no lift", { kind: 3, trailKind: 2, band: 3, gradePct: 42, steepestPct: 71, served: false, servedFactor: 0.5, servedBy: NULL, typeFactor: 0.5, gunSpacingM: -1, lightSpacingM: -1, climbM: 6 }, { gunWhy: 0, costMonth: 0 }],
+      ["cat track", { kind: 4, trailKind: 3, band: 1, gradePct: 4, steepestPct: 8, dropM: 90, lengthM: 2400 }, { costMonth: 480 }],
+      ["estimated", { band: -1, gradePct: -1, steepestPct: -1 }, { snowEstimated: true, snowPct: -1, snowDepthCm: -1, gunWhy: 5 }],
+      ["off-season", {}, { openState: 0, snowPct: 0, snowDepthCm: 0, gunWhy: 4 }, { seasonHint: 1, summer: true, openSeason: false }],
+      ["night", {}, { openState: 1, snowPct: 55, snowDepthCm: 40 }, { outOfHours: true, dark: true, unlitOpenMin: 480 }],
+    ];
+    for (const [what, row, l, area] of trailStates) S["Ash Flat (runs, lifts, problems), trail card, " + what] = ashWith({
+      runs: runs.map((r, i) => (i === 1 ? Object.assign({}, r, { name: "Falcon Plunge", customName: true, number: 12, lengthM: 1680, dropM: 470, gradePct: 31, steepestPct: 38, signsOff: false }, row) : r)),
+      runLive: runLive.map((r, i) => (i === 1 ? Object.assign({}, r, snowy, l) : r)), resortLive: [Object.assign({}, live, area || {})],
+      resortStars: [{ sign: SIGN, stars: 2, waits: false, needs: [], months: [], specialties: [], uses: [{ part: 2, need: 3, now: 7, goal: 10, tooShort: 0 }] }] });
     // The picked lift's card, one scenario for each thing it can say. [name, the lift's row, its rider counts, the area's live row]
     const quad = (row, count, o) => ashWith(Object.assign({ lifts: lifts.map((l, i) => (i === 0 ? Object.assign({}, l, row) : l)),
       liftRiders: Object.assign({}, liftRiders, { open: E(301), more: Math.max(0, (count.chair || 0) + (count.line || 0) - 4), lifts: liftRiders.lifts.map((l, i) => (i === 0 ? Object.assign({}, l, { chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0 }, count) : l)) }),

@@ -21,9 +21,12 @@ import { Act, BandMarker, Caption, DeleteButton, Glyph, LocText, Tip, TipLines, 
 import type { TipLine } from "./parts";
 import { Slider } from "./Slider";
 import { CLICK_SOUND } from "./sounds";
-import { GLYPH_FOLD_OPEN } from "./fit";
+import { Fold, GLYPH_FOLD_OPEN } from "./fit";
 import { NO_FOCUS, focused$, reshapeRun$ } from "./hubState";
-import { LitTrailTip, TrailStats, runTitle } from "./RunList";
+import { LitTrailTip, runTitle } from "./RunList";
+import { Problem } from "./cardParts";
+import { TrailCard } from "./TrailCard";
+import type { TrailCardProps } from "./TrailCard";
 import styles from "./hub.module.scss";
 
 /** A spacing row: caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more
@@ -121,8 +124,8 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
 /** a park's "not counted" reason (hubRules parkUncounted), null = none. */
 type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
 
-/** What the picked trail's stats read beside the row (RunsView passes them: the live row, the serving lift's name, snow gating). */
-interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: number; closedSeason?: boolean }
+/** What the picked trail's card reads beside the row (RunsView passes it). */
+type StatsProps = Omit<TrailCardProps, "row">;
 
 /** The names of the trails the picked trail's loose top / bottom stops short of (RunRow.joinTop / joinBottom), null = none. */
 export interface JoinNames { top: string | null; bottom: string | null; refused: JoinRefused | null }
@@ -153,12 +156,10 @@ function JoinRefusedNote({ r, catTrack }: { r: JoinRefused; catTrack: boolean })
   const why = (catTrack || r.ground ? undefined : TRAIL_JOIN_WHY[r.why]) ?? JOIN_WHY[r.why];
   const title = r.ground ? HUB_LOC.trailGroundRefused : catTrack ? (r.partly ? HUB_LOC.joinPartly : HUB_LOC.joinRefused) : r.partly ? HUB_LOC.trailJoinPartly : HUB_LOC.trailJoinRefused;
   return (
-    <div className={styles.noteArea}>
-      <div className={styles.note1}>{t(title)}</div>
-      <div className={styles.note1}>
-        {why ? t(why) : <LocText entry={HUB_FMT.joinWhyTooSteep} args={{ SHORT: numArg(r.shortM, Unit.Length) }} />}
-      </div>
-    </div>
+    <Problem>
+      <div>{t(title)}</div>
+      <div>{why ? t(why) : <LocText entry={HUB_FMT.joinWhyTooSteep} args={{ SHORT: numArg(r.shortM, Unit.Length) }} />}</div>
+    </Problem>
   );
 }
 
@@ -212,18 +213,20 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
           armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
       </DetailTitle>
       {joins.refused && (joins.refused.ground || joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} catTrack={catTrack} />}
-      <div className={styles.quickRow}>
-        <ToggleAct label={t(HUB_LOC.trailClose)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
-          onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
-      </div>
-      {/* The stats; Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
-      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} closedSeason={stats.closedSeason} />
-      {!bowl && <GroundRow row={row} />}
-      <div className={styles.quickRow}>
-        <ToggleAct label={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)} on={!bowl && !row.signsOff} disabled={bowl}
-          onSelect={() => hubTriggers.setTrailSigns(row.entity, row.signsOff)} />
-      </div>
-      {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} why={parkWhy} />}
+      {/* Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
+      <TrailCard row={row} {...stats} />
+      <Fold view="trailCard" id="settings" label={t(HUB_LOC.settings)} value={row.closed ? t(HUB_LOC.trailClosed) : catTrack ? t(HUB_LOC.dockRoad) : row.park ? t(HUB_LOC.trailPark) : ""}>
+        <div className={styles.quickRow}>
+          <ToggleAct label={t(HUB_LOC.trailClose)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
+            onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
+        </div>
+        {!bowl && <GroundRow row={row} />}
+        <div className={styles.quickRow}>
+          <ToggleAct label={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)} on={!bowl && !row.signsOff} disabled={bowl}
+            onSelect={() => hubTriggers.setTrailSigns(row.entity, row.signsOff)} />
+        </div>
+        {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} why={parkWhy} />}
+      </Fold>
     </>
   );
 }
@@ -243,7 +246,7 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
             armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
         )}
       </DetailTitle>
-      <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} closedSeason={stats.closedSeason} />
+      <TrailCard row={row} {...stats} />
       <SpacingRow
         caption={t(HUB_LOC.runPropsGuns)}
         tip={guns < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "guns", catTrack, (row.paidSteps & RUN_PAID.Snowmaking) !== 0)}
@@ -261,11 +264,11 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
 }
 
 /** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
-export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, closedSeason = false, joins }: {
+export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, closedSeason = false, joins, gain }: {
   row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: number; closedSeason?: boolean;
-  joins: JoinNames;
+  joins: JoinNames; gain: TrailCardProps["gain"];
 }): JSX.Element {
-  const stats = { live, liftName, gating, night, closedSeason };
+  const stats = { live, liftName, gating, night, closedSeason, gain };
   return row.trailKind > 0
     ? <TrailPropRows row={row} editing={editing} draw={draw} parkWhy={parkWhy} stats={stats} joins={joins} />
     : <AreaPropRows row={row} stats={stats} />;

@@ -4,8 +4,8 @@
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
  * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
  * The joins (runLive by entityId, lift names by LiftRow.entity) are memoized, so a live push re-renders only the rows that moved.
- * Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, lifts$, liftRiders$, pisteMap$, city$, quickRuns$ and drawRun$, and the
- * locals focused$ and reshapeRun$.
+ * Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, resortStars$, lifts$, liftRiders$, pisteMap$, city$, quickRuns$ and drawRun$,
+ * and the locals focused$ and reshapeRun$.
  * Engine notes: EngineNotes/RunsView.tsx.md
  */
 import { useCallback, useEffect, useMemo } from "react";
@@ -13,7 +13,7 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BAND, NULL_ENTITY, OPEN_STATE, RUN_HAZARD, city$, drawRun$, entityId, gradeScheme$, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { BAND, NULL_ENTITY, OPEN_STATE, RUN_HAZARD, STAR_PART, city$, drawRun$, entityId, gradeScheme$, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, resortStars$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
@@ -30,6 +30,7 @@ import { RunPropRows } from "./RunPropControls";
 import { SeasonDates } from "./SeasonDates";
 import { euClassOf, isEuropean } from "./units";
 import { liftsOf, runsOf } from "./resortData";
+import { starGain, starsOf } from "./starRules";
 import styles from "./hub.module.scss";
 
 /** A run row's rename id. */
@@ -54,6 +55,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const focused = useValue(focused$);
   const quick = useValue(quickRuns$);
   const draw = useValue(drawRun$);
+  const stars = useValue(resortStars$);
   const reshape = useValue(reshapeRun$);
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(runId);
 
@@ -113,7 +115,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const focusedRow = focusedId ? rows.find((r) => r.entity && entityId(r.entity) === focusedId) : undefined;
   const reshaping = !!focusedRow && draw.active && sameEntity(reshape, focusedRow.entity);
   const parkWhy = focusedRow ? parkUncounted(focusedRow, liveMap.get(focusedId)?.openState) : null;
-  // The picked trail's detail opens with its stats (RunList TrailStats): its live row, the lift that serves it, snow gating
+  // What the picked trail's card reads beside its row: its live row and the lift that serves it
   const focusedLive = focusedId ? liveMap.get(focusedId) : undefined;
   const focusedLift = focusedRow && focusedRow.served ? liftNames.get(entityId(focusedRow.servedBy)) : undefined;
   // the trails its loose ends stop short of (the row's Join loose end): null = that end has none; any area's trail can be the other
@@ -127,7 +129,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     refused: refused.why !== "" && sameEntity(refused.trail, focusedRow.entity) ? refused : null,   // why the last Connect did nothing
   } : NO_JOINS;
   const toolRows = quick?.active ? <QuickRunsRows />
-    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} />
+    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} />
     : null;
   // The plan sheet's lifts stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
