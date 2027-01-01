@@ -85,8 +85,8 @@ export function LiftPicture({ row, c, summer, t }: { row: LiftRow; c: LiftRiderC
               <path key={k} d={`M${54 + 130 * k} ${136 - 130 * k} v8 M${49 + 130 * k} ${144 - 130 * k} h10 v7 h-10 z`} stroke={PIC_COLOR.text} strokeWidth={2} fill={c.chair > 0 ? PIC_COLOR.accent : "none"} />
             ))}
             {nowhere ? <path d="M196 6 C224 30 216 50 246 64 S276 100 318 130" fill="none" stroke={PIC_COLOR.warn} strokeWidth={3} strokeDasharray="7 7" />
-              : !sights && <path d="M196 6 C224 30 216 50 246 64 S276 100 318 130" fill="none" stroke={PIC_COLOR.accent} strokeWidth={6} strokeLinecap="round" />}
-            {!nowhere && !sights && <path d="M306 116 L321 133 L300 131 Z" fill={PIC_COLOR.accent} />}
+              : !sights && <path d="M196 6 C224 30 216 50 246 64 S274 99 306 121" fill="none" stroke={PIC_COLOR.accent} strokeWidth={6} strokeLinecap="round" />}
+            {!nowhere && !sights && <path d="M322 132 L311 114 L301 128 Z" fill={PIC_COLOR.accent} />}
             <path d="M306 150 H242 M152 150 H92" fill="none" stroke={PIC_COLOR.way} strokeWidth={2.5} strokeDasharray="3 6" />
             <path d="M94 145 L84 150 L94 155 Z" fill={PIC_COLOR.way} />
           </svg>
