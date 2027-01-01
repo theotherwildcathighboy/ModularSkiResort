@@ -8,7 +8,7 @@ A run row is `div.runRow` with a fixed height of 1.9 em: [fly part | toggles | p
   card of the picked trail (`TrailCard.tsx`, shown by RunPropControls).
 - The trash of a cat track or a trail is not in the row. Delete is the last button of the card (`CardButtons` in
   CardRow.tsx).
-- Mouse enter sends `hoverRun` through `hubState.sendHoverRun`, which drops repeats.
+- Mouse enter on the row or its card (`CardRow`) sends `hoverRun` through `hubState.sendHoverRun`, which drops repeats.
 
 ## The card of the picked trail (TrailCard.tsx)
 

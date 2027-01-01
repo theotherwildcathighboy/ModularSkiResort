@@ -45,7 +45,8 @@ function byBase(riders: LiftRidersState | null | undefined, pick: (c: LiftRiderC
   return m;
 }
 
-export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): JSX.Element {
+/** `shown`: false while the small card of a tool hides the page. */
+export function LiftsView({ listRef, shown }: { listRef: RefObject<HTMLDivElement>; shown: boolean }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
@@ -165,14 +166,14 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const isOpen = (l: LiftRow): boolean => liftRowShown(l.status, l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0).status === LIFT_STATUS.Running;
   // A picked lift always shows its row: its part of the list opens
   const focusedPart = focusedId ? sections.find((s) => s.groups.some((g) => g.some((l) => liftId(l) === focusedId)))?.id ?? "" : "";
-  useEffect(() => { if (focusedPart !== "") showFold(foldView, focusedPart); }, [focusedId, focusedPart, foldView]);
+  useEffect(() => { if (focusedPart !== "") showFold(foldView, focusedPart); }, [focused, focusedPart, foldView]);
   const keyed = (l: LiftRow): { l: LiftRow; id: string; seen: number } => {
     const id = liftId(l), seen = keyCount.get(id) ?? 0;
     keyCount.set(id, seen + 1);
     return { l, id, seen };
   };
 
-  useOpenCard(listRef, detail ? focusedId : "", focused);
+  useOpenCard(listRef, detail ? focusedId : "", focused, focusedPart, shown);
   const rowOf = ({ l, id, seen }: { l: LiftRow; id: string; seen: number }, rowTypes: string[] | null): JSX.Element => {
     const line = (
       <LiftLine2

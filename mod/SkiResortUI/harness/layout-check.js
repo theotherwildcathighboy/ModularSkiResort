@@ -406,7 +406,8 @@
   /** The rows the view pager sees: the children of the view, and the rows inside the box of a building (fit.tsx pagerRows). */
   function slotRows(slot) { return [].concat(...Array.from(slot.children).map((c) => (/sr-pagerGroup_/.test(String(c.className)) ? Array.from(c.children) : [c]))); }
   /** One way to open a card. In the lists of trails and lifts: the card stands under its own row; a pick from outside opens the group and comes into sight;
-   *  the clicked row stays in sight; a close and a delete leave the other rows where they are; the buttons stand in one order. */
+   *  the clicked row stays in sight; a close and a delete leave the other rows where they are; the buttons stand in one order. The same pick opens a
+   *  folded group again; a trail that changes group stays where it is; the list stands as before, or at a new pick, after the small card of a tool. */
   async function openCardPass(opts) {
     const fails = [], done = [], big = "Big resort, thirty trails with long names";
     const box = () => { const e = q(".h-pscroll-content", panel()); return e && e.scrollHeight - e.offsetHeight > 1 ? e : null; };
@@ -444,6 +445,39 @@
         b0.scrollTop = 0; await calm();
         await pick(trail ? 1 : 2, picks[2].entity, picks[2].top); one("the same pick again", picks[2]);
       }
+      // the same pick again while its group is folded
+      const heads = qa(cls("foldRow"), panel()).filter((e) => !e.closest("[data-row]") && open()[0] && (e.compareDocumentPosition(open()[0]) & 4));
+      if (heads.length) {
+        heads.pop().click(); await calm();
+        if (open().length) say("the group did not fold");
+        await pick(trail ? 1 : 2, picks[2].entity, picks[2].top); one("the same pick with its group folded", picks[2]);
+      } else if (trail) say("no group heading above the open trail");
+      // the trail goes to another group and back, the second time with only the foot of its card in sight
+      const clamped = () => { const b = box(); return !b || b.scrollTop < 1 || b.scrollTop + b.offsetHeight >= b.scrollHeight - 1; };
+      if (trail) for (const at of ["to the cat tracks", "back, its row out of sight"]) {
+        const r = H().get("runs").find((x) => idOf(x) === idOf(picks[2])), b = box();
+        if (at !== "to the cat tracks" && b) { b.scrollTop += top(open()[0]) - top(b) + 60; await calm(); }
+        const y = open()[0] && top(open()[0]);
+        H().set("runs", H().get("runs").map((x) => (x === r ? Object.assign({}, x, r.trailKind === 3 ? { trailKind: 1, number: 29 } : { trailKind: 3, number: 0 }) : x))); await calm();
+        if (open().length !== 1) say(`${at}: ${open().length} open cards`);
+        else if (Math.abs(top(open()[0]) - y) > 1 && !clamped()) say(`${at}: the card jumps by ${Math.round(top(open()[0]) - y)} px`);
+      }
+      // the small card of a tool hides the list
+      const tool = async (on) => { H().set("drawRun", Object.assign({}, H().get("drawRun"), { active: on })); await calm(); if (!!q(cls("panelCard")) !== on) say(`the small card is ${on ? "not there" : "still there"}`); };
+      await pick(trail ? 1 : 2, picks[2].entity, picks[2].top);
+      const stood = box() ? box().scrollTop : 0;
+      await tool(true); await tool(false); one("after a tool", picks[2]);
+      if (box() && Math.abs(box().scrollTop - stood) > 1) say(`after a tool: the list stands at ${Math.round(box().scrollTop)}, not ${Math.round(stood)}`);
+      await tool(true); await pick(trail ? 1 : 2, picks[0].entity, picks[0].top); await tool(false); one("a pick during a tool", picks[0]);
+      // the map shows the trail of the card that the mouse is in
+      if (trail && open()[0]) {
+        const sent = () => { const l = H().log.filter((e) => JSON.stringify(e).includes('"hoverRun"')); return JSON.stringify(l[l.length - 1] || ""); };
+        const over = (e) => e.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        const other = qa("[data-row]", panel()).find((e) => !e.hasAttribute("data-open"));
+        if (other) over(other.firstElementChild);
+        over(open()[0].lastElementChild); await settle();
+        if (!sent().includes(`"index":${picks[0].entity.index},`)) say("the mouse in the card: the map shows another trail: " + sent());
+      }
       // a click on another row that is in sight: it stays in sight
       const flies = () => qa(trail ? 'button[class*="runFly"]' : 'button[class*="liftFly"]', panel()).filter((e) => { const b = (box() || panel()).getBoundingClientRect(), r = e.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom && !e.closest("[data-open]"); });
       let next = flies().pop();
@@ -455,7 +489,7 @@
         if (o.length !== 1 || o[0].getAttribute("data-row") !== id) say("click: the row that was clicked is not the open one"); else inSight(o[0], "click");
       } else say("no row to click");
       // the buttons
-      const words = () => { const r = open()[0] && qa(cls("cardButtons"), open()[0]).pop(); return r ? qa("button", r).map((e) => e.textContent.trim()) : []; };
+      const words = () => { const r = open()[0] && qa(cls("cardButtons"), open()[0]).pop(); return r ? qa("button", r).map((e) => (q(cls("stableValue"), e) || e).textContent.trim()) : []; };
       const w = words(), want = trail ? ["Close trail", "Edit"] : w.length > 2 ? ["Close lift", "Edit"] : ["Edit"];
       if (w.slice(0, want.length).join() !== want.join() || !/^Delete (trail|lift|cat track)$/.test(w[w.length - 1] || "")) say("buttons: " + w.join(" | "));
       // a second click closes, a delete removes: the row above keeps its place
@@ -466,7 +500,11 @@
         const before = qa("[data-row]", panel()).filter((e) => top(e) < top(o) && top(e) >= top(box() || panel())).pop();
         const id = o.getAttribute("data-row"), at = before && top(before), bid = before && before.getAttribute("data-row");
         if (act === "close") q("button", o).click();
-        else { const del = qa("button", qa(cls("cardButtons"), o).pop()).pop(); del.click(); await settle(); qa("button", qa(cls("cardButtons"), open()[0]).pop()).pop().click(); }
+        else { const del = qa("button", qa(cls("cardButtons"), o).pop()).pop(), r0 = del.getBoundingClientRect(); del.click(); await settle();
+          const again = qa("button", qa(cls("cardButtons"), open()[0]).pop()).pop(), r1 = again.getBoundingClientRect();
+          if (["left", "top", "width"].some((k) => Math.abs(r0[k] - r1[k]) > 0.5)) say("delete: the button moves between its two clicks");
+          again.click();
+        }
         await calm();
         if (open().length) say(`${act}: a card is still open`);
         if (act === "delete" && rowOf(id)) say("delete: the row is still there");

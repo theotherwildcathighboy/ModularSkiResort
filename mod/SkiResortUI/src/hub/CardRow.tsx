@@ -19,10 +19,10 @@ export function CardMark({ open }: { open: boolean }): JSX.Element {
   return <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />;
 }
 
-/** A row of a list and, while it is open, its card. */
-export function CardRow({ id, row, children }: { id: string; row: JSX.Element; children?: ReactNode }): JSX.Element {
+/** A row of a list and, while it is open, its card. `onEnter`: the mouse comes onto the row or its card. */
+export function CardRow({ id, row, onEnter, children }: { id: string; row: JSX.Element; onEnter?: () => void; children?: ReactNode }): JSX.Element {
   return (
-    <div className={children ? styles.cardOpen : styles.cardShut} data-row={id} data-open={children ? "1" : undefined}>
+    <div className={children ? styles.cardOpen : styles.cardShut} data-row={id} data-open={children ? "1" : undefined} onMouseEnter={onEnter}>
       {row}
       {children && <div className={styles.cardInside}>{children}</div>}
     </div>
@@ -73,29 +73,55 @@ function sightOf(list: HTMLElement | null, id: string): Sight | null {
 const SETTLED_FRAMES = 3;   // a change is measured in the second frame after it
 const WAIT_FRAMES = 40;     // the page is still opening, or the group of the trail
 
-/** `id`: the row whose card is open, "" = none. `pick`: the pick that opened it. The same row picked again on the map comes back into sight. */
-export function useOpenCard(listRef: RefObject<HTMLElement>, id: string, pick: unknown): void {
-  const last = useRef<{ id: string; pick: unknown; before: Sight | null }>({ id: "", pick, before: null });
-  if (last.current.id !== id || last.current.pick !== pick) last.current = { id, pick, before: sightOf(listRef.current, id) };   // here the old list is still the one that is drawn
+/** What the hook was last called with, the list before that change, and what the change is. */
+interface OpenCard {
+  id: string; pick: unknown; group: string; shown: boolean;
+  before: Sight | null;
+  /** The open card went to another group. */
+  moved: boolean;
+  /** The list is there again after a tool, and `scroll` is where it stood. */
+  back: boolean; scroll: number;
+}
+
+/** `id`: the row whose card is open, "" = none. `pick`: the pick that opened it. The same row picked again on the map comes back into sight.
+ *  `group`: the fold of the row. `shown`: false while the small card of a tool hides the list. */
+export function useOpenCard(listRef: RefObject<HTMLElement>, id: string, pick: unknown, group: string, shown: boolean): void {
+  const last = useRef<OpenCard>({ id: "", pick, group, shown, before: null, moved: false, back: false, scroll: 0 });
+  const l = last.current;
+  if (l.id !== id || l.pick !== pick || l.group !== group || l.shown !== shown) {
+    const before = l.shown ? sightOf(listRef.current, id) : null;   // here the old list is still the one that is drawn
+    last.current = { id, pick, group, shown, before, moved: l.shown && shown && l.id === id && l.pick === pick, back: shown && !l.shown,
+      scroll: l.shown && !shown && before ? before.scroll : l.scroll };
+  }
   useLayoutEffect(() => {
-    const was = last.current.before;
-    if (was && was.box && was.open) {
+    const { before: was, moved, back, scroll: kept } = last.current;
+    if (!shown) return undefined;
+    if (!moved && was && was.box && was.open) {
       const top = was.open.top - was.box.getBoundingClientRect().top + was.scroll;
       if (id === "") was.box.scrollTop = scrollAfterClose(was.scroll, top);
       else if (was.row && was.open.top < was.row.top) was.box.scrollTop = was.scroll - was.inside;   // the card above is gone: the row stays under the mouse
     }
-    if (id === "") return undefined;
-    let frames = 0, there = 0, raf = 0;
+    if (id === "" && !back) return undefined;
+    let frames = 0, there = 0, raf = 0, put = !back;
     const step = (): void => {
       const now = sightOf(listRef.current, id);
       there = now && now.row && now.open && now.open.top === now.row.top ? there + 1 : 0;
+      if (!put && now && now.box) {
+        now.box.scrollTop = kept;
+        put = true;
+        there = 0;
+      }
+      if (id === "" && put) return;
       if (there < SETTLED_FRAMES) {
         if (++frames < WAIT_FRAMES) raf = window.requestAnimationFrame(step);
         return;
       }
       if (!now || !now.box || !now.open) return;
-      if (was && was.open && !was.row && Math.abs(was.open.top - now.open.top) < 2) return;   // the same trail after an edit: the player may have scrolled on
       const view = now.box.getBoundingClientRect();
+      if (moved) {   // the button that moved it may stand at the foot of a card whose row is out of sight
+        if (was && was.open && was.open.bottom > view.top && was.open.top < view.bottom) now.box.scrollTop = Math.max(0, now.scroll + now.open.top - was.open.top);
+        return;
+      }
       const seen = !!was && !!was.row && was.row.bottom > view.top && was.row.top < view.bottom;
       const scroll = now.scroll + (seen && was && was.row ? now.open.top - was.row.top : 0);
       const want = scrollToCard(scroll, view.height, now.open.top - view.top + now.scroll, now.open.height);
@@ -103,5 +129,5 @@ export function useOpenCard(listRef: RefObject<HTMLElement>, id: string, pick: u
     };
     raf = window.requestAnimationFrame(step);
     return () => window.cancelAnimationFrame(raf);
-  }, [id, pick]);
+  }, [id, pick, group, shown]);
 }

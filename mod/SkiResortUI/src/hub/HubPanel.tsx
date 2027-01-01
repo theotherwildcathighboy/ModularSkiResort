@@ -225,8 +225,8 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   } else {
     let shownView: JSX.Element;
     switch (view) {
-      case "runs": shownView = <RunsView listRef={listRef} />; break;
-      case "lifts": shownView = <LiftsView listRef={listRef} />; break;
+      case "runs": shownView = <RunsView listRef={listRef} shown={!card} />; break;
+      case "lifts": shownView = <LiftsView listRef={listRef} shown={!card} />; break;
       case "buildings": shownView = <BuildingsView />; break;
       case "guests": shownView = <GuestsView />; break;
       case "money": shownView = <MoneyView />; break;

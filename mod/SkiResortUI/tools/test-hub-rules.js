@@ -1857,7 +1857,7 @@ function run(srcDir) {
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
   eq("T35.4 Edit (T6, was Reshape T170)", [propRows.includes("hubTriggers.editTrail(row.entity)") && !propRows.includes('hubTriggers.launch("runGroomed")'),
-    propRows.includes("reshapeRun$.update(editing ? NULL_ENTITY : row.entity)"),
+    (propRows.match(/reshapeRun\$\.update\(row\.entity\);/g) || []).length === 2 && !/reshapeRun\$\.update\([^)]*NULL_ENTITY/.test(propRows),
     read(path.join("hub", "BuildStrip.tsx")).includes("useEffect(() => { if (!draw.active) reshapeRun$.update(NULL_ENTITY); }, [draw.active]);"),
     /const onPick = useCallback\(\(row: RunRow\) => \{\s*reshapeRun\$\.update\(NULL_ENTITY\);/.test(runsView)], [true, true, true, true]);
   eq("T35.3 every trail but a natural one shows its running cost, a cat track too (billed by plan area while its guns can run)",
@@ -4100,6 +4100,10 @@ function run(srcDir) {
       ["RunList.tsx", "LiftTable.tsx", "BuildingsView.tsx"].map((f) => rd("hub", f).includes("<CardMark open={")), rd("hub", "BuildingsView.tsx").includes("styles.pagerGroup, open ? styles.cardOpen : styles.cardShut"), /\n\.pagerGroup \{/.test(css0)], [[true, true], [true, true, true], true, true]);
     eq("T-one.6 every class that a hub file names is in the stylesheet (cx drops one that is not, without a word)",
       fs.readdirSync(path.join(srcDir, "hub")).filter((f) => f.endsWith(".tsx")).flatMap((f) => [...new Set([...rd("hub", f).matchAll(/\bstyles\.(\w+)/g)].map((m) => m[1]))].filter((c) => !new RegExp("\\." + c + "\\b").test(css0)).map((c) => f + " " + c)), []);
+    eq("T-one.7 a list knows the group of its open card and whether a tool's small card hides it; the same pick opens a folded group again", [
+      rd("hub", "RunsView.tsx").includes("focused, focusedGroup, shown);") && rd("hub", "LiftsView.tsx").includes("focused, focusedPart, shown);"),
+      rd("hub", "RunsView.tsx").includes("[focused, focusedGroup, foldView]") && rd("hub", "LiftsView.tsx").includes("[focused, focusedPart, foldView]"),
+      (rd("hub", "HubPanel.tsx").match(/<(Runs|Lifts)View listRef=\{listRef\} shown=\{!card\} \/>/g) || []).length], [true, true, 2]);
     eq("T-one.3 a card comes into sight with the smallest move; one higher than the view starts at its row", [R.scrollToCard(0, 500, 100, 200), R.scrollToCard(0, 500, 450, 200), R.scrollToCard(300, 500, 100, 200), R.scrollToCard(50, 500, 100, 700), R.scrollToCard(-20, 500, 0, 100)],
       [0, 150, 100, 100, 0]);
     eq("T-one.4 a close keeps the rows in place; a row that had gone out at the top comes back in", [R.scrollAfterClose(300, 400), R.scrollAfterClose(300, 120), R.scrollAfterClose(0, 50), R.scrollAfterClose(10, -5)], [300, 120, 0, 0]);

@@ -18,7 +18,6 @@ import { isRunKind } from "./buildItems";
 import { DANGER_WORDS, NIGHT_CLOSE_MIN, PATROL_RADIUS_M, TRAIL_SEASON_DONE, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm, trailHazardShown, trailStateShown } from "./hubRules";
 import { CardMark } from "./CardRow";
 import { clockText } from "./trailMapRules";
-import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, runFeaturesEntry } from "./hubText";
 import { BandMarker, ColumnLength, Glyph, HalfDot, LocText, Num, NumCell, Tip, TipLines, cx, depthValue, meterArg, numArg, RowShell, useTwelveHour, useUnits } from "./parts";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
@@ -357,7 +356,6 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
     <div
       className={cx(styles.runRow, focused && styles.runRowFocused, !row.bound && styles.listRowUnbound,
         (state === OPEN_STATE.Closed || hazard !== RUN_HAZARD.None) && !renaming && styles.runRowClosed, state === OPEN_STATE.Partly && styles.runRowPatchy)}
-      onMouseEnter={() => sendHoverRun(row.entity)}
     >
       <RowShell renaming={renaming} flyClass={styles.runFly} tip={renaming ? null : runTip(p, name, units, twelve)} onPick={() => onPick(row)}
         penLines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)} extra={<TrailToggles row={row} t={t} offSeason={offSeason} gunWhy={live ? live.gunWhy : RUN_GUN_WHY.None} />}>

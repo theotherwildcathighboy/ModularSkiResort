@@ -42,7 +42,8 @@ const NO_JOINS = { top: null, bottom: null, refused: null };
 const groupName = (g: TrailGroup<RunRow>, scheme: number): LocEntry =>
   g.cat ? HUB_LOC.trailGroupTracks : g.band === BAND.Unrateable ? HUB_LOC.trailGroupUnrateable : bandEntry(g.band, scheme, g.gradePct);
 
-export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): JSX.Element {
+/** `shown`: false while the small card of a tool hides the page. */
+export function RunsView({ listRef, shown }: { listRef: RefObject<HTMLDivElement>; shown: boolean }): JSX.Element {
   const t = useT();
   const samples = useNumberSamples();
   const selected = useValue(selectedResort$);
@@ -99,7 +100,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
 
   // A picked trail always shows its row: its group opens. Closing that group afterwards stays the player's choice.
   const focusedGroup = focusedId ? groups.find((g) => g.rows.some((r) => entityId(r.entity) === focusedId))?.id ?? "" : "";
-  useEffect(() => { if (focusedGroup !== "") showFold(foldView, focusedGroup); }, [focusedId, focusedGroup, foldView]);
+  useEffect(() => { if (focusedGroup !== "") showFold(foldView, focusedGroup); }, [focused, focusedGroup, foldView]);
   // A group's result: its open trails out of all, as the Trails tile counts them ("4" while the counts are not there yet)
   const openOf = (of: readonly RunRow[]): string => {
     let open = 0;
@@ -128,7 +129,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     refused: refused.why !== "" && sameEntity(refused.trail, focusedRow.entity) ? refused : null,   // why the last Connect did nothing
   } : NO_JOINS;
   const detail = focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} /> : null;
-  useOpenCard(listRef, focusedRow ? focusedId : "", focused);
+  useOpenCard(listRef, focusedRow ? focusedId : "", focused, focusedGroup, shown);
   // Above the list: the planner. The lifts of its plan sheet stay while it is closed (the open planner draws them itself).
   const planner = quick?.active ? <QuickRunsRows /> : sheetShows(quick) ? <LiftSheetRows /> : null;
 
@@ -166,7 +167,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
               {g.rows.map((row, i) => {
                 const id = row.entity ? entityId(row.entity) : `row-${i}`;
                 return (
-                  <CardRow key={id} id={id} row={<RunLine
+                  <CardRow key={id} id={id} onEnter={() => sendHoverRun(row.entity)} row={<RunLine
                     row={row}
                     live={liveMap.get(id)}
                     liftName={row.served ? liftNames.get(entityId(row.servedBy)) : undefined}
