@@ -18,12 +18,14 @@ namespace ResortBatch
 
         private static Bus B(At where, int up = 0, int home = 0, double rest = 0.0) => new Bus { Where = where, Able = true, Up = up, Home = home, Rest = rest };
 
-        private static List<BusTrip> Fill(double hour, double next, int free, int loader, int jam, params Bus[] buses)
+        private static List<BusTrip> Fill(double hour, double next, int free, int loader, int jam, params Bus[] buses) => Booked(hour, next, free, loader, jam, 0, int.MaxValue, buses);
+
+        private static List<BusTrip> Booked(double hour, double next, int free, int loader, int jam, int booked, int room, params Bus[] buses)
         {
             Rides.RideTimes t = Rides.FromRoad(1.5 * Rides.DriveSecondsPerHour);
             Rides.Day day = Rides.DayOf(true, 9.0, 21.0, t, true);
             var into = new List<BusTrip>();
-            Trips.Fill(into, day, t, hour, new SkiBusBoard.Next { Hour = next, Seats = free }, buses, buses.Select((_, i) => i == jam).ToArray(), loader, 80);
+            Trips.Fill(into, day, t, hour, new SkiBusBoard.Next { Hour = next, Seats = free }, buses, buses.Select((_, i) => i == jam).ToArray(), loader, 80, booked, room);
             return into;
         }
 
@@ -36,6 +38,14 @@ namespace ResortBatch
             check(s == "7.00 55", W, "one bus: " + s);
             s = Text(Fill(6.5, 7.0, 55, 1, -1, B(At.Stop), B(At.Stop, 25)));
             check(s == "7.00 55, 8.75 80", W, "the second bus starts its stand when the first has left: " + s);
+            s = Text(Booked(5.25, 7.0, 0, 0, -1, 144, int.MaxValue, B(At.Stop, 10), B(At.Stop)));
+            check(s == "7.00 0, 8.75 6", W, "154 people have a seat, 10 of them are aboard: 74 go with the second bus: " + s);
+            s = Text(Booked(5.25, 7.0, 0, 0, -1, 144, 0, B(At.Stop, 10), B(At.Stop)));
+            check(s == "7.00 0, 8.75 0", W, "the same, and the last 6 seats are needed for guests who are at the hill already: " + s);
+            s = Text(Booked(5.25, 7.0, 0, 0, -1, 144, 86, B(At.Stop, 10), B(At.Stop), B(At.Up, 9)));
+            check(s == "7.00 0, 8.75 6, ToHill 9", W, "the seats of a bus that is away are not in the row of another one: " + s);
+            s = Text(Booked(5.25, 7.0, 30, 0, -1, 40, int.MaxValue, B(At.Stop, 10), B(At.Stop)));
+            check(s == "7.00 30, 8.75 80", W, "the first bus has room: nobody is booked on the second: " + s);
             s = Text(Fill(9.0, 9.5, 80, 2, -1, B(At.Up, 31), B(At.Hill), B(At.Stop)));
             check(s == "9.50 80, ToHill 31, AtHill", W, "two are away, and the board tells where: " + s);
             s = Text(Fill(9.0, 9.5, 80, 0, -1, B(At.Stop), B(At.Down, 0, 12, 1.0)));

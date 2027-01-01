@@ -176,9 +176,16 @@ namespace ResortBatch
             var town = new Fleet.Bus { Where = Plan.At.Stop, Able = true, Stood = 1.0 };
             check(Is(At(17.0, Of(5, 5, 0.0), -1, town, new Fleet.Bus { Where = Plan.At.Down, Able = true, Rest = 0.5, Stood = 1.0 }), 20.5) && Is(At(17.0, Of(5, 5, 0.0), -1, up, town), 20.5), W,
                 "or the one that can be there first from the town");
-            double Early(double from) => Fleet.NextHome(d, t, 5.0, Of(0, 0, 0.0, 10.0), All(town), -1, from).Hour;
+            double Early(double from) => Fleet.NextHome(d, t, 5.0, Of(0, 0, 0.0, 10.0), All(town), -1, up: from).Hour;
             check(Is(Early(-1.0), 18.5) && Is(Early(6.5), 16.0) && Is(Early(30.0), 18.5) && Is(Early(4.0), 18.5), W,
                 "a guest is at the hill before the first bus: that bus, which leaves the town at 06:30, takes them home at 16:00. The run of tomorrow does not count");
+
+            // a guest waits at the hill at 05:30, two buses stand in town, and the first one leaves at 08:00
+            Fleet.Bus first = town, second = town;
+            first.Loads = first.HasPlace = second.HasPlace = true;
+            double Waits(int coming, double from) => Fleet.NextHome(d, t, 5.5, Of(1, 0, 0.0), All(first, second), -1, new Rides.People { Seats = 80, Coming = coming }, from).Hour;
+            check(Is(Waits(155, 8.0), 9.75) && Is(Waits(20, 8.0), 7.5) && Is(Waits(0, -1.0), 7.5), W,
+                $"the second bus keeps the seats of people on the way: he goes home with the first one, at {Rides.Clock(Waits(155, 8.0))}. With seats to spare it comes for him, at {Rides.Clock(Waits(20, 8.0))}");
 
             // the hour on the board, at the bus
             var people = new Rides.People { Seats = 80 };

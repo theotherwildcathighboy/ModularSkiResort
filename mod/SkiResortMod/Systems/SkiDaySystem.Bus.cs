@@ -260,9 +260,9 @@ namespace SkiResortMod.Systems
             m_BusStopsKnown = allKnown;
             bool same = offers.Count == m_BusOffers.Count;
             for (int i = 0; same && i < offers.Count; i++)
-                same = offers[i].Stop == m_BusOffers[i].Stop;
+                same = offers[i].Stop == m_BusOffers[i].Stop && offers[i].DayRuns == m_BusOffers[i].DayRuns;
             if (!same)
-                m_BusHomesAge = BusHomePasses;   // a new stop: its homes at the next pass
+                m_BusHomesAge = BusHomePasses;   // a new stop, or its ski area opened or closed: the homes at the next pass
             m_BusOffers.Clear();
             m_BusOffers.AddRange(offers);
             m_BusOffersFrame = m_Simulation.frameIndex;
@@ -321,6 +321,7 @@ namespace SkiResortMod.Systems
         /// full as soon as people who walk find no seat on any run that is left. So a home changes its station at most once within a day, and only then.</summary>
         private void JudgeStations(bool dayOver)
         {
+            var changed = new List<(BusStop Station, bool Full, int NoSeat, int ByCar)>();
             foreach (BusStop station in m_BusStops)
             {
                 bool known = m_FullForCars.TryGetValue(station.Stop, out bool was);
@@ -346,11 +347,15 @@ namespace SkiResortMod.Systems
                 if (full == was)
                     continue;
                 m_BusHomesAge = BusHomePasses;
-                bool other = false;
+                changed.Add((station, full, noSeat, byCar));
+            }
+            foreach ((BusStop station, bool full, int noSeat, int byCar) in changed)   // after all of them: two can become full at once
+            {
+                bool other = false;   // one that homes here can reach too, also of another ski area (BusHomesJob)
                 foreach (BusStop its in m_BusStops)
-                    other |= its.Stop != station.Stop && its.Parks != 0 && !(m_FullForCars.TryGetValue(its.Stop, out bool itsFull) && itsFull);
+                    other |= its.Stop != station.Stop && its.Parks != 0 && math.distance(its.Xz, station.Xz) < 2f * SkiBusParkRules.DriveM && !(m_FullForCars.TryGetValue(its.Stop, out bool itsFull) && itsFull);
                 Mod.Log.Info($"SkiBus [cars] station {SkiLog.Ent(station.Stop)}: {noSeat} people who walk to its bus found no seat, {byCar} set out by car. It is {(full ? "full" : "not full any more")}. " +
-                             (!other ? "No other station with room has a bus and parking spaces, so people who drive stay with the nearest"
+                             (!other ? "No other station in reach with room has a bus and parking spaces, so people who drive stay with the nearest"
                                      : full ? "People who drive go to the nearest station that is not full from now on" : "People who drive come here again"));
             }
         }

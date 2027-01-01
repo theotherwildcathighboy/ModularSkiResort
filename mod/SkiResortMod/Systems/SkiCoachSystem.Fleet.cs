@@ -408,6 +408,8 @@ namespace SkiResortMod.Systems
             bool open = false;
             Entity lodge = LodgeOf(stop);
             int free = 0;   // seats, for the whole route
+            stop.Booked = 0;
+            stop.Room = int.MaxValue;
             if (!up)
                 stop.KeptUp = default;
             else
@@ -423,6 +425,8 @@ namespace SkiResortMod.Systems
                 stop.Offer = OfferBy(stop, lead.Bus, at, lead.Seats, frame, hour);
                 stop.Offer.MoreSeats = lead.MoreSeats;
                 free = lead.Seats;
+                stop.Booked = people.Waiting + people.Coming + people.OnWay;
+                stop.Room = room;
                 if (stop.Route != null)
                     stop.Offer.Seats = SkiBusRouteRules.SeatsAt(free, m_ByCall, 0);
                 // the coach that loads now may be full with those on their way: they still get on, and later people take the next run
@@ -442,7 +446,7 @@ namespace SkiResortMod.Systems
                 });
             }
             ReadTraffic(stop, up, frame, hour);
-            stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader, stop.NextUp.Hour) : new SkiBusBoard.Next { Hour = -1.0 };
+            stop.NextHome = planned ? SkiBusFleetRules.NextHome(stop.Day, stop.Times, hour, home, m_Fleet, m_HillLoader, people, stop.NextUp.Hour) : new SkiBusBoard.Next { Hour = -1.0 };
             if (stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station)
                 stop.NextHome = stop.Kept.Say(stop.NextHome, hour, IdOf(m_HillLoader), home.Ready > 0);
             else

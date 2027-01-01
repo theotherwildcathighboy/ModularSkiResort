@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
                 card.Trips = new[] { new BusTrip { State = its.NextUp.Hour < 0.0 ? BusTripState.WithGuests : BusTripState.Leaves, Hour = its.NextUp.Hour, Free = its.NextUp.Seats } };
             else
             {
-                SkiBusTripRules.Fill(m_CardTrips, its.Day, its.Times, hour, its.NextUp, m_CardBuses, m_CardStuck, loader, m_Seats);
+                SkiBusTripRules.Fill(m_CardTrips, its.Day, its.Times, hour, its.NextUp, m_CardBuses, m_CardStuck, loader, m_Seats, its.Booked, its.Room);
                 card.Trips = m_CardTrips.ToArray();
             }
         }
