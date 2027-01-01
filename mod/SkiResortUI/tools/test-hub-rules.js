@@ -23,7 +23,7 @@ function load(srcDir, ts) {
     "cs2/utils": {},
   };
   const rulesFile = path.resolve(path.join(srcDir, "hub", "hubRules.ts"));
-  const pureFiles = new Set([rulesFile, path.resolve(path.join(srcDir, "hub", "buildingRules.ts"))]);   // r30: buildingRules.ts is pure too
+  const pureFiles = new Set([rulesFile, path.resolve(path.join(srcDir, "hub", "buildingRules.ts")), path.resolve(path.join(srcDir, "hub", "cardRules.ts"))]);   // both are pure too
   const compile = (file) => {
     const abs = path.resolve(file);
     if (cache.has(abs)) return cache.get(abs).exports;
@@ -54,7 +54,7 @@ function load(srcDir, ts) {
   // purity check is in tools/test-history-rules.js).
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
-    map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
+    map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")), card: compile(path.join(srcDir, "hub", "cardRules.ts")),
     ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), star: compile(path.join(srcDir, "hub", "starRules.ts")), goal: compile(path.join(srcDir, "hub", "goalRules.ts")), news: compile(path.join(srcDir, "hub", "newsRules.ts")), record: compile(path.join(srcDir, "hub", "recordRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
     mt: compile(path.join(srcDir, "hub", "mountainRules.ts")), mm: compile(path.join(srcDir, "hub", "mountainMotion.ts")) };
 }
@@ -64,7 +64,7 @@ const CLOCK = { at: 1000, tick: null, ended: 0, now: () => CLOCK.at, setInterval
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, star: ST, goal: GO, news: NW, record: RC, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, card: CR, ov: OV, star: ST, goal: GO, news: NW, record: RC, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -293,7 +293,7 @@ function run(srcDir) {
         [tx("liftClosedNoTrail").toLowerCase() === tx("liftWhyNoTrail"), tx("liftClosedControl").toLowerCase() === tx("liftWhyOpening"),
           tx("liftClosedControlUntil").toLowerCase().startsWith(tx("liftWhyOpening") + " until "), tsx.includes("HUB_LOC[LIFT_WHY_WORDS[i]]")], [true, true, true, true]);
       eq("T-r295.6 the row gets the time and the area's state, and its memo compares every prop",
-        [view.includes("opensMin={l.hasBase ? opensOf.get(entityId(l.entity)) ?? -1 : -1}"), view.includes("areaOpen={!!liveNow && !liveNow.summer}"),
+        [view.includes("opensMin: opensOf.get(id) ?? -1") && view.includes("{...infoOf(l)}"), view.includes("areaOpen: !!liveNow && !liveNow.summer"),
           tsx.includes("opensAt={clockText(opensMin, twelve)} clock={!!clockTime} areaOpen={areaOpen}"), tsx.includes('sameFields(a, b, ["row"])')], [true, true, true, true]);
       // C#: a field of a lift's rider row that is not in the signature changes without a push, so the hub keeps the old reason or time
       const cs = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.Riders.cs"), "utf8").replace(/\r/g, "");
@@ -2236,8 +2236,8 @@ function run(srcDir) {
       const lr = fs.readFileSync(path.join(srcDir, "hub", "LiftRiders.tsx"), "utf8");
       eq("T-r163.5 the wiring: the row reads liftRowClosing with its service and samples the Closing word; the rider rows gate In line on liftLineRowOn",
         [lt.includes("const closing = liftRowClosing(shown, service);") && lt.includes("t(closing ? HUB_LOC.liftServiceClosing"),
-          lv.includes("service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}") && lv.includes("LIFT_ROW_DEBRIS, HUB_LOC.liftServiceClosing]"),
-          lr.includes("{liftLineRowOn(c) && <InfoLine")],
+          lv.includes("service: serviceOf.get(id) ?? 0") && lv.includes("LIFT_ROW_DEBRIS, HUB_LOC.liftServiceClosing]"),
+          read(path.join("hub", "LiftCard.tsx")).includes("{liftLineRowOn(c) && <InfoLine")],
         [true, true, true]);
     }
     eq("T42.9 schoolMissingOf: none / off -> the active-school line, noGreen -> the green line, waiting -> no run counts, else none",
@@ -3882,12 +3882,12 @@ function run(srcDir) {
       // and LiftRiders.tsx reads both through hubRules (one table, not a second copy).
       const hubRulesCs = fs.readFileSync(path.join(csDir, "Systems", "HubRules.cs"), "utf8");
       const hubTextTs = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
-      const ridersTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftRiders.tsx"), "utf8");
+      const ridersTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
       const textOf = (k) => (hubTextTs.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
       const why = (cw) => { const i = R.liftWhyIndex(cw); return i < 0 ? null : (textOf("liftServiceWhy") || "").replace("{WORD}", textOf("liftServiceClosed")).replace("{REASON}", textOf(R.LIFT_WHY_WORDS[i])); };
-      eq("T-haz.5 a storm hold reads \"Closed: storm\"; the player's Close and None read no reason; C# LiftClosedWhy copies LIFT_CLOSED_WHY; LiftRiders uses the hubRules table",
+      eq("T-haz.5 a storm hold reads \"Closed: storm\"; the player's Close and None read no reason; C# LiftClosedWhy copies LIFT_CLOSED_WHY; the closed line uses the hubRules table",
         [/Storm = 6, Night = 7, Dark = 8 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Dark === 8 && BIND.LIFT_CLOSED_WHY.Storm === 6 && BIND.LIFT_CLOSED_WHY.Night === 7, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
-          why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(c.closedWhy)") && ridersTsx.includes("LIFT_WHY_WORDS.map(")],
+          why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(why)") && ridersTsx.includes("LIFT_WHY_WORDS[i]")],
         [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail at the top", null, null, true]);
       // r15 (slot 9 note, contract 89): closures count. The Trails and Lifts tiles subtract them, a Running row reads Storm / Debris /
       // Closed, the Today card reads a hazard-closed lift as closed (never "All running"), and a hazard-closed trail's tip never says "Open".
@@ -4119,11 +4119,11 @@ function run(srcDir) {
     const mapCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.TrailMap.cs"), "utf8");
     eq("T-r29.1 Edit: editLift opens, liftLineToggle closes, lit only while the tool is on from this lift; every picked lift has it",
       [liftsTsx.includes("hubTriggers.editLift(focusedRow.entity, focusedRow.top)"), liftsTsx.includes("hubTriggers.liftLineToggle()"),
-        liftsTsx.includes("liftTool.active && editing === focusedId"), liftsTsx.includes("<LiftEditRow key={focusedId} row={focusedRow} edit={edit} />"), ridersTsx.includes("<EditAct edit={edit}")],
+        liftsTsx.includes("liftTool.active && editing === focusedId"), liftsTsx.includes("<LiftDetail key={focusedId} row={focusedRow}"), ridersTsx.includes("<Act label={t(HUB_LOC.liftEdit)} on={edit.on}")],
       [true, true, true, true, true]);
     eq("T-r29.1b Delete lift: every picked lift has it, with the row's own (entity, top), and only the second click sends it",
       [(ridersTsx.match(/<DeleteAct row=\{row\} \/>/g) || []).length, /<DeleteButton[^]*?onDelete=\{\(\) => hubTriggers\.deleteLift\(row\.entity, row\.top\)\}/.test(ridersTsx),
-        /if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(rd("hub", "parts.tsx"))], [2, true, true]);
+        /if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(rd("hub", "parts.tsx"))], [1, true, true]);
     eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
       [/<ToggleAct label=\{t\(HUB_LOC\.trailClose\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
     eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
@@ -4822,9 +4822,15 @@ function run(srcDir) {
         R.lineLongerThanRide(300, 2400, 0), R.lineLongerThanRide(300, 2400, NaN)],
       [true, false, false, false, false, false]);
     {
+      const near = (x) => x && [x.waitMin, x.rideMin, Math.round(x.waitShare * 100), Math.round(x.rideShare * 100)];
+      eq("T-cards.1 the two bars of a lift have one scale: 10 minutes, or the longer one; nothing without a capacity or a ride; the wait is long when C# says so",
+        [near(CR.liftTimes(80, 2400, 420)), near(CR.liftTimes(320, 2400, 420)), near(CR.liftTimes(0, 2400, 420)), near(CR.liftTimes(800, 2400, 420)), CR.liftTimes(5, -1, 420), CR.liftTimes(5, 2400, 0), R.lineLongerThanRide(320, 2400, 420), R.lineLongerThanRide(80, 2400, 420)],
+        [[2, 7, 20, 70], [8, 7, 80, 70], [0, 7, 0, 70], [20, 7, 100, 35], null, null, true, false]);
+      const tokens = read(path.join("hub", "hub.module.scss")), token = (n) => (new RegExp("--" + n + ": rgba\\(([^)]*), 1\\)").exec(tokens) || [])[1], hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", ");
+      eq("T-cards.2 the colors of the pictures are the tokens'", [CR.PIC_COLOR.warn, CR.PIC_COLOR.accent], [`rgb(${token("hubOnDarkCaution")})`, `rgb(${hex(/--accentColorNormal: (#\w+)/.exec(fs.readFileSync(path.join(srcDir, "..", "harness", "index.html"), "utf8"))[1])})`]);
       // the minute words are gone from every player-facing wait
       const text = read(path.join("hub", "hubText.ts")), locale = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "LocaleEN.cs"), "utf8");
-      eq("T-r143.7 no player text names a wait in minutes for a line; the rows say people in line",
+      eq("T-r143.7 no player text names a wait in minutes for a line; the rows say people in line. Only the card of a lift has the minutes, beside those of the ride",
         [/min wait|Longest wait|Time until the last skier|wait for the last skier/.test(text), /min wait|Longest wait|Time until the last skier|wait for the last skier/.test(locale),
           text.includes('"{N} in line"'), locale.includes('{ "SkiResort.Sign.LINE", "{N} in line" }'), locale.includes('{ "SkiResort.Sign.LINE[None]", "No line" }'),
           text.includes('"Longest line"'), text.includes('"People in line at {TIME}: {N}."')],

@@ -1668,6 +1668,23 @@
       S["Ash Flat (runs, lifts, problems), ski bus, " + what] = ashWith({ buildings: withStops([{ item, street: "Marktstrasse 12" }]), busStops: [row],
         resortStars: [{ sign: SIGN, stars: 3, waits: false, needs: [], months: [], specialties: [], uses: star ? [{ part: 9, need: star[2] % 100, now: star[3], goal: star[4], tooShort: 0 }] : [] }] });
     }
+    // The picked lift's card, one scenario for each thing it can say. [name, the lift's row, its rider counts, the area's live row]
+    const quad = (row, count, o) => ashWith(Object.assign({ lifts: lifts.map((l, i) => (i === 0 ? Object.assign({}, l, row) : l)),
+      liftRiders: Object.assign({}, liftRiders, { open: E(301), more: Math.max(0, (count.chair || 0) + (count.line || 0) - 4), lifts: liftRiders.lifts.map((l, i) => (i === 0 ? Object.assign({}, l, { chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0 }, count) : l)) }),
+      resortStars: [{ sign: SIGN, stars: 2, waits: false, needs: [], months: [], specialties: [], uses: [{ part: 1, need: 1, now: 2, goal: 3, tooShort: 0 }] }] }, o));
+    const liftStates = [
+      ["normal day", {}, { chair: 96, line: 80, skiing: 152, way: 12, wait: 2 }],
+      ["long line", {}, { chair: 236, line: 320, held: 3, skiing: 152, way: 40, wait: 3 }],
+      ["no trail at the top", { runsServed: 0 }, { topEnd: 3 }],
+      ["closed, no trail", { runsServed: 0, capacityPerHour: -1 }, { closedWhy: 2, service: 2, topEnd: 3 }],
+      ["nobody gets there", {}, { feed: 3 }],
+      ["closed by the player", { capacityPerHour: -1 }, { chair: 9, skiing: 31, closed: true, service: 1, closedWhy: 1 }],
+      ["storm", { capacityPerHour: -1 }, { line: 22, closedWhy: 6, wait: 4 }],
+      ["night", { capacityPerHour: -1 }, { closedWhy: 7, service: 2 }],
+      ["no power", { capacityPerHour: -1, powered: false, status: 1 }, {}],
+      ["thousands", {}, { chair: 1236, line: 2320, skiing: 1152, way: 1040, wait: 3 }],
+    ];
+    for (const [what, row, count] of liftStates) S["Ash Flat (runs, lifts, problems), lift card, " + what] = quad(row, count);
     // The skier card on the way with the ski bus: at the stop, up, home
     S["Ash Flat, skier card, waiting for the ski bus"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 18, placeKind: 4, place: E(8501), placeName: "Schlossplatz", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });
     S["Ash Flat, skier card, ski bus up"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 19, placeKind: 0, place: NULL, placeName: "", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });

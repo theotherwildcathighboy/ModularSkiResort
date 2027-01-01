@@ -25,12 +25,12 @@ export function MeterFill({ share, className }: { share: number; className?: str
   return <div className={cx(styles.meterFill, className)} style={{ width: pct(share) }} />;
 }
 
-/** The piece that does not fit: yellow stripes behind the line where the room ends. */
-export function MeterOver({ share }: { share: number }): JSX.Element {
+/** The piece that does not fit: yellow stripes behind the line where the room ends. whole: the amount itself is the problem. */
+export function MeterOver({ share, whole }: { share: number; whole?: boolean }): JSX.Element {
   let d = "";
   for (let x = -16; x < 400; x += 8) d += `M${x} 16L${x + 16} 0`;
   return (
-    <div className={styles.meterOver} style={{ width: pct(share) }}>
+    <div className={cx(styles.meterOver, whole && styles.meterOverWhole)} style={{ width: pct(share) }}>
       <svg className={styles.meterStripes} viewBox="0 0 400 16"><path d={d} fill="none" stroke={STRIPE_COLOR} strokeWidth={3} /></svg>
     </div>
   );
@@ -64,7 +64,7 @@ export function Problem({ sub, children }: { sub?: boolean; children: ReactNode 
   return (
     <div className={cx(styles.problem, sub && styles.meterSub)}>
       <Glyph src={PIC_GLYPH.warning} className={cx(styles.picIcon, styles.glyphWarnTone)} />
-      <div className={styles.problemText}>{children}</div>
+      <div className={styles.cardProblemText}>{children}</div>
     </div>
   );
 }

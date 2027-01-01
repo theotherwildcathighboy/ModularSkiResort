@@ -688,6 +688,12 @@ export const HUB_LOC = {
   liftRidersSkiingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift, on a trail or on the way to the next lift."],
   liftTopNowhere: ["SkiResort.Hub.LIFT_TOP_NOWHERE", "No open trail or other lift starts at the top. Riders come back down, but you do not see them."],
   liftRidersNone: ["SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now"],
+  liftWaitTip: ["SkiResort.Hub.LIFT_CARD[WaitTip]", "How long the last person in line waits, at 1× game speed. The bar of the ride has the same scale."],
+  liftLineLever: ["SkiResort.Hub.LIFT_CARD[LineLever]", "To shorten the wait, build a second or faster lift."],
+  liftLineLong: ["SkiResort.Hub.LIFT_CARD[LineLong]", "The wait is longer than the ride."],
+  liftTrailLever: ["SkiResort.Hub.LIFT_CARD[TrailLever]", "To bring riders, draw a trail that starts at the top station."],
+  liftTypeLabel: ["SkiResort.Hub.LIFT_CARD[Type]", "Type"],
+  liftRidersFold: ["SkiResort.Hub.LIFT_RIDERS[All]", "Riders"],
   // the lift row says why a lift gets no riders
   liftNoRidersWay: ["SkiResort.Hub.LIFT_NO_RIDERS_WAY", "No riders: no trail or lift leads to the base station"],
   liftNoRidersUnfed: ["SkiResort.Hub.LIFT_NO_RIDERS_UNFED", "No riders: the lifts that lead to this one are empty"],
@@ -1893,6 +1899,8 @@ export const HUB_FMT = {
   liftDetailOne: ["SkiResort.Hub.LIFT_DETAIL_ONE", "{CAP} skiers/h · 1 trail"],
   liftDetailNone: ["SkiResort.Hub.LIFT_DETAIL_NONE", "{CAP} skiers/h · no trails"],
   liftRideMin: ["SkiResort.Hub.LIFT_RIDE_MIN", "{MIN} min"],
+  liftRideBar: ["SkiResort.Hub.LIFT_CARD_FMT[Ride]", "Ride {MIN} min"],
+  liftWaitBar: ["SkiResort.Hub.LIFT_CARD_FMT[Wait]", "Wait {MIN} min"],
   // LiftRow.seats / speedMps per lift type. Both texts hold for the tram too
   liftRideTip: ["SkiResort.Hub.LIFT_RIDE_TIP", "Time from base to top at a line speed of {SPEED}, at 1× game speed."],
   // an unpowered lift counts none

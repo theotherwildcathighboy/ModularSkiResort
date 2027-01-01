@@ -1324,8 +1324,13 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080]]) {
 const R487 = [];
 const BUS_CARDS = ["one bus", "on the road", "at the hill", "away for today", "four buses", "full, people left", "tomorrow", "powder day", "leaves with guests", "traffic jam", "jam, no ride today", "slow way home", "shares a bus", "parking, cars", "cannot pay", "buses not known",
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => "no bus " + n), "hill, a bus home", "hill, after midnight", "hill, tomorrow", "hill, two close together", "hill, no ride home", "hill, no stop", "hill, closed ski area"];
+const LIFT_CARDS = ["normal day", "long line", "no trail at the top", "closed, no trail", "nobody gets there", "closed by the player", "storm", "night", "no power", "thousands"];
 for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  for (const what of LIFT_CARDS) {
+    const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), lift card, " + what;
+    R487.push([`r487-lift-${n}-${tag}`, h, { scenario, view: 2, clickLift: "Meadow Quad", fs }], [`r487-lift-all-${n}-${tag}`, h, { scenario, view: 2, clickLift: "Meadow Quad", thenFold: ["^All figures", "^Riders"], fs }]);
+  }
   for (const what of BUS_CARDS) {
     const n = what.replace(/[^a-z0-9]+/g, "-");
     R487.push([`r487-bus-card-${n}-${tag}`, h, { scenario: "Ash Flat, building card, ski bus, " + what, whole: 1, fs, selPanel: "household" }],
@@ -1952,7 +1957,7 @@ async function shots(b, base, dir, list) {
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
+    const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, thenFold, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
     delete p.steps; delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
@@ -2002,6 +2007,10 @@ async function shots(b, base, dir, list) {
         const el = Array.from(document.querySelectorAll('.h-panel button[class*="liftFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: lift row "${clickLift}" not found`);
+    }
+    if (thenFold) {   // folds of the picked trail or lift, by a regex on their text
+      await evalAsync(b, `(async () => { for (const re of ${JSON.stringify(thenFold)}) for (const f of Array.from(document.querySelectorAll('.h-panel button[class*="foldRow"]')).filter((x) => new RegExp(re, "i").test(x.textContent) && !/foldRowOpen/.test(x.className))) {
+        f.click(); await new Promise((r) => setTimeout(r, 300)); } return true; })()`, 10000);
     }
     if (clickLifts) {   // r47: steps in turn, a lift row by its name or "tile:N" (the Nth view tile); after each, the open lift block (or none)
       for (const step of clickLifts) {

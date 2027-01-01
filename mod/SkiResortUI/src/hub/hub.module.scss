@@ -8963,6 +8963,11 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-color: var(--normalTextColor);
 }
 
+.meterOverWhole {
+  border-left-width: 1rem;
+  border-left-color: var(--hubCaution);
+}
+
 .meterStripes {
   position: absolute;
   left: 0rem;
@@ -8999,7 +9004,7 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubCaution);
 }
 
-.problemText {
+.cardProblemText {
   flex-grow: 1;
   flex-shrink: 1;
   flex-basis: 0rem;
@@ -9058,6 +9063,84 @@ $tabH: calc(24rem * var(--fontScale));
 
 .starRowFill {
   background-color: var(--hubGold);
+}
+
+// The picked lift: up the mountain, down on skis, back to the line (LiftCard.tsx). The numbers stand over the picture's own 380 by 160 grid
+.mtRow {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  flex-shrink: 0;
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+}
+
+.mt {
+  position: relative;
+  flex-shrink: 0;
+  width: calc(380rem * var(--fontScale));
+  height: calc(162rem * var(--fontScale));
+  font-size: var(--fontSizeM);
+}
+
+.mtSvg {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: calc(380rem * var(--fontScale));
+  height: calc(160rem * var(--fontScale));
+}
+
+.mtSpot {
+  position: absolute;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: calc(24rem * var(--fontScale));
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.mtIcon {
+  width: calc(20rem * var(--fontScale));
+  height: calc(20rem * var(--fontScale));
+  margin-right: 8rem;
+}
+
+.mtUp {
+  top: calc(44rem * var(--fontScale));
+  left: calc(14rem * var(--fontScale));
+}
+
+.mtDown {
+  top: calc(44rem * var(--fontScale));
+  left: calc(288rem * var(--fontScale));
+}
+
+.mtLine {
+  top: calc(138rem * var(--fontScale));
+  left: 0rem;
+}
+
+.mtWay {
+  top: calc(138rem * var(--fontScale));
+  left: calc(152rem * var(--fontScale));
+  width: calc(90rem * var(--fontScale));
+  justify-content: center;
+}
+
+.liftLine2Warn {
+  flex-shrink: 0;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.35em;
+}
+
+// Close lift, then the buttons. A longer language takes a second line
+.liftButtons {
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: 4rem;
 }
 
 // The way to the hill: the town, the road with the buses, the mountain

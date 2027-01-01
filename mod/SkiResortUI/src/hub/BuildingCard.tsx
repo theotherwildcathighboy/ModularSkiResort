@@ -208,7 +208,7 @@ export function BuildingCard(): JSX.Element | null {
             {!noHeadings(card.kind) && <div className={styles.cardSlotName}>{t(heading)}</div>}
             <div className={styles.cardSlotLines}>
               {lines.map(({ l, text }) => isWarning(l)
-                ? <div key={l.fact} className={cx(styles.cardLine, styles.cardLineWarn)}><Glyph src={PIC_GLYPH.warning} className={cx(styles.picIcon, styles.glyphWarnTone)} /><div className={styles.problemText}>{text}</div></div>
+                ? <div key={l.fact} className={cx(styles.cardLine, styles.cardLineWarn)}><Glyph src={PIC_GLYPH.warning} className={cx(styles.picIcon, styles.glyphWarnTone)} /><div className={styles.cardProblemText}>{text}</div></div>
                 : <div key={l.fact} className={styles.cardLine}>{text}</div>)}
             </div>
           </div>
