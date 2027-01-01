@@ -215,10 +215,11 @@ namespace SkiResortMod.Systems
             return offer;
         }
 
-        /// <summary>The bus that loads is full with the people on their way, and the free seats are in the one behind it. That one may wait as long as a later run does. Only where runs wait for cars.</summary>
-        public static Offer Behind(Offer offer, in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times)
+        /// <summary>The bus that loads is full with the people on their way, and the free seats are in one behind it: it stands there too, or is still on its way down. Its stand begins when
+        /// the first one has left, at <paramref name="before"/> at the latest, and it may wait as long as a later run does. Only where runs wait for cars.</summary>
+        public static Offer Behind(Offer offer, in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times, double before)
         {
-            offer.Goes = day.LaterHold > 0.0 ? SkiBusRideRules.LatestLeave(day, times, offer.Latest + SkiBusRideRules.MinStand) : offer.Goes;
+            offer.Goes = day.LaterHold > 0.0 ? Math.Max(offer.Goes, SkiBusRideRules.LatestLeave(day, times, before + SkiBusRideRules.MinStand)) : offer.Goes;
             return offer;
         }
 

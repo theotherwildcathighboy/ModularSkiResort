@@ -593,7 +593,7 @@ namespace SkiResortMod.Systems
                 stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach || BeginsHere(stop, frame),
                     powder: stop.Powder && stop.Buses > 1 && SkiBusFleetRules.HasEarlyRun(stop.Buses, PlacesFor(stop.Entity, frame), calls), ranUp: stop.RanUp);
                 stop.Day.LaterHold = stop.CarsCome ? SkiBusRideRules.ParkHold : 0.0;
-                stop.Day.FirstBy = stop.FirstDay && !stop.RanUp ? SkiBusRideRules.FirstAfterLoad(stop.Day, stop.Times, stop.LoadHour) : 0.0;
+                stop.Day.FirstBy = stop.FirstDay ? SkiBusRideRules.FirstAfterLoad(stop.Day, stop.Times, stop.LoadHour) : 0.0;
                 stop.Day = SkiBusRouteRules.DayOf(stop.Day, calls);
                 stop.TooFar = view.AreaOpen && !stop.Day.Runs && stop.Times.Known && dayClose > 0.0;
                 if (!stop.Working)

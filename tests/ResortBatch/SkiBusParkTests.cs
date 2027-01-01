@@ -750,7 +750,7 @@ namespace ResortBatch
                     Plan.Offer offer = Plan.OfferOf(d, t, hour, lead.Where, hour - first.Stood, 0.0, 0.0, lead.Seats);
                     Plan.Offer loads = Plan.OfferOf(d, t, hour, Plan.At.Stop, hour - first.Stood, 0.0, 0.0, 80 - first.Up - people.Waiting - people.Coming);
                     double says = Fleet.NextUp(d, t, hour, ranUp, people, fleet, loader, loader + 1, lead.Bus, ref offer, ref loads, ref kept).Hour;
-                    offer = lead.Bus == loader && loads.Seats <= 0 ? Plan.Behind(offer, d, t) : offer;
+                    offer = lead.Bus != loader || loads.Seats <= 0 ? Plan.Behind(offer, d, t, loads.Latest) : offer;
                     sum.Later += shownFor == loader && shown > hour && says > shown + 1e-6 && first.Up > 0 ? 1 : 0;
                     shown = says;
                     shownFor = loader;
@@ -843,7 +843,7 @@ namespace ResortBatch
                 Rides.Day d = day;
                 d.LaterHold = hold;
                 Plan.Offer run = Plan.OfferOf(d, two, 9.0, Plan.At.Stop, 9.0, 0.0, 0.0, 20);
-                run = behind ? Plan.Behind(run, d, two) : run;
+                run = behind ? Plan.Behind(run, d, two, run.Latest) : run;
                 there = Plan.Arrives(run, 9.0, 0.2);
                 return Plan.Judge(run, 9.0, 0.2, homeBy, 22.0);
             }
@@ -853,6 +853,15 @@ namespace ResortBatch
             Told(Rides.ParkHold, 24.0, true, out double next);
             Told(0.0, 24.0, true, out double same);
             check(next >= waits && next <= day.LastArrive + 1e-9 && same == plain1, W, FormattableString.Invariant($"with the seat in the bus behind it he is there by {next:F2}, and nothing changes without parking: {same:F2}"));
+            // all buses at the stop are full, and the next one comes down at 08:15, before the one that loads leaves at 09:00 at the latest
+            Plan.Offer Down(double hold)
+            {
+                Rides.Day d = day;
+                d.LaterHold = hold;
+                return Plan.Behind(Plan.OfferOf(d, two, 8.0, Plan.At.Down, 7.0, 0.25, 0.0, 80), d, two, 9.0);
+            }
+            check(Math.Abs(Plan.Arrives(Down(Rides.ParkHold), 8.0, 0.2) - 13.75) < 1e-9 && Down(0.0).Goes == 0.0 && Plan.Behind(Down(Rides.ParkHold), day, two, 5.0).Goes == Down(Rides.ParkHold).Goes, W,
+                FormattableString.Invariant($"the stand of a bus that comes down begins when the full one has left: there by {Plan.Arrives(Down(Rides.ParkHold), 8.0, 0.2):F2}"));
             // a load at 07:00, before the first run's hour of 07:30, and one at 08:00 after it
             double AfterLoad(double loaded, double stands)
             {

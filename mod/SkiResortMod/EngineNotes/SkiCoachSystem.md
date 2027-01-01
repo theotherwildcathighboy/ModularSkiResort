@@ -345,10 +345,11 @@ People who live too far away to walk to a stop drive to a station in town, park 
     The answer comes once, after 04:00, and holds for the whole day. So the board does not jump. Until then the answer of the day before counts.
   - The plan of a day counts from the latest hour of such a run (`Offer.Goes`). The bus may stay that long with nobody on the way. Else people with little time are promised hours that they do not get.
     When the bus that loads is full, the plan counts from the latest hour of the one behind it (`Behind`).
+    That one may still be on its way down. Its stand counts from the hour when the full one has left.
   - It never leaves earlier than without parking, and is at the hill by 14:00. It leaves at once when it is full. It also waits while nobody is on the way: the board has named its hour.
   - `LatestLeave` is the one place for it. So the offers, the orders, both boards and the rows in the hub have the same hour.
   - The first run keeps its hour. With one bus the rule holds for its second run, and for the first one when nobody came before its hour.
-  - After a load the stand of a bus counts from that hour on. When the first run's hour was still to come, the bus that stands there waits like a first run (`FirstAfterLoad`).
+  - After a load the stand of a bus counts from that hour on. When the first run's hour was still to come, each bus that stands there waits like a first run (`FirstAfterLoad`).
     That is up to 1.75 hours after the load, as at every stop. The hour that the board had before is not saved.
   - Not on a route with more stops: people at the next stops are told when the bus can be there first. Not for the early run of a powder day.
   - Why every later run and not only the last one: with four buses the last one is seldom needed, and then nothing changes.
