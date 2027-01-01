@@ -419,6 +419,8 @@
       const fly = rowNow() && q('button[class*="runFly"]', rowNow());
       if (!fly) { say("no trail row"); continue; }
       if (!q(cls("detailFold"), panel())) { fly.click(); await settle(); }   // a click on the picked row folds it
+      const fold = what === "park" && qa(cls("foldRow"), panel()).find((e) => /^Settings/.test(e.textContent.trim()));   // the park's own Edit is in it
+      if (fold && !/foldRowOpen/.test(fold.className)) { fold.click(); await settle(); }
       const edit = act("Edit", what === "park" ? 1 : 0);
       if (!edit) { say("no Edit button"); continue; }
       edit.click(); await settle();

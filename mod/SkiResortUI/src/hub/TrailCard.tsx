@@ -4,6 +4,7 @@
  * The slope is one fixed drawing with the trail's own numbers, not its side view.
  * Engine notes: EngineNotes/RunList.tsx.md
  */
+import type { ReactNode } from "react";
 import { Unit } from "cs2/l10n";
 import { useValue } from "cs2/api";
 import { OPEN_STATE, RUN_GROOM_WHY, RUN_HAZARD, RUN_KIND, STAR_NEED, TRAIL_KIND, gradeScheme$ } from "../bindings";
@@ -34,6 +35,8 @@ export interface TrailCardProps {
   closedSeason?: boolean;
   /** What one more trail does for the next star. */
   gain: StarGain | null;
+  /** The problems of its terrain park. */
+  more?: ReactNode;
 }
 
 /** The state with its share, or the share alone while something else keeps the trail shut. */
@@ -82,7 +85,7 @@ function Slope({ row, cat }: { row: RunRow; cat: boolean }): JSX.Element {
 }
 
 /** The card below the title of the picked trail. */
-export function TrailCard({ row, live, liftName, gating, night, closedSeason = false, gain }: TrailCardProps): JSX.Element {
+export function TrailCard({ row, live, liftName, gating, night, closedSeason = false, gain, more }: TrailCardProps): JSX.Element {
   const t = useT();
   const units = useUnits();
   const scheme = useValue(gradeScheme$);
@@ -119,6 +122,7 @@ export function TrailCard({ row, live, liftName, gating, night, closedSeason = f
       {s.open && s.openAs === "problem" && <Problem>{s.open}</Problem>}
       {s.problems.map((l, i) => <Problem key={"p" + i}>{l}</Problem>)}
       {!row.served && row.member && <Problem><LocText entry={HUB_FMT.runNotServed} args={{ PCT: pct(Math.round(row.servedFactor * 100)) }} /></Problem>}
+      {more}
       {s.levers.map((l, i) => <Lever key={"l" + i}>{l}</Lever>)}
       {!cat && gain?.kind === STAR_NEED.Trail && <StarRow gain={gain} />}
       <FiguresFold view="trailCard" id="figures" value={cost ?? areaArg(hectares(row.areaM2), units.lengthImperial)}>

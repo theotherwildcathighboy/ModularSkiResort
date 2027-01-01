@@ -573,16 +573,16 @@ const R3SLIDERS_BEFORE = [
   ["s07-planner-trees-1080", 1080, { scenario: "Quick runs open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
 ];
 const R3SLIDERS = R3SLIDERS_BEFORE.concat([
-  ["s03-run-picked-1080", 1080, { scenario: PICK, view: 1, clickRun: "Run 4" }],
-  ["s04-run-guns-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Run 4", hover: "90 m" }],
+  ["s03-run-picked-1080", 1080, { scenario: PICK, view: 1, clickRun: "Trail 4" }],
+  ["s04-run-guns-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Trail 4", hover: "90 m" }],
   ["s04b-cattrack-lights-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Cat Track", hover: "Off" }],
   ["s02b-money-price-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", hoverSel: '.h-panel [class*="sr-priceRowText_"]' }],
   ["s08-money-pass-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Season pass", hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 2 }],
   ["s09-money-price-2160", 2160, { scenario: ASH, view: 5, foldText: "^Prices" }],
-  ["s10-run-picked-2160", 2160, { scenario: PICK, view: 1, clickRun: "Run 4" }],
+  ["s10-run-picked-2160", 2160, { scenario: PICK, view: 1, clickRun: "Trail 4" }],
   ["s11-price-dragging-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.325, 0.6, false] }],
   ["s12-price-released-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.325, 0.6, true] }],
-  ["s13-guns-released-1080", 1080, { scenario: PICK, view: 1, clickRun: "Run 4", drag: [0, 0.45, 0.9, true] }],
+  ["s13-guns-released-1080", 1080, { scenario: PICK, view: 1, clickRun: "Trail 4", drag: [0, 0.45, 0.9, true] }],
   ["s14-tree-click-1080", 1080, { scenario: ASH, view: 1, drag: [0, 1, 1, true] }],
 ]);
 // r3/sliders (DECISIONS 677): the price and pass rows as one word of demand on a green-to-red track, their tooltips, and the pass as a
@@ -862,13 +862,13 @@ for (const h of [1080, 2160]) for (const fsv of [1, 1.25, 1.5]) {
 // and the formula tooltip, and the trail map with the orange badges and the legend item. At 1080, 2160 and 720. `--list=t355c` picks this list.
 const T355C = [];
 for (const h of [1080, 2160, 720]) T355C.push(
-  [`pk-rows-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow" }],
-  [`pk-edit-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", clickLast: "Edit" }],
+  [`pk-rows-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", thenFold: ["^Settings"] }],
+  [`pk-edit-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", thenFold: ["^Settings"], clickLast: "Edit" }],
   [`pk-mode-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), park mode", view: 1 }],
   [`pk-receipt-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), terrain parks", view: 8, fold: 0, hover: "Trails, lifts, school and parks" }],
   [`pk-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1 }],
-  [`pk-why-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park unserved", view: 1, clickRun: "Trail 2" }],
-  [`pk-kept-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park off, kept", view: 1, clickRun: "Trail 2" }],
+  [`pk-why-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park unserved", view: 1, clickRun: "Trail 2", thenFold: ["^Settings"] }],
+  [`pk-kept-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park off, kept", view: 1, clickRun: "Trail 2", thenFold: ["^Settings"] }],
   // fix check: the legend's paired text rows and the first name disc on its own row, at text scale 1.0 and 1.5
   [`pk-map-fs15-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1, fs: 1.5 }],
   [`pk-discs-${h}`, h, { scenario: "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
@@ -929,7 +929,7 @@ const SEATS = [
 ];
 const HUBLIFE = [];
 {
-  const SK = "Skiers today|Residents who ski";
+  const SK = "Residents who ski";
   const S = (tag) => `${ASH}, ${tag}`;
   HUBLIFE.push(
     ["h01-guests-skiers-1080", 1080, { scenario: ASH, view: 4, tab: "trails", foldText: SK }],
@@ -1100,14 +1100,14 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) {
     [`r29-02-lift-edit-on-${tag}`, h, { scenario: PICK, view: 2, clickLift: "Meadow Quad", clickInLift: "Edit" }],
     [`r29-03-lift-unfinished-${tag}`, h, { scenario: PICK, view: 2, clickLift: "Lift 3" }],
     [`r29-04-trail-picked-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2" }],
-    [`r29-05-trail-closed-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", clickLast: "Closed" }],
+    [`r29-05-trail-closed-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", thenFold: ["^Settings"], clickLast: "Close trail" }],
     [`r29-06-closed-row-tip-${tag}`, h, { scenario: "Ash Flat, no tool on, a closed trail", view: 1, hover: "Trail 2" }],
     [`r29-07-map-closed-${tag}`, h, { scenario: "Trail map open, Ash Flat, a closed trail", view: 1, tab: "runs", whole: 1 }],
   );
 }
 R29.push(
   // r29-08 (the Edit tooltip) left with LIFT_EDIT_TIP (r31 sweep: the button has no tooltip)
-  ["r29-09-closed-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Trail 2", hover: "Closed" }],
+  ["r29-09-closed-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Trail 2", thenFold: ["^Settings"], hover: "Close trail" }],
   ["r29-10-lift-edit-fs125-1080", 1080, { scenario: PICK, view: 2, fs: 1.25, clickLift: "Meadow Quad", clickInLift: "Edit" }],
 );
 
@@ -1596,7 +1596,7 @@ const R111_LONG = "Ash Flat (runs, lifts, problems), long trail names";
 const R111 = [];
 for (const [h, fs0, tag] of [[1080, 1, "1080"], [1080, 1.25, "fs125-1080"], [2160, 1, "2160"]]) {
   R111.push([`r111-01-trail-rows-${tag}`, h, { scenario: R111_LONG, view: 1, fs: fs0 }]);
-  R111.push([`r111-02-trail-picked-stats-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", fs: fs0 }]);
+  R111.push([`r111-02-trail-picked-stats-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", thenFold: ["^All figures"], fs: fs0 }]);
   R111.push([`r111-03-tram-station-dock-${tag}`, h, { scenario: "r25 dock: tram base station", view: 8, fs: fs0 }]);
   R111.push([`r111-04-history-today-${tag}`, h, { scenario: ASH, view: 6, fs: fs0 }]);
 }
@@ -1832,7 +1832,7 @@ const R214 = [];
       [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Limited", fs }],
       [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],
       [`r214-05-today-board-1080-${t}`, 1080, { scenario: STAKE, view: 8, tab: "trails", today: 1, page: 3, fs }],
-      [`r214-06-trail-detail-long-lift-1080-${t}`, 1080, { scenario: LONG, view: 1, clickRun: "1 Ash Flat Meadow", fs }],
+      [`r214-06-trail-detail-long-lift-1080-${t}`, 1080, { scenario: LONG, view: 1, clickRun: "1 Ash Flat Meadow", thenFold: ["^All figures"], fs }],
     );
   }
 }
@@ -2013,6 +2013,11 @@ async function shots(b, base, dir, list) {
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: run row "${clickRun}" not found`);
     }
+    const openFolds = async () => {   // folds of the picked trail or lift, by a regex on their text
+      if (thenFold) await evalAsync(b, `(async () => { for (const re of ${JSON.stringify(thenFold)}) for (const f of Array.from(document.querySelectorAll('.h-panel button[class*="foldRow"]')).filter((x) => new RegExp(re, "i").test(x.textContent) && !/foldRowOpen/.test(x.className))) {
+        f.click(); await new Promise((r) => setTimeout(r, 300)); } return true; })()`, 10000);
+    };
+    if (clickRun) await openFolds();
     if (clickLast) {   // 1.1 T355c: after the run pick, the LAST panel button with this text (the trail's Features Edit after its own Edit)
       const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickLast)};
         const el = Array.from(document.querySelectorAll('.h-panel button')).filter((e) => (e.textContent || '').trim() === want).pop();
@@ -2025,10 +2030,7 @@ async function shots(b, base, dir, list) {
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: lift row "${clickLift}" not found`);
     }
-    if (thenFold) {   // folds of the picked trail or lift, by a regex on their text
-      await evalAsync(b, `(async () => { for (const re of ${JSON.stringify(thenFold)}) for (const f of Array.from(document.querySelectorAll('.h-panel button[class*="foldRow"]')).filter((x) => new RegExp(re, "i").test(x.textContent) && !/foldRowOpen/.test(x.className))) {
-        f.click(); await new Promise((r) => setTimeout(r, 300)); } return true; })()`, 10000);
-    }
+    if (clickLift) await openFolds();
     if (clickLifts) {   // r47: steps in turn, a lift row by its name or "tile:N" (the Nth view tile); after each, the open lift block (or none)
       for (const step of clickLifts) {
         const open = await evalAsync(b, `(async () => { const want = ${JSON.stringify(step)};

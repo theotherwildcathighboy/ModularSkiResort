@@ -14,7 +14,8 @@ The rows here are the per-trail ones, and they use the dock's words.
    road Dig only is off, because the trail does not save which of the two it is. A refusal shows its reason under the name line.
    The name line has Undo while the last undo step is this trail's (`undoTrail`).
 6. Signs On / Off (`setTrailSigns`): the trail's generated signs. A bowl carries none.
-7. A groomed trail then has Terrain park On / Off (`setTrailPark`). While it is on, the facts line of the park follows. Then
+7. A groomed trail then has Terrain park On / Off (`setTrailPark`). While it is on, the facts line of the park follows. What keeps
+   the park back is a problem line on the open part of the card (`ParkProblems`). Then
    Features follows: Edit, Auto line and Remove all. Edit (`editParkFeatures`) opens the park mode of the trail tool on this trail,
    with the palette below.
 
