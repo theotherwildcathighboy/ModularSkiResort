@@ -24,6 +24,7 @@ namespace ResortBatch
             FullStation(check);
             TwoStations(check);
             DriveTimes(check);
+            SecondDay(check);
             int Asked(int found, int day)
             {
                 int n = 0;
@@ -505,18 +506,19 @@ namespace ResortBatch
         /// <summary>The time for the way to a station, learned from who came. Day after day 20 people set out so that they are there for the last bus by the time they are given.</summary>
         private static void DriveTimes(Func<bool, string, string, bool> check)
         {
-            check(Park.LearnDrive(1.0, 2000.0, Park.DriveHours(2000.0)) == 1.0 && Park.LearnDrive(1.0, 2000.0, 0.2) == 1.0, W, "nobody is given less than on free streets");
-            check(Park.LearnDrive(1.0, 2000.0, 1.1 * Park.DriveHours(2000.0)) == Park.LearnDrive(1.0, 2000.0, 20.0) && Park.LearnDrive(1.0, 2000.0, 20.0) < 1.5, W, "one guest who was lost for a day is no lesson");
-            check(Park.LearnDrive(1.5, 2000.0, double.NaN) == 1.5 && Park.LearnDrive(1.5, 2000.0, 0.0) == 1.5, W, "no time, no lesson");
+            check(Park.LearnDrive(1.0, false) == 1.0 && Park.LearnDrive(1.0, true) < 1.15, W, "nobody is given less than on free streets, and one guest who was lost for a day is no lesson");
+            check(!Park.IsLate(1.0, 2000.0, 9.0, missed: false) && Park.IsLate(1.0, 2000.0, 9.0, missed: true) && !Park.IsLate(1.0, 2000.0, 1.0, missed: true) && !Park.IsLate(1.0, 2000.0, double.NaN, missed: true), W,
+                  "late is who missed the bus because of the streets. Who needed longer and got on is not");
+            check(Park.Spare(3000.0, 1.0) == 0.0 && Math.Abs(Park.Spare(3000.0, 1.25) - Park.DriveHours(3000.0) / 4.0) < 1e-9, W, "on free streets nobody sets out sooner");
             double most = 1.0;
             for (int i = 0; i < 100; i++)
-                most = Park.LearnDrive(most, 3000.0, 24.0);
-            check(most == Park.MostSlow, W, "never more than three times as long");
+                most = Park.LearnDrive(most, true);
+            check(most == Park.MostSlow, W, "never more than MostSlow");
             for (int day = 0; day < 6; day++)
                 most = Park.ForgetDrive(most);
-            check(most > 1.0 && most < 1.05, W, $"without cars it is as on free streets again within a week: {most:F2}");
+            check(most > 1.0 && most < 1.01, W, $"without cars it is as on free streets again within a week: {most:F3}");
 
-            double Late(double jam, out double slow)   // the part that is late in the second week
+            double Late(double jam, out double slow)   // the part that is late in the second week, when everybody sets out at the last minute
             {
                 var random = new Random(7);
                 slow = 1.0;
@@ -525,16 +527,17 @@ namespace ResortBatch
                     for (int i = 0; i < 20; i++)
                     {
                         double meters = 500.0 + random.NextDouble() * 2500.0, took = Park.DriveHours(meters) * jam * (0.7 + 0.6 * random.NextDouble());
-                        late += day >= 7 && took > slow * Park.DriveHours(meters) ? 1 : 0;
+                        bool isLate = Park.IsLate(slow, meters, took, missed: true);
+                        late += day >= 7 && isLate ? 1 : 0;
                         all += day >= 7 ? 1 : 0;
-                        slow = Park.LearnDrive(slow, meters, took);
+                        slow = Park.LearnDrive(slow, isLate);
                     }
                 return late / (double)all;
             }
-            foreach (double jam in new[] { 0.75, 1.0, 1.6, 2.2 })
+            foreach (double jam in new[] { 0.75, 0.9, 1.0 })
             {
                 double late = Late(jam, out double slow);
-                check(late < 0.2, W, $"ways of {jam:F2} times the expected time: {late:P0} late in the second week, given {slow:F2} times");
+                check(late < 0.3 && slow <= Park.MostSlow, W, $"ways of {jam:F2} times the expected time: {late:P0} late in the second week, given {slow:F2} times");
             }
 
             // free streets, and a part of the guests needs 3.5 times as long every day
@@ -548,34 +551,75 @@ namespace ResortBatch
                     for (int i = 0; i < cars; i++)
                     {
                         double meters = 500.0 + random.NextDouble() * 2500.0, took = Park.DriveHours(meters) * (random.NextDouble() < lost ? 3.5 : 0.5 + 0.5 * random.NextDouble());
-                        late |= Park.IsLate(slow, meters, took);
-                        slow = Park.LearnDrive(slow, meters, took);
+                        bool isLate = Park.IsLate(slow, meters, took, missed: true);
+                        late |= isLate;
+                        slow = Park.LearnDrive(slow, isLate);
                     }
                     after[day] = slow = late ? slow : Park.ForgetDrive(slow);
                 }
                 return after;
             }
-            double jammed = 1.0;
-            for (int i = 0; i < 6; i++)
-                jammed = Park.LearnDrive(jammed, 2000.0, 3.5 * Park.DriveHours(2000.0));
-            check(jammed > 1.8, W, $"a jammed morning with 6 guests: the next ones are given {jammed:F2} times");
-            foreach (double start in new[] { jammed, Park.MostSlow })
-                foreach (int cars in new[] { 0, 1, 3, 20 })
-                {
-                    double[] after = Days(start, cars, 0.0, 7, 7);
-                    check(after[2] < 1.3 && after[6] < 1.05, W, $"from {start:F2} with {cars} cars a day on free streets: {after[2]:F2} after 3 days, {after[6]:F2} after a week");
-                }
+            foreach (int cars in new[] { 0, 1, 3, 20 })
+            {
+                double[] after = Days(Park.MostSlow, cars, 0.0, 7, 7);
+                check(after[2] < 1.05 && after[6] < 1.005, W, $"from {Park.MostSlow:F2} with {cars} cars a day on free streets: {after[2]:F3} after 3 days, {after[6]:F3} after a week");
+            }
             foreach (int cars in new[] { 3, 20, 60 })
             {
                 double sum = 0.0, most5 = 0.0;
-                double[] after = Days(jammed, cars, 0.05, 210, 11);
+                double[] after = Days(Park.MostSlow, cars, 0.05, 210, 11);
                 for (int day = 10; day < after.Length; day++)
                 {
                     sum += after[day] / (after.Length - 10);
                     most5 = Math.Max(most5, after[day]);
                 }
-                check(sum < 1.25, W, $"{cars} cars a day, 1 in 20 always needs 3.5 times as long: given {sum:F2} times on average, {most5:F2} at most");
+                check(sum < 1.06, W, $"{cars} cars a day, 1 in 20 always needs 3.5 times as long: given {sum:F2} times on average, {most5:F2} at most");
             }
+        }
+
+        /// <summary>Two days of a station in a jammed town (parkride-winter-r487b). On the first 18 guests came by car and 4 of them missed the last bus. On the second the buses left at 06:45
+        /// and 08:30, with rides of 4.4 and 6.0 hours. What a station learns must never keep everybody away the next day.</summary>
+        private static void SecondDay(Func<bool, string, string, bool> check)
+        {
+            double learned = 1.0;
+            for (int i = 0; i < 18; i++)
+                learned = Park.LearnDrive(learned, i >= 14);   // the last ones, as it is worst for the next day
+            double Guests(double slow, double lesson, out int noTime)   // of 153 free people. lesson: how many times longer the way counts also for the day
+            {
+                var random = new Random(9);
+                const int people = 30600;
+                int planned = 0;
+                noTime = 0;
+                for (int i = 0; i < people; i++)
+                {
+                    double meters = 500.0 + 2500.0 * random.NextDouble(), wakes = 4.0 + 5.0 * random.NextDouble(), homeBy = 21.0 + 4.8 * random.NextDouble(), roll = random.NextDouble();
+                    double way = Park.DriveHours(meters) * lesson;
+                    BusAnswer last = BusAnswer.NotToday;
+                    for (double hour = wakes; hour < 9.0 && last != BusAnswer.Planned; hour += 0.1)
+                    {
+                        bool first = hour <= 6.75;
+                        var run = new SkiBusPlanRules.Offer
+                        {
+                            Runs = hour <= 8.5, Sure = true, Ready = first ? 5.25 : 7.0, Latest = first ? 6.75 : 8.5, Up = first ? 4.4 : 6.0, Home = 3.4, Night = 3.4, NightRide = true, Seats = 80,
+                            Spare = Park.Spare(meters, slow),
+                        };
+                        BusAnswer answer = SkiBusPlanRules.Judge(run, hour, way, homeBy, 22.0);
+                        double skis = Math.Min(22.0, SkiBusPlanRules.SkiUntil(run, way, homeBy)) - SkiBusPlanRules.Arrives(run, hour, way);
+                        bool Wants(double skiHours) => roll < SkiBusPlanRules.DayChance(0.18, 0.0, SkiBusPlanRules.TripWorth(skiHours, 2.0 * way + run.Up + run.Home));
+                        answer = Wants(skis) ? answer : SkiBusPlanRules.StaysHome(answer, Wants(SkiBusPlanRules.EnoughSki));
+                        last = SkiBusPlanRules.Replaces(answer, last) ? answer : last;
+                    }
+                    planned += last == BusAnswer.Planned ? 1 : 0;
+                    noTime += last == BusAnswer.NoTimeUp || last == BusAnswer.NoTimeHome ? 1 : 0;
+                }
+                noTime = noTime * 153 / people;
+                return planned * 153.0 / people;
+            }
+            double free = Guests(1.0, 1.0, out _), next = Guests(learned, 1.0, out int late), worst = Guests(Park.MostSlow, 1.0, out int lateAtWorst), before = Guests(1.0, 2.4, out int lateBefore);
+            string what = $"of 153 free people {free:F1} plan a day with nothing learned, {next:F1} with {learned:F2} after that morning, {worst:F1} at the most, {before:F1} when 2.4 times the way also shortened the day. No time: {late}, {lateAtWorst}, {lateBefore}";
+            check(learned > 1.1 && learned <= Park.MostSlow && next >= 0.4 * free && worst >= 0.4 * free && before < 0.1, W, what);
+            check(late > 0 && lateAtWorst >= late && SkiBusPlanRules.StaysHome(BusAnswer.NoTimeUp, false) == BusAnswer.NotToday && SkiBusPlanRules.StaysHome(BusAnswer.NoSeat, true) == BusAnswer.NotToday &&
+                  SkiBusPlanRules.StaysHome(BusAnswer.NoTimeHome, true) == BusAnswer.NoTimeHome && SkiBusPlanRules.StaysHome(BusAnswer.Asleep, false) == BusAnswer.Asleep, W, "the log says too late, and not no wish: " + what);
         }
 
         /// <summary>A station in the crowd and one at the edge of town, day after day. Half of the far homes are nearer to the crowded one.</summary>

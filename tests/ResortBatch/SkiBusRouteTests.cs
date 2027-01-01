@@ -68,10 +68,11 @@ namespace ResortBatch
                     $"a late bus on the road moves its hour by a quarter of an hour at least, and the hour stays while it stands there: {Rides.Clock(first)}, {Rides.Clock(late)}");
         }
 
-        /// <summary>The answers to the same 200,000 states with 0 to 4 buses, as the build before the routes gave them. Since then four rules changed on purpose:
-        /// no first run without a guest (Parks), the first run waits with free seats (AtStop), the last ride home waits for everybody (GoesHome, CallsAll), and after the
-        /// last bus the guests at the hill come before somebody on the way to a stop (AtStop).</summary>
-        private const ulong Before = 9264487572330286133;
+        /// <summary>The answers to the same 200,000 states with 0 to 4 buses, as the build before the routes gave them. Since then five rules changed on purpose:
+        /// no first run without a guest (Parks), the first run waits with free seats (AtStop), the last ride home waits for everybody (GoesHome, CallsAll), after the
+        /// last bus the guests at the hill come before somebody on the way to a stop (AtStop), and an empty bus does not drive up for guests at the hill while people are on the way to its
+        /// seats (KeepsSeats).</summary>
+        private const ulong Before = 4013290406816287797;
 
         private static void AsBefore()
         {
