@@ -12,7 +12,8 @@ import type { Entity } from "cs2/utils";
 import { resortStars$ } from "../bindings";
 import type { SeasonWatchMonth } from "../bindings";
 import type { Translate } from "../l10n";
-import { BarChart, HISTORY_COLOR } from "./HistoryChart";
+import { BarChart, HISTORY_COLOR, Legend } from "./HistoryChart";
+import type { ChartSeries } from "./HistoryChart";
 import { axisLabels, bucketTitle, slotsOf } from "./HistoryView";
 import { monthOfKey, niceMax } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -45,6 +46,10 @@ export function SeasonCard({ sign, name, card, watch, onClose, t }: { sign: Enti
   const before = (v: number, unit: Unit): ReactNode => <LocText entry={HUB_FMT.cardBefore} args={{ N: numArg(round(v), unit, unit === Unit.Money) }} />;
   const top = niceMax(Math.max(1, ...card.months.map((m) => (m.none ? 0 : m.guests))));
   const topLabel = <Num value={top} unit={Unit.Integer} />;
+  const up: ChartSeries[] = [
+    { key: "t", color: HISTORY_COLOR.tourists, value: (i) => (card.months[i].none ? 0 : card.months[i].tourists) },
+    { key: "r", color: HISTORY_COLOR.residents, value: (i) => (card.months[i].none ? 0 : card.months[i].residents) },
+  ];
   const h = hover >= 0 && hover < card.months.length ? card.months[hover] : null;
   return (
     <>
@@ -74,11 +79,13 @@ export function SeasonCard({ sign, name, card, watch, onClose, t }: { sign: Enti
           before={<LocText entry={HUB_FMT.cardGuests} args={{ N: numArg(round(card.best.guests), Unit.Integer) }} />} />}
       <CardGoals sign={sign} season={card.season} watch={watch} t={t} />
       <div className={cx(styles.cardPart, styles.cardEnd)}>
-        <BarChart slots={slotsOf(card.months)} up={[{ key: "g", color: HISTORY_COLOR.tourists, value: (i) => (card.months[i].none ? 0 : card.months[i].guests) }]} down={[]}
+        <BarChart slots={slotsOf(card.months)} up={up} down={[]}
           line={null} behind={null} scale={{ top, bottom: 0 }} height={CARD_CHART_H} hover={hover} onHover={setHover} topLabel={topLabel} bottomLabel={null} sizers={[topLabel, "0"]}
           axis={axisLabels(card.months, t)}
           tip={h && !h.none ? <TipLines lines={[bucketTitle(h, t), { label: t(HUB_LOC.historyGuests), value: <Num value={round(h.guests)} unit={Unit.Integer} /> },
+            { label: t(HUB_LOC.historyTourists), value: <Num value={round(h.tourists)} unit={Unit.Integer} /> }, { label: t(HUB_LOC.historyResidents), value: <Num value={round(h.residents)} unit={Unit.Integer} /> },
             { label: t(HUB_LOC.historyNet), value: <SignedNum value={round(h.net)} unit={Unit.Money} /> }]} /> : null} />
+        <Legend items={up.map((s) => ({ key: s.key, color: s.color, label: t(s.key === "t" ? HUB_LOC.historyTourists : HUB_LOC.historyResidents) }))} />
         {card.noLoss && <div className={styles.cardNote}>{t(HUB_LOC.cardNoLoss)}</div>}
         <div className={styles.cardWays}><Act label={t(HUB_LOC.cardClose)} onSelect={onClose} /></div>
       </div>
