@@ -117,10 +117,12 @@ namespace SkiResortMod.Systems
                 Entity prefab = prefabRef.m_Prefab;
                 BuildingKind kind;
                 string item;
+                int upkeep = 0;
                 if (lodgeDefs.TryGetValue(prefab, out LodgeDef lodge))
                 {
                     kind = BuildingKind.Lodge;
                     item = lodge.BuildItemId;
+                    upkeep = lodge.Upkeep;
                 }
                 else if (schoolDefs.TryGetValue(prefab, out SchoolDef school))
                 {
@@ -159,7 +161,7 @@ namespace SkiResortMod.Systems
                     State = BuildingRowRules.OwnState(hasData, switchedOn, destroyed, closed),
                     Tier = -1,
                     Merge = -1,
-                    Monthly = 0,
+                    Monthly = upkeep > 0 && !destroyed ? (int)Math.Round(AtServiceBudget(b, upkeep) * (switchedOn ? 1f : OperationsPrices.OffShare)) : 0,
                     Jobs = jobs,
                     Staff = staff,
                     Carried = carried,

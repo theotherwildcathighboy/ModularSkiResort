@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
             public BuildingState State;
             public int Tier;         // merged: its tier (0..4, MERGE_TIER_ITEM); own: -1
             public int Merge;        // merged: MergeRules.State; own: -1
-            public int Monthly;      // merged: the monthly fee while billed, else 0; a shed or pump house: its upkeep with its bought units; other own: 0
+            public int Monthly;      // merged: the monthly fee while billed, else 0; a lodge: its upkeep; a shed or pump house: its upkeep with its bought units; other own: 0
             public int Jobs;         // own: its workplaces now, what it carries for the ski area included; -1 = none of its own (or merged)
             public int Staff;        // the people employed there, -1 = no workplaces or not known
             public int Carried;      // of Jobs, the ones it carries for the ski area (MountainJobsSystem.CarriedBy)

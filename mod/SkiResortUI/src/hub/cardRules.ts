@@ -1,5 +1,5 @@
 /*
- * src/hub/cardRules.ts - the numbers behind the short cards' pictures (pure, no React): the colors of an SVG, and the two bars of a lift.
+ * src/hub/cardRules.ts - the numbers behind the short cards' pictures (pure, no React): the colors of an SVG, and the bars of a lift and a lodge.
  * An SVG attribute reads no variable, so each color is a copy of a token of hub.module.scss (test-hub-rules T-cards.1 compares them).
  */
 
@@ -19,6 +19,32 @@ export function liftTimes(line: number, capacityPerHour: number, rideTimeS: numb
   if (!(capacityPerHour > 0) || !(rideTimeS > 0) || !Number.isFinite(rideTimeS)) return null;
   const wait = Math.max(0, line) * 60 / capacityPerHour, ride = rideTimeS / 60, scale = Math.max(BAR_MIN, wait, ride);
   return { waitMin: Math.ceil(wait - 0.05) || 0, rideMin: Math.max(1, Math.round(ride)), waitShare: wait / scale, rideShare: ride / scale };
+}
+
+/** A lodge as its card needs it, from the hub's rows or from the facts of the building card. -1 = not known. */
+export interface LodgeFacts {
+  seats: number; inside: number; skiers: number;
+  /** The most people of today and the minute of the day. */
+  fullest: number; fullestMin: number;
+  perMonth: number;
+  /** Parking spaces within reach, counted only for a lodge with a road. */
+  cars: number;
+  /** No lift station is so near (m) that skiers come for lunch. -1 = one is, or the lodge has a road. */
+  noLinkM: number;
+}
+
+export interface LodgeBar { skiers: number; others: number; over: number; peak: number; full: boolean; wasFull: boolean }
+
+/** The bar of the seats: the skiers at lunch, the others, and whoever sits beyond the last seat, as shares. Null: the people inside are not known. */
+export function lodgeBar(f: LodgeFacts): LodgeBar | null {
+  if (!(f.seats > 0) || f.inside < 0) return null;
+  const scale = Math.max(f.seats, f.inside), skiers = Math.max(0, Math.min(f.skiers, f.inside, f.seats)), seated = Math.min(f.inside, f.seats);
+  const full = f.inside >= f.seats;
+  return {
+    skiers: skiers / scale, others: (seated - skiers) / scale, over: (f.inside - seated) / scale,
+    peak: f.fullest > f.inside && f.fullestMin >= 0 ? Math.min(1, f.fullest / scale) : -1,
+    full, wasFull: !full && f.fullest > f.seats && f.fullestMin >= 0,
+  };
 }
 
 export interface AttractionBar {

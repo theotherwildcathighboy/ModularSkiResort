@@ -75,6 +75,7 @@ namespace SkiResortMod.Systems
         StarNeed = 61,       // A: 100 x the next star + StarNeedKind, B of C; what this kind of building does for that star
         SeatSplit = 62,      // A: skiers of the people in the lodge now (Seats)
         SeatPeak = 63,       // A the most people today, B the minute of the day, C guests a month (-1 = not known)
+        NoLunchLink = 64,    // A: no lift station is that near (m), so no skier comes to a lodge without a road
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -218,6 +219,9 @@ namespace SkiResortMod.Systems
             if (fullest >= 0)
                 card.Add(CardSlot.Now, CardFact.SeatPeak, fullest, fullestMin, perMonth);
         }
+
+        /// <summary>A lodge without a road gets its skiers from the lift stations within <paramref name="reachM"/>, and there is none.</summary>
+        public static void AddNoLunchLink(ResortCard card, int reachM) => card.Add(CardSlot.Helps, CardFact.NoLunchLink, reachM);
 
         /// <summary>A patrol building, the sheds or the pump houses of a ski area: hectares in use of what they can, and the one thing that helps.
         /// missed = the trails left out, 0 for the pump houses (they count area, not trails).</summary>

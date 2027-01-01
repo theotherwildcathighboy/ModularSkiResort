@@ -772,7 +772,7 @@ export const CARD_FACT = {
   Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
-  /* 41 to 60 stay free */ StarNeed: 61, SeatSplit: 62, SeatPeak: 63,
+  /* 41 to 60 stay free */ StarNeed: 61, SeatSplit: 62, SeatPeak: 63, NoLunchLink: 64,
 } as const;
 /** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
 export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7, NoStop: 8, Traffic: 9 } as const;
@@ -2159,7 +2159,7 @@ export interface BuildingRow {
   tier: number;
   /** Merged: MergeRules.State (MERGE_STATE words). Own: -1. */
   merge: number;
-  /** Merged: its monthly fee while billed, else 0. A grooming shed or pump house: its upkeep with its bought units. Other own ones: 0. */
+  /** Merged: its monthly fee while billed, else 0. A lodge: its upkeep. A grooming shed or pump house: its upkeep with its bought units. Other own ones: 0. */
   monthly: number;
   /** Own: its workplaces now, the carried ones included. -1 = no workplaces of its own (merged, or its jobs are at the area's carrier). */
   jobs: number;

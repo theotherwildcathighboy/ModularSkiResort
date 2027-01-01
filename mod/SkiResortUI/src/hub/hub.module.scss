@@ -2866,6 +2866,20 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 1;
 }
 
+// A fact of the building card as a line of its fold, beside InfoLines
+.cardLodgeLine {
+  flex-shrink: 0;
+  padding-left: 22rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.cardLodgeLine .cardFact {
+  align-items: center;
+  min-height: calc(1.3em + 10rem);
+}
+
 .cardLineWarn {
   display: flex;
   flex-direction: row;
@@ -5902,19 +5916,6 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
-// 1.1 T345b: a Lodge seats row = [name | fill bar | "{N} of {SEATS}"] in the lodge row's button. The name and the bar share the room the value
-// leaves, five parts to four; the name cuts with an ellipsis like the car space rows' (infoLabel, lodgeNameLabel). The bar is the guest bar's
-// track and fill (a dim fill, no opacity); an over-full lodge fills it whole. The value sits in a StableWidth slot (three digits each way) and
-// keeps the row's text color.
-.seatName {
-  flex-grow: 5;
-}
-
-.seatTrack {
-  flex-grow: 4;
-  margin-right: 12rem;
-}
-
 // hubui round 2: the chevron hangs in the row's 10 rem gutter (1 + 8 + 1), so the fold label starts at 10 rem like a plain row's label.
 .foldMark {
   flex-shrink: 0;
@@ -8794,6 +8795,10 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--accentColorNormal);
 }
 
+.glyphOtherTone {
+  background-color: var(--hubOther);
+}
+
 .meter,
 .iconLine,
 .problem,
@@ -8844,6 +8849,50 @@ $tabH: calc(24rem * var(--fontScale));
   border-top-right-radius: 3rem;
   border-bottom-left-radius: 3rem;
   border-bottom-right-radius: 3rem;
+}
+
+.meterOther {
+  background-color: var(--hubOther);
+}
+
+// What each piece of a meter is, under the track
+.meterKey {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding-left: calc(17rem + 16rem * var(--fontScale));
+  padding-right: 10rem;
+  padding-bottom: 2rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+}
+
+.meterKeySub {
+  padding-left: calc(29rem + 16rem * var(--fontScale));
+}
+
+.meterKeyItem {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  margin-right: 12rem;
+  white-space: nowrap;
+}
+
+.meterKeyIcon {
+  width: calc(13rem * var(--fontScale));
+  height: calc(13rem * var(--fontScale));
+  margin-right: 4rem;
+}
+
+.meterKeyMark {
+  flex-shrink: 0;
+  width: 2rem;
+  height: calc(12rem * var(--fontScale));
+  margin-right: 5rem;
+  background-color: var(--normalTextColor);
 }
 
 .meterOver {

@@ -658,9 +658,9 @@
     "Avalanche legend, menu open": Object.assign({}, base, { buildingCard: cardHidden, avalancheLegend: avalancheLegend(true, true), infoviewPanel: { menu: true } }),
     "Avalanche legend, object selected": Object.assign({}, base, { buildingCard: cardHidden, avalancheLegend: avalancheLegend(true), infoviewPanel: { selected: true } }),
     // Our own buildings: item = the build item, areas in tenths of a hectare.
-    "Ash Flat, building card, lodge": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 4, 1080], [1, 21, 420, 420], [1, 22, 1240], [1, 23, 38], [2, 20, 62500], [3, 25]], { item: "lodgeGrand" }) }),
-    "Ash Flat, building card, lodge without parking": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 0, 200], [1, 21, 14, 60], [1, 22, 0], [2, 20, 5000], [3, 24]], { item: "lodge" }) }),
-    "Ash Flat, building card, lodge for the next star": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 2, 720], [1, 21, 88, 240], [1, 22, 310], [2, 20, 30000], [3, 25], [3, 61, 302, 1, 2]], { item: "lodgeMid" }) }),
+    "Ash Flat, building card, lodge": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 4, 1080], [1, 21, 420, 420], [1, 62, 131], [1, 63, 420, 755, 9140], [1, 22, 1240], [1, 23, 38], [2, 20, 62500], [3, 25]], { item: "lodgeGrand" }) }),
+    "Ash Flat, building card, lodge without parking": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 0, 200], [1, 21, 14, 60], [1, 62, 0], [1, 63, 14, 610, 0], [1, 22, 0], [2, 20, 5000], [3, 24]], { item: "lodge" }) }),
+    "Ash Flat, building card, lodge for the next star": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 2, 720], [1, 21, 88, 240], [1, 62, 20], [1, 63, 170, 750, 2310], [1, 22, 310], [2, 20, 30000], [3, 25], [3, 61, 302, 1, 2]], { item: "lodgeMid" }) }),
     "Ash Flat, building card, use as lodge for the next star": Object.assign({}, base, { buildingCard: cardOf(2, [[0, 7, 1, 200], [0, 8], [0, 9, 61, 66], [2, 12, 50000], [2, 13, 1500], [3, 61, 402, 2, 3]], { action: 1 }) }),
     "Ash Flat, building card, school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 26, 12840], [2, 20, 6000]], { item: "school" }) }),
     "Ash Flat, building card, patrol": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 238, 240], [1, 33, 12], [2, 20, 9000], [3, 28]], { item: "patrolHQ" }) }),
@@ -1667,6 +1667,27 @@
       S["Ash Flat, building card, ski bus, " + what] = Object.assign({}, base, { buildingCard: cardOf(5, star ? [star] : [], { item, bus: [row] }) });
       S["Ash Flat (runs, lifts, problems), ski bus, " + what] = ashWith({ buildings: withStops([{ item, street: "Marktstrasse 12" }]), busStops: [row],
         resortStars: [{ sign: SIGN, stars: 3, waits: false, needs: [], months: [], specialties: [], uses: star ? [{ part: 9, need: star[2] % 100, now: star[3], goal: star[4], tooShort: 0 }] : [] }] });
+    }
+    // A lodge in short, on the building card and in the hub. [name, item, the facts (hub: the seat row), the parking spaces, the star need, the state]
+    const lodgeStates = [
+      ["normal", "lodgeMid", { seats: 200, inside: 125, skiers: 64, fullest: 171, fullestMin: 760, perMonth: 2310 }, 124, [3, 61, 302, 1, 2], 0],
+      ["too full", "lodgeMid", { seats: 200, inside: 212, skiers: 76, fullest: 212, fullestMin: 752, perMonth: 2310 }, 124, [3, 61, 302, 1, 2], 0],
+      ["was too full", "lodgeMid", { seats: 200, inside: 96, skiers: 12, fullest: 208, fullestMin: 752, perMonth: 2310 }, 124, null, 0],
+      ["just built, no parking", "lodge", { seats: 60, inside: 0, skiers: 0, fullest: -1, fullestMin: -1, perMonth: 0 }, 0, [3, 61, 302, 1, 2], 0],
+      ["no lift station near", "lodgeHut", { seats: 55, inside: 3, skiers: 0, fullest: 3, fullestMin: 650, perMonth: 20, road: false, lunchLink: false }, -1, null, 0],
+      ["guests not known", "lodge", { seats: 60, inside: -1, skiers: -1, fullest: -1, fullestMin: -1, perMonth: -1 }, -1, null, 0],
+      ["closed", "lodge", null, -1, null, 1],
+    ];
+    for (const [what, item, f, cars, star, state] of lodgeStates) {
+      const near = f && f.road === false ? [[3, 64, 200]] : [], known = f && f.inside >= 0;
+      S["Ash Flat, building card, lodge, " + what] = Object.assign({}, base, { buildingCard: cardOf(5, [].concat(state ? [[1, 19, state]] : [], [[0, 7, item === "lodgeMid" ? 2 : 0, 720]],
+        known ? [[1, 21, f.inside, f.seats]] : [], cars >= 0 ? [[1, 22, cars]] : [], [[1, 23, 8]], known ? [[1, 62, f.skiers]] : [], known && f.fullest >= 0 ? [[1, 63, f.fullest, f.fullestMin, f.perMonth]] : [],
+        [[2, 20, 4000]], cars === 0 ? [[3, 24]] : known && f.inside >= f.seats ? [[3, 25]] : [], near, star ? [star] : []), { item }) });
+      S["Ash Flat (runs, lifts, problems), lodge, " + what] = ashWith({
+        buildings: buildings.map((r) => r.building.index === 401 ? Object.assign({}, r, { item, state, monthly: 4000 }) : r),
+        lodgeSeats: f ? [seat(SIGN, E(401), item, Object.assign({ lunchLink: true, lunches: known ? 2 * f.skiers : 0 }, f))] : [],
+        lodgeParking: cars >= 0 ? lodgeParking.map((r) => r.lodge.index === 401 ? Object.assign({}, r, { carSpaces: cars }) : r) : [],
+        resortStars: [{ sign: SIGN, stars: 2, waits: false, needs: [], months: [], specialties: [], uses: star ? [{ part: 3, need: star[2] % 100, now: star[3], goal: star[4], tooShort: 0 }] : [] }] });
     }
     // The picked lift's card, one scenario for each thing it can say. [name, the lift's row, its rider counts, the area's live row]
     const quad = (row, count, o) => ashWith(Object.assign({ lifts: lifts.map((l, i) => (i === 0 ? Object.assign({}, l, row) : l)),

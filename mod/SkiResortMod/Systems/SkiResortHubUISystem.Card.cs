@@ -288,6 +288,9 @@ namespace SkiResortMod.Systems
             ResortCardRules.AddLodge(card, own.Tier, CapacityOfTier(own.Tier), inside, seats, road, cars, carried);
             if (inside >= 0 && seats > 0)
                 ResortCardRules.AddSeats(card, seat.Skiers, seat.Fullest, seat.FullestMin, seat.PerMonth);
+            SkiRiderSystem riders = RiderSystem;
+            if (open && !road && riders != null && riders.LunchSwitchOn && !riders.LunchLinked(b))
+                ResortCardRules.AddNoLunchLink(card, (int)SkiLunchRules.LinkM);
         }
 
         /// <summary>A building used as a lodge. Stop and start again takes today's rule, so the card names that price and size before the click.</summary>

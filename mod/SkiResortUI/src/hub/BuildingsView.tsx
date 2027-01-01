@@ -3,7 +3,7 @@
  * (BuildingRow, buildings$); a long list in the families of the build menu (buildingRules.buildingSections).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
- * A grooming shed or pump house folds into its panel, a Ski Bus Stop into its card (BusStop.tsx); under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
+ * A grooming shed or pump house folds into its panel, a Ski Bus Stop and a lodge into their cards (BusStop.tsx, LodgeCard.tsx); under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
  * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, hotels$, lodgeSeats$, lodgeParking$, operations$, busStops$, resortStars$ (no Demand: the joins are by
  * entity), runs$ and runLive$ (the trails of the snowmaking order).
  * Engine notes: EngineNotes/BuildingsView.tsx.md
@@ -22,10 +22,10 @@ import { BUILDINGS_FOLDED_FROM, BUILDING_WORDS, buildingFold, buildingFoldId, bu
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard, hintEntry } from "./buildTiles";
 import { Fold, GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
-import { RULE_DIST_M, SLOPESIDE_M, runLiveMap } from "./hubRules";
+import { LUNCH_LINK_M, RULE_DIST_M, SLOPESIDE_M, runLiveMap, seatTipParts } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
-import { SeatLine } from "./LodgeSeats";
+import { LodgeCard } from "./LodgeCard";
 import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./BuildingCard";
 import { BusStopCard, BusWhyLine } from "./BusStop";
@@ -83,6 +83,36 @@ function rowTip(r: BuildingRow, t: Translate): JSX.Element {
   );
 }
 
+/** An own lodge in short. The seats or the parking spaces may not be known yet. */
+function LodgeFold({ r, seat, parking, gain, t }: { r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; gain: StarGain | null; t: Translate }): JSX.Element {
+  const p = seat && seatTipParts(seat);
+  return (
+    <LodgeCard id={entityId(r.building)} place="hub" gain={gain} cost={r.monthly > 0 ? numArg(r.monthly, Unit.MoneyPerMonth) : undefined}
+      f={{
+        seats: seat?.seats ?? -1, inside: seat?.inside ?? -1, skiers: seat?.skiers ?? -1, fullest: seat?.fullest ?? -1, fullestMin: seat?.fullestMin ?? -1,
+        perMonth: seat?.perMonth ?? -1, cars: parking?.carSpaces ?? -1, noLinkM: p?.noLink ? LUNCH_LINK_M : -1,
+      }}
+      tip={<TipLines lines={[t(HUB_LOC.guestsTipSeatsAll), p?.noArrivals && t(HUB_LOC.seatsTipNoArrivals), p?.noArrivalsOff && t(HUB_LOC.seatsTipNoArrivalsOff), p?.sinceLoad && t(HUB_LOC.skiersNoteSinceLoad)]} />}>
+      {seat && p?.lunches && <InfoLine sub label={t(HUB_LOC.lodgeLunches)} value={numArg(seat.lunches, Unit.Integer)} />}
+      <StaffLine r={r} t={t} />
+    </LodgeCard>
+  );
+}
+
+/** The people employed of the jobs. The tooltip parts the jobs in the building's own and the ones it has for the ski area. */
+function StaffLine({ r, t }: { r: BuildingRow; t: Translate }): JSX.Element | null {
+  if (r.jobs <= 0) return null;
+  return (
+    <InfoLine sub label={t(HUB_LOC.signRowStaff)} value={staffOf(r)}
+      tip={r.carried > 0 ? (
+        <TipLines lines={[
+          { label: t(HUB_LOC.staffCardOwn), value: numArg(Math.max(0, r.jobs - r.carried), Unit.Integer) },
+          { label: t(HUB_LOC.staffCardArea), value: numArg(r.carried, Unit.Integer) },
+        ]} />
+      ) : undefined} />
+  );
+}
+
 /** One building: its row, and its facts while its fold is open. */
 function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, t }: {
   r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; stop: BusStopRow | undefined; nameOf: (e: Entity) => JSX.Element | string;
@@ -120,24 +150,12 @@ function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, 
           <StableWidth samples={words} align="end" className={cx(styles.bldWord, dim && styles.flagTextDim)}>{t(BUILDING_WORD[word])}</StableWidth>
         </Button>
       </Tip>
-      {open && fold.staff && (
-        <InfoLine sub label={t(HUB_LOC.signRowStaff)} value={staffOf(r)}
-          tip={r.carried > 0 ? (
-            <TipLines lines={[
-              { label: t(HUB_LOC.staffCardOwn), value: numArg(Math.max(0, r.jobs - r.carried), Unit.Integer) },
-              { label: t(HUB_LOC.staffCardArea), value: numArg(r.carried, Unit.Integer) },
-            ]} />
-          ) : undefined} />
-      )}
+      {open && r.kind === BUILDING_KIND.Lodge && <LodgeFold r={r} seat={seat} parking={parking} gain={gain(STAR_PART.Lodge)} t={t} />}
+      {open && fold.staff && r.kind !== BUILDING_KIND.Lodge && <StaffLine r={r} t={t} />}
       {open && fold.ops && <OperationsFold r={r} state={ops} area={area} t={t} />}
       {open && fold.bus && stop && <BusStopCard s={stop} place="hub" nameOf={nameOf} gain={gain(STAR_PART.BusStop)} purpose={does && t(does)} t={t} />}
       {!(open && fold.bus) && <BusWhyLine s={stop} />}
       {open && fold.cannon && <InfoLine sub label={t(HUB_LOC.cardCannonTrails)} value={numArg(r.units, Unit.Integer)} />}
-      {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
-      {open && fold.carSpaces && parking && (
-        <InfoLine sub label={t(HUB_LOC.guestsGroupCarSpaces)} value={numArg(parking.carSpaces, Unit.Integer)}
-          tip={<LocText entry={HUB_FMT.guestsTipCarSpaces} args={{ DIST: numArg(RULE_DIST_M.parking, Unit.Length) }} />} />
-      )}
       {open && merged && (
         <>
           <InfoLine sub label={t(HUB_LOC.mergeCardTier)} value={tierEntry ? t(tierEntry) : DASH} />

@@ -18,8 +18,10 @@ import styles from "./hub.module.scss";
 import { hintEntry, nameEntry } from "./buildTiles";
 import { BusStopCard } from "./BusStop";
 import { StarRow } from "./cardParts";
+import type { LodgeFacts } from "./cardRules";
 import { PIC_GLYPH } from "./hubIcons";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
+import { LodgeCard } from "./LodgeCard";
 import { Glyph, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
 import type { StarGain } from "./starRules";
@@ -99,7 +101,7 @@ const lodgeSize: Line = (l, t, card, imperial) => (
   </>
 );
 
-/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. StarNeed is the star line under the parts (starGainOf). */
+/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. StarNeed is the star line under the parts (starGainOf). SeatSplit, SeatPeak and NoLunchLink are parts of LodgeCard. */
 const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.HotelWalk]: row(HUB_LOC.cardHotelWalk, (l) => meters(l.a)),
   [CARD_FACT.HotelRooms]: row(HUB_LOC.cardRooms, aOfB),
@@ -180,6 +182,30 @@ function starGainOf(card: BuildingCardState): StarGain | null {
   return l ? { kind: l.a % 100, now: l.b, goal: l.c, star: Math.floor(l.a / 100) } : null;
 }
 
+const factOf = (card: BuildingCardState, fact: number): BuildingCardLine | undefined => card.lines.find((l) => l.fact === fact);
+
+/** One of our lodges: what its card draws from the facts. */
+function lodgeFactsOf(card: BuildingCardState): LodgeFacts {
+  const seats = factOf(card, CARD_FACT.Seats), peak = factOf(card, CARD_FACT.SeatPeak);
+  return {
+    seats: seats?.b ?? -1, inside: seats?.a ?? -1, skiers: factOf(card, CARD_FACT.SeatSplit)?.a ?? -1, fullest: peak?.a ?? -1, fullestMin: peak?.b ?? -1,
+    perMonth: peak?.c ?? -1, cars: factOf(card, CARD_FACT.CarSpaces)?.a ?? -1, noLinkM: factOf(card, CARD_FACT.NoLunchLink)?.a ?? -1,
+  };
+}
+
+/** What stands in the open part of a lodge's card, so not in its fold. */
+const LODGE_SHOWN: readonly number[] = [CARD_FACT.Seats, CARD_FACT.CarSpaces, CARD_FACT.NeedsParking, CARD_FACT.NeedsSeats, CARD_FACT.OwnState];
+
+function OwnLodge({ card, t, imperial }: { card: BuildingCardState; t: Translate; imperial: boolean }): JSX.Element {
+  const state = factOf(card, CARD_FACT.OwnState), upkeep = factOf(card, CARD_FACT.Upkeep);
+  return (
+    <LodgeCard id={entityId(card.building)} place="card" f={lodgeFactsOf(card)} gain={starGainOf(card)} tip={t(HUB_LOC.guestsTipSeatsAll)}
+      state={state && STATE[state.a] ? t(STATE[state.a]) : undefined} cost={upkeep && numArg(upkeep.a, Unit.MoneyPerMonth)}>
+      {card.lines.filter((l) => LODGE_SHOWN.indexOf(l.fact) < 0 && CARD_LINE[l.fact]).map((l) => <div key={l.fact} className={styles.cardLodgeLine}>{CARD_LINE[l.fact](l, t, card, imperial)}</div>)}
+    </LodgeCard>
+  );
+}
+
 /** What the building does, in a sentence. */
 function purposeOf(card: BuildingCardState, t: Translate): string | null {
   const entry = card.item !== "" ? hintEntry(card.item) : null;
@@ -192,6 +218,7 @@ export function BuildingCard(): JSX.Element | null {
   const imperial = useUnits().lengthImperial;
   const stop = card.bus[0];
   const title = card.kind === CARD_KIND.Own && card.item !== "" ? nameEntry(card.item) : TITLE[card.kind];
+  const ownLodge = card.kind === CARD_KIND.Own && card.lines.some((l) => l.fact === CARD_FACT.LodgeSize);
   if (!title) return null;
   return (
     <SideCard className={styles.mergeCard} minRem={[300, 120]}>
@@ -201,7 +228,8 @@ export function BuildingCard(): JSX.Element | null {
         {card.area !== "" && <div className={styles.bldHeadArea}>{card.area}</div>}
       </div>
       {stop && <BusStopCard s={stop} place="card" gain={starGainOf(card)} purpose={purposeOf(card, t)} t={t} />}
-      {!stop && SLOTS.map(([slot, heading]) => {
+      {ownLodge && <OwnLodge card={card} t={t} imperial={imperial} />}
+      {!stop && !ownLodge && SLOTS.map(([slot, heading]) => {
         const lines = card.lines.map((l) => ({ l, text: l.slot === slot ? CARD_LINE[l.fact]?.(l, t, card, imperial) ?? null : null })).filter((x) => x.text !== null);
         return lines.length === 0 ? null : (
           <div key={slot} className={styles.cardSlot}>
@@ -214,7 +242,7 @@ export function BuildingCard(): JSX.Element | null {
           </div>
         );
       })}
-      {!stop && <StarRow gain={starGainOf(card)} />}
+      {!stop && !ownLodge && <StarRow gain={starGainOf(card)} />}
       <CardButton key={`${entityId(card.building)}|${card.action}`} card={card} t={t} />
     </SideCard>
   );

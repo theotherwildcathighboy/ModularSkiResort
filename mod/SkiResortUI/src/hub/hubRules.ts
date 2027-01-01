@@ -2007,22 +2007,6 @@ export function patrolShown(l: { hazardsOn: boolean; patrolCoveragePct: number }
 
 // ---- The Lodge seats fold ---------------------------------------------------------------------------------------------------
 
-/** A seat row's bar: integer flex-grow [fill, rest]. The fill is the people inside, clamped at the seats (over full is a full bar: the value
- *  says it). Unknown people inside (-1) or no seats (0, -1) give an empty track [0, 1]. */
-export function seatBarParts(inside: number, seats: number): [number, number] {
-  if (!(seats > 0) || !(inside >= 0) || !Number.isFinite(seats) || !Number.isFinite(inside)) return [0, 1];
-  const total = Math.round(seats);
-  const fill = Math.min(total, Math.round(inside));
-  return [fill, total - fill];
-}
-
-/** The share of the seats taken, in whole percent (half rounds up), over full included (112 of 100 = 112). -1 = unknown (people inside
- *  unknown, or no seats). */
-export function seatPercent(inside: number, seats: number): number {
-  if (!(seats > 0) || !(inside >= 0) || !Number.isFinite(seats) || !Number.isFinite(inside)) return -1;
-  return Math.floor((200 * inside + seats) / (2 * seats));
-}
-
 /** The fold header's total: the people inside over the seats of the rows whose people inside are known. -1 / -1 while none is known. */
 export function seatTotals(rows: readonly LodgeSeatRow[] | null | undefined): { inside: number; seats: number } {
   let inside = 0, seats = 0, known = 0;
@@ -2035,46 +2019,24 @@ export function seatTotals(rows: readonly LodgeSeatRow[] | null | undefined): { 
   return known > 0 ? { inside, seats } : { inside: -1, seats: -1 };
 }
 
-/** Which lines a seat row's tooltip shows, in order (the view renders each branch's own <LocText>). A line whose number is -1 is skipped,
- *  never a fake 0. "overFull" and "lever" show while the lodge is over full now or was at its fullest today. A lodge that takes no arrivals
- *  (the Hut, the Summit) says one of three things: "noArrivals" while skiers may lunch there (a lift station is within reach),
- *  "noLink" with its "lunchLever" while none is, "noArrivalsOff" while the lunch break is off in Options. "lunches" shows with the lunch
- *  break on and a lodge that has a link or has served a lunch today. */
+/** What the card of a lodge says beside its seats. sinceLoad: the fullest moment counts since the load. lunches: the lunches of today, with the lunch break on
+ *  and a lodge that has a link or has served one. A lodge that takes no arrivals (the Hut, the Summit) says one of three things: "noArrivals" while skiers may
+ *  lunch there (a lift station is within reach), "noLink" while none is, "noArrivalsOff" while the lunch break is off in Options. */
 export interface SeatTipParts {
-  full: boolean;
-  split: boolean;
-  lunches: boolean;
-  fullest: boolean;
   sinceLoad: boolean;
-  perMonth: boolean;
-  overFull: boolean;
-  lever: boolean;
+  lunches: boolean;
   noArrivals: boolean;
   noArrivalsOff: boolean;
   noLink: boolean;
-  lunchLever: boolean;
-}
-
-export function seatOverFull(r: LodgeSeatRow): boolean {
-  return r.seats > 0 && (r.inside > r.seats || r.fullest > r.seats);
 }
 
 export function seatTipParts(r: LodgeSeatRow): SeatTipParts {
-  const fullest = r.fullest >= 0 && r.fullestMin >= 0;
-  const over = seatOverFull(r);
   return {
-    full: seatPercent(r.inside, r.seats) >= 0,
-    split: r.inside >= 0 && r.skiers >= 0,
+    sinceLoad: r.sinceLoad && r.fullest >= 0 && r.fullestMin >= 0,
     lunches: r.lunchOn && r.lunches >= 0 && (r.lunchLink || r.lunches > 0),
-    fullest,
-    sinceLoad: fullest && r.sinceLoad,
-    perMonth: r.perMonth >= 0,
-    overFull: over,
-    lever: over,
     noArrivals: !r.road && r.lunchOn && r.lunchLink,
     noArrivalsOff: !r.road && !r.lunchOn,
     noLink: !r.road && r.lunchOn && !r.lunchLink,
-    lunchLever: !r.road && r.lunchOn && !r.lunchLink,
   };
 }
 
@@ -2088,11 +2050,6 @@ export function seatsLunchOff(rows: readonly LodgeSeatRow[] | null | undefined):
 export function lunchesShown(rows: readonly LodgeSeatRow[] | null | undefined, sign: Entity | null | undefined): boolean {
   const mine = (rows ?? []).filter((r) => !!r && sameEntity(r.sign, sign));
   return mine.length > 0 && !seatsLunchOff(mine);
-}
-
-/** The people inside who are not skiers at lunch (town visitors, skiers we do not hold). -1 = unknown. */
-export function seatOthers(r: LodgeSeatRow): number {
-  return r.inside >= 0 && r.skiers >= 0 ? Math.max(0, r.inside - r.skiers) : -1;
 }
 
 /** The smallest full-bar scale, so 2 guests do not fill the bar. */

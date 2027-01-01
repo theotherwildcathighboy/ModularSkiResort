@@ -14,8 +14,10 @@ Deactivated, Destroyed or Not counted. A click flies to the building (`focusBuil
 
 A row with facts is a fold (folds$ "buildings", one id per building, independent like every fold). The click that opens it also flies.
 
-- Own lodge: Seats (LodgeSeats.tsx `SeatLine` over its `LodgeSeatRow`) and Car spaces (its `LodgeParkingRow`), each while C# lists that
-  lodge there. The Guests view keeps only the area's totals.
+- Own lodge: its short card (`LodgeCard`, the same one as beside the game's info panel). The bar of the seats parts the people inside into
+  skiers at lunch and others, with a mark at the fullest moment of the day. Under it stand the problems, the parking spaces and the star
+  line. The fold "All figures" has the rest, with the upkeep (`BuildingRow.monthly`) in its heading. The seats (`LodgeSeatRow`) and the
+  parking (`LodgeParkingRow`) show while C# lists the lodge there. The Guests view keeps only the area's totals.
 - Merged building: Size, Status (MERGE_STATE) and Monthly cost.
 - Hotels (`HotelsFold`, hotels$): one closed line for the hotels on foot of the area, with their taken rooms. A row flies to its hotel.
 - School, patrol and depot: no fold. Their numbers are in vanilla's info panel. The area's patrol share is on the Attraction view's

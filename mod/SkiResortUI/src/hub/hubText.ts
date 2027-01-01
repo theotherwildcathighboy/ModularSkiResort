@@ -146,6 +146,12 @@ export const HUB_LOC = {
   busWhyTraffic: ["SkiResort.Hub.BUS_WHY[Traffic]", "No bus today because of a traffic jam."],
   busStuck: ["SkiResort.Hub.BUS_STOP[Stuck]", "The bus is stuck in traffic."],
   figures: ["SkiResort.Hub.CARD_FOLD[Figures]", "All figures"],
+  lodgeNoParking: ["SkiResort.Hub.LODGE_CARD[NoParking]", "No parking space near the lodge."],
+  lodgeParkingLever: ["SkiResort.Hub.LODGE_CARD[ParkingLever]", "To let guests come by car, build a parking lot nearby."],
+  lodgeCars: ["SkiResort.Hub.LODGE_CARD[Cars]", "Parking spaces nearby"],
+  lodgeFullest: ["SkiResort.Hub.LODGE_CARD[Fullest]", "Fullest today"],
+  lodgeLunches: ["SkiResort.Hub.LODGE_CARD[Lunches]", "Lunches today"],
+  lodgePerMonth: ["SkiResort.Hub.LODGE_CARD[PerMonth]", "Guests per month, skiers included"],
   cardAddParking: ["SkiResort.Hub.CARD_LINE[AddParking]", "Add parking."],
   cardAddLodge: ["SkiResort.Hub.CARD_LINE[AddLodge]", "Add a lodge."],
   cardAddPatrol: ["SkiResort.Hub.CARD_LINE[AddPatrol]", "Add a patrol building."],
@@ -690,7 +696,6 @@ export const HUB_LOC = {
   liftRidersSkiing: ["SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing"],
   liftRidersSkiingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift, on a trail or on the way to the next lift."],
   liftTopNowhere: ["SkiResort.Hub.LIFT_TOP_NOWHERE", "No open trail or other lift starts at the top. Riders come back down, but you do not see them."],
-  liftRidersNone: ["SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now"],
   liftWaitTip: ["SkiResort.Hub.LIFT_CARD[WaitTip]", "How long the last person in line waits, at 1× game speed. The bar of the ride has the same scale."],
   liftLineLever: ["SkiResort.Hub.LIFT_CARD[LineLever]", "To shorten the wait, build a second or faster lift."],
   liftLineLong: ["SkiResort.Hub.LIFT_CARD[LineLong]", "The wait is longer than the ride."],
@@ -865,7 +870,6 @@ export const HUB_LOC = {
   tileBuildings: ["SkiResort.Hub.TILE[Buildings]", "Buildings"],
   tileTipBuildings: ["SkiResort.Hub.TILE_TIP[Buildings]", "Open buildings out of all buildings, including those used as lodges."],
   buildingsEmpty: ["SkiResort.Hub.BUILDINGS_EMPTY", "No buildings yet."],
-  buildingsRowSeats: ["SkiResort.Hub.BUILDINGS_ROW[Seats]", "Seats"],
   buildingsTipClosed: ["SkiResort.Hub.BUILDINGS_TIP[Closed]", "Closed in the off-season."],
   buildingsUnlinked: ["SkiResort.Hub.BUILDINGS_UNLINKED", "These buildings belong to no ski area and do not count."],
   /* the grooming shed and pump house folds and the snowmaking order (BuildingsView) */
@@ -1922,15 +1926,15 @@ export const HUB_FMT = {
   // The Guests view names a month bare, "{MONTH}" (bars, column heads and their tooltips). {MONTH} = monthName(city.month), last month's = city.month - 1.
   guestsMonthThis: ["SkiResort.Hub.GUESTS_MONTH[This]", "{MONTH}"],
   /* a seat row's and the fold header's value ({N} people inside, "–" while unknown, of {SEATS}) and the row tooltip's lines.
-     {PCT} = hubRules.seatPercent. {SKIERS} / {OTHERS} = the lunch skiers and the other visitors. {TIME} = the clock in the game's time format.
+     {TIME} = the clock in the game's time format.
      {N} on the Fullest and PerMonth lines is a count of people and of arrivals. */
   seatsOf: ["SkiResort.Hub.SEATS_FMT[Of]", "{N} of {SEATS}"],
-  seatsFull: ["SkiResort.Hub.SEATS_FMT[Full]", "{PCT} of the seats are taken."],
-  seatsSplit: ["SkiResort.Hub.SEATS_FMT[Split]", "Skiers at lunch: {SKIERS}. Other guests: {OTHERS}."],
-  seatsFullest: ["SkiResort.Hub.SEATS_FMT[Fullest]", "Fullest today: {N} at {TIME}."],
-  seatsPerMonth: ["SkiResort.Hub.SEATS_FMT[PerMonth]", "Guests per month: {N}, skiers included."],
   /* {N} = LodgeSeatRow.lunches (lunches started today). {DIST} = the link reach (hubRules.LUNCH_LINK_M, C# SkiLunchRules.LinkM) as a length */
-  seatsLunches: ["SkiResort.Hub.SEATS_FMT[Lunches]", "Lunches today: {N}."],
+  lodgeAtLunch: ["SkiResort.Hub.LODGE_CARD_FMT[AtLunch]", "At lunch {N}"],
+  lodgeOthers: ["SkiResort.Hub.LODGE_CARD_FMT[Others]", "Others {N}"],
+  lodgePeak: ["SkiResort.Hub.LODGE_CARD_FMT[Peak]", "Fullest {TIME}"],
+  lodgeAt: ["SkiResort.Hub.LODGE_CARD_FMT[At]", "{N} at {TIME}"],
+  lodgeWasFull: ["SkiResort.Hub.LODGE_CARD_FMT[WasFull]", "This lodge was too full at {TIME} today."],
   seatsNoLink: ["SkiResort.Hub.SEATS_FMT[NoLink]", "No lift station is within {DIST}. No skier comes here for lunch."],
   seatsLunchLever: ["SkiResort.Hub.SEATS_FMT[LunchLever]", "To bring skiers here for lunch, build a lift station within {DIST}."],
   /* {NAME} = a LODGE_BUILDING word, {N} = the lodge's number in its area (LodgeParkingRow.number > 0: two or more of that building there) */
@@ -2374,7 +2378,6 @@ export const HUB_FMT = {
   busParkingTip: ["SkiResort.Hub.BUS_STOP_FMT[ParkingTip]", "People who live far from the hill can park beside the station and take the bus. Build a parking lot within {DIST} of the station."],
   busRoomTip: ["SkiResort.Hub.BUS_STOP_FMT[RoomTip]", "The stop can have {N} at most, because its curb has no room for another bus."],
   busCostTip: ["SkiResort.Hub.BUS_STOP_FMT[CostTip]", "A ski bus costs {COST}. The cost depends on the distance to the hill lodge."],
-  busUpkeepTip: ["SkiResort.Hub.BUS_STOP_FMT[UpkeepTip]", "{STOP} for the stop and {BUSES} for its buses."],
   busShares: ["SkiResort.Hub.BUS_STOP_FMT[Shares]", "Buses of {NAME}"],
   busSharesTip: ["SkiResort.Hub.BUS_STOP_FMT[SharesTip]", "This stop shares the buses of {NAME}."],
   busKeptTip: ["SkiResort.Hub.BUS_STOP_FMT[KeptTip]", "The {N} buses of this stop are not in use and cost nothing. They return when the stop has its own bus again."],
