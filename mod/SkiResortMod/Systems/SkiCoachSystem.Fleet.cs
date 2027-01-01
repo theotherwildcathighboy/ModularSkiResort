@@ -236,7 +236,11 @@ namespace SkiResortMod.Systems
                 }
                 PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
                 if (!atStop && !HomeBoards(stop, home, hour))
-                    home.Waiting = HomeComingOf(stop);
+                {
+                    int coming = HomeComingOf(stop);
+                    home.Stay = home.Waiting - coming;
+                    home.Waiting = coming;
+                }
                 bool place = FreePlace(stop.Entity, coach, frame) >= 0;
                 Order order = SkiBusFleetRules.Decide(stop.Day, stop.Times, hour, stop.RanUp, people, home, m_Fleet, its, place, out bool parks);
                 if (parks)
@@ -276,7 +280,7 @@ namespace SkiResortMod.Systems
             m_HillLoader >= 0 && stop.HillEnd.Kind == SkiBusRules.CoachEndKind.Station && m_FleetOf[m_HillLoader].Target == stop.HillEnd.Station ? stop.HillEnd.Station : Entity.Null;
 
         /// <summary>More people may set out from the lodge for the bus that loads at the drop-off (SkiBusStationPlan.Boards). At the lodge they get on at once.
-        /// Before the hour on the board only those who are there by then, when it leaves without all.</summary>
+        /// Before the hour on the board only those who are there by then, when it leaves without all. It leaves nobody at the lodge for whom the other buses have no seat (Home.Stay).</summary>
         private bool HomeBoards(Stop stop, SkiBusRideRules.Home home, double hour)
         {
             if (LoadsAt(stop) == Entity.Null)
@@ -286,9 +290,11 @@ namespace SkiResortMod.Systems
                 home.Held = 0.0;
                 home.Due = true;
             }
+            int coming = HomeComingOf(stop);
+            home.Stay = home.Waiting - coming;
             home = SkiBusFleetRules.LeavesWith(stop.Times, hour, home, m_Fleet, m_HillLoader);
             SkiBusFleetRules.Bus bus = m_Fleet[m_HillLoader];
-            return SkiBusStationPlan.Boards(stop.Day, stop.Times, hour, bus.Stood, bus.Home + HomeComingOf(stop), home);
+            return SkiBusStationPlan.Boards(stop.Day, stop.Times, hour, bus.Stood, bus.Home + coming, home);
         }
 
         /// <summary>From the stop's hill end to the lodge where its people ski. Only a drop-off is a walk away.</summary>
@@ -435,8 +441,8 @@ namespace SkiResortMod.Systems
                 if (m_StopLoader >= 0)
                     stop.Loads = OfferBy(stop, m_StopLoader, At.Stop, SkiBusRouteRules.SeatsHere(people) - m_Fleet[m_StopLoader].Up - people.Waiting - people.Coming, frame, hour);
                 stop.NextUp = SkiBusFleetRules.NextUp(stop.Day, stop.Times, hour, stop.RanUp, people, m_Fleet, m_StopLoader, IdOf(m_StopLoader), next, ref stop.Offer, ref stop.Loads, ref stop.KeptUp, room);
-                if (m_StopLoader >= 0 && next == m_StopLoader && stop.Loads.Seats <= 0)
-                    stop.Offer = SkiBusPlanRules.Behind(stop.Offer, stop.Day, stop.Times);
+                if (m_StopLoader >= 0 && (next != m_StopLoader || stop.Loads.Seats <= 0))
+                    stop.Offer = SkiBusPlanRules.Behind(stop.Offer, stop.Day, stop.Times, stop.Loads.Latest);
                 people.Named = stop.KeptUp.For(hour, IdOf(m_StopLoader));
                 calls = m_StopLoader >= 0 && next != m_StopLoader && stop.Offer.Runs ? stop.Offer.Latest : stop.NextUp.Hour;
                 open = stop.Offer.Runs || stop.Loads.Runs || SkiBusFleetRules.WaitsForLast(stop.Day, stop.Times, hour, people, m_Fleet, m_StopLoader);

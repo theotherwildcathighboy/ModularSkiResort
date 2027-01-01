@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
             int seats = 0;
             for (int i = 0; i < buses.Count; i++)
                 seats += i != its && buses[i].Able && ThereIn(times, hour, 0.0, buses[i]) <= SkiBusRideRules.MostEveningWait ? home.Seats : 0;
-            h.Covered = home.Skiing + ComeUp(buses) <= seats;
+            h.Covered = home.Stay + home.Skiing + ComeUp(buses) <= seats;
             return h;
         }
 
@@ -250,7 +250,7 @@ namespace SkiResortMod.Systems
             if (bus.Loads)
             {
                 h.Ready = home.Waiting + bus.Home;
-                h.Covered = otherSeats > 0 && skiing <= otherSeats;
+                h.Covered = otherSeats > 0 && home.Stay + skiing <= otherSeats;
                 return h;
             }
             h.Ready = bus.Home;

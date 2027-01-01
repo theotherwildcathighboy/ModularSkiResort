@@ -129,6 +129,9 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
 - On the way home he waits at the lodge. While the bus still waits for more people (`BusView.HomeBoards`), as many set out as the bus has seats (`IsAtCoach`).
   They stay hidden, in custody at the lodge, for the time of the walk (`Rider.WalksTo`, `ThereAt`). Then they get on. The bus waits for those on the way
   (`BusCount.HomeComing`), but not for the others when it must leave: they take the next one.
+  While the bus decides, the guests at the lodge count as people for the other buses (`Home.Stay`). When those have too few seats, more guests may still set out. That costs one walk at most.
+  Without this rule 153 guests and two buses needed three trips: the first bus left with 70 people, and 83 were there for 80 seats.
+  After a load one guest can be ready since the early morning. His 8 hours end while the called guests still come, and the bus left with 44 people. So it has `LastHomeHold`.
 - So nobody is on foot between the lodge and the bus. When the bus is gone, all of them wait at the lodge as before. The walk is memory only: after a load
   they set out again.
 - A load reads the state from the host of the anchor: a stop, a lodge, or a bus with a stop as its `Owner`.

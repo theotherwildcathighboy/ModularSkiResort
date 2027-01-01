@@ -200,11 +200,11 @@ namespace ResortBatch
                 home.Due = held <= 0.0;
                 return Fleet.Decide(d, t, 16.4, true, people, home, buses, 0, true, out _);
             }
-            Rides.Home three = Of(20, 0, 2.0, 1.0, 1.0, 1.0), last = Of(20, 0, Rides.MostHomeWait, 1.0);
+            Rides.Home three = Of(20, 0, 2.0, 1.0, 1.0, 1.0), last = Of(20, 0, Rides.MostHomeWait + Rides.LastHomeHold, 1.0);
             check(Does(0.5, three, Hill(20), Hill(0, false)) == Rides.Order.Hold && Does(0.0, three, Hill(20), Hill(0, false)) == Rides.Order.Go && Does(0.0, Of(20, 0, 0.1, 1.0), Hill(20), Hill(0, false)) == Rides.Order.Go, W,
                 "the bus leaves at the hour on the board, also when its first guest has come late");
             check(Does(0.5, Of(20, 0, 0.1), Hill(20)) == Rides.Order.Go && Does(0.5, Of(80, 0, 0.1, 1.0), Hill(80), Hill(0, false)) == Rides.Order.Go && Does(0.5, last, Hill(20)) == Rides.Order.Go, W,
-                "before it with all its guests, when it is full, and with a guest who has waited 8 hours");
+                "before it with all its guests, when it is full, and with a guest who has waited 8 hours and a half");
             Fleet.Bus wreck = town;
             wreck.Able = false;
             check(Does(0.0, three, Hill(20)) == Rides.Order.Hold && Does(0.0, three, Hill(20), wreck) == Rides.Order.Hold && Does(0.0, three, Hill(20), town) == Rides.Order.Go && Does(0.5, three, Hill(20), town) == Rides.Order.Hold, W,
