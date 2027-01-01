@@ -500,7 +500,7 @@ namespace ResortBatch
             string Text(Waited r) => $"{r.SentAway} sent away after at most {r.LongestSent:F2} h, the bus left at {string.Join(" and ", r.Left.ConvertAll(Rides.Clock))} with {string.Join(" and ", r.Took)}";
 
             Waited r1 = LongWaits(Ready((57, 5.88), (3, 8.2), (18, 19.0)), Walk, new[] { 13.67, 21.0 });
-            check(r1.SentAway == 0 && r1.Took.Count == 2 && r1.Took[0] == 60 && r1.Took[1] == 18 && r1.Left[0] >= 13.67 + Walk && r1.Left[0] < 5.88 + Rides.MostHomeWait + Rides.LastHomeHold + 0.05, w,
+            check(r1.SentAway == 0 && r1.Took.Count == 2 && r1.Took[0] == 60 && r1.Took[1] == 18 && Math.Abs(r1.Left[0] - 5.88 - Rides.MostHomeWait - Rides.LastHomeHold) < 0.05, w,
                 "the bus comes after 7:47 hours, and the walk to it takes 20 minutes: it leaves with all 60: " + Text(r1));
             Waited r2 = LongWaits(Ready((10, 10.0), (5, 20.0)), Walk, new[] { 10.5, 21.0 });
             check(r2.SentAway == 0 && r2.Took.Count == 2 && r2.Took[0] == 10 && r2.Took[1] == 5 && Math.Abs(r2.Left[0] - 18.0 - Rides.LastHomeHold) < 0.05, w, "guests in their seats: the bus leaves after 8 hours and a half, and nobody has to get off: " + Text(r2));
@@ -521,9 +521,15 @@ namespace ResortBatch
         }
 
         /// <summary>The buses of one stop and its guests, minute by minute, with the rules of the game: the board, the walk to the bus, the last call, and the next trip.
-        /// <paramref name="comes"/>: with so many people a bus comes up at this hour. <paramref name="stay"/>: who stays at the lodge needs a seat in another bus.</summary>
-        private static Crowd Evening(int seed, (double hour, int people)[] comes, double expects, double rides, double comesAfter, bool stay, double early = 0.0)
+        /// <paramref name="comes"/>: with so many people a bus comes up at this hour. <paramref name="waits"/> false: without Home.Stay and LastHomeHold.</summary>
+        private static Crowd Evening(int seed, (double hour, int people)[] comes, double expects, double rides, double comesAfter, bool waits, double early = 0.0)
         {
+            // without the half hour a bus goes at MostHomeWait: for GoesHome the first guest has then waited longer
+            Rides.Home Rule(Rides.Home h)
+            {
+                h.Longest += !waits && h.Longest >= Rides.MostHomeWait ? Rides.LastHomeHold : 0.0;
+                return h;
+            }
             const double Walk = 0.6, Step = 1.0 / 60.0;
             var random = new Random(seed);
             Rides.RideTimes t = Rides.FromRoad(expects * 182.0);
@@ -653,6 +659,11 @@ namespace ResortBatch
                 home.Ends = until;
                 int id = loader >= 0 ? of[loader] + 1 : 0;
                 Board.Next next = Fleet.NextHome(day, t, hour, home, buses, loader);
+                if (!waits && loader >= 0 && next.Hour >= 0.0)
+                {
+                    double first = home.Ready > 0 ? hour - home.Longest : hour + home.FirstIn;
+                    next.Hour = Math.Min(next.Hour, Board.NoSooner(Math.Max(Math.Max(hour, first + Rides.MostHomeWait), hour + Math.Max(0.0, Rides.MinStand - buses[loader].Stood))));
+                }
                 kept.Say(next, hour, id, home.Ready > 0);
                 home.Held = kept.Left(hour, id, out home.Due);
                 if (Fleet.CallsAll(day, t, hour, home, buses, loader))
@@ -671,9 +682,9 @@ namespace ResortBatch
                         asks.Held = 0.0;
                         asks.Due = true;
                     }
-                    asks.Stay = stay ? home.Waiting - coming : 0;
+                    asks.Stay = waits ? home.Waiting - coming : 0;
                     asks = Fleet.LeavesWith(t, hour, asks, buses, loader);
-                    boards = Station.Boards(day, t, hour, buses[loader].Stood, buses[loader].Home + coming, asks);
+                    boards = Station.Boards(day, t, hour, buses[loader].Stood, buses[loader].Home + coming, Rule(asks));
                     for (int i = 0; i < bus.Count && boards && buses[loader].Home + coming < 80; i++)
                         if (bus[i] == -1 && ends[i] <= at && double.IsInfinity(there[i]))
                         {
@@ -684,13 +695,13 @@ namespace ResortBatch
                 var people = new Rides.People { Seats = 80, Fetch = home.Waiting, Up = home.Ready + home.Skiing };
                 if (!boards)
                 {
-                    home.Stay = stay ? home.Waiting - coming : 0;
+                    home.Stay = waits ? home.Waiting - coming : 0;
                     home.Waiting = coming;
                 }
                 for (int k = 0; k < buses.Count; k++)
                 {
                     int b = of[k];
-                    if (where[b] != Plan.At.Hill && where[b] != Plan.At.Stop || Fleet.Decide(day, t, hour, true, people, home, buses, k, true, out _) != Rides.Order.Go)
+                    if (where[b] != Plan.At.Hill && where[b] != Plan.At.Stop || Fleet.Decide(day, t, hour, true, people, Rule(home), buses, k, true, out _) != Rides.Order.Go)
                         continue;
                     if (where[b] == Plan.At.Hill && load[b] > 0)
                     {
@@ -712,17 +723,19 @@ namespace ResortBatch
             return result;
         }
 
-        /// <summary>A bus at the drop-off does not leave people at the lodge for whom the other buses have no seat. Where the seats are enough, nothing changes.</summary>
+        /// <summary>A bus at the drop-off does not leave people at the lodge for whom the other buses have no seat. Where the seats are enough, nothing changes. The one exception is a single bus
+        /// with a guest who has waited 8 hours while others still ski: it takes guests for half an hour more.</summary>
         private static void Crowds(Func<bool, string, string, bool> check)
         {
             const string w = "bus crowd";
             const int Seeds = 20;
-            (double, int)[] two = { (8.8, 80), (10.9, 73) }, four = { (8.8, 80), (10.9, 73), (11.5, 0), (12.0, 0) }, one = { (8.8, 80) };
+            (double, int)[] two = { (8.8, 80), (10.9, 73) }, four = { (8.8, 80), (10.9, 73), (11.5, 0), (12.0, 0) }, one = { (8.8, 80) }, less = { (8.8, 79) };
             // early: one guest of the save is ready at 05:22. slowest: the hours that a called guest needs at most
-            foreach ((string what, (double, int)[] comes, double expects, double rides, double early, double slowest, int most) in new[]
+            foreach ((string what, (double, int)[] comes, double expects, double rides, double early, double slowest, int most, bool same) in new[]
             {
-                ("153 guests, 2 buses", two, 1.5, 1.5, 0.0, 3.4, 2), ("153 guests, 2 buses, a jam", two, 2.1, 7.4, 0.0, 3.4, 2), ("153 guests, 2 buses, a jam, a guest of the save", two, 2.1, 7.4, 5.37, 3.4, 2),
-                ("153 guests, 4 buses", four, 1.5, 1.5, 0.0, 3.4, 99), ("80 guests, 1 bus", one, 2.1, 4.2, 0.0, 3.4, 99),
+                ("153 guests, 2 buses", two, 1.5, 1.5, 0.0, 3.4, 2, false), ("153 guests, 2 buses, a jam", two, 2.1, 7.4, 0.0, 3.4, 2, false), ("154 guests, 2 buses, a jam, one of the save", two, 2.1, 7.4, 5.37, 3.4, 2, false),
+                ("153 guests, 4 buses", four, 1.5, 1.5, 0.0, 3.4, 5, true), ("154 guests, 4 buses, one of the save", four, 1.5, 1.5, 5.37, 3.4, 5, true), ("80 guests, 1 bus", one, 2.1, 4.2, 0.0, 3.4, 1, true),
+                ("80 guests, 1 bus, one of the save: the exception", less, 2.1, 4.2, 5.37, 3.4, 1, false),
             })
             {
                 int none = 0, noneBefore = 0, trips = 0, tripsBefore = 0, least = int.MaxValue, other = 0;
@@ -741,8 +754,11 @@ namespace ResortBatch
                 }
                 check(none == 0 && trips <= most && longest < Rides.MostHomeWait + Rides.LeavesWithin, w, FormattableString.Invariant(
                     $"{what}: {none} without a ride (before {noneBefore}), at most {trips} trips (before {tripsBefore}), the first bus takes at least {least}, the longest wait is {longest:F1} h"));
-                check(later <= 0.6 + 0.05 && (most == 2 || other == 0), w, FormattableString.Invariant($"{what}: the first bus leaves at most {later:F2} h later, and {other} of {Seeds} evenings change"));
+                check(later <= 0.6 + (early > 0.0 ? Rides.LastHomeHold : 0.0) + 0.05 && same == (other == 0), w, FormattableString.Invariant($"{what}: the first bus leaves at most {later:F2} h later, and {other} of {Seeds} evenings change"));
             }
+            Rides.RideTimes t = Rides.FromRoad(2.1 * 182.0);
+            double named = Rides.HomeBy(Rides.DayOf(true, 9.0, 22.0, t, true), t, 9.5, 0.0, new Rides.Home { Ready = 1, Skiing = 79, Seats = 80, Longest = 9.5 - 5.37, LastIn = 10.0, CoverIn = double.PositiveInfinity });
+            check(named == Board.NoSooner(5.37 + Rides.MostHomeWait + Rides.LastHomeHold), w, "the board at the hill names the hour with the half hour: " + Rides.Clock(named));
             check(Rides.LastHomeHold + Plan.WalkHours(200.0) + 2.0 * Rides.MinStand < Rides.LeavesWithin, w, "the half hour for the last guests and the longest walk end before the people aboard are let go");
         }
 

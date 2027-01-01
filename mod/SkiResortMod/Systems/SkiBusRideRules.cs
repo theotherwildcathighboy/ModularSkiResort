@@ -415,14 +415,15 @@ namespace SkiResortMod.Systems
         public const double EndsWithin = 1.0;
 
         /// <summary>The hour at which this bus leaves when the guests end their day as planned: the first one at which GoesHome holds. The first guest is then ready or
-        /// expected, and on the last ride home everybody is. After a last call they have CallHold. Never more than MostHomeWait after the first guest.
+        /// expected, and on the last ride home everybody is. After a last call they have CallHold. Never more than MostHomeWait after the first guest,
+        /// and LastHomeHold where GoesHome has it.
         /// <paramref name="least"/>: the hours that it still has to stand. In full StepMin. -1: nobody is ready, and no plan says when the first one will be.</summary>
         public static double HomeBy(in Day day, in RideTimes times, double hour, double least, in Home home)
         {
             if (home.Ready == 0 && (home.Skiing == 0 || home.FirstIn <= 0.0))
                 return -1.0;
             double first = home.Ready > 0 ? hour - home.Longest : hour + home.FirstIn, last = hour + home.LastIn + EndsWithin, covers = home.Covered ? hour : hour + home.CoverIn + EndsWithin;
-            double called = double.PositiveInfinity, at = Math.Max(hour, first), end = Math.Max(at, first + MostHomeWait);
+            double called = double.PositiveInfinity, at = Math.Max(hour, first), end = Math.Max(at, first + MostHomeWait + LastHomeHold);
             while (true)
             {
                 double leaves = SkiBusBoard.NoSooner(Math.Max(at, hour + least)), by = Math.Max(at, leaves) + JustAfter;
@@ -439,9 +440,9 @@ namespace SkiResortMod.Systems
                     called = at;
                 // the rules change their answer only at these hours
                 double next = end;
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 9; i++)
                 {
-                    double change = i == 0 ? first + HomeHold : i == 1 ? first + CallAfter : i == 2 ? last : i == 3 ? covers : i == 4 ? HomeFrom : i == 5 ? NightFrom : i == 6 ? day.LastBus : called + CallHold;
+                    double change = i == 8 ? first + MostHomeWait : i == 0 ? first + HomeHold : i == 1 ? first + CallAfter : i == 2 ? last : i == 3 ? covers : i == 4 ? HomeFrom : i == 5 ? NightFrom : i == 6 ? day.LastBus : called + CallHold;
                     next = change > at ? Math.Min(next, change) : next;
                 }
                 at = next;
