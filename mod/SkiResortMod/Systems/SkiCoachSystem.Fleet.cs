@@ -410,6 +410,7 @@ namespace SkiResortMod.Systems
             int free = 0;   // seats, for the whole route
             stop.Booked = 0;
             stop.Room = int.MaxValue;
+            stop.ComesNext = Entity.Null;
             if (!up)
                 stop.KeptUp = default;
             else
@@ -427,12 +428,13 @@ namespace SkiResortMod.Systems
                 free = lead.Seats;
                 stop.Booked = people.Waiting + people.Coming + people.OnWay;
                 stop.Room = room;
+                stop.ComesNext = at == At.Down ? m_FleetOf[next].Vehicle : Entity.Null;
                 if (stop.Route != null)
                     stop.Offer.Seats = SkiBusRouteRules.SeatsAt(free, m_ByCall, 0);
                 // the coach that loads now may be full with those on their way: they still get on, and later people take the next run
                 if (m_StopLoader >= 0)
                     stop.Loads = OfferBy(stop, m_StopLoader, At.Stop, SkiBusRouteRules.SeatsHere(people) - m_Fleet[m_StopLoader].Up - people.Waiting - people.Coming, frame, hour);
-                stop.NextUp = SkiBusFleetRules.NextUp(stop.Day, stop.Times, hour, stop.RanUp, people, m_Fleet, m_StopLoader, IdOf(m_StopLoader), next, ref stop.Offer, ref stop.Loads, ref stop.KeptUp);
+                stop.NextUp = SkiBusFleetRules.NextUp(stop.Day, stop.Times, hour, stop.RanUp, people, m_Fleet, m_StopLoader, IdOf(m_StopLoader), next, ref stop.Offer, ref stop.Loads, ref stop.KeptUp, room);
                 people.Named = stop.KeptUp.For(hour, IdOf(m_StopLoader));
                 calls = m_StopLoader >= 0 && next != m_StopLoader && stop.Offer.Runs ? stop.Offer.Latest : stop.NextUp.Hour;
                 open = stop.Offer.Runs || stop.Loads.Runs || SkiBusFleetRules.WaitsForLast(stop.Day, stop.Times, hour, people, m_Fleet, m_StopLoader);

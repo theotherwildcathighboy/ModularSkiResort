@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using SkiResortMod.Systems;
 using At = SkiResortMod.Systems.SkiBusPlanRules.At;
+using Fleet = SkiResortMod.Systems.SkiBusFleetRules;
+using Plan = SkiResortMod.Systems.SkiBusPlanRules;
 using Bus = SkiResortMod.Systems.SkiBusFleetRules.Bus;
 using Rides = SkiResortMod.Systems.SkiBusRideRules;
 using Trips = SkiResortMod.Systems.SkiBusTripRules;
@@ -20,12 +22,14 @@ namespace ResortBatch
 
         private static List<BusTrip> Fill(double hour, double next, int free, int loader, int jam, params Bus[] buses) => Booked(hour, next, free, loader, jam, 0, int.MaxValue, buses);
 
-        private static List<BusTrip> Booked(double hour, double next, int free, int loader, int jam, int booked, int room, params Bus[] buses)
+        private static List<BusTrip> Booked(double hour, double next, int free, int loader, int jam, int booked, int room, params Bus[] buses) => Offered(hour, next, free, loader, jam, booked, room, -1, buses);
+
+        private static List<BusTrip> Offered(double hour, double next, int free, int loader, int jam, int booked, int room, int offered, params Bus[] buses)
         {
             Rides.RideTimes t = Rides.FromRoad(1.5 * Rides.DriveSecondsPerHour);
             Rides.Day day = Rides.DayOf(true, 9.0, 21.0, t, true);
             var into = new List<BusTrip>();
-            Trips.Fill(into, day, t, hour, new SkiBusBoard.Next { Hour = next, Seats = free }, buses, buses.Select((_, i) => i == jam).ToArray(), loader, 80, booked, room);
+            Trips.Fill(into, day, t, hour, new SkiBusBoard.Next { Hour = next, Seats = free }, buses, buses.Select((_, i) => i == jam).ToArray(), loader, 80, booked, room, offered);
             return into;
         }
 
@@ -46,6 +50,12 @@ namespace ResortBatch
             check(s == "7.00 0, 8.75 6, ToHill 9", W, "the seats of a bus that is away are not in the row of another one: " + s);
             s = Text(Booked(5.25, 7.0, 30, 0, -1, 40, int.MaxValue, B(At.Stop, 10), B(At.Stop)));
             check(s == "7.00 30, 8.75 80", W, "the first bus has room: nobody is booked on the second: " + s);
+            s = Text(Offered(5.0, 8.75, 70, -1, -1, 90, int.MaxValue, 1, B(At.Down, 0, 0, 0.5), B(At.Down, 0, 0, 1.5)));
+            check(s == "8.50 0, 8.75 70", W, "both buses are on the way down and 90 people have a seat: the nearest bus is full, the board names the second one: " + s);
+            s = Text(Offered(5.0, 7.0, 70, -1, -1, 90, int.MaxValue, 1, B(At.Down, 0, 0, 0.5), B(At.Down, 0, 0, 1.5), B(At.Down, 0, 0, 2.5)));
+            check(s == "7.00 0, 7.00 70, 9.25 80", W, "the full bus is never after the one that the board names, and a third one has all its seats: " + s);
+            s = Text(Offered(5.0, 8.75, 70, -1, 0, 90, int.MaxValue, 1, B(At.Down, 0, 3, 0.5), B(At.Down, 0, 0, 1.5)));
+            check(s == "ToTown 3 jam, 8.75 70", W, "the full bus is in a jam: " + s);
             s = Text(Fill(9.0, 9.5, 80, 2, -1, B(At.Up, 31), B(At.Hill), B(At.Stop)));
             check(s == "9.50 80, ToHill 31, AtHill", W, "two are away, and the board tells where: " + s);
             s = Text(Fill(9.0, 9.5, 80, 0, -1, B(At.Stop), B(At.Down, 0, 12, 1.0)));
@@ -90,6 +100,54 @@ namespace ResortBatch
                                 wrong = $"{n} buses, mix {mix}, {hour} h, plan {plan}: {Text(rows)}";
                         }
             check(wrong == "", W, "any fleet at any hour: " + wrong);
+            Seats(check, day, t);
+        }
+
+        /// <summary>As SkiCoachSystem does it: the offer, the board, the rows. All rows together have no more free seats than there are people who would still be told a run.</summary>
+        private static void Seats(Func<bool, string, string, bool> check, Rides.Day day, Rides.RideTimes t)
+        {
+            var random = new Random(31);
+            string wrong = "";
+            int rides = 0, full = 0, held = 0;
+            for (int n = 0; n < 200000; n++)
+            {
+                double hour = random.Next(0, 56) * 0.25;
+                var buses = new List<Bus>();
+                int owned = random.Next(1, 5);
+                for (int i = random.Next(0, 4) == 0 ? 1 : 0; i < owned; i++)
+                {
+                    Bus b = B((At)new[] { (int)At.Stop, (int)At.Down, (int)At.Up, (int)At.Hill }[random.Next(0, 4)]);
+                    b.Stood = random.Next(0, 9) * 0.25;
+                    b.Rest = b.Where == At.Down ? random.Next(0, 17) * 0.25 : 0.0;
+                    if (b.Where == At.Stop && !buses.Exists(x => x.Loads))
+                    {
+                        b.Loads = true;
+                        b.Up = random.Next(0, 81);
+                    }
+                    buses.Add(b);
+                }
+                int loader = buses.FindIndex(b => b.Loads);
+                var people = new Rides.People { Seats = 80, Waiting = random.Next(0, 3) * random.Next(0, 30), Coming = random.Next(0, 3) * random.Next(0, 90) };
+                int room = random.Next(0, 3) == 0 ? random.Next(-20, 90) : owned * 80 - people.Waiting - people.Coming;
+                Fleet.Lead lead = Fleet.LeadOf(people, buses, owned, loader, room, random.Next(0, 2) == 0);
+                Plan.Offer Of(int bus, At at, int seats) => Plan.OfferOf(day, t, hour, at, bus < 0 ? hour : hour - buses[bus].Stood, bus < 0 ? 0.0 : buses[bus].Rest, 0.0, seats);
+                Plan.Offer offer = Of(lead.Bus, lead.Where, lead.Seats), loads = loader < 0 ? default : Of(loader, At.Stop, 80 - buses[loader].Up - people.Waiting - people.Coming);
+                SkiBusBoard.Kept kept = default;
+                SkiBusBoard.Next next = Fleet.NextUp(day, t, hour, random.Next(0, 2) == 0, people, buses, loader, loader + 1, lead.Bus, ref offer, ref loads, ref kept, room);
+                while (buses.Count < owned)
+                    buses.Add(B(At.Hill));
+                var rows = new List<BusTrip>();
+                Trips.Fill(rows, day, t, hour, next, buses, new bool[owned], loader, 80, people.Waiting + people.Coming, room, lead.Where == At.Down ? lead.Bus : -1);
+                int shown = rows.Where((x, i) => x.State == BusTripState.Leaves && x.Hour < 24.0 || i == 0 && x.State == BusTripState.WithGuests).Sum(x => x.Free), real = Math.Max(0, lead.Seats) + lead.MoreSeats;
+                rides += shown > 0 ? 1 : 0;
+                full += rows.Count > 1 && rows[0].Free == 0 && rows[1].State == BusTripState.Leaves && rows[1].Free > 0 && rows[1].Hour < 24.0 ? 1 : 0;
+                held += loader >= 0 && room > 0 && next.Seats == room ? 1 : 0;
+                if ((shown > real || rows.Count != owned || rows.Any(x => x.Free < 0)) && wrong == "")
+                    wrong = FormattableString.Invariant($"at {hour}: {shown} shown, {real} real, room {room}, {people.Waiting + people.Coming} booked, lead {lead.Where} {lead.Bus}, loader {loader}: ") +
+                            string.Join("; ", buses.Select(b => $"{b.Where} {b.Up} {b.Rest}")) + " -> " + Text(rows);
+            }
+            check(wrong == "", W, "all rows together show no more free seats than people get: " + wrong);
+            check(rides > 20000 && full > 500 && held > 500, W, $"that was tested with free seats ({rides}), a full bus before the next one ({full}) and seats held for the evening ({held})");
         }
 
         private static List<BusTrip> Trips0(bool open)

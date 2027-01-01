@@ -303,8 +303,9 @@ namespace SkiResortMod.Systems
         /// Hour -1: no run is planned. A bus that waits for its first guest leaves with him, at an hour that nobody knows yet. Over 24: tomorrow.</summary>
         /// <param name="id">Which bus loads, for Kept. 0: none.</param>
         /// <param name="lead">The bus of <paramref name="offer"/>, -1: one that is not on the road yet.</param>
+        /// <param name="room">How many more people the stop may take today (LeadOf). The board shows no seat that nobody gets.</param>
         public static SkiBusBoard.Next NextUp(in Day day, in RideTimes times, double hour, bool ranUp, in People people, IReadOnlyList<Bus> buses, int loader, int id, int lead,
-            ref SkiBusPlanRules.Offer offer, ref SkiBusPlanRules.Offer loads, ref SkiBusBoard.Kept kept)
+            ref SkiBusPlanRules.Offer offer, ref SkiBusPlanRules.Offer loads, ref SkiBusBoard.Kept kept, int room = int.MaxValue)
         {
             var next = new SkiBusBoard.Next { Hour = -1.0, Seats = people.Seats };
             if (!day.Runs)
@@ -322,7 +323,7 @@ namespace SkiResortMod.Systems
             if (stands || run.Runs)
             {
                 next.Hour = planned && run.Runs ? run.Latest : -1.0;
-                next.Seats = run.Seats;
+                next.Seats = Math.Min(run.Seats, Math.Max(0, room));
             }
             else
                 next.Hour = 24.0 + SkiBusRideRules.LatestLeave(day, times, day.FirstLeave);

@@ -141,6 +141,7 @@ namespace SkiResortMod.Systems
             public int Idle;         // ticks without working
             public bool AreaOpen;
             public bool RanUp;       // today's first run has left the stop
+            public bool Parks;       // today it is a station with parking spaces near it
             public bool FirstDay = true;   // no midnight since the load: RanUp may have to be read from the people
             public bool Powder;      // this morning is a powder day's: kept until midnight, so the first bus does not change its hour again
             public Entity Sign;
@@ -163,6 +164,7 @@ namespace SkiResortMod.Systems
             public SkiBusBoard.Next NextUp = new SkiBusBoard.Next { Hour = -1.0 };     // for its own board and card. Hour -1: no run is planned, or nothing is known
             public SkiBusBoard.Next NextHome = new SkiBusBoard.Next { Hour = -1.0 };   // for the board of its drop-off
             public int Booked, Room;   // for the rows in the hub: who has a seat and is not aboard, and how many more may come today (SkiBusFleetRules.LeadOf)
+            public Entity ComesNext;   // the bus on the way down that the people are offered. Null: another one
             public SkiBusBoard.Kept KeptUp, Kept;   // the hours that the two boards have named for the bus there. Not saved
         }
 
@@ -585,8 +587,10 @@ namespace SkiResortMod.Systems
                 stop.Closes = SkiDayRules.CloseHourOf(view.NightRunOpen, dayClose);
                 stop.Powder |= view.Powder && !stop.RanUp && hour >= SkiBusPlanRules.FromHour && hour < SkiBusRideRules.MorningEnds;
                 int calls = stop.Route?.Calls.Count ?? 1;
+                stop.Parks |= m_SkiDays.HasParking(stop.Entity);   // for the whole day: an hour that people are told never gets earlier
                 stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach || BeginsHere(stop, frame),
                     powder: stop.Powder && stop.Buses > 1 && SkiBusFleetRules.HasEarlyRun(stop.Buses, PlacesFor(stop.Entity, frame), calls), ranUp: stop.RanUp);
+                stop.Day.LaterHold = stop.Parks ? SkiBusRideRules.ParkHold : 0.0;
                 stop.Day = SkiBusRouteRules.DayOf(stop.Day, calls);
                 stop.TooFar = view.AreaOpen && !stop.Day.Runs && stop.Times.Known && dayClose > 0.0;
                 if (!stop.Working)
@@ -615,7 +619,7 @@ namespace SkiResortMod.Systems
                 if (hour < stop.LastHour)
                 {
                     bool idle = stop.Day.Runs && !stop.RanUp;
-                    stop.RanUp = stop.Powder = stop.FromHill = stop.LostDay = stop.FirstDay = false;
+                    stop.RanUp = stop.Parks = stop.Powder = stop.FromHill = stop.LostDay = stop.FirstDay = false;
                     stop.StartSince = 0;
                     if (stop.TooFar || idle)
                         stop.Times = SkiBusRideRules.Relax(stop.Times, stop.FirstTimes);

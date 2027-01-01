@@ -78,7 +78,7 @@ learned rides of the stop:
 | Leaves the stop with the first ride up | From `Day.FirstLeave` on = half an hour before the lifts open, less the ride up, never before 05:15 |
 | Leaves early on a powder day | The first of two or more buses, when two can stand at the stop and there is time for one more run of that bus. Not on a route with more stops (`HasEarlyRun`). From `Day.EarlyLeave` on: 1.5 hours before the lifts open, less the ride up, never before 05:15 (`SkiBusFleetRules.IsEarly`). It waits for people until `Day.FirstLeave` at most. An empty bus waits for the usual hour |
 | After the early run | The other buses wait for people up to 3 hours, not 1.5 (`Day.Hold`). The early bus goes down again empty when no other one is at the hill or on the way down (`GoesAgain`). Without these two rules a village of 450 people lost 5 % of its guests on a powder day: the later buses left half full |
-| Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way. The first run of a day waits the 1.5 hours when it has free seats, because most people still sleep |
+| Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way. The first run of a day waits the 1.5 hours when it has free seats, because most people still sleep. At a station with parking spaces a later run waits longer (see "Park and ride") |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
 | Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour, and this coach can be back before `Day.LastBus` or another one takes the rest. Without either it is the last ride, and it waits for everybody. When the first guest has waited 8 hours (`MostHomeWait`), it leaves in any case. At a drop-off it leaves at the hour on the board (`Home.Held`, `Home.Due`). Before it only when it is full or has all its guests |
@@ -339,6 +339,16 @@ People who live too far away to walk to a stop drive to a station in town, park 
   A household with a ski day by another way does not choose the bus: its car may be in use (`m_SkiHomes`). Tourists go together as a party, and step C plans the days of pass holders.
   So neither choose the bus. Both still park at the station as drivers to the hill. After a load, the households of all guests of the save do not choose the bus that day.
   Guests on the way to a stop, and those whose car stands at one, count as sent (`m_HolderSent`). So nobody else of their household drives to a station that day.
+- **Later runs wait for cars** (`Day.LaterHold`, `IsLater`). People are told the next run only. Who comes by car needs up to 2.6 hours, so with a wait of 1.5 hours most homes never reach a bus.
+  At a station with parking spaces a run waits up to 2.5 hours (`ParkHold`) when it is ready after the latest hour of the first run.
+  - It never leaves earlier than without parking, and is at the hill by 14:00. It leaves at once when it is full. It also waits while nobody is on the way: the board has named its hour.
+  - `LatestLeave` is the one place for it. So the offers, the orders, both boards and the rows in the hub have the same hour.
+  - The first run keeps its hour. With one bus nothing changes, except on a day on which nobody came for the first run.
+  - Not on a route with more stops: people at the next stops are told when the bus can be there first. Not for the early run of a powder day.
+  - Why every later run and not only the last one: with four buses the last one is seldom needed, and then nothing changes.
+  - In the model (1,172 people in the far homes, 2 or 4 buses) 7 to 11 more people a day come by car. People stand in the bus for up to 2.8 hours, before up to 2 hours, and ski about 1 hour less.
+    A longer wait brings few more people and costs more skiing.
+  - `Stop.Parks` stays true for the whole day, so a named hour does not get earlier when the parking spaces go.
 - **Which station** (`IsBetter`, `IsFull`). People who drive go to the nearest station that is not full for cars. Without one they stay with the nearest. It is the same rule for the homes of
   step D and for drivers to the hill. For a driver, a station that is not on his way is no better than a full one.
   - A station counts only on a day on which its bus runs (`BusStop.DayRuns`, `Parks`). `DayRuns` is a fact of the whole day, also at night. Without it, homes are sent to a closed ski area
@@ -474,7 +484,8 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 - **Who walks to his car** for park and ride is farther from the stop than `SkiBusPlanRules.WalkM`. When he comes is not known (`ComesIn`), so a bus that is full only by the people further on waits for him
   until its hour.
 - **The rows in the hub** (`SkiBusTripRules`). People on the way to the stop who do not fit into the first bus are booked on the next ones (`Stop.Booked`, `Book`).
-  The rows also leave out the seats that the evening needs (`Stop.Room`). Without this a later bus shows free seats while people are told that there is none (`NoSeat`).
+  A bus on the way down that they have filled has its row with 0 free seats before the bus of the board (`Stop.ComesNext`).
+  The rows and the board also leave out the seats that the evening needs (`Stop.Room`). Without this a later bus shows free seats while people are told that there is none (`NoSeat`).
   Who can still have a seat on a later run is not in that number: he is told `Early`.
 - **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
   digits are flat objects of the building, as on the lift towers. New seats show every quarter of an hour. No bus today or tomorrow: no digits.

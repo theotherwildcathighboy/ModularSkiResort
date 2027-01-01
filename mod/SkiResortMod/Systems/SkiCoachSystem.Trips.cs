@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
             uint frame = m_SimulationSystem.frameIndex;
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             Stop home = its.Home ?? its;
-            int loader = -1;
+            int loader = -1, offered = -1;
             m_CardBuses.Clear();
             m_CardStuck.Clear();
             foreach (Coach coach in m_Coaches.Values)
@@ -33,6 +33,8 @@ namespace SkiResortMod.Systems
                 m_Loads.TryGetValue(coach.Vehicle, out int2 load);
                 if (where == At.Stop && coach.Vehicle == home.LoadsUp)
                     loader = m_CardBuses.Count;
+                if (where == At.Down && coach.Vehicle == home.ComesNext)
+                    offered = m_CardBuses.Count;
                 m_CardBuses.Add(new SkiBusFleetRules.Bus
                 {
                     Where = where, Able = coach.CanDrive, Up = load.x, Home = load.y,
@@ -54,7 +56,7 @@ namespace SkiResortMod.Systems
                 card.Trips = new[] { new BusTrip { State = its.NextUp.Hour < 0.0 ? BusTripState.WithGuests : BusTripState.Leaves, Hour = its.NextUp.Hour, Free = its.NextUp.Seats } };
             else
             {
-                SkiBusTripRules.Fill(m_CardTrips, its.Day, its.Times, hour, its.NextUp, m_CardBuses, m_CardStuck, loader, m_Seats, its.Booked, its.Room);
+                SkiBusTripRules.Fill(m_CardTrips, its.Day, its.Times, hour, its.NextUp, m_CardBuses, m_CardStuck, loader, m_Seats, its.Booked, its.Room, offered);
                 card.Trips = m_CardTrips.ToArray();
             }
         }
