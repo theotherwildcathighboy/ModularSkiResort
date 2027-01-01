@@ -324,19 +324,22 @@ People who live too far away to walk to a stop drive to a station in town, park 
   - **People still asleep, at work or away.** They ask for a seat later than a driver does, because the drive takes longer than the walk. `Kept` is `First` plus everybody of the
     earlier groups who may still take this run (`MayComeLater`). `AnyTime` also counts who can only reach a later run. Both are below 0 while anything is unknown. Then nobody is asked.
   - **Half of the rest** (`Left`). They get half of the seats and spaces beyond `Kept`. The other half stays for the drivers to the hill, who decide at any time.
+    The room at the hill has the same rule, beyond `AnyTime`. So they do not fill a hill that is nearly full.
   - **A parked bus** (`Open`) leaves a while after its first guest. So they do not call it while somebody of the earlier groups may still want a ride. A spare
     bus is no help. A late riser often has only the last run of the day.
   - **A bus that passes by** has its seats for the stops ahead. They take only the next run from the home stop.
   - **At the bus** they get on after every other guest who waits there has a seat (`GetsOn`, `CountFirst`). This matters when a bus is missing. It holds for both directions.
-- **Never twice.** `m_HomeTrips` has the household of each skier of the day. Who goes by a station keeps the others out of steps B and C. A household that went its own way is not asked
-  for the station.
+  - **Yesterday's guests** keep their turn at the bus until the end of the next day, for a bus home after midnight (`ChoseBus`). Who comes in another group the next day gets on like them.
+- **Who is asked** (`MayAsk`). One of a household goes by a station on a day. That bars nobody of the household from a ski day by another way.
+  A household with a ski day by another way does not choose the bus: its car may be in use (`m_SkiHomes`). Tourists go together as a party, and step C plans the days of pass holders.
+  So neither choose the bus. Both still park at the station as drivers to the hill. After a load, the households of all guests of the save do not choose the bus that day.
 - **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`). The learned time of a car trip does not fit. It also holds the people who had a car and
   took the city's buses.
 - **A plan that fails** (step C, the person is busy at the hand-over) keeps no seat and no space. `ScheduleBus` fills `BusStops` again for each pass, from the claims.
   `HandPlans` adds the claim only when the plan was handed over, else `BusPlanDropped` also takes the driver out of `DriverSeen`.
 - **People who cannot drive to the hill.** Step D asks homes within 3 km of a station that are not within the walk of a stop. One can drive to the hill from a home
   with a road lodge within the longest trip in Options that has a parking space (`DriveToHill`). People there are `Chooses`, all others `NoWay`. At most 400 buildings a day are asked for each station.
-- **One adult of a household a day.** Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
+- **One adult of a household a day** by park and ride. Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
 - **The trip** of a driver in step B is the game's own leisure decision, with the station as its target. The others travel like a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
   The game picks the road and the space. The claim has his group in `BusCar`: he should come by car and needs a space.
   The game may have no car for him. Then `BusCar` goes back to 0 when he sets out (`KeepsCar`). It can also choose a bus of the city for him although he has a car.

@@ -4484,7 +4484,7 @@ namespace SkiResortMod.Systems
                 {
                     m_HolderSentDay = m_PassDay;
                     m_HolderSent.Clear();   // nobody was sent yet today
-                    m_HomeTrips.Clear();
+                    m_SkiHomes.Clear();
                 }
                 h = ScheduleBus(h);
                 int holderTurn = HolderTurn(now);
@@ -4563,7 +4563,7 @@ namespace SkiResortMod.Systems
                     BusSeen = m_BusSeen,
                     CarSeen = m_CarSeen,
                     DriverSeen = m_DriverSeen,
-                    HomeTrips = m_HomeTrips,
+                    SkiHomes = m_SkiHomes,
                     NewDrivers = m_NewDrivers,
                     Renters = m_RenterLookup,
                     BusTurn = m_BusTurn,

@@ -1,12 +1,13 @@
 // Park and ride at a Ski Bus Station. The rest of the day is a bus guest's (SkiBusPlanRules), with the drive in place of the walk to the stop.
 // - Judge / DriverAnswer: a driver who already goes skiing today. Some of those who live far from the hill park at the station.
-// - Chooses, Left, GetsOn: people who could drive to the hill and would rather take the bus. They get only what everybody else leaves.
+// - Chooses, MayAsk, Left, GetsOn, ChoseBus: people who could drive to the hill and would rather take the bus. They get only what everybody else leaves.
 // - CarAnswer, IsAsked: the homes that are asked. How far each person there got, for the log.
 // One person per car and household: the guests get off the evening bus one by one, and the game would send the family of the driver home on foot.
 // Pure file: System only, Burst-safe (tests/ResortBatch SkiBusParkTests).
 // Engine notes: EngineNotes/SkiCoachSystem.md
 
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace SkiResortMod.Systems
@@ -101,7 +102,13 @@ namespace SkiResortMod.Systems
         public static CarAnswer Chooses(float lodgeM, float stationM, double roll)
             => !(stationM < lodgeM * OnWayShare) ? CarAnswer.NotOnWay : roll < ChooseShare ? CarAnswer.Planned : CarAnswer.AllTheWay;
 
-        /// <summary>The seats or parking spaces for one more who chooses the bus: half of what the others leave. The other half stays for the drivers to the hill, who decide at any time.
+        /// <summary>May somebody of this household drive to a station now? It keeps nobody from a ski day by another way, before or after. Planned: ask them.
+        /// <paramref name="oneSent"/>: by a station, or as a pass holder, one of them has gone today. <paramref name="skis"/>: one of them has a ski day today, and may use the car.
+        /// <paramref name="ownPlans"/>: a tourist party goes together, and the days of a season pass are planned. These choose no bus.</summary>
+        public static CarAnswer MayAsk(CarGuest who, bool oneSent, bool skis, bool ownPlans)
+            => oneSent || who == CarGuest.Chooses && skis ? CarAnswer.OneGoes : who == CarGuest.Chooses && ownPlans ? CarAnswer.AllTheWay : CarAnswer.Planned;
+
+        /// <summary>The seats, parking spaces or places at the hill for one more who chooses the bus: half of what the others leave. The other half stays for the drivers to the hill, who decide at any time.
         /// <paramref name="free"/>: now. <paramref name="kept"/>: for the people who go first and want one, or may still want one today. Below 0: not all of them are
         /// known yet. <paramref name="held"/>: what those who chose the bus have already.</summary>
         public static int Left(int free, int kept, int held) => kept < 0 ? 0 : Math.Max(0, (Math.Max(0, free - kept) + held) / 2 - held);
@@ -287,5 +294,38 @@ namespace SkiResortMod.Systems
         /// <summary>The cars that may still set out. <paramref name="coming"/>: the guests of the station who drive and are not at the hill yet. Those among
         /// them who have parked count twice, so a car too few is sent and never one too many.</summary>
         public static int Room(int spaces, int parked, int coming) => SkiDayRules.CarRoom(spaces, parked, coming);
+    }
+
+    /// <summary>The guests who chose the bus (CarGuest.Chooses). At the bus they come after the others, until the end of the next day: some go home after midnight.</summary>
+    public sealed class ChoseBus<T>
+    {
+        private readonly Dictionary<T, int> m_Day = new Dictionary<T, int>();
+        private readonly List<T> m_Old = new List<T>();
+
+        public bool Any => m_Day.Count > 0;
+
+        public bool Has(T guest) => m_Day.ContainsKey(guest);
+
+        /// <summary>A new ski day: only its own group counts from here on.</summary>
+        public void Goes(T guest, CarGuest who, int day)
+        {
+            if (who == CarGuest.Chooses)
+                m_Day[guest] = day;
+            else
+                m_Day.Remove(guest);
+        }
+
+        /// <summary><paramref name="day"/> is over. Its guests stay, those of the days before go.</summary>
+        public void EndDay(int day)
+        {
+            m_Old.Clear();
+            foreach (KeyValuePair<T, int> guest in m_Day)
+                if (guest.Value != day)
+                    m_Old.Add(guest.Key);
+            foreach (T guest in m_Old)
+                m_Day.Remove(guest);
+        }
+
+        public void Clear() => m_Day.Clear();
     }
 }
