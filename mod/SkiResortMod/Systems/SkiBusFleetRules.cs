@@ -262,8 +262,9 @@ namespace SkiResortMod.Systems
         /// <summary>The next bus home, for the board at the hill: the hour at which it plans to leave, and its free seats. SkiBusBoard.Kept makes this a promise while the bus
         /// stands there. With no bus at the hill it is the one that can be there first. Hour -1, the board is dark: no guest has a plan that is still to come, the
         /// buses are late, or none drives.</summary>
+        /// <param name="people">Those in town. The bus that loads for them leaves at its own hour, and one that keeps their seats (KeepsSeats) does not come for the guests at the hill.</param>
         /// <param name="up">The hour on the board in town (NextUp), below 0: none. That bus is at the hill sooner than one that is sent for a guest of the afternoon.</param>
-        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader, double up = -1.0)
+        public static SkiBusBoard.Next NextHome(in Day day, in RideTimes times, double hour, in Home home, IReadOnlyList<Bus> buses, int loader, in People people = default, double up = -1.0)
         {
             var next = new SkiBusBoard.Next { Seats = Math.Max(0, home.Seats - home.Waiting - (loader >= 0 ? buses[loader].Home : 0)) };
             if (loader >= 0)
@@ -281,10 +282,11 @@ namespace SkiResortMod.Systems
             all.CoverIn = double.PositiveInfinity;
             next.Hour = SkiBusRideRules.HomeBy(day, times, hour, 0.0, all);
             double there = buses.Count == 0 ? 0.0 : double.PositiveInfinity;   // one is made at the hill for them (StartNow)
+            bool named = up >= hour && up < 24.0, comes = people.Waiting + people.Coming + people.OnWay > 0;
             for (int i = 0; i < buses.Count; i++)
-                if (buses[i].Able)
+                if (buses[i].Able && !(buses[i].Where == At.Stop && (buses[i].Loads ? named && (comes || buses[i].Up > 0) : KeepsSeats(day, hour, people, buses, i))))
                     there = Math.Min(there, ThereIn(times, hour, home.Ready > 0 ? 0.0 : home.FirstIn, buses[i]) + SkiBusRideRules.MinStand);
-            if (up >= hour && up < 24.0)
+            if (named)
                 there = Math.Min(there, up - hour + times.Up(up) + SkiBusRideRules.MinStand);
             next.Hour = next.Hour < 0.0 || double.IsInfinity(there) ? -1.0 : Math.Max(next.Hour, SkiBusBoard.NoSooner(hour + there));
             return next;

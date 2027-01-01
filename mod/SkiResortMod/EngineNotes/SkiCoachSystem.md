@@ -86,7 +86,7 @@ learned rides of the stop:
 | Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on a coach leaves with the first guest who is ready when another one is there for the rest. The last one calls the rest and waits for them. Also when the area closes early |
 | Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
 | The first run, and nobody comes yet | It waits. For a guest who still skis at the hill it leaves at the first run's latest hour. For one who waits there it leaves at once |
-| An empty bus behind the one that loads | It stays while the people on the way to the stop need its seats, also when guests wait at the hill (`KeepsSeats`). The bus before it leaves at its latest hour and is there for them. Without this rule one guest at the hill took the second bus away at 05:38. Then 75 people with a seat had none (r487) |
+| An empty bus behind the one that loads | It stays while the people on the way to the stop need its seats, also when guests wait at the hill (`KeepsSeats`). The bus before it leaves at its latest hour and is there for them. The board at the hill names that bus (`NextHome`). Without this rule one guest at the hill took the second bus away at 05:38. Then 75 people with a seat had none (r487) |
 | Drives up again in the evening | After a quarter of an hour when people wait at the lodge |
 | The night | At the stop, from the last ride home until the first ride up |
 
@@ -473,6 +473,9 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
   whole ride would count people as in time who are not, and their seats would be offered twice.
 - **Who walks to his car** for park and ride is farther from the stop than `SkiBusPlanRules.WalkM`. When he comes is not known (`ComesIn`), so a bus that is full only by the people further on waits for him
   until its hour.
+- **The rows in the hub** (`SkiBusTripRules`). People on the way to the stop who do not fit into the first bus are booked on the next ones (`Stop.Booked`, `Book`).
+  The rows also leave out the seats that the evening needs (`Stop.Room`). Without this a later bus shows free seats while people are told that there is none (`NoSeat`).
+  Who can still have a seat on a later run is not in that number: he is told `Early`.
 - **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
   digits are flat objects of the building, as on the lift towers. New seats show every quarter of an hour. No bus today or tomorrow: no digits.
   - **In town** (`SkiBusFleetRules.NextUp`) it is the bus that stands at the stop and takes people, with its own free seats. Else it is the next one. The hour is the latest one

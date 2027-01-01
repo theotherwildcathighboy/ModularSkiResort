@@ -162,6 +162,7 @@ namespace SkiResortMod.Systems
             public SkiBusPlanRules.Offer Loads; // the run of the bus that stands at the stop and takes people, with its own free seats
             public SkiBusBoard.Next NextUp = new SkiBusBoard.Next { Hour = -1.0 };     // for its own board and card. Hour -1: no run is planned, or nothing is known
             public SkiBusBoard.Next NextHome = new SkiBusBoard.Next { Hour = -1.0 };   // for the board of its drop-off
+            public int Booked, Room;   // for the rows in the hub: who has a seat and is not aboard, and how many more may come today (SkiBusFleetRules.LeadOf)
             public SkiBusBoard.Kept KeptUp, Kept;   // the hours that the two boards have named for the bus there. Not saved
         }
 
