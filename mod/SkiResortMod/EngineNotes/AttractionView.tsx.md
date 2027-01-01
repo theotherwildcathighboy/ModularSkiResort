@@ -2,7 +2,7 @@
 
 ## The bar
 
-AttractionCard.tsx draws the open part. The bar ends at the points of the next star (`cardRules.attractionBar`), so it grows toward it.
+AttractionCard.tsx draws the open part. Its bar (`AttractionBar`) also stands in the Attraction row of the Overview. The bar ends at the points of the next star (`cardRules.attractionBar`), so it grows toward it.
 `hubRules.SCORE_TICKS` has the points of the stars 2 to 5. From 200 points on, the bar ends at 300, the highest attraction.
 
 Each part of the ski area is one piece: lodges, trails, lifts, ski school, terrain parks. The model adds up all parts but the lodges and
