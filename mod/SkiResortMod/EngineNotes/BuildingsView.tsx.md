@@ -22,12 +22,13 @@ A row with facts is a fold (folds$ "buildings", one id per building, independent
 - Hotels (`HotelsFold`, hotels$): one closed line for the hotels on foot of the area, with their taken rooms. A row flies to its hotel.
 - School, patrol and depot: no fold. Their numbers are in vanilla's info panel. The area's patrol share is on the Attraction view's
   Mountain fold.
-- Grooming shed and pump house (Operations.tsx `OperationsFold`): the fold is the building's panel. How many groomers or pumps it has, buy
-  and sell one with the price on the button, its work, its upkeep. The work lines are the ski area's, because its buildings of one kind work
+- Grooming shed and pump house (Operations.tsx `OperationsFold`): the fold is the building's panel. How many groomers or pumps it has, one more
+  with its price, its work, its upkeep. The last row sells one. The work lines are the ski area's, because its buildings of one kind work
   together. With two or more the tooltip says so. During the free season the work lines give way to "Needed from <month>". A destroyed
   building has no fold.
 
-An open building's row and its card stay on one page, down to the next fold (`pagerHold`, `hubRules.holdBlocks`). When they do not fit under the
+The row of a building and its card stand in one box (`.cardOpen`), as in the Trails and Lifts views. The pager still pages the rows in the box
+(fit.tsx `pagerRows` reads through a `.pagerGroup`). An open building's row and its card stay on one page, down to the next fold (`pagerHold`, `hubRules.holdBlocks`). When they do not fit under the
 rows above, the page ends before the open row. "All figures" can go to the next page. Only a card higher than a page splits.
 
 While open groomed trails or cat tracks of the area have no snow guns (`gunless`), `GunlessLine` stands under the first pump house, also with the fold closed.

@@ -2950,15 +2950,6 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
-.mergeActions {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-  padding-top: 4rem;
-  padding-left: 10rem;
-  padding-right: 10rem;
-}
-
 // Contract 52 (T200): the snow report card's notes (no runs yet, the season's first month). Dim, wraps.
 .snowCardNote {
   padding-top: 4rem;
@@ -3884,50 +3875,6 @@ $tabH: calc(24rem * var(--fontScale));
   margin-left: calc(4rem + 16rem * var(--fontScaleChange));   // the markers' own gap is a fixed one
 }
 
-// The picked run's title: its band marker, the name in the area-name size and bold (one step above the rows below), then its Edit and
-// trash buttons on the right. The marker sizes against the title text (em).
-.quickLineRow {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  padding-top: 4rem;
-  padding-bottom: 4rem;
-  min-height: 2.2em;
-  font-size: var(--fontSizeM);
-}
-
-.detailFold {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-  height: calc(26rem * var(--fontScale));
-  margin-left: -8rem;
-  font-size: var(--fontSizeM);
-  text-align: left;
-  color: var(--normalTextColor);
-  background-color: rgba(0, 0, 0, 0);
-  border-radius: 3rem;
-}
-
-.detailFold:hover {
-  background-color: var(--hoverColorNormal);
-}
-
-.quickLineText {
-  flex-grow: 1;
-  flex-shrink: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: bold;
-  color: var(--normalTextColor);
-}
-
 .quickSpecies {
   flex-grow: 1;
   flex-shrink: 1;
@@ -4067,7 +4014,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-wrap: nowrap;
   flex-shrink: 0;
   height: 1.9em;
-  padding-left: 8rem;
+  padding-left: calc(4rem - 8rem * var(--fontScaleChange));   // the arrow stands where the one of a fold stands (.foldRow)
   padding-right: 4rem;
   font-size: var(--fontSizeS);
   color: var(--normalTextColor);
@@ -4094,11 +4041,6 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--normalTextColor);
   background-color: rgba(0, 0, 0, 0);
   text-align: left;
-}
-
-.runRowFocused,
-.runRowFocused:hover {
-  background-color: var(--hubFocusHover);
 }
 
 // hubfix (critique item 14): one dim rule per row state, by text COLOR (never opacity on text). Open: none. Patchy (partly open, the
@@ -4253,7 +4195,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
   padding-top: 2rem;
   padding-bottom: 2rem;
-  padding-left: 8rem;
+  padding-left: calc(4rem - 8rem * var(--fontScaleChange));   // the arrow stands where the one of a fold stands (.foldRow)
   padding-right: 4rem;
   border-radius: 3rem;
 }
@@ -4296,7 +4238,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-direction: row;
   align-items: center;
   height: 1.35em;
-  padding-left: 1.15em;
+  padding-left: calc(8rem + 16rem * var(--fontScaleChange) + 1.15em);   // under the name: the arrow, then the state mark
   font-size: var(--fontSizeXS);
   line-height: 130%;
   color: var(--hubTextDim);
@@ -4447,16 +4389,47 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
-// The picked lift as one expanded block (LiftsView): its row on top, its .liftDetail under it, one focus tint, round outer corners only.
-.liftOpen {
+// A row of a list and the card under it (CardRow.tsx). Open, both stand on one blue ground.
+.cardShut,
+.cardOpen {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   flex-shrink: 0;
 }
 
-.liftOpen > .liftRow2 {
-  border-radius: 3rem 3rem 0rem 0rem;
+.cardOpen {
+  border-radius: 3rem;
+  background-color: var(--hubFocusHover);
+}
+
+.cardOpen > .foldRowOpen {
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.cardOpen > .foldRowOpen:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.cardInside {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+  padding-left: 8rem;
+  padding-right: 4rem;
+}
+
+// The last row of a card. A longer language takes a second line.
+.cardButtons {
+  padding-top: 4rem;
+}
+
+.cardDelete {
+  flex-shrink: 0;
+  margin-left: 6rem;
 }
 
 // A gondola with a mid station: its lifts along one line in the rows' left gutter, the middle named between them. The rows keep the
@@ -4490,25 +4463,12 @@ $tabH: calc(24rem * var(--fontScale));
 .liftPairMid {
   flex-shrink: 0;
   height: 1.35em;
-  padding-left: calc(8rem + 1.15em);   // under the lifts' names, as their second line
+  padding-left: calc(12rem + 8rem * var(--fontScaleChange) + 1.15em);   // under the lifts' names, as their second line
   font-size: var(--fontSizeXS);
   line-height: 130%;
   color: var(--hubTextDim);
   white-space: nowrap;
   overflow: hidden;
-}
-
-.liftDetail {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  flex-shrink: 0;
-  padding-top: 2rem;
-  padding-bottom: 4rem;
-  padding-left: 8rem;
-  padding-right: 4rem;
-  border-radius: 0rem 0rem 3rem 3rem;
-  background-color: var(--hubFocusHover);
 }
 
 .liftWordDim {
@@ -7009,6 +6969,11 @@ $tabH: calc(24rem * var(--fontScale));
   order: 0;
 }
 
+// The box of a building: the pager pages the rows in it (fit.tsx pagerRows). No padding or margin of its own, or the heights do not add up
+.pagerGroup {
+  order: 0;
+}
+
 // The expanded "+N more problems" list (T-r3): IN the flow under the band, so the view tiles and the view slide down and the pager
 // shortens the view page (the old absolute card lay over the tiles). Same card look as .overlayCard. z-index keeps it above the
 // click-away backdrop.
@@ -7053,11 +7018,6 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // Delete lift stands apart from the button beside it (Follow a skier, Edit).
-.liftDelete {
-  flex-shrink: 0;
-  margin-left: 6rem;
-}
-
 // 1.1 T6: the trail map (TrailMap.tsx), a second draggable panel. The map is a fixed square: trailMapRules.LABEL_CHAR_U / LABEL_LINE_U
 // assume MAP_SIDE (520 rem) and the label font below. The SVG takes no CSS variables, so its colors are the MAP_COLOR literals
 // (test-hub-rules T-map checks them against the tokens). Labels are HTML over the SVG, black on a light chip, readable on any rating.
@@ -9203,13 +9163,6 @@ $tabH: calc(24rem * var(--fontScale));
   margin-right: 0.35em;
 }
 
-// Close lift, then the buttons. A longer language takes a second line
-.liftButtons {
-  flex-wrap: wrap;
-  align-items: center;
-  padding-top: 4rem;
-}
-
 // The way to the hill: the town, the road with the buses, the mountain
 .trip {
   display: flex;
@@ -9671,27 +9624,10 @@ $tabH: calc(24rem * var(--fontScale));
   border-bottom-color: var(--hubStarOff);
 }
 
-.monthBar {
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  box-sizing: border-box;
+.monthSvg {
   width: 60%;
   max-width: calc(44rem * var(--fontScale));
-  min-height: 2rem;
-  background-color: var(--accentColorNormal);
-  border-top-left-radius: 2rem;
-  border-top-right-radius: 2rem;
-}
-
-.monthBarNow {
-  background-color: rgba(0, 0, 0, 0);
-  border-style: solid;
-  border-width: 2rem;
-  border-top-color: var(--accentColorNormal);
-  border-right-color: var(--accentColorNormal);
-  border-bottom-color: var(--accentColorNormal);
-  border-left-color: var(--accentColorNormal);
+  height: 100%;
 }
 
 .monthCount {
@@ -9702,14 +9638,20 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
-.monthInside {
-  color: var(--hubBoardBg);
-  font-weight: bold;
-  white-space: nowrap;
+.monthInsideBox {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  bottom: 0rem;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
 }
 
-.monthInsideNow {
+.monthInside {
   color: var(--normalTextColor);
+  font-weight: bold;
+  white-space: nowrap;
 }
 
 .monthName {

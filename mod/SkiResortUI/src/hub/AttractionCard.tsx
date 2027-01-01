@@ -1,6 +1,6 @@
 /*
  * src/hub/AttractionCard.tsx - the open part of the attraction's page: a bar that grows toward the next star, with one piece for each part of the
- * ski area, and what would raise it. The whole calculation is in the fold below (AttractionView.tsx Receipt).
+ * ski area, and what would raise it. The same bar stands in the Attraction row of the Overview. The whole calculation is in the fold below (AttractionView.tsx Receipt).
  * C# owns every number (HubRules.AttractionParts: whole points that add up to the attraction). Nothing here subscribes a binding.
  * Engine notes: EngineNotes/AttractionView.tsx.md
  */
@@ -23,40 +23,53 @@ import styles from "./hub.module.scss";
 const int = (v: number): ReturnType<typeof numArg> => numArg(v, Unit.Integer);
 const at = (share: number): string => `${share * 100}%`;
 
-/** The heading and the bar: 55 of the 100 that the next star asks for. The number stands in the bar, without room there in the heading. */
-export function AttractionPicture({ l, t }: { l: ResortLive | null; t: Translate }): JSX.Element {
+/** The bar's shares, and the number: 55 of the 100 that the next star asks for. */
+function barOf(l: ResortLive | null): { bar: ReturnType<typeof attractionBar>; held: boolean; total: number; value: ReactNode } {
   const held = !!l && l.attractionHeld, total = l && !held ? l.attraction : -1;
   const bar = attractionBar(l && !held ? [l.partLodge, l.partTrails, l.partLifts, l.partSchool, l.partParks] : [], total, SCORE_TICKS, SCORE_MAX);
-  const glyphs = [PIC_GLYPH.lodge, PIC_GLYPH.trail, PIC_GLYPH.lift, hubIconOf("school")?.src ?? "", PARK_GLYPH[1]];
-  const names = [HUB_LOC[lodgeBaseLabelKey(l)], HUB_LOC.receiptRowRuns, HUB_LOC.receiptRowLifts, HUB_LOC.receiptRowSchool, HUB_LOC.receiptRowParks];
-  const value: ReactNode = held ? "…" : bar.goal > 0 ? <LocText entry={HUB_FMT.todayOfTotal} args={{ N: int(total), TOTAL: int(bar.goal) }} /> : int(total);
+  return { bar, held, total, value: held ? "…" : bar.goal > 0 ? <LocText entry={HUB_FMT.todayOfTotal} args={{ N: int(total), TOTAL: int(bar.goal) }} /> : int(total) };
+}
+
+/** The heading and the bar. The number stands in the bar, without room there in the heading. */
+export function AttractionPicture({ l, t }: { l: ResortLive | null; t: Translate }): JSX.Element {
+  const { bar, held, value } = barOf(l);
   return (
     <>
       <InfoLine header label={t(HUB_LOC.receiptResult)} value={bar.beside ? "" : value}
         tip={<TipLines lines={[t(HUB_LOC.receiptTipResult), held && t(HUB_LOC.tileTipHeld)]} />} />
-      <Tip tip={<TipLines lines={[
-        ...bar.parts.map((p) => ({ label: t(names[p.part]), value: int(p.points) })),
-        <LocText key="bar" entry={HUB_FMT.scoreBarTip} args={{ NOW: held ? "…" : int(total), FULL: int(l ? l.attractionFull : -1) }} />,
-      ]} />}>
-        <div className={styles.at}>
-          <div className={styles.atIcons}>
-            {bar.parts.map((p) => p.icon && <div key={p.part} className={styles.atSpot} style={{ left: at(p.from), width: at(p.share) }}><Glyph src={glyphs[p.part]} className={styles.atIcon} /></div>)}
-          </div>
-          <div className={styles.atTrack}>
-            {bar.parts.map((p, i) => <div key={p.part} className={cx(styles.atPart, i % 2 === 1 && styles.atPartLight)} style={{ left: at(p.from), width: at(p.share) }} />)}
-            {bar.beside && <div className={styles.atValue} style={{ left: at(bar.share) }}>{value}</div>}
-            {bar.stars.map((s) => <div key={s.star} className={cx(styles.atMark, s.share >= 1 && styles.atMarkEnd)} style={{ left: at(s.share) }} />)}
-          </div>
-          <div className={styles.atStars}>
-            {bar.stars.map((s) => (
-              <div key={s.star} className={cx(styles.atStar, s.share >= 1 && styles.atStarEnd)} style={s.share >= 1 ? undefined : { left: at(s.share) }}>
-                <StarNumber n={s.star} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </Tip>
+      <AttractionBar l={l} t={t} />
     </>
+  );
+}
+
+/** The bar alone, for a place whose heading has the number. */
+export function AttractionBar({ l, t }: { l: ResortLive | null; t: Translate }): JSX.Element {
+  const { bar, held, total, value } = barOf(l);
+  const glyphs = [PIC_GLYPH.lodge, PIC_GLYPH.trail, PIC_GLYPH.lift, hubIconOf("school")?.src ?? "", PARK_GLYPH[1]];
+  const names = [HUB_LOC[lodgeBaseLabelKey(l)], HUB_LOC.receiptRowRuns, HUB_LOC.receiptRowLifts, HUB_LOC.receiptRowSchool, HUB_LOC.receiptRowParks];
+  return (
+    <Tip tip={<TipLines lines={[
+      ...bar.parts.map((p) => ({ label: t(names[p.part]), value: int(p.points) })),
+      <LocText key="bar" entry={HUB_FMT.scoreBarTip} args={{ NOW: held ? "…" : int(total), FULL: int(l ? l.attractionFull : -1) }} />,
+    ]} />}>
+      <div className={styles.at}>
+        <div className={styles.atIcons}>
+          {bar.parts.map((p) => p.icon && <div key={p.part} className={styles.atSpot} style={{ left: at(p.from), width: at(p.share) }}><Glyph src={glyphs[p.part]} className={styles.atIcon} /></div>)}
+        </div>
+        <div className={styles.atTrack}>
+          {bar.parts.map((p, i) => <div key={p.part} className={cx(styles.atPart, i % 2 === 1 && styles.atPartLight)} style={{ left: at(p.from), width: at(p.share) }} />)}
+          {bar.beside && <div className={styles.atValue} style={{ left: at(bar.share) }}>{value}</div>}
+          {bar.stars.map((s) => <div key={s.star} className={cx(styles.atMark, s.share >= 1 && styles.atMarkEnd)} style={{ left: at(s.share) }} />)}
+        </div>
+        <div className={styles.atStars}>
+          {bar.stars.map((s) => (
+            <div key={s.star} className={cx(styles.atStar, s.share >= 1 && styles.atStarEnd)} style={s.share >= 1 ? undefined : { left: at(s.share) }}>
+              <StarNumber n={s.star} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </Tip>
   );
 }
 

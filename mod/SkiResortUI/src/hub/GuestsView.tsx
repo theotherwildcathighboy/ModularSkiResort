@@ -2,14 +2,14 @@
  * src/hub/GuestsView.tsx - the Guests view: the months as bars under the line of the next star, the skiers of today by level, what keeps guests away,
  * and four folds with the rest (tourists and residents, residents who ski, lift tickets, seats and parking).
  * Last month is never a fake 0 (hubRules.lastMonthMark): "full" = a whole month, "partial" = counted since the load, "none" = "–".
- * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$, resortStars$. SkierFolds (its own file) adds the
+ * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$, resortStars$, history$ (the two parts of a past month). SkierFolds (its own file) adds the
  * skiers of today and "Residents who ski".
  * Engine notes: EngineNotes/GuestsView.tsx.md
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { city$, lodgeParking$, lodgeSeats$, resortLive$, resortStars$, resorts$, sameEntity, selectedResort$ } from "../bindings";
-import type { CityStats, LodgeParkingRow, LodgeSeatRow, ResortLive, ResortStarsArea } from "../bindings";
+import { city$, history$, lodgeParking$, lodgeSeats$, resortLive$, resortStars$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import type { CityStats, HistoryArea, LodgeParkingRow, LodgeSeatRow, ResortLive, ResortStarsArea } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -178,13 +178,11 @@ function GuestsHeader({ l, city, note, t }: { l: ResortLive | null; city: CitySt
   );
 }
 
-function SignGuests({ sign, l, area, city, parking, seats, samples, t }: {
-  sign: Entity; l: ResortLive | null; area: ResortStarsArea | null; city: CityStats; parking: readonly LodgeParkingRow[]; seats: readonly LodgeSeatRow[]; samples: NumberSamples; t: Translate;
+function SignGuests({ sign, l, area, history, city, parking, seats, samples, t }: {
+  sign: Entity; l: ResortLive | null; area: ResortStarsArea | null; history: HistoryArea | null; city: CityStats; parking: readonly LodgeParkingRow[]; seats: readonly LodgeSeatRow[]; samples: NumberSamples; t: Translate;
 }): JSX.Element {
   // The last-month numbers show whenever C# sent them (>= 0). The view marks a since-load month "partial".
   const mark = lastMonthMark(l);
-  const thisMonth = l ? l.guestsThisMonth : -1;
-  const lastMonth = l && l.guestsLastMonth >= 0 ? l.guestsLastMonth : -1;
   // The months by name (city.month). Last month = the one before, because the ledger only rolls to the next calendar month.
   // A jump leaves last month unknown.
   const thisName = monthName(city.month, t);
@@ -237,7 +235,7 @@ function SignGuests({ sign, l, area, city, parking, seats, samples, t }: {
       {/* the view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageGuestsMonth)} />
       <GuestsHeader l={l} city={city} note={note} t={t} />
-      <GuestsChart area={area} month={city.month} thisMonth={thisMonth} lastMonth={lastMonth} lastNote={lastNote} />
+      <GuestsChart area={area} history={history} l={l} month={city.month} lastNote={lastNote} />
       <SkiersNow sign={sign} l={l} t={t} />
       <SkiDayState l={l} t={t} trip={tripNote} tripName={tripName} />
       {!!l && l.priceTurnedThisMonth > 0 && (
@@ -346,6 +344,7 @@ export function GuestsView(): JSX.Element {
   const parking = useValue(lodgeParking$);
   const seatRows = useValue(lodgeSeats$);
   const stars = useValue(resortStars$);
+  const history = useValue(history$);
 
   const cur = currentResort(resortEntries(resorts), selected);
   if (!cur.row || cur.isUnlinked) {
@@ -361,5 +360,5 @@ export function GuestsView(): JSX.Element {
   const sign = cur.row.sign;
   const rows = parking.filter((r) => sameEntity(r.sign, sign));
   const seats = seatRows.filter((r) => sameEntity(r.sign, sign));
-  return <SignGuests sign={sign} l={liveOf(live, sign)} area={starsOf(stars, sign)} city={city} parking={rows} seats={seats} samples={samples} t={t} />;
+  return <SignGuests sign={sign} l={liveOf(live, sign)} area={starsOf(stars, sign)} history={history.find((h) => h && sameEntity(h.sign, sign)) ?? null} city={city} parking={rows} seats={seats} samples={samples} t={t} />;
 }

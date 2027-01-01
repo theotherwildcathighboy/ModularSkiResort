@@ -33,6 +33,16 @@ function publishRoom(roomPx: number): void {
   if (Math.abs(rem - viewRoom$.value) > 1) viewRoom$.update(rem);
 }
 
+/** The rows to page: the children of the view, and in place of an open building its row and the rows of its card. */
+function pagerRows(slot: HTMLElement): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (const r of Array.prototype.slice.call(slot.children) as HTMLElement[]) {
+    if (r.className.indexOf(styles.pagerGroup) >= 0) out.push(...(Array.prototype.slice.call(r.children) as HTMLElement[]));
+    else out.push(r);
+  }
+  return out;
+}
+
 /** The panel body (HubPanel's `.body`): what the pager measures against */
 export const FitContext = createContext<RefObject<HTMLDivElement> | null>(null);
 
@@ -360,7 +370,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       const box = body ? body.parentElement : null;
       if (!slot || !body || !box) return;
       try { const ps = pagerStats(); ps.passes++; if (fresh.current) ps.fresh++; } catch { /* dev aid */ }
-      const rows = Array.prototype.slice.call(slot.children) as HTMLElement[];
+      const rows = pagerRows(slot);
       let wrote = false;
       const setDisplay = (r: HTMLElement, want: string): void => { if (r.style.display !== want) { r.style.display = want; wrote = true; } };
       const finish = (): void => { if (wrote) { markStale(); try { pagerStats().repages++; } catch { /* dev aid */ } } };

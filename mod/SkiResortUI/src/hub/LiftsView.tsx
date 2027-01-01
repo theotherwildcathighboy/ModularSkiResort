@@ -19,6 +19,7 @@ import {
   LIFTS_FOLDED_FROM, liftFactsOf, liftKey, liftSections, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
   LIFTS_OPEN_MIN, seasonDone, skiDayOf, summerPairCost, todaySummer,
 } from "./hubRules";
+import { CardRow, useOpenCard } from "./CardRow";
 import { Fold } from "./fit";
 import { NO_FOCUS, editLift$, focused$, showFold } from "./hubState";
 import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
@@ -171,10 +172,10 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     return { l, id, seen };
   };
 
+  useOpenCard(listRef, detail ? focusedId : "", focused);
   const rowOf = ({ l, id, seen }: { l: LiftRow; id: string; seen: number }, rowTypes: string[] | null): JSX.Element => {
     const line = (
       <LiftLine2
-        key={seen === 0 ? id : `${id}#${seen}`}
         row={l}
         {...infoOf(l)}
         t={t}
@@ -189,13 +190,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
         onRenameClose={onRenameClose}
       />
     );
-    if (!detail || seen !== 0 || id !== focusedId) return line;
-    return (
-      <div key={id} className={styles.liftOpen}>
-        {line}
-        <div className={styles.liftDetail}>{detail}</div>
-      </div>
-    );
+    return <CardRow key={seen === 0 ? id : `${id}#${seen}`} id={id} row={line}>{seen === 0 && id === focusedId && detail}</CardRow>;
   };
 
   return (

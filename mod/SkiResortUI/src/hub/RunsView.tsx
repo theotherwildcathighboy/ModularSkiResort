@@ -1,6 +1,6 @@
 /*
- * src/hub/RunsView.tsx - the Runs view: one context area, the season line, the piste-map toggle and the run list of the shown ski area.
- * One list, no pager (this view and Lifts are the two that may scroll), a fold per rating (hubRules.trailGroups).
+ * src/hub/RunsView.tsx - the Runs view: the season line, the piste-map toggle and the run list of the shown ski area, above them the planner.
+ * One list, no pager (this view and Lifts are the two that may scroll), a fold per rating (hubRules.trailGroups). A picked trail opens its card under its row.
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
  * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
  * The joins (runLive by entityId, lift names by LiftRow.entity) are memoized, so a live push re-renders only the rows that moved.
@@ -22,6 +22,7 @@ import { TRAILS_FOLDED_FROM, areaTrailsNight, liveOf, parkUncounted, closedTrail
 import type { TrailGroup } from "./hubRules";
 import { Fold } from "./fit";
 import { NO_FOCUS, focused$, reshapeRun$, sendHoverRun, showFold } from "./hubState";
+import { CardRow, useOpenCard } from "./CardRow";
 import { HUB_LOC, bandEntry } from "./hubText";
 import { BandMarker, CheckBox, Divider, Tip, cx, useNumberSamples, useRowRename } from "./parts";
 import { RunHeader, RunLine, ToggleLegend, runTitle } from "./RunList";
@@ -110,8 +111,6 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     return `${open} / ${of.length}`;
   };
 
-  // One context area above the list: the Quick runs rows and the picked run's rows (the draw rows and the tree
-  // rows live in the build dock). The area shows nothing (and no divider) when idle.
   const focusedRow = focusedId ? rows.find((r) => r.entity && entityId(r.entity) === focusedId) : undefined;
   const reshaping = !!focusedRow && draw.active && sameEntity(reshape, focusedRow.entity);
   const parkWhy = focusedRow ? parkUncounted(focusedRow, liveMap.get(focusedId)?.openState) : null;
@@ -128,12 +127,10 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     top: joinName(focusedRow.joinTop), bottom: joinName(focusedRow.joinBottom),
     refused: refused.why !== "" && sameEntity(refused.trail, focusedRow.entity) ? refused : null,   // why the last Connect did nothing
   } : NO_JOINS;
-  const toolRows = quick?.active ? <QuickRunsRows />
-    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} />
-    : null;
-  // The plan sheet's lifts stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
-  const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
-  const context = contextRows && <>{contextRows}<Divider /></>;
+  const detail = focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} /> : null;
+  useOpenCard(listRef, focusedRow ? focusedId : "", focused);
+  // Above the list: the planner. The lifts of its plan sheet stay while it is closed (the open planner draws them itself).
+  const planner = quick?.active ? <QuickRunsRows /> : sheetShows(quick) ? <LiftSheetRows /> : null;
 
   const toggle = (
     <Tip tip={t(HUB_LOC.pisteMapTip)}>
@@ -146,7 +143,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
 
   return (
     <>
-      {context}
+      {planner && <>{planner}<Divider /></>}
       {city.snowVisualsOff && (
         <>
           <div className={styles.noteArea}><div className={styles.note1}>{t(HUB_LOC.runsNoteSnowVisuals)}</div></div>
@@ -169,8 +166,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
               {g.rows.map((row, i) => {
                 const id = row.entity ? entityId(row.entity) : `row-${i}`;
                 return (
-                  <RunLine
-                    key={id}
+                  <CardRow key={id} id={id} row={<RunLine
                     row={row}
                     live={liveMap.get(id)}
                     liftName={row.served ? liftNames.get(entityId(row.servedBy)) : undefined}
@@ -188,7 +184,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                     onPen={onPen}
                     onRename={onRename}
                     onRenameClose={onRenameClose}
-                  />
+                  />}>{id === focusedId && detail}</CardRow>
                 );
               })}
             </Fold>

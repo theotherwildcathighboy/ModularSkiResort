@@ -2974,6 +2974,18 @@ export function holdBlocks(open: readonly boolean[], fold: readonly boolean[], h
   return out;
 }
 
+/** Where a list must stand so that a row and its card are in sight, moved as little as possible. A card higher than the view starts at its row.
+ *  All in px: `top` from the start of what scrolls. */
+export function scrollToCard(scroll: number, view: number, top: number, height: number): number {
+  if (top < scroll || height >= view) return top;
+  return Math.max(0, scroll, top + height - view);
+}
+
+/** Where a list must stand after a card closed or its thing is gone. The rows stay where they are. If the row had gone out at the top, its place comes back in. */
+export function scrollAfterClose(scroll: number, rowTop: number): number {
+  return Math.max(0, Math.min(scroll, rowTop));
+}
+
 /* ---- 1.1 hub life: skier levels (H-B), the Today card (H-C) -------------------------------------------------------------------- */
 
 /** The day ledger row of an area (skiDay binding), or null: the ledger not ready, Not linked, or the area not listed yet. */

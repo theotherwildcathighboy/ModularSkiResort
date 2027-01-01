@@ -9,6 +9,7 @@
  * Engine notes: EngineNotes/BuildingsView.tsx.md
  */
 import { Fragment, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
@@ -21,7 +22,8 @@ import type { LocEntry, Translate } from "../l10n";
 import { BUILDINGS_FOLDED_FROM, BUILDING_WORDS, buildingFold, buildingFoldId, buildingSections, buildingStateTip, buildingWord, buildingsOf, buildingsTile, byEntity, cannonIdle, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard, hintEntry } from "./buildTiles";
-import { Fold, GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
+import { CardMark } from "./CardRow";
+import { Fold } from "./fit";
 import { LUNCH_LINK_M, RULE_DIST_M, SLOPESIDE_M, runLiveMap, seatTipParts } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
@@ -29,7 +31,7 @@ import { LodgeCard } from "./LodgeCard";
 import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./BuildingCard";
 import { BusStopCard, BusWhyLine } from "./BusStop";
-import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, ofTotal } from "./parts";
+import { AssetIcon, Divider, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, ofTotal } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { starGain, starsOf } from "./starRules";
 import type { StarGain } from "./starRules";
@@ -114,11 +116,13 @@ function StaffLine({ r, t }: { r: BuildingRow; t: Translate }): JSX.Element | nu
 }
 
 /** One building: its row, and its facts while its fold is open. */
-function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, t }: {
+function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, t, children }: {
   r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; stop: BusStopRow | undefined; nameOf: (e: Entity) => JSX.Element | string;
   /** What the building's kind does for the next star. */
   gain: (part: number) => StarGain | null;
   ops: OperationsState; area: OperationsArea | null; words: readonly string[]; t: Translate;
+  /** The notes that stand under the row, open or not. */
+  children: ReactNode;
 }): JSX.Element {
   const folds = useValue(folds$);
   const id = buildingFoldId(r);
@@ -136,13 +140,14 @@ function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, 
   };
   const tierEntry = merged ? LODGE_TIER[MERGE_TIER_ITEM[r.tier]] : undefined;
   const mergeEntry = merged ? MERGE_STATE[r.merge] : undefined;
+  // One box around the row and its card. The pager pages what is in it (fit.tsx pagerRows).
   return (
-    <>
+    <div className={cx(styles.pagerGroup, open ? styles.cardOpen : styles.cardShut)}>
       <Tip tip={rowTip(r, t)}>
         <Button focusKey={FOCUS_DISABLED}
           theme={{ button: cx(styles.infoLine, styles.foldRow, !fold.any && styles.lodgeRow, open && styles.foldRowOpen, open && styles.pagerHold, last && styles.foldRowLast) }}
           onSelect={onSelect}>
-          {fold.any && <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />}
+          {fold.any && <CardMark open={open} />}
           {merged
             ? <GlyphCard glyph="merge" className={styles.bldIcon} />
             : <AssetIcon src={BUILD_ITEM_ICON[r.item as BuildItemId] ?? ""} className={styles.bldIcon} />}
@@ -163,7 +168,8 @@ function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, 
           <InfoLine sub label={t(HUB_LOC.mergeCardMonthly)} value={<Num value={r.monthly} unit={Unit.MoneyPerMonth} />} />
         </>
       )}
-    </>
+      {children}
+    </div>
   );
 }
 
@@ -238,9 +244,10 @@ export function BuildingsView(): JSX.Element {
     const key = `${r.building.index}:${r.building.version}`;
     return (
       <Fragment key={key}>
-        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} stop={stops.get(key)} nameOf={nameOf} gain={gain} ops={ops} area={area} words={words} t={t} />
-        <CannonIdleLine r={r} t={t} />
-        {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
+        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} stop={stops.get(key)} nameOf={nameOf} gain={gain} ops={ops} area={area} words={words} t={t}>
+          <CannonIdleLine r={r} t={t} />
+          {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
+        </BuildingLine>
       </Fragment>
     );
   };

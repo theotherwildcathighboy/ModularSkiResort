@@ -403,11 +403,86 @@
     }
     return { fails, done };
   }
+  /** The rows the view pager sees: the children of the view, and the rows inside the box of a building (fit.tsx pagerRows). */
+  function slotRows(slot) { return [].concat(...Array.from(slot.children).map((c) => (/sr-pagerGroup_/.test(String(c.className)) ? Array.from(c.children) : [c]))); }
+  /** One way to open a card. In the lists of trails and lifts: the card stands under its own row; a pick from outside opens the group and comes into sight;
+   *  the clicked row stays in sight; a close and a delete leave the other rows where they are; the buttons stand in one order. */
+  async function openCardPass(opts) {
+    const fails = [], done = [], big = "Big resort, thirty trails with long names";
+    const box = () => { const e = q(".h-pscroll-content", panel()); return e && e.scrollHeight - e.offsetHeight > 1 ? e : null; };
+    const rowOf = (id) => q(`[data-row="${id}"]`, panel()), open = () => qa("[data-open]", panel());
+    const top = (e) => e.getBoundingClientRect().top;
+    const calm = async () => { await settle(); await frames(8); await settle(); };
+    const pick = async (kind, entity, topOf) => { H().set("worldPick", { seq: ((H().get("worldPick") || {}).seq || 0) + 1, kind, entity, top: topOf || { index: 0, version: 0 } }); await calm(); };
+    for (const fs of opts.scales || [1, 1.5]) for (const what of ["trail", "lift"]) {
+      const say = (s) => fails.push(`open ${what} fs ${fs}: ${s}`), trail = what === "trail";
+      setScale(fs);
+      await applyScenario(big);
+      qa(cls("tile"), panel())[0].click(); await calm();
+      const all = (H().get(trail ? "runs" : "lifts") || []).filter((r) => r.sign.index === (H().get("selectedResort") || {}).index);
+      const idOf = (r) => (trail ? `${r.entity.index}:${r.entity.version}` : null);
+      const inSight = (e, at) => {
+        const b = box(), r = e.getBoundingClientRect();
+        if (!b) return;
+        const v = b.getBoundingClientRect();
+        if (r.top < v.top - 1 || (r.bottom > v.bottom + 1 && r.top > v.top + 1)) say(`${at}: the card is out of sight (${Math.round(r.top)}..${Math.round(r.bottom)} in ${Math.round(v.top)}..${Math.round(v.bottom)})`);
+      };
+      const one = (at, r) => {
+        const o = open();
+        if (o.length !== 1) { say(`${at}: ${o.length} open cards`); return null; }
+        if (trail && o[0].getAttribute("data-row") !== idOf(r)) say(`${at}: another trail is open`);
+        const kids = Array.from(o[0].children);
+        if (kids.length !== 2 || Math.abs(kids[0].getBoundingClientRect().bottom - top(kids[1])) > 1) say(`${at}: the card does not stand under its row`);
+        inSight(o[0], at);
+        return o[0];
+      };
+      // from the Overview: the last and the first thing of the list, then the last one again from its own page with the list scrolled away
+      const picks = [all[all.length - 1], all[0], all[all.length - 2]];
+      for (const r of picks) { await pick(trail ? 1 : 2, r.entity, r.top); one(`pick of ${r.name}`, r); }
+      const b0 = box();
+      if (b0) {
+        b0.scrollTop = 0; await calm();
+        await pick(trail ? 1 : 2, picks[2].entity, picks[2].top); one("the same pick again", picks[2]);
+      }
+      // a click on another row that is in sight: it stays in sight
+      const flies = () => qa(trail ? 'button[class*="runFly"]' : 'button[class*="liftFly"]', panel()).filter((e) => { const b = (box() || panel()).getBoundingClientRect(), r = e.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom && !e.closest("[data-open]"); });
+      let next = flies().pop();
+      if (!next && box()) { box().scrollTop = box().scrollHeight; await calm(); next = flies().pop(); }   // the card fills the view
+      if (next) {
+        const id = next.closest("[data-row]").getAttribute("data-row");
+        next.click(); await calm();
+        const o = open();
+        if (o.length !== 1 || o[0].getAttribute("data-row") !== id) say("click: the row that was clicked is not the open one"); else inSight(o[0], "click");
+      } else say("no row to click");
+      // the buttons
+      const words = () => { const r = open()[0] && qa(cls("cardButtons"), open()[0]).pop(); return r ? qa("button", r).map((e) => e.textContent.trim()) : []; };
+      const w = words(), want = trail ? ["Close trail", "Edit"] : w.length > 2 ? ["Close lift", "Edit"] : ["Edit"];
+      if (w.slice(0, want.length).join() !== want.join() || !/^Delete (trail|lift|cat track)$/.test(w[w.length - 1] || "")) say("buttons: " + w.join(" | "));
+      // a second click closes, a delete removes: the row above keeps its place
+      for (const act of ["close", "delete"]) {
+        if (!open().length) { const f = flies(); if (!f.length) { say("no row to open again"); break; } f[f.length - 1].click(); await calm(); }
+        const o = open()[0];
+        if (!o) { say(`${act}: nothing is open`); break; }
+        const before = qa("[data-row]", panel()).filter((e) => top(e) < top(o) && top(e) >= top(box() || panel())).pop();
+        const id = o.getAttribute("data-row"), at = before && top(before), bid = before && before.getAttribute("data-row");
+        if (act === "close") q("button", o).click();
+        else { const del = qa("button", qa(cls("cardButtons"), o).pop()).pop(); del.click(); await settle(); qa("button", qa(cls("cardButtons"), open()[0]).pop()).pop().click(); }
+        await calm();
+        if (open().length) say(`${act}: a card is still open`);
+        if (act === "delete" && rowOf(id)) say("delete: the row is still there");
+        const b = box(), end = b && b.scrollTop + b.offsetHeight >= b.scrollHeight - 1;   // a shorter list may end above the place
+        if (before && rowOf(bid) && !end && b && Math.abs(top(rowOf(bid)) - at) > 1) say(`${act}: the list jumps by ${Math.round(top(rowOf(bid)) - at)} px`);
+      }
+      done.push(`${what} fs ${fs}`);
+    }
+    return { fails, done };
+  }
   /** Edit of a built trail or of its park: the full panel stays with the trail's own rows, on every page, and there is no switch to the card.
    *  The next new trail has the card again. */
   async function editPass(opts) {
     const fails = [], done = [], name = "Edit, trail and its park, long name";
-    const act = (text, nth) => qa("button", panel()).filter((b) => b.textContent.trim() === text)[nth || 0];
+    // the card has the trail's own Edit in its last row, the park's one in Settings above it
+    const act = (own) => { const all = qa("button", panel()).filter((b) => b.textContent.trim() === "Edit"); return own ? all.pop() : all[0]; };
     for (const fs of opts.scales || [1, 1.5]) for (const what of ["trail", "park"]) {
       const say = (s) => fails.push(`edit ${what} fs ${fs}: ${s}`);
       setScale(fs);
@@ -418,10 +493,10 @@
       const rowNow = () => qa(cls("runRow"), panel()).find((e) => /Kaiserschmarrn/.test(e.textContent));
       const fly = rowNow() && q('button[class*="runFly"]', rowNow());
       if (!fly) { say("no trail row"); continue; }
-      if (!q(cls("detailFold"), panel())) { fly.click(); await settle(); }   // a click on the picked row folds it
+      if (!q("[data-open]", panel())) { fly.click(); await settle(); }   // a click on the picked row folds it
       const fold = what === "park" && qa(cls("foldRow"), panel()).find((e) => /^Settings/.test(e.textContent.trim()));   // the park's own Edit is in it
       if (fold && !/foldRowOpen/.test(fold.className)) { fold.click(); await settle(); }
-      const edit = act("Edit", what === "park" ? 1 : 0);
+      const edit = act(what === "trail");
       if (!edit) { say("no Edit button"); continue; }
       edit.click(); await settle();
       const full = (at) => {
@@ -430,7 +505,7 @@
         if (q(cls("cardSwitch"))) say(`${at}: a switch to the card`);
       };
       full("after Edit");
-      if (!act("Edit")) say("the trail's own rows are gone");
+      if (!act(true)) say("the trail's own rows are gone");
       const cut = cutNow(name);
       if (cut.length) say("cut text " + JSON.stringify(cut.slice(0, 3)));
       qa(cls("tile"), panel())[0].click(); await settle();
@@ -579,7 +654,7 @@
     const sample = () => {
       const row = q(cls("pagerRow")), slot = slotOf(), c = content(), foot = q(cls("footerSlot"));
       return { pager: row ? `${row.getAttribute("data-page")}/${row.getAttribute("data-pages")}` : "-", hidden: !!slot && getComputedStyle(slot).visibility === "hidden",
-        rows: slot ? `${Array.from(slot.children).filter((x) => x.style.display !== "none").length}/${slot.children.length}` : "",
+        rows: slot ? `${slotRows(slot).filter((x) => x.style.display !== "none").length}/${slotRows(slot).length}` : "",
         over: c ? Math.round(c.scrollHeight - c.clientHeight) : 0, footer: foot ? Math.round(foot.getBoundingClientRect().top) : 0 };
     };
     const a = pagerCounts(), t0 = performance.now(), seq = [];
@@ -800,14 +875,15 @@
       // with its first row (a total line that ends the view is no heading, and neither is a row whose next row opens another part: Tram rides today)
       const slot = q(cls("viewSlot"), panel());
       if (slot && !scrolls) {
-        const kids = Array.from(slot.children).filter((c) => c.style.display !== "none");
+        const all = slotRows(slot), kids = all.filter((c) => c.style.display !== "none");
         const last = kids.slice().reverse().find((c) => c.getBoundingClientRect().height > 0);
-        const more = last && Array.from(slot.children).slice(Array.from(slot.children).indexOf(last) + 1).some((c) => c.style.display === "none");   // rows on the next page
-        const own = last && last.nextElementSibling && !/sr-(pagePart|divider)_/.test(String(last.nextElementSibling.className));   // the row under it is its own
+        const under = last && all[all.indexOf(last) + 1];
+        const more = last && all.slice(all.indexOf(last) + 1).some((c) => c.style.display === "none");   // rows on the next page
+        const own = under && !/sr-(pagePart|divider)_/.test(String(under.className));   // the row under it is its own
         if (last && more && own && String(last.className).includes("sr-infoHeader_") && !String(last.className).includes("sr-foldRow_"))
           fail(`heading ends the page: "${(last.textContent || "").trim()}" view ${view} ${state}`, m);
         // An open building and its card (pagerHold .. the next fold, heading or marker) share a page when the block would fit on it
-        const all = Array.from(slot.children), is = (c, re) => re.test(String(c.className)), high = slot.getBoundingClientRect().height;
+        const is = (c, re) => re.test(String(c.className)), high = slot.getBoundingClientRect().height;
         all.forEach((open, at) => {
           if (!is(open, /sr-pagerHold_/)) return;
           let from = at, to = at + 1;
@@ -1948,5 +2024,5 @@
     }
   }
 
-  window.SkiLayout = { run, cardPass, toolCardPass, editPass, motionPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
+  window.SkiLayout = { run, cardPass, toolCardPass, openCardPass, editPass, motionPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
 })();

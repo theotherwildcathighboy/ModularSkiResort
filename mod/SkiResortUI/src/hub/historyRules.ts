@@ -321,6 +321,17 @@ export function sumAreas(areas: readonly HistoryArea[]): HistoryArea | null {
   return out;
 }
 
+/** The guests of the newest month with this name (0..11), tourists and residents. Null: not on record in the last twelve months. */
+export function guestSplit(area: HistoryArea | null, month: number): { tourists: number; residents: number } | null {
+  const n = lengthOf(area);
+  if (!area) return null;
+  for (let i = n - 1; i >= 0 && i >= n - 12; i--) {
+    if ((area.firstMonthKey + i) % 12 !== month) continue;
+    return (area.flags[i] | 0) & HISTORY_FLAG.Gap ? null : { tourists: Math.max(0, num(area.tourists[i])), residents: Math.max(0, num(area.residents[i])) };
+  }
+  return null;
+}
+
 /** The headline pair: the last whole month (before the month in progress) and the same month a year earlier (null = no data then) */
 export interface YearOnYear {
   now: HistoryBucket | null;

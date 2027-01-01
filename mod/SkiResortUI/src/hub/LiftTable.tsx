@@ -18,6 +18,7 @@ import type { LiftCostReason } from "./hubRules";
 import { PIC_GLYPH } from "./hubIcons";
 import { ProblemText as LiftFactText } from "./StatusBlock";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
+import { CardMark } from "./CardRow";
 import { clockText } from "./trailMapRules";
 import { Glyph, HalfDot, InfoLine, LocText, Num, RowShell, StableWidth, TipLines, cx, numArg, speedArg, useTwelveHour, useUnits } from "./parts";
 import type { TipLine } from "./parts";
@@ -256,6 +257,7 @@ function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, t
   const warns = (noRiders && status === LIFT_STATUS.Running) || status === LIFT_STATUS.NoPower || status === LIFT_STATUS.Destroyed || status === LIFT_STATUS.SectionMissing;
   const inner = (
     <>
+      <CardMark open={focused} />
       {halfDot ? <HalfDot /> : <div className={markCls} />}
       <div className={cx(styles.rowName, !renaming && styles.liftPlateCell)}>
         {renaming ? (

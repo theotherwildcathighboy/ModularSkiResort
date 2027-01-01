@@ -1,6 +1,6 @@
 /*
  * src/hub/TrailCard.tsx - the card of the picked trail: its slope, a bar of the snow and one of the grooming, what is wrong, and every figure
- * in a fold. RunPropControls.tsx draws the title above it and the Settings fold below it.
+ * in a fold. RunPropControls.tsx draws the Settings fold and the buttons below it.
  * The slope is one fixed drawing with the trail's own numbers, not its side view.
  * Engine notes: EngineNotes/RunList.tsx.md
  */

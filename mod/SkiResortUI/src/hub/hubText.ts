@@ -673,7 +673,6 @@ export const HUB_LOC = {
   liftSummerCost: ["SkiResort.Hub.LIFT_SUMMER[Cost]", "Summer upkeep, both lifts"],
   // The Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
   // The picked lift's Edit (the lift tool on that lift; the camera flies there)
-  liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
   liftDelete: ["SkiResort.Hub.LIFT_DELETE", "Delete lift"],
   liftDeleteTip: ["SkiResort.Hub.LIFT_DELETE_TIP", "Removes the whole line and its stations."],
   liftDeleteTipLine: ["SkiResort.Hub.LIFT_DELETE_TIP_LINE", "The refund is the same as with the bulldozer. Deleting cannot be undone."],

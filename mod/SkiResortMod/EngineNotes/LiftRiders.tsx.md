@@ -1,7 +1,7 @@
 # LiftRiders.tsx: the picked lift's riders and buttons
 
 `LiftDetail` is the open part of the picked lift. Its first parts are in LiftCard.tsx. Below the fold with the figures stand the fold
-with the riders and the line of buttons (`LiftButtons`): Close lift, Edit, Follow a skier, Delete lift.
+with the riders and the last row. That row is `LiftButtons`, a `CardButtons` of CardRow.tsx: Close lift, Edit, Follow a skier, Delete lift.
 
 ## Close lift and Edit
 

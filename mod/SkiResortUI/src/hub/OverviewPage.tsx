@@ -21,6 +21,7 @@ import type { Entity } from "cs2/utils";
 import type { CityStats, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
+import { AttractionBar } from "./AttractionCard";
 import { UnlinkedArea } from "./AttractionView";
 import { guestLossShown, operationsAreaOf, snowmakingMisses } from "./buildingRules";
 import { BUILD_ITEM_ICON, findBuildItem } from "./buildItems";
@@ -135,9 +136,7 @@ function AttractionRow({ row, l, last, t }: { row: ResortRow; l: ResortLive | nu
     <MonthRow id="attraction" area={row.sign} month={-1} name={t(HUB_LOC.tileAttraction)} why={attractionWhy(row, l, t)}
       now={l && !l.attractionHeld && l.attraction >= 0 ? Math.round(l.attraction) : null} unit={Unit.Integer} good={1} unknown={l && l.attractionHeld ? "…" : undefined} last={last && last.attraction >= 0 ? <Num value={Math.round(last.attraction)} unit={Unit.Integer} /> : ""}
       samples={samples} tip={<TipLines lines={[t(HUB_LOC.tileTipAttraction), l && l.attractionHeld && t(HUB_LOC.tileTipHeld)]} />}>
-      <InfoLine sub label={t(HUB_LOC.receiptLodgeBase)} value={numArg(l ? l.lodgePart : -1, Unit.FloatSingleFraction)} />
-      <InfoLine sub label={t(HUB_LOC.receiptTerrain)} value={l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction, true) : DASH} />
-      <InfoLine sub label={t(HUB_LOC.receiptEfficiency)} value={numArg(l ? l.efficiencyPct : -1, Unit.Percentage)} />
+      <AttractionBar l={l} t={t} />
       <Ways><Act label={t(HUB_LOC.ovHow)} onSelect={() => goTo("attraction")} /></Ways>
     </MonthRow>
   );

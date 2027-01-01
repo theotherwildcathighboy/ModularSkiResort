@@ -14,7 +14,7 @@ import type { Translate } from "../l10n";
 import { seasonAnswered, seasonArg, seasonStep, seasonTips } from "./hubRules";
 import type { SeasonMonths } from "./hubRules";
 import { HUB_FMT, HUB_LOC, allMonthNames, monthName } from "./hubText";
-import { Glyph, LocText, StableWidth, Tip, TipLines, cx, useResetAfter } from "./parts";
+import { Glyph, LocText, StableWidth, Tip, TipLines, useResetAfter } from "./parts";
 import type { TipLine } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -58,7 +58,7 @@ export function SeasonDates({ sign, live, t }: { sign: Entity; live: ResortLive;
   const last = tips.last === "year" ? t(HUB_LOC.seasonYearTip) : tips.last === "own" ? <LocText key="l" entry={HUB_FMT.seasonLastTip} args={{ MONTH }} />
     : now.close >= 0 && <LocText key="l" entry={HUB_FMT.seasonLastMapTip} args={{ MONTH }} />;
   return (
-    <div className={cx(styles.infoLine, styles.seasonRow)}>
+    <div className={styles.infoLine}>
       <div className={styles.infoLabel}>{t(HUB_LOC.seasonTitle)}</div>
       <MonthPicker lines={[t(HUB_LOC.seasonOpens), t(HUB_LOC.seasonOpensTip), mapLine]} month={now.open} onStep={step("open")} t={t} />
       <div className={styles.seasonDash}>–</div>

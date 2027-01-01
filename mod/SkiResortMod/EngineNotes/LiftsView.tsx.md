@@ -16,8 +16,7 @@ The Resort Planner's plan sheet (`LiftSheetAside`) sits on top of the list while
 
 ## The picked lift's block
 
-The picked lift's card (LiftRiders.tsx `LiftDetail`) opens under its row as one expanded block. The row and its `.liftDetail`
-share the focus tint (`.liftOpen`), so the lines plainly belong to that lift. The row's own second line is gone while the block is open,
+The picked lift's card (LiftRiders.tsx `LiftDetail`) opens under its row, in one box with it (CardRow.tsx). The row's own second line is gone while the block is open,
 because the block says the same in full. The view tells C# which lift's riders to list (`ridersOpen`: the picked row's base station, Null
 when none is picked and on unmount).
 
