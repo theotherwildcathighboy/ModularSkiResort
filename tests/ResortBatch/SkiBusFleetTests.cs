@@ -39,6 +39,22 @@ namespace ResortBatch
             Powder();
             Village();
             PowderVillages();
+            FetchesLater();
+        }
+
+        /// <summary>A bus that goes up for guests at the hill never takes the seats of people who are on their way to it.</summary>
+        private static void FetchesLater()
+        {
+            const string w = "bus fetch";
+            foreach ((int people, double stuckAt) in new[] { (300, -1.0), (900, -1.0), (300, 5.5), (900, 5.5), (900, 7.5), (900, 10.5) })
+                for (int owned = 2; owned <= 4; owned++)
+                {
+                    s_Emptied = s_Stranded = 0;
+                    int most = 0, brought = 0, left = 0, stay = 0, together = 0, overlap = 0, noSeat = 0, own = 0, full = 0, late = 0, block = 0;
+                    for (int city = 0; city < 12; city++)
+                        Week(new Random(4400 + city), owned, 4, ref most, ref brought, ref left, ref stay, ref together, ref overlap, ref noSeat, ref own, ref full, ref late, ref block, villagers: people, stuckAt: stuckAt);
+                    s_Check(s_Emptied == 0 && stay == 0, w, $"{people} people, {owned} buses, 60 days, {(stuckAt < 0.0 ? "nobody" : "5 guests")} at the hill in the morning: {s_Emptied} empty buses left {s_Stranded} people without the seat they had, {left} waited in vain, {own} went home from the hill another way, {brought / 60.0:F1} a day");
+                }
         }
 
         private static void Powder()
@@ -478,6 +494,7 @@ namespace ResortBatch
         }
 
         private static double s_Waited;
+        private static int s_Emptied, s_Stranded;   // buses that left the stop empty although people on their way there have no other seat, and those people
 
         private static void Touching()
         {
@@ -525,7 +542,7 @@ namespace ResortBatch
                     }
         }
 
-        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block, bool powder = false, double ride = 1.5, int villagers = 450, bool fromHill = true, double boughtAt = -1.0)
+        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block, bool powder = false, double ride = 1.5, int villagers = 450, bool fromHill = true, double boughtAt = -1.0, double stuckAt = -1.0)
         {
             int all = owned;   // boughtAt: one bus until that hour of the second day
             bool there = boughtAt < 0.0;
@@ -563,6 +580,13 @@ namespace ResortBatch
                             m.Bed = 21.0 + 4.8 * random.NextDouble();
                         }
                 }
+                if (open && stuckAt >= 0.0 && Math.Abs(hour - stuckAt) < 1e-6)   // five guests are still at the hill and want to go home now
+                    for (int i = 0; i < 5; i++)
+                        if (men[i].State == 0)
+                        {
+                            men[i].State = 5;
+                            men[i].At = now;
+                        }
                 Rides.Day day = Rides.DayOf(open, 9.0, close, times, cars.Count > 0, powder: powder && Fleet.HasEarlyRun(owned, places), ranUp: ranUp);
                 // the rides
                 foreach (Car c in cars)
@@ -655,6 +679,14 @@ namespace ResortBatch
                     {
                         together += now - lastLoaded < Rides.MinStand - 1e-9 ? 1 : 0;
                         lastLoaded = now;
+                    }
+                    if (c.Down && c.Up == 0)
+                    {
+                        int seated = 0;   // seats of the other buses at the stop
+                        foreach (Car other in cars)
+                            seated += other != c && other.Down && other.AtEnd ? seats - other.Up : 0;
+                        s_Emptied += waiting + coming > seated ? 1 : 0;
+                        s_Stranded += Math.Max(0, waiting + coming - seated);
                     }
                     ranUp |= c.Down && day.Runs && hour >= day.Start && hour < day.LastBus;
                     c.Down = !c.Down;

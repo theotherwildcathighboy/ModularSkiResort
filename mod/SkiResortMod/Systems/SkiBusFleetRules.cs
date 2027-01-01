@@ -132,6 +132,8 @@ namespace SkiResortMod.Systems
             {
                 if (!bus.HasPlace && bus.Up == 0 && !bus.Loads)
                     return bus.Stood >= SkiBusRideRules.MinStand ? Order.Go : Order.Hold;   // it only brought people home: no room to stay
+                if (KeepsSeats(day, hour, people, buses, its))
+                    return Order.Hold;
                 People its1 = PeopleOf(day, times, hour, people, buses, its);
                 parks = SkiBusRideRules.Parks(day, times, hour, ranUp, its1);
                 bool early = bus.Up + its1.OnWay > 0 && IsEarly(day, ranUp, buses, its);   // empty it waits for the usual hour
@@ -145,6 +147,11 @@ namespace SkiResortMod.Systems
             Order order = SkiBusRideRules.AtHill(tonight, times, hour, bus.Stood, bus.CanStand, asked, LeavesWith(times, hour, home, buses, its));
             return order == Order.Go && bus.Home == 0 && bus.CanStand && JustLeft(buses) ? Order.Hold : order;   // empty buses go one by one too
         }
+
+        /// <summary>An empty bus waits behind the one that loads, and people who are on the way to the stop or wait there have their seats in it (LeadOf counts them). So it does not drive up
+        /// for guests at the hill: the bus before it leaves at its latest hour and is there for them. After the last bus home they come first again.</summary>
+        private static bool KeepsSeats(in Day day, double hour, in People people, IReadOnlyList<Bus> buses, int its) =>
+            day.Runs && hour < day.LastBus && !buses[its].Loads && buses[its].Up == 0 && people.Waiting + people.Coming + people.OnWay > FreeAtStop(buses, its, people.Seats);
 
         /// <summary>The guests as this bus sees them when it may leave (HomeOf). At the hour on the board another bus takes the rest too when it can be here
         /// within MostEveningWait. It may stand in town: with guests who wait at the hill it drives up at once.</summary>
