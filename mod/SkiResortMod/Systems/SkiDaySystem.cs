@@ -4464,6 +4464,7 @@ namespace SkiResortMod.Systems
                 m_HouseholdNeedLookup.Update(this);
                 m_CarKeeperLookup.Update(this);
                 m_BicycleOwnerLookup.Update(this);
+                m_BicycleLookup.Update(this);
                 m_PersonalCarLookup.Update(this);
                 m_ParkedCarLookup.Update(this);
                 m_OwnedVehicleLookup.Update(this);
@@ -4521,6 +4522,7 @@ namespace SkiResortMod.Systems
                     HouseholdNeeds = m_HouseholdNeedLookup,
                     CarKeepers = m_CarKeeperLookup,
                     BicycleOwners = m_BicycleOwnerLookup,
+                    Bicycles = m_BicycleLookup,
                     PersonalCars = m_PersonalCarLookup,
                     ParkedCars = m_ParkedCarLookup,
                     OwnedVehicles = m_OwnedVehicleLookup,
