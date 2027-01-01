@@ -512,10 +512,10 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
     that left at the full 5 minutes before its latest hour would bring 1 to 2 % fewer. So it keeps its exact hour, and leaves up to 5 minutes after the one on the board.
   - **At a drop-off** (`NextHome`) it is the first bus home of all stops whose buses end there. The hour is the one at which that bus plans to leave (`HomeBy`). When
     another bus takes the rest, that is an hour after the first guest is ready. On the last ride it is the hour when the last guest is ready. After a last call the
-    guests have `CallHold`. It is never more than 8 hours after the first guest. With no bus at the hill, the next run up of the board in town counts too.
+    guests have `CallHold`. It is never more than 8 hours after the first guest, or half an hour more with `LastHomeHold`. With no bus at the hill, the next run up of the board in town counts too.
     Without that, a guest who is there before the first bus gets the hour of a bus sent in the afternoon. The plans are `BusWalker.Until`, and a day ends within `EndsWithin` after its plan.
   - **The hour is a promise** (`SkiBusBoard.Kept`). While that bus stands there, the hour stays or moves to an earlier one, at least half an hour away. The bus leaves at that
-    hour with those aboard, also when the first of them came late. Before it the bus leaves only when it is full, when all its guests are ready, or with a guest of 8 hours.
+    hour with those aboard, also when the first of them came late. Before it the bus leaves only when it is full, when all its guests are ready, or with a guest of 8 hours (see `GoesHome`).
     The last call does not wait for it. The hour is not saved.
   - **Why not the first possible hour.** Until r473 the board had the first hour at which the rules let the bus go. Then the bus stood there for hours, and the hour moved on
     with the clock. There were two causes. The seats of other buses were too few for all skiers, and a last call takes hours. A model of 4,000 days shows no cost in rides or
