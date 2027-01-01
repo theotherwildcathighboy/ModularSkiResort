@@ -340,18 +340,24 @@ People who live too far away to walk to a stop drive to a station in town, park 
   Guests on the way to a stop, and those whose car stands at one, count as sent (`m_HolderSent`). So nobody else of their household drives to a station that day.
 - **Which station** (`IsBetter`, `IsFull`). People who drive go to the nearest station that is not full for cars. Without one they stay with the nearest. It is the same rule for the homes of
   step D and for drivers to the hill. For a driver, a station that is not on his way is no better than a full one.
+  - A station counts only on a day on which its bus runs (`BusStop.DayRuns`, `Parks`). `DayRuns` is a fact of the whole day, also at night. Without it, homes are sent to a closed ski area
+    or to a stop that is too far for a day. Then nobody asks them.
+  - At most 400 buildings a day are asked at each station. Its own homes come first, and those from a full station get what is left.
+    Homes for which the other station is not on the way to the hill count there too: the search does not know the lodges.
   - A station is full for cars when more walkers found no seat that day than people came by car. So it does not matter for the answer whether cars came at all.
     Without this, a station would be full with cars, open without them, and full again. Up to 4 people without a seat do not make it full. It opens after a day on which nobody is missing a seat.
-  - `JudgeStations` decides at the end of a day, for the next one. After a load, or for a new station, nothing is known. Then the first walkers without a seat decide on the same day.
+  - `JudgeStations` decides at the end of a day, for the next one. After a load, or for a new station, nothing is known. Then the first walkers without a seat decide on the same day,
+    when they are more than later runs can still take (`BusStop.CanTake`). A single bus that stands full can come back for more.
     Only then the homes change their station within a day, and only once. The next search for homes gives each home to one station. The rolls of the day are by household, so nobody gets a second chance.
   - In the model (`TwoStations`), a station with 5,143 people near it is full on every day after the first. The cars of both stations together go from 20 to 35 a day.
   - **Known limit.** With 600 people near the stop and 4 buses, all walkers find a seat. Nobody who chooses the bus gets one (see the table below).
     Such a station is not full, and the homes near it stay with it.
 - **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`), times what the station has learned (`LearnDrive`, not saved).
   - In one jammed town (r487) 7 guests came when the last bus was gone. A bus took 7 to 11 hours for a ride of 2.4.
-    So each guest who comes by car teaches the next ones, also when he is too late. Who needed longer than expected counts twenty times as much as who was faster.
-    In the model less than 1 in 5 is late in the second week, with ways up to 2.2 times as long.
-  - The factor is from 1 to 3. After a day without cars, half of the extra time is forgotten. Else nobody would set out any more, and nobody could show that the streets are free again.
+    So each guest who comes by car teaches the next ones, also when he is too late. One who needed longer than he was given adds 0.2, each other one takes 0.03 away.
+    So about 1 in 8 is late in the model, with ways up to 2.2 times as long. How late somebody is does not matter: 1 in 20 who always needs much longer does not hold the factor up.
+  - The factor is from 1 to 3. After a day on which nobody was late, half of the extra time is forgotten, also when nobody came by car. Else a few cars a day would need weeks to undo one
+    jammed morning. And while only the near homes can set out in time, nobody could show that the streets are free again.
   - The first morning after a load knows nothing yet. Who gives up on the way teaches nothing.
   - Who finds no bus goes into the station, and his outing is over there: the station is no place for leisure. The game looks for another one for him, or he goes home (`LeisureSystem`, 1.7.0f1).
     His car is parked near, and he keeps it. He can still ski that day by a leisure decision of the game. Seen in the game: unverified.

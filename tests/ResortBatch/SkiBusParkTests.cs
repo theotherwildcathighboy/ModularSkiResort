@@ -38,6 +38,13 @@ namespace ResortBatch
                     wrong += Asked(found, day) == Park.MostHomes ? 0 : 1;
             check(wrong == 0 && Asked(1000000, 700) == Park.MostHomes, W, $"many homes: exactly {Park.MostHomes} of them, {wrong} wrong counts");
             check(!Park.IsAsked(-1, 10, 0) && !Park.IsAsked(10, 10, 0), W, "no home outside the list");
+            foreach ((int own, int sent) in new[] { (0, 1700), (150, 1700), (399, 1), (400, 1700), (900, 1700) })
+            {
+                int ownAsked = Math.Min(own, Park.MostHomes), sentAsked = 0;
+                for (int i = 0; i < sent; i++)
+                    sentAsked += Park.IsAsked(i, sent, 700, Park.MostHomes - ownAsked) ? 1 : 0;
+                check(Asked(own, 700) == ownAsked && sentAsked == Math.Min(sent, Park.MostHomes - ownAsked), W, $"{own} homes of the station come first, {sentAsked} of {sent} from a full one get the rest");
+            }
             const int Many = 1700;
             int most = 0, gap = 0, never = 0;
             for (int i = 0; i < Many; i++)
@@ -481,6 +488,7 @@ namespace ResortBatch
             check(Park.IsFull(false, 60, 1) && Park.IsFull(true, 60, 0), W, "60 people who walk find no seat (bridgeParkRide1): full, and full again without the cars");
             check(!Park.IsFull(false, 0, 0) && !Park.IsFull(true, 0, 0) && !Park.IsFull(false, 4, 0) && Park.IsFull(true, 4, 0), W, "a family without a seat makes no station full, and keeps a full one full");
             check(!Park.IsFull(false, 20, 30) && !Park.IsFull(true, 20, 30), W, "without the 30 cars all who walk would have had a seat");
+            check(!Park.IsFull(false, 60, 0, canTake: 80) && Park.IsFull(false, 90, 0, canTake: 80) && Park.IsFull(false, 60, 0, canTake: -5), W, "one bus stands full and can come back for 80: not full within the day, unless more are left");
 
             int Station(float[] meters, bool[] full)
             {
@@ -498,7 +506,7 @@ namespace ResortBatch
         private static void DriveTimes(Func<bool, string, string, bool> check)
         {
             check(Park.LearnDrive(1.0, 2000.0, Park.DriveHours(2000.0)) == 1.0 && Park.LearnDrive(1.0, 2000.0, 0.2) == 1.0, W, "nobody is given less than on free streets");
-            check(Park.LearnDrive(1.0, 2000.0, 3.0 * Park.DriveHours(2000.0)) == Park.LearnDrive(1.0, 2000.0, 20.0) && Park.LearnDrive(1.0, 2000.0, 20.0) < 1.5, W, "one guest who was lost for a day is no lesson");
+            check(Park.LearnDrive(1.0, 2000.0, 1.1 * Park.DriveHours(2000.0)) == Park.LearnDrive(1.0, 2000.0, 20.0) && Park.LearnDrive(1.0, 2000.0, 20.0) < 1.5, W, "one guest who was lost for a day is no lesson");
             check(Park.LearnDrive(1.5, 2000.0, double.NaN) == 1.5 && Park.LearnDrive(1.5, 2000.0, 0.0) == 1.5, W, "no time, no lesson");
             double most = 1.0;
             for (int i = 0; i < 100; i++)
@@ -527,6 +535,46 @@ namespace ResortBatch
             {
                 double late = Late(jam, out double slow);
                 check(late < 0.2, W, $"ways of {jam:F2} times the expected time: {late:P0} late in the second week, given {slow:F2} times");
+            }
+
+            // free streets, and a part of the guests needs 3.5 times as long every day
+            double[] Days(double slow, int cars, double lost, int days, int seed)   // the factor after each day
+            {
+                var random = new Random(seed);
+                var after = new double[days];
+                for (int day = 0; day < days; day++)
+                {
+                    bool late = false;
+                    for (int i = 0; i < cars; i++)
+                    {
+                        double meters = 500.0 + random.NextDouble() * 2500.0, took = Park.DriveHours(meters) * (random.NextDouble() < lost ? 3.5 : 0.5 + 0.5 * random.NextDouble());
+                        late |= Park.IsLate(slow, meters, took);
+                        slow = Park.LearnDrive(slow, meters, took);
+                    }
+                    after[day] = slow = late ? slow : Park.ForgetDrive(slow);
+                }
+                return after;
+            }
+            double jammed = 1.0;
+            for (int i = 0; i < 6; i++)
+                jammed = Park.LearnDrive(jammed, 2000.0, 3.5 * Park.DriveHours(2000.0));
+            check(jammed > 1.8, W, $"a jammed morning with 6 guests: the next ones are given {jammed:F2} times");
+            foreach (double start in new[] { jammed, Park.MostSlow })
+                foreach (int cars in new[] { 0, 1, 3, 20 })
+                {
+                    double[] after = Days(start, cars, 0.0, 7, 7);
+                    check(after[2] < 1.3 && after[6] < 1.05, W, $"from {start:F2} with {cars} cars a day on free streets: {after[2]:F2} after 3 days, {after[6]:F2} after a week");
+                }
+            foreach (int cars in new[] { 3, 20, 60 })
+            {
+                double sum = 0.0, most5 = 0.0;
+                double[] after = Days(jammed, cars, 0.05, 210, 11);
+                for (int day = 10; day < after.Length; day++)
+                {
+                    sum += after[day] / (after.Length - 10);
+                    most5 = Math.Max(most5, after[day]);
+                }
+                check(sum < 1.25, W, $"{cars} cars a day, 1 in 20 always needs 3.5 times as long: given {sum:F2} times on average, {most5:F2} at most");
             }
         }
 

@@ -93,17 +93,17 @@ namespace SkiResortMod.Systems
         /// <summary>How many times DriveHours the way to one station takes, from 1 on. Two hours become six at most: nobody could set out early enough for more.</summary>
         public const double MostSlow = 3.0;
 
-        private const double LateWeight = 0.3, InTimeWeight = 0.015, MostLate = 2.0;
+        private const double LateStep = 0.2, InTimeStep = 0.03;
 
-        /// <summary><paramref name="slow"/> after one guest who came by car, also when no bus was left for him. <paramref name="hours"/>: from his decision to the stop. Who needed longer than
-        /// expected counts twenty times as much as who was faster: most of them should be there in time, and not every second one.</summary>
+        /// <summary>A guest came by car and needed longer than he was given. <paramref name="hours"/>: from his decision to the stop.</summary>
+        public static bool IsLate(double slow, double meters, double hours) => hours > slow * DriveHours(meters);
+
+        /// <summary><paramref name="slow"/> after one guest who came by car, also when no bus was left for him. The steps are fixed, so it does not matter how late somebody is. It stays
+        /// where about 1 in 8 is late, and a few who always need much longer do not hold it up.</summary>
         public static double LearnDrive(double slow, double meters, double hours)
-        {
-            double took = Math.Min(hours / DriveHours(meters), slow * MostLate);
-            return !(took > 0.0) ? slow : Math.Max(1.0, Math.Min(MostSlow, slow + (took - slow) * (took > slow ? LateWeight : InTimeWeight)));
-        }
+            => !(hours > 0.0) ? slow : Math.Max(1.0, Math.Min(MostSlow, IsLate(slow, meters, hours) ? slow + LateStep : slow - InTimeStep));
 
-        /// <summary>After a day on which nobody came by car. With long ways nobody may set out any more, and then nobody could show that the streets are free again.</summary>
+        /// <summary>After a day on which nobody was late, also when nobody came by car. With long ways only the near homes can still set out, or none, and a few guests a day teach little.</summary>
         public static double ForgetDrive(double slow) => 1.0 + (slow - 1.0) / 2.0;
 
         /// <summary>One roll per household and game day, by the same saved key as the wish for a day by bus (SkiBusPlanRules.DayRoll), and not equal to it.</summary>
@@ -296,8 +296,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Is a station full for cars after this day? The people who walk to the stops of its bus go first, and more of them found no seat than people came by car. So it does not matter
         /// how many came by car: the others would have missed their seats in any case. It is open again only when none is missing, so a few people more or less change nothing.
-        /// <paramref name="was"/>: it was full before.</summary>
-        public static bool IsFull(bool was, int walkersWithoutSeat, int byCar) => walkersWithoutSeat > byCar + (was ? 0 : FewWithoutSeat);
+        /// <paramref name="was"/>: it was full before. <paramref name="canTake"/>: while the day still goes on, how many people later runs can take. One bus that stands full can come back.</summary>
+        public static bool IsFull(bool was, int walkersWithoutSeat, int byCar, int canTake = 0) => walkersWithoutSeat > byCar + Math.Max(0, canTake) + (was ? 0 : FewWithoutSeat);
 
         /// <summary>People who drive go to the nearest station that is not full. Without one they stay with the nearest. Start with an infinite distance and full.</summary>
         public static bool IsBetter(float meters, bool full, float bestM, bool bestFull) => full != bestFull ? bestFull : meters < bestM;
@@ -313,19 +313,20 @@ namespace SkiResortMod.Systems
         /// farther away when the near spaces are taken.</summary>
         public const float CarAtStopM = SkiParkingRules.RadiusM;
 
-        /// <summary>At most this many buildings per station and day are asked. The parking spaces and the seats are gone long before.</summary>
+        /// <summary>At most this many buildings per station and day are asked. The parking spaces and the seats are gone long before. First its own homes, then those that come
+        /// past a full station.</summary>
         public const int MostHomes = 400;
 
-        /// <summary>Of <paramref name="found"/> buildings around a station, is this one asked today? At most MostHomes of them, spread evenly over the
+        /// <summary>Of <paramref name="found"/> buildings around a station, is this one asked today? At most <paramref name="most"/> of them, spread evenly over the
         /// list and others the next day.</summary>
-        public static bool IsAsked(int index, int found, int day)
+        public static bool IsAsked(int index, int found, int day, int most = MostHomes)
         {
             if (index < 0 || index >= found)
                 return false;
-            if (found <= MostHomes)
+            if (found <= most)
                 return true;
             long from = (long)index + (day % found + found) % found;
-            return (from + 1) * MostHomes / found != from * MostHomes / found;
+            return (from + 1) * most / found != from * most / found;
         }
 
         /// <summary>The cars that may still set out. <paramref name="coming"/>: the guests of the station who drive and are not at the hill yet. Those among
