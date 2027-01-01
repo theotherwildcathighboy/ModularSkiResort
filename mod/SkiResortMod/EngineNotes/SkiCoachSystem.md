@@ -327,7 +327,8 @@ People who live too far away to walk to a stop drive to a station in town, park 
   - **People still asleep, at work or away.** They ask for a seat later than a driver does, because the drive takes longer than the walk. `Kept` is `First` plus everybody of the
     earlier groups who may still take this run (`MayComeLater`). `AnyTime` also counts who can only reach a later run. Both are below 0 while anything is unknown. Then nobody is asked.
   - **Half of the rest** (`Left`). They get half of the seats and spaces beyond `Kept`. The other half stays for the drivers to the hill, who decide at any time.
-    The room at the hill has the same rule, beyond `AnyTime`. So they do not fill a hill that is nearly full.
+    The room at the hill has the same rule, beyond `PlacesKept`: everybody at any stop of the ski area who may still come by bus today (`KeepPlaces`).
+    Each bus counts for at most the people that it can still take (`Places`). Else one crowded stop in town would keep all the room. While one stop is not known yet, nobody is asked.
   - **A parked bus** (`Open`) leaves a while after its first guest. So they do not call it while somebody of the earlier groups may still want a ride. A spare
     bus is no help. A late riser often has only the last run of the day.
   - **A bus that passes by** has its seats for the stops ahead. They take only the next run from the home stop.
@@ -336,6 +337,7 @@ People who live too far away to walk to a stop drive to a station in town, park 
 - **Who is asked** (`MayAsk`). One of a household goes by a station on a day. That bars nobody of the household from a ski day by another way.
   A household with a ski day by another way does not choose the bus: its car may be in use (`m_SkiHomes`). Tourists go together as a party, and step C plans the days of pass holders.
   So neither choose the bus. Both still park at the station as drivers to the hill. After a load, the households of all guests of the save do not choose the bus that day.
+  Guests on the way to a stop, and those whose car stands at one, count as sent (`m_HolderSent`). So nobody else of their household drives to a station that day.
 - **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`). The learned time of a car trip does not fit. It also holds the people who had a car and
   took the city's buses.
 - **A plan that fails** (step C, the person is busy at the hand-over) keeps no seat and no space. `ScheduleBus` fills `BusStops` again for each pass, from the claims.

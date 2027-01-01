@@ -116,6 +116,10 @@ namespace SkiResortMod.Systems
         /// known yet. <paramref name="held"/>: what those who chose the bus have already.</summary>
         public static int Left(int free, int kept, int held) => kept < 0 ? 0 : Math.Max(0, (Math.Max(0, free - kept) + held) / 2 - held);
 
+        /// <summary>The places at the hill that the people of one bus may still need today. <paramref name="want"/>: who wants a ride now or may want one later.
+        /// <paramref name="canTake"/>: how many the bus may still take today. The others come another way or not at all, and keep no place.</summary>
+        public static int Places(int want, int canTake) => Math.Min(want, Math.Max(0, canTake));
+
         /// <summary>The seats from which Left takes. A bus waits for its first guest and leaves a while after him. Who chose the bus may be that guest only when nobody who goes first may still
         /// want a bus today: it would leave without them, and a spare bus is no help so close to the last run of the day. Until then only the free seats of the buses that have guests already count.
         /// <paramref name="seats"/>: free on all buses of this run. <paramref name="guests"/>: of these buses, aboard, at the stop or on the way there. <paramref name="busSeats"/>: of one bus.

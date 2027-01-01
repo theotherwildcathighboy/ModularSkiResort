@@ -438,7 +438,7 @@ namespace SkiResortMod.Systems
                 m_Offers.Add(new SkiDaySystem.BusStop
                 {
                     Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes, OnM = OnM(stop.Entity, frame),
-                    Guests = guests, BusSeats = m_Seats,
+                    Guests = guests, BusSeats = m_Seats, CanTake = room,
                 });
             }
             ReadTraffic(stop, up, frame, hour);

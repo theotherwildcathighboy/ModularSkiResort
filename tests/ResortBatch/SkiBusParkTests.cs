@@ -204,6 +204,9 @@ namespace ResortBatch
                 held++;
             }
             check(held == 35 && free == 45, W, $"one by one they take the same half: {held} of 70");
+            // another stop of the ski area: 200 people there still sleep, and its bus takes 80 of them
+            check(Park.Places(200, 80) == 80 && Park.Places(20, 80) == 20 && Park.Places(200, -5) == 0, W, "a bus keeps places at the hill for no more people than it can take");
+            check(Park.Left(100, Park.Places(200, 80), 0) == 10 && Park.Left(100, Park.Places(200, 160), 0) == 0 && Park.Left(100, -1, 0) == 0, W, "the people near all stops go first at the hill");
             check(Park.GetsOn(3, 2) && !Park.GetsOn(2, 2) && !Park.GetsOn(0, 0), W, "the others who wait at the bus have their seats first");
 
             const int Homes = 30000;
