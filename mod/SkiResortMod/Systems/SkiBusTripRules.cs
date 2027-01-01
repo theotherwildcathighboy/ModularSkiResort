@@ -1,6 +1,6 @@
 // The rows of a Ski Bus Stop's departure board in the hub: one per bus that the stop owns, at most four, however many stops its route has.
-// The first row is the run that the board at the building names (SkiBusFleetRules.NextUp). The other buses leave after it, one after the other,
-// each by the latest hour of its own stand. A bus that is away and has no later run today shows where it is, not an hour.
+// The first row is the run that the board at the building names (SkiBusFleetRules.NextUp). Only a bus that people on the way have filled can come before it.
+// The other buses leave after it, one after the other, each by the latest hour of its own stand. A bus that is away and has no later run today shows where it is, not an hour.
 // Pure file: System only (tests/ResortBatch "bus trips"). The rows go to the hub as SkiBusCard.Trips and Spots.
 
 using System.Collections.Generic;
@@ -15,14 +15,20 @@ namespace SkiResortMod.Systems
     {
         /// <summary><paramref name="next"/>: the run on the board, Hour below 0 = none is planned. <paramref name="stuck"/>: per bus, in a traffic jam.
         /// <paramref name="loader"/>: the bus that takes people at the stop, -1 = none. <paramref name="booked"/>: the people who have a seat and are not aboard yet.
-        /// <paramref name="room"/>: how many more the stop may take today, as its offers count (LeadOf).</summary>
-        public static void Fill(List<BusTrip> into, in Day day, in RideTimes times, double hour, in SkiBusBoard.Next next, IReadOnlyList<Bus> buses, IReadOnlyList<bool> stuck, int loader, int seats, int booked = 0, int room = int.MaxValue)
+        /// <paramref name="room"/>: how many more the stop may take today, as its offers count (LeadOf). <paramref name="offered"/>: the bus on the way down of that run, -1 = none.</summary>
+        public static void Fill(List<BusTrip> into, in Day day, in RideTimes times, double hour, in SkiBusBoard.Next next, IReadOnlyList<Bus> buses, IReadOnlyList<bool> stuck, int loader, int seats, int booked = 0, int room = int.MaxValue, int offered = -1)
         {
             into.Clear();
             if (!day.Runs || buses.Count == 0)
                 return;
             bool planned = next.Hour >= 0.0;
-            int lead = loader >= 0 ? loader : First(buses);
+            int lead = loader >= 0 ? loader : offered >= 0 ? offered : First(buses);
+            bool comes = buses[lead].Where == At.Down;
+            int late = 0;   // buses in town that have no run left today
+            double before = hour;
+            for (int i = comes && next.Hour < 24.0 ? NextOf(buses, At.Down, -1) : lead; i != lead; i = NextOf(buses, At.Down, i))
+                Later(into, day, times, hour, buses[i], stuck[i], 0, planned ? next.Hour : 24.0, ref before, ref late);
+            int named = into.Count;
             into.Add(new BusTrip
             {
                 State = planned ? BusTripState.Leaves : BusTripState.WithGuests, Hour = planned ? next.Hour : -1.0, Free = next.Seats,
@@ -33,28 +39,13 @@ namespace SkiResortMod.Systems
                 Tomorrow(into, day, times, next.Hour, buses.Count - 1, seats);
                 return;
             }
-            double before = planned && next.Hour > hour ? next.Hour : hour;
-            int late = 0;   // buses in town that have no run left today
+            before = planned && next.Hour > before ? next.Hour : before;
             foreach (At where in new[] { At.Stop, At.Down })
                 for (int i = NextOf(buses, where, -1); i >= 0; i = NextOf(buses, where, i))
-                {
-                    if (i == lead)
-                        continue;
-                    if (stuck[i] || !buses[i].Able)
-                    {
-                        into.Add(Away(buses[i], stuck[i]));
-                        continue;
-                    }
-                    double ready = System.Math.Max(day.FirstLeave, System.Math.Max(before, where == At.Down ? hour + buses[i].Rest : 0.0) + SkiBusRideRules.MinStand);
-                    if (!Leaves(day, times, ready, out double leaves))
-                    {
-                        late++;
-                        continue;
-                    }
-                    into.Add(new BusTrip { State = BusTripState.Leaves, Hour = leaves, Free = System.Math.Max(0, seats - (where == At.Stop ? buses[i].Up : 0)) });
-                    before = leaves;
-                }
-            Book(into, seats - (buses[lead].Where == At.Stop ? buses[lead].Up : 0) - booked, room);
+                    if (i != lead && !(comes && where == At.Down && Before(buses, i, lead)))
+                        Later(into, day, times, hour, buses[i], stuck[i], System.Math.Max(0, seats - (where == At.Stop ? buses[i].Up : 0)), 24.0, ref before, ref late);
+            int own = seats - (buses[lead].Where == At.Stop ? buses[lead].Up : 0) - booked, shown = System.Math.Max(0, next.Seats);
+            Book(into, named + 1, comes ? shown : own, room - shown, comes ? 0 : own - shown);
             for (int i = 0; i < buses.Count; i++)
                 if (i != lead && (buses[i].Where == At.Up || buses[i].Where == At.Hill))
                     into.Add(Away(buses[i], stuck[i]));
@@ -66,12 +57,34 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The people who do not fit into the first bus have their seats in the next ones, in the order in which these leave. <paramref name="first"/>: the free seats of the
-        /// first bus, below 0 = so many go with a later one. All rows together have no more free seats than <paramref name="room"/>.</summary>
-        private static void Book(List<BusTrip> rows, int first, int room)
+        /// <summary>The row of a bus in town that leaves after <paramref name="before"/>, at <paramref name="most"/> at the latest.</summary>
+        private static void Later(List<BusTrip> into, in Day day, in RideTimes times, double hour, in Bus bus, bool stuck, int free, double most, ref double before, ref int late)
         {
-            int more = System.Math.Max(0, -first), open = System.Math.Max(0, room - System.Math.Max(0, first));
-            for (int i = 1; i < rows.Count; i++)
+            if (stuck || !bus.Able)
+            {
+                into.Add(Away(bus, stuck));
+                return;
+            }
+            double ready = System.Math.Max(day.FirstLeave, System.Math.Max(before, bus.Where == At.Down ? hour + bus.Rest : 0.0) + SkiBusRideRules.MinStand);
+            if (!Leaves(day, times, ready, out double leaves))
+            {
+                late++;
+                return;
+            }
+            before = System.Math.Min(leaves, most);
+            into.Add(new BusTrip { State = BusTripState.Leaves, Hour = before, Free = free });
+        }
+
+        /// <summary>The people who do not fit into the first bus have their seats in the next ones, in the order in which these leave. <paramref name="first"/>: the free seats of the
+        /// first bus, below 0 = so many go with a later one. The rows from <paramref name="from"/> on have together no more free seats than <paramref name="open"/>, and no more than
+        /// their own and <paramref name="extra"/>.</summary>
+        private static void Book(List<BusTrip> rows, int from, int first, int open, int extra)
+        {
+            int more = System.Math.Max(0, -first);
+            for (int i = from; i < rows.Count; i++)
+                extra += rows[i].State == BusTripState.Leaves ? rows[i].Free : 0;
+            open = System.Math.Max(0, System.Math.Min(open, extra));
+            for (int i = from; i < rows.Count; i++)
             {
                 BusTrip row = rows[i];
                 if (row.State != BusTripState.Leaves)

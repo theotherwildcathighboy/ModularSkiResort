@@ -81,6 +81,11 @@ namespace ResortBatch
             Up(1.0, false, default);
             Up(by - 0.6, false, default);
             check(Is(Up(by - 0.55, false, Coming(0.3)), by) && Is(Up(by - 0.2, false, new Rides.People { Coming = 1, Comes = new[] { 1.0 } }, 1), by) && loads.Latest < by + 0.1, W, "a first guest who comes late does not move the hour");
+            Plan.Offer second = Plan.OfferOf(d, t, 7.0, Plan.At.Stop, 6.0, 0.0, 0.0, 80), same = second;
+            Board.Kept fresh = default;
+            var empty = new Fleet.Bus { Where = Plan.At.Stop, Able = true, Loads = true, Stood = 1.0 };
+            check(Fleet.NextUp(d, t, 7.0, true, Coming(0.2), All(empty), 0, 7, 0, ref same, ref second, ref fresh, 10).Seats == 10 && second.Seats == 80, W,
+                "70 guests are at the hill and one load goes home in the evening: the empty bus shows 10 free seats, not 80");
             check(Fleet.NextUp(default, t, 6.0, false, default, All(), -1, 0, -1, ref loads, ref loads, ref kept).Hour < 0.0, W, "no bus today: dark");
 
             // the only bus comes home in a traffic jam from 23:00 on. Its pace swings between a free road and a standstill, the rest of the road barely changes

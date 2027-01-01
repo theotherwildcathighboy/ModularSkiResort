@@ -474,7 +474,8 @@ on the way is a part of the ride, so such a bus reads `Up` or `Down`.
 - **Who walks to his car** for park and ride is farther from the stop than `SkiBusPlanRules.WalkM`. When he comes is not known (`ComesIn`), so a bus that is full only by the people further on waits for him
   until its hour.
 - **The rows in the hub** (`SkiBusTripRules`). People on the way to the stop who do not fit into the first bus are booked on the next ones (`Stop.Booked`, `Book`).
-  The rows also leave out the seats that the evening needs (`Stop.Room`). Without this a later bus shows free seats while people are told that there is none (`NoSeat`).
+  A bus on the way down that they have filled has its row with 0 free seats before the bus of the board (`Stop.ComesNext`).
+  The rows and the board also leave out the seats that the evening needs (`Stop.Room`). Without this a later bus shows free seats while people are told that there is none (`NoSeat`).
   Who can still have a seat on a later run is not in that number: he is told `Early`.
 - **The departure board** (`SkiBusBoard`, `SkiBusBoardSystem`). Ten faces of the station show the next bus: its hour in steps of 5 minutes and its free seats. The
   digits are flat objects of the building, as on the lift towers. New seats show every quarter of an hour. No bus today or tomorrow: no digits.
