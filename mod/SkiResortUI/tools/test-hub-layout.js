@@ -1340,6 +1340,10 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
     R487.push([`r487-lodge-card-${n}-${tag}`, h, { scenario: card, whole: 1, fs, selPanel: "household" }], [`r487-lodge-hub-${n}-${tag}`, h, { scenario: hub, view: 3, foldText: "^(Chalet|A-Frame|Hut|Base)", fs }],
       [`r487-lodge-all-${n}-${tag}`, h, { scenario: hub, view: 3, foldText: "^(Chalet|A-Frame|Hut|Base);;^All figures", fs }]);
   }
+  for (const what of ["normal day", "the star's month is there", "no need for the star", "first month", "no trail open", "full, the price is too high"]) {
+    const n = what.replace(/[^a-z0-9]+/g, "-"), scenario = "Ash Flat (runs, lifts, problems), guests, " + what;
+    R487.push([`r487-guests-${n}-${tag}`, h, { scenario, view: 4, fs }], [`r487-guests-all-${n}-${tag}`, h, { scenario, view: 4, allFolds: 1, fs }]);
+  }
   for (const what of BUS_CARDS) {
     const n = what.replace(/[^a-z0-9]+/g, "-");
     R487.push([`r487-bus-card-${n}-${tag}`, h, { scenario: "Ash Flat, building card, ski bus, " + what, whole: 1, fs, selPanel: "household" }],

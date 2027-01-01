@@ -311,11 +311,9 @@ export const HUB_LOC = {
   pageOverviewTourism: ["SkiResort.Hub.PAGE_NAME[Overview.Tourism]", "Tourism"],
   pageOverviewMountain: ["SkiResort.Hub.PAGE_NAME[Overview.Mountain]", "Mountain"],
   pageGuestsMonth: ["SkiResort.Hub.PAGE_NAME[Guests.Month]", "Guests"],
-  pageGuestsLodges: ["SkiResort.Hub.PAGE_NAME[Guests.Lodges]", "At the lodges"],
-  pageGuestsTrips: ["SkiResort.Hub.PAGE_NAME[Guests.Trips]", "Ski-day trips"],
+  pageGuestsLodges: ["SkiResort.Hub.PAGE_NAME[Guests.Lodges]", "Tourists and residents"],
   pageGuestsTickets: ["SkiResort.Hub.PAGE_NAME[Guests.Tickets]", "Lift tickets"],
-  pageGuestsParking: ["SkiResort.Hub.PAGE_NAME[Guests.Parking]", "Car spaces"],
-  pageGuestsSeats: ["SkiResort.Hub.PAGE_NAME[Guests.Seats]", "Lodge seats"],
+  pageGuestsSeats: ["SkiResort.Hub.PAGE_NAME[Guests.Seats]", "Seats and parking"],
   pageMoneyPrices: ["SkiResort.Hub.PAGE_NAME[Money.Prices]", "Prices"],
   pageMoneyPass: ["SkiResort.Hub.PAGE_NAME[Money.Pass]", "Season pass"],
   pageMoneyIncome: ["SkiResort.Hub.PAGE_NAME[Money.Income]", "Income"],
@@ -720,9 +718,9 @@ export const HUB_LOC = {
   guestsRowSkiDays: ["SkiResort.Hub.GUESTS_ROW[SkiDays]", "Reached a lodge"],
   guestsTipSkiDays: ["SkiResort.Hub.GUESTS_TIP[SkiDays]", "Guests on a ski day, counted when they reach a lodge. They also count as residents or tourists."],
   /* the three group headers of the Guests table and the dim note under the first */
-  guestsGroupLodges: ["SkiResort.Hub.GUESTS_GROUP[Lodges]", "At the lodges"],
-  guestsGroupSent: ["SkiResort.Hub.GUESTS_GROUP[Sent]", "Ski-day trips"],
   guestsGroupTickets: ["SkiResort.Hub.GUESTS_GROUP[Tickets]", "Lift tickets"],
+  guestsGroupWho: ["SkiResort.Hub.GUESTS_GROUP[Who]", "Tourists and residents"],
+  guestsGroupRoom: ["SkiResort.Hub.GUESTS_GROUP[Room]", "Seats and parking"],
   /* the CAR SPACES fold over the car space rows, said once instead of on every row */
   guestsGroupCarSpaces: ["SkiResort.Hub.GUESTS_GROUP[CarSpaces]", "Car spaces"],
   /* the LODGE SEATS fold above the car spaces, one row per active own lodge (LodgeSeats.tsx). Its value is the area's
@@ -753,12 +751,12 @@ export const HUB_LOC = {
   guestsLastNa: ["SkiResort.Hub.GUESTS_LAST_NA", "There is no count from before you loaded the city."],
   guestsLastPartial: ["SkiResort.Hub.GUESTS_LAST_PARTIAL", "Only part of the month was counted, because you loaded the city or time skipped ahead."],
   // the ski-day state line (hubRules.skiDayLine, whose Room variants are HUB_FMT) and its tooltips (skiDayTip)
-  skiDaysOff: ["SkiResort.Hub.SKI_DAYS[Off]", "Ski days off in Options"],
-  skiDaysSignOff: ["SkiResort.Hub.SKI_DAYS[SignOff]", "Closed: Welcome Sign stopped"],
-  skiDaysNoRun: ["SkiResort.Hub.SKI_DAYS[NoRun]", "Closed: no open trail"],
-  skiDaysNoLodge: ["SkiResort.Hub.SKI_DAYS[NoLodge]", "No lodge for ski days"],
-  skiDaysNight: ["SkiResort.Hub.SKI_DAYS[Night]", "Closed for the night"],
-  skiDaysFull: ["SkiResort.Hub.SKI_DAYS[Full]", "Full now"],
+  skiDaysOff: ["SkiResort.Hub.SKI_DAYS[Off]", "No skiers come because ski days are off in Options."],
+  skiDaysSignOff: ["SkiResort.Hub.SKI_DAYS[SignOff]", "No skiers come because the Welcome Sign is stopped."],
+  skiDaysNoRun: ["SkiResort.Hub.SKI_DAYS[NoRun]", "No skiers come because no trail is open."],
+  skiDaysNoLodge: ["SkiResort.Hub.SKI_DAYS[NoLodge]", "No skiers come because no lodge can take them."],
+  skiDaysNight: ["SkiResort.Hub.SKI_DAYS[Night]", "Closed for the night."],
+  skiDaysFull: ["SkiResort.Hub.SKI_DAYS[Full]", "The ski area has no room for more skiers now."],
   skiDaysTipOff: ["SkiResort.Hub.SKI_DAYS_TIP[Off]", "Residents who ski and Tourists who ski are both 0 in Options."],
   skiDaysTipRuns: ["SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To fit more skiers, draw more or bigger trails. A green trail holds 3 times a black one, a natural trail half as much as a groomed one."],
   skiDaysTipDark: ["SkiResort.Hub.SKI_DAYS_TIP[Dark]", "Only lit trails hold skiers after sunset. To fit more skiers, light more trails."],
@@ -830,7 +828,9 @@ export const HUB_LOC = {
   moneyTipPassesPre: ["SkiResort.Hub.MONEY_TIP[PassesPre]", "Passes that households bought from home. The income is booked in the month of the sale."],
   guestsRowLessons: ["SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons"],
   guestsRowPriceTurned: ["SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price"],
-  guestsTipPriceTurned: ["SkiResort.Hub.GUESTS_TIP[PriceTurned]", "Tourist groups who left because of the ticket price. To keep them, lower the ticket or build better lodges."],
+  guestsTipPriceTurned: ["SkiResort.Hub.GUESTS_TIP[PriceTurned]", "Tourist groups who left because of the ticket price."],
+  guestsPriceLeftOne: ["SkiResort.Hub.GUESTS_PRICE_LEFT[One]", "1 tourist group left this month because of the ticket price."],
+  guestsPriceLever: ["SkiResort.Hub.GUESTS_PRICE_LEFT[Lever]", "To keep them, lower the ticket or build better lodges."],
   guestsTipLessons: ["SkiResort.Hub.GUESTS_TIP[Lessons]", "Guests who took a lesson. Residents who take lessons learn to ski harder trails."],
   unlinkedMoney: ["SkiResort.Hub.UNLINKED_MONEY", "Unlinked trails and lifts earn nothing but still cost upkeep."],
 
@@ -1537,7 +1537,9 @@ export const HUB_LOC = {
   skierLevelIntermediate: ["SkiResort.Hub.SKIER_LEVEL[Intermediate]", "Intermediate"],
   skierLevelAdvanced: ["SkiResort.Hub.SKIER_LEVEL[Advanced]", "Advanced"],
   skierLevelExpert: ["SkiResort.Hub.SKIER_LEVEL[Expert]", "Expert"],
-  skiersRowBoarders: ["SkiResort.Hub.SKIERS_ROW[Boarders]", "Snowboarders"],
+  skiersRowBoarders: ["SkiResort.Hub.SKIERS_ROW[Boarders]", "Skiers today: snowboarders"],
+  skiersRowTourists: ["SkiResort.Hub.SKIERS_ROW[Tourists]", "Skiers today: tourists"],
+  skiersRowResidents: ["SkiResort.Hub.SKIERS_ROW[Residents]", "Skiers today: residents"],
   skiersTipBoarders: ["SkiResort.Hub.SKIERS_TIP[Boarders]", "About one skier in four rides a snowboard."],
   skiersTipResidents: ["SkiResort.Hub.SKIERS_TIP[Residents]", "Skiers who live in your city. Lessons and ski days raise their level."],
   skiersTipTourists: ["SkiResort.Hub.SKIERS_TIP[Tourists]", "Tourists who ski. Their level does not change."],
@@ -1672,7 +1674,7 @@ export const HUB_LOC = {
   liftClosedPower: ["SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base"],
   liftClosedReopens: ["SkiResort.Hub.LIFT_CLOSED[Reopens]", "Opens within the hour"],
   /* the cut-off state line, the slide's roads, the injuries, the evening sweep */
-  skiDaysCutOffNoRoad: ["SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "Cut off: avalanche debris on the road"],
+  skiDaysCutOffNoRoad: ["SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "No skiers come because avalanche debris blocks the road."],
   skiDaysTipCutOff: ["SkiResort.Hub.SKI_DAYS_TIP[CutOff]", "No new skiers arrive until a road crew clears the debris, at most 24 hours."],
   todaySomeRoad: ["SkiResort.Hub.TODAY[SomeRoad]", "a road"],
   todayTipAvalancheHurt: ["SkiResort.Hub.TODAY_TIP[AvalancheHurt]", "The patrol brings injured skiers down to wait for an ambulance."],
@@ -1923,12 +1925,11 @@ export const HUB_FMT = {
   liftCloseTipShared: ["SkiResort.Hub.LIFT_CLOSE_TIP[Shared]", "All {N} lifts at this base station close together."],
   /* {N} = LiftRidersState.more: the open lift's riders beyond the listed names */
   liftRidersMore: ["SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders"],
-  // The Guests view names a month bare, "{MONTH}" (bars, column heads and their tooltips). {MONTH} = monthName(city.month), last month's = city.month - 1.
-  guestsMonthThis: ["SkiResort.Hub.GUESTS_MONTH[This]", "{MONTH}"],
   /* a seat row's and the fold header's value ({N} people inside, "–" while unknown, of {SEATS}) and the row tooltip's lines.
      {TIME} = the clock in the game's time format.
      {N} on the Fullest and PerMonth lines is a count of people and of arrivals. */
   seatsOf: ["SkiResort.Hub.SEATS_FMT[Of]", "{N} of {SEATS}"],
+  seatsTaken: ["SkiResort.Hub.SEATS_FMT[Taken]", "{N} of {SEATS} seats"],
   /* {N} = LodgeSeatRow.lunches (lunches started today). {DIST} = the link reach (hubRules.LUNCH_LINK_M, C# SkiLunchRules.LinkM) as a length */
   lodgeAtLunch: ["SkiResort.Hub.LODGE_CARD_FMT[AtLunch]", "At lunch {N}"],
   lodgeOthers: ["SkiResort.Hub.LODGE_CARD_FMT[Others]", "Others {N}"],
@@ -1940,17 +1941,19 @@ export const HUB_FMT = {
   /* {NAME} = a LODGE_BUILDING word, {N} = the lodge's number in its area (LodgeParkingRow.number > 0: two or more of that building there) */
   lodgeBuildingNumbered: ["SkiResort.Hub.LODGE_BUILDING_NUMBERED", "{NAME} {N}"],
   buildingAt: ["SkiResort.Hub.BUILDING_AT", "{NAME}, {STREET}"],
-  guestsMonthLast: ["SkiResort.Hub.GUESTS_MONTH[Last]", "{MONTH}"],
+  guestsTicket: ["SkiResort.Hub.GUESTS_HEAD[Ticket]", "Lift ticket {PRICE}"],
+  guestsPaidN: ["SkiResort.Hub.GUESTS_HEAD[Paid]", "{N} paid"],
+  guestsInMonth: ["SkiResort.Hub.GUESTS_CHART[Month]", "{N} guests in {MONTH}"],
+  guestsSoFar: ["SkiResort.Hub.GUESTS_CHART[Now]", "{N} guests so far in {MONTH}"],
+  guestsPriceLeftN: ["SkiResort.Hub.GUESTS_PRICE_LEFT[Many]", "{N} tourist groups left this month because of the ticket price."],
   guestsTipPaid: ["SkiResort.Hub.GUESTS_TIP[Paid]", "{MONTH}: {GUESTS} guests, {PAID} paid, {HOLDERS} on a pass, {UNPAID} could not pay, {FREE} free while tickets were off or closed."],
   ticketsNoteOpen: ["SkiResort.Hub.TICKETS_NOTE[Open]", "Guests without a pass pay {PRICE} on arrival."],
-  /* both guest bars' tooltip, {MAX} = hubRules.guestBarScale */
-  guestsBarScale: ["SkiResort.Hub.GUESTS_BAR_SCALE", "Full bar: {MAX} guests"],
-  /* {N} = skiDaysCap, the capacity at once */
-  skiDaysRoomRuns: ["SkiResort.Hub.SKI_DAYS[RoomRuns]", "Trails have room for {N} skiers"],
-  skiDaysRoomLodges: ["SkiResort.Hub.SKI_DAYS[RoomLodges]", "Lodges have room for {N} skiers"],
-  skiDaysRoomParking: ["SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking: room for {N} more guests by car"],
-  skiDaysRoomLifts: ["SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts have room for {N} skiers"],
-  skiDaysRoom: ["SkiResort.Hub.SKI_DAYS[Room]", "Room for {N} skiers"],
+  /* {N} = hubRules.skiDayRoomLeft */
+  skiDaysRoomRuns: ["SkiResort.Hub.SKI_DAYS[RoomRuns]", "The trails have room for {N} more skiers now."],
+  skiDaysRoomLodges: ["SkiResort.Hub.SKI_DAYS[RoomLodges]", "The lodges have room for {N} more skiers now."],
+  skiDaysRoomParking: ["SkiResort.Hub.SKI_DAYS[RoomParking]", "The parking has room for {N} more guests by car."],
+  skiDaysRoomLifts: ["SkiResort.Hub.SKI_DAYS[RoomLifts]", "The lifts have room for {N} more skiers now."],
+  skiDaysRoom: ["SkiResort.Hub.SKI_DAYS[Room]", "There is room for {N} more skiers now."],
   /* The Ski days row's tooltip: the three classes partition {SENT} ("close by" = the walk class). */
   skiDaysTipSent: ["SkiResort.Hub.SKI_DAYS_TIP[Sent]", "{MONTH}: {SENT} sent, {ARRIVED} reached a lodge"],
   /* the split of the sent skiers ("close by" = the walk class, sent - car - no car) */
@@ -2459,7 +2462,7 @@ export const HUB_FMT = {
   todayEventDangerUp: ["SkiResort.Hub.TODAY_EVENT[DangerUp]", "Avalanche danger up: {WORD}"],
   todayEventDangerDown: ["SkiResort.Hub.TODAY_EVENT[DangerDown]", "Avalanche danger down: {WORD}"],
   /* the cut-off state line with the street, the slide's roads, the evening sweep */
-  skiDaysCutOff: ["SkiResort.Hub.SKI_DAYS[CutOff]", "Cut off: avalanche debris on {ROAD}"],
+  skiDaysCutOff: ["SkiResort.Hub.SKI_DAYS[CutOff]", "No skiers come because avalanche debris blocks {ROAD}."],
   todayEventRoadDebris: ["SkiResort.Hub.TODAY_EVENT[RoadDebris]", "Debris on {NAME}: cars at half speed"],
   todayEventRoadDebrisMore: ["SkiResort.Hub.TODAY_EVENT[RoadDebrisMore]", "Debris on {N} roads: cars at half speed"],
   todayEventRoadClear: ["SkiResort.Hub.TODAY_EVENT[RoadClear]", "Avalanche debris cleared from {NAME}"],

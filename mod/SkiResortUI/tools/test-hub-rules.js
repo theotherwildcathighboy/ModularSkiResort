@@ -366,14 +366,6 @@ function run(srcDir) {
     R.lastMonthMark({ lastMonthFull: false, guestsLastMonth: 0 }), R.lastMonthMark({ lastMonthFull: false, guestsLastMonth: -1 }), R.lastMonthMark(null)],
     ["full", "partial", "partial", "none", "none"]);
 
-  // T7 bars
-  eq("T7.6 guests", [R.guestBarParts(84, 210), R.guestBarParts(210, 210), R.guestBarParts(-1, 210), R.guestBarParts(0, 0)], [[84, 126], [210, 0], [0, 1], [0, 1]]);
-  // The fixed ladder 50, 100, 200, 500, 1000, 2000, and two field-observed cases.
-  eq("T7.7 guestBarScale", [R.guestBarScale(2, -1), R.guestBarScale(0, 0), R.guestBarScale(50, 46), R.guestBarScale(51, 0), R.guestBarScale(90, 46),
-    R.guestBarScale(162, 205), R.guestBarScale(1000, 999), R.guestBarScale(1001, 0), R.guestBarScale(NaN, -5)], [50, 50, 50, 100, 100, 500, 1000, 2000, 50]);
-  eq("T7.8 FT8 bars on a fixed scale", [R.guestBarParts(2, R.guestBarScale(2, -1)), R.guestBarParts(90, R.guestBarScale(90, 46)), R.guestBarParts(46, R.guestBarScale(90, 46))],
-    [[2, 48], [90, 10], [46, 54]]);
-
   // T8 lifts
   const lift = (status, state, extra = {}) => Object.assign({ status, state, hasBase: true, hasTop: true, runsServed: 5 }, extra);
   eq("T8.1 line2 detail", [R.liftLine2(lift(0, 0)), R.liftLine2(lift(1, 0, { runsServed: 0 })), R.liftLine2(lift(2, 1, { runsServed: 1 }))], ["detail", "detailNone", "detailOne"]);
@@ -453,8 +445,8 @@ function run(srcDir) {
   const sd = (state, limit = 0, extra = {}) => Object.assign({ skiDaysState: state, skiDaysLimit: limit, skiDaysCap: 154 }, extra);
   eq("T9.1 skiDayLine states", [0, 1, 2, 3, 4, 5, 7, 99].map((s) => R.skiDayLine(sd(s))), ["unknown", "off", "signOff", "noRun", "noLodge", "night", "full", "unknown"]);
   eq("T9.2 skiDayLine room by limit", [R.skiDayLine(sd(6, 1)), R.skiDayLine(sd(6, 2)), R.skiDayLine(sd(6, 3)), R.skiDayLine(sd(6, 0)), R.skiDayLine(null)], ["roomRuns", "roomLodges", "roomParking", "room", "unknown"]);
-  eq("T9.2b skiDayCarRoom", [R.skiDayCarRoom({ skiDaysCap: 480, skiDaysNow: 310 }), R.skiDayCarRoom({ skiDaysCap: 310, skiDaysNow: 310 }), R.skiDayCarRoom({ skiDaysCap: 300, skiDaysNow: 310 }),
-    R.skiDayCarRoom({ skiDaysCap: -1, skiDaysNow: 310 }), R.skiDayCarRoom({ skiDaysCap: 480, skiDaysNow: -1 }), R.skiDayCarRoom(null)], [170, 0, 0, -1, -1, -1]);
+  eq("T9.2b skiDayRoomLeft", [R.skiDayRoomLeft({ skiDaysCap: 480, skiDaysNow: 310 }), R.skiDayRoomLeft({ skiDaysCap: 310, skiDaysNow: 310 }), R.skiDayRoomLeft({ skiDaysCap: 300, skiDaysNow: 310 }),
+    R.skiDayRoomLeft({ skiDaysCap: -1, skiDaysNow: 310 }), R.skiDayRoomLeft({ skiDaysCap: 480, skiDaysNow: -1 }), R.skiDayRoomLeft(null)], [170, 0, 0, -1, -1, -1]);
   eq("T9.3 skiDayWalk", [R.skiDayWalk({ skiDaysSent: 52, skiDaysSentCar: 41, skiDaysSentNoCar: 3 }), R.skiDayWalk({ skiDaysSent: 5, skiDaysSentCar: 4, skiDaysSentNoCar: 3 }),
     R.skiDayWalk({ skiDaysSent: -1, skiDaysSentCar: -1, skiDaysSentNoCar: -1 }), R.skiDayWalk(null)], [8, 0, -1, -1]);
   eq("T9.4 skiDayTip", [R.skiDayTip(sd(1)), R.skiDayTip(sd(4)), R.skiDayTip(sd(6, 1)), R.skiDayTip(sd(7, 2)), R.skiDayTip(sd(5)), R.skiDayTip(sd(6, 0)), R.skiDayTip(sd(6, 3)), R.skiDayTip(sd(7, 3))],
@@ -1044,8 +1036,8 @@ function run(srcDir) {
     eq("T299 folds are independent: opening one never closes another; a click on an open one closes only it",
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
-    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Finances view's prices and the two Guests folds that say why guests stay away, the News page's newest season + independent folds (T299), pager always drawn, folds in Attraction (the figures apart) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar", bldFamilies: "lodges,services,safety" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Finances view's prices, the News page's newest season + independent folds (T299), pager always drawn, folds in Attraction (the figures apart) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ money: "prices", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar", bldFamilies: "lodges,services,safety" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
@@ -1054,8 +1046,8 @@ function run(srcDir) {
       // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
       const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
       const at = (s) => mv.lastIndexOf(s);
-      eq("R360 the default folds are folds of their view; Finances: the prices first, the pass plan a fold of its own, then the month",
-        [ids("MoneyView.tsx"), ["sent", "tickets"].every((id) => gv.includes(id)), at('id="prices"') < at("<PriceLine ") && at("<LessonPrice ") < at('id="pass"') && at('id="pass"') < at("<PassLine ") && at("<PassLine ") < at('id="income"')],
+      eq("R360 the folds of the Guests view have their ids; Finances: the prices first, the pass plan a fold of its own, then the month",
+        [ids("MoneyView.tsx"), ["who", "tickets", "room"].every((id) => gv.includes(id)), at('id="prices"') < at("<PriceLine ") && at("<LessonPrice ") < at('id="pass"') && at('id="pass"') < at("<PassLine ") && at("<PassLine ") < at('id="income"')],
         [["prices", "pass", "income", "costs"], true, true]);
       // Every <Fold ...> tag has a value: a closed heading without one hides that there is something to see
       const bare = [];
@@ -4686,6 +4678,13 @@ function run(srcDir) {
     eq("T-cards.6 a lodge: skiers, others and whoever is too many fill the bar together; the mark of the fullest moment stands only above the guests of now; nothing without a count",
       [lb({}), lb({ inside: 250, skiers: 50, fullest: 250 }), lb({ inside: 200, skiers: 300, fullest: 200 }), lb({ inside: 100, skiers: -1, fullest: 220 }), lb({ inside: 0, skiers: 0, fullest: -1, fullestMin: -1 }), lb({ inside: -1 }), lb({ seats: 0 })],
       [[0.32, 0.305, 0, 0.855, false, false], [0.2, 0.6, 0.2, -1, true, false], [1, 0, 0, -1, true, false], [0, 0.5, 0, 1, false, true], [0, 0, 0, -1, false, false], null, null]);
+    const gm = (...a) => CR.guestMonths(...a).map((m) => m.month + ":" + m.guests + (m.now ? "*" : ""));
+    eq("T-cards.7 the months of the Guests page: the newest four, the month now as the last one, last month as the area counts it when its row is missing, nothing that is not known",
+      [gm([{ month: 9, guests: 5 }, { month: 10, guests: 60 }, { month: 11, guests: 120 }, { month: 0, guests: 180 }], 1, 140, 180), gm([], 0, 12, 9), gm([], 0, 12, -1), gm([], 3, -1, -1), gm([{ month: 3, guests: 8 }], 3, 0, 0)],
+      [["10:60", "11:120", "0:180", "1:140*"], ["11:9", "0:12*"], ["0:12*"], [], ["3:0*"]]);
+    const mc = (guests, goal) => { const c = CR.monthChart(guests.map((n, i) => ({ month: i, guests: n, now: false })), goal); return [c.goal, c.bars.map((b) => [b.share, b.inside])]; };
+    eq("T-cards.8 the months and the star's line have one scale; a number stands in its bar when the line crosses the place above it",
+      [mc([50, 200], 250), mc([500, 250], 250), mc([0], -1)], [[1, [[0.2, false], [0.8, true]]], [0.5, [[1, false], [0.5, true]]], [-1, [[0, false]]]]);
     eq("T-cards.5 the bonus for a trail of every level is the model's", [halfSum, read(path.join("hub", "AttractionCard.tsx")).includes(`>+${halfSum}%<`)], ["15", true]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
     const ov126 = read(path.join("hub", "AttractionView.tsx"));

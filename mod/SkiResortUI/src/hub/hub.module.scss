@@ -4523,40 +4523,6 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // -- guests view (design 5.2) -------------------------------------------------------------------------
-.guestBar {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  height: calc(1.3em + 10rem);
-  padding-left: 10rem;
-  padding-right: 10rem;
-  font-size: var(--fontSizeS);
-  line-height: 130%;
-}
-
-.guestTrack {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-  height: 0.45em;
-  margin-left: 8rem;
-  margin-right: 8rem;
-  background-color: var(--sectionBackgroundColor);
-  border-radius: 2rem;
-  overflow: hidden;
-}
-
-.guestFill {
-  background-color: var(--hubTextDim);
-}
-
 .colHeads {
   display: flex;
   flex-direction: row;
@@ -4705,10 +4671,6 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // Guest bar label (a StableWidth of both month labels).
-.guestLabel {
-  color: var(--hubTextDim);
-}
-
 // The tree tool's on/off button inside a 1.9em row: its own em height. The .actionButton's
 // 30rem x fontScale is taller than 1.9em of S at 100 %: 30 > 26.6.
 .treeToolButton {
@@ -8245,60 +8207,9 @@ $tabH: calc(24rem * var(--fontScale));
 // ---- 1.1 hub life (DESIGN-HUB-LIFE.md): skier levels (H-B), the Today card (H-C) -------------------------------------------------
 
 // Skiers today: the level bar is the Mountain difficulty bar (.diffBar, its segments and track) with a little air under the fold header.
-.levelBar {
-  margin-top: 6rem;
-}
-
 // The legend under the bar: four equal cells, the level's rating mark and its count. Fixed height, so a count changing moves nothing.
-.levelLegend {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  align-items: center;
-  height: calc(1.3em + 8rem);
-  padding-left: 10rem;
-  padding-right: 10rem;
-  font-size: var(--fontSizeS);
-  line-height: 130%;
-}
-
-.levelCell {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-}
-
-.levelCount {
-  flex-shrink: 0;
-  color: var(--normalTextColor);
-  white-space: nowrap;
-}
-
 // A level nobody skied today: the dim text color (never opacity on text).
-.levelCountZero {
-  color: var(--hubTextDim);
-}
-
 // The missing line's slot: always one row high, so the line coming or going moves nothing below it.
-.skierMissing {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  align-items: center;
-  height: calc(1.3em + 8rem);
-  padding-left: 10rem;
-  padding-right: 10rem;
-  font-size: var(--fontSizeXS);
-  line-height: 130%;
-}
-
 // A rider row's level: the rating mark of the rider's level in one fixed box, so names line up whether a mark is drawn or not.
 .riderLevel {
   display: flex;
@@ -8781,6 +8692,17 @@ $tabH: calc(24rem * var(--fontScale));
   margin-right: 7rem;
 }
 
+// A trail mark in the place of a symbol
+.picMark {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(16rem * var(--fontScale));
+  margin-right: 7rem;
+}
+
 .picIconSmall {
   width: calc(13rem * var(--fontScale));
   height: calc(13rem * var(--fontScale));
@@ -8800,7 +8722,7 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .meter,
-.iconLine,
+.cardIconLine,
 .problem,
 .starRow {
   display: flex;
@@ -9650,4 +9572,155 @@ $tabH: calc(24rem * var(--fontScale));
   border-top-right-radius: 0.25em;
   border-bottom-left-radius: 0.25em;
   border-bottom-right-radius: 0.25em;
+}
+
+// The guests by month: bars on one ground line, the need of the next star as a gold dashed line with its star at the right end
+.months {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex-shrink: 0;
+  padding-top: calc(18rem * var(--fontScale));
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.monthsPlot {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.monthCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.monthArea {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+  align-self: stretch;
+  height: calc(72rem * var(--fontScale));
+  border-bottom-style: solid;
+  border-bottom-width: 2rem;
+  border-bottom-color: var(--hubStarOff);
+}
+
+.monthBar {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 60%;
+  max-width: calc(44rem * var(--fontScale));
+  min-height: 2rem;
+  background-color: var(--accentColorNormal);
+  border-top-left-radius: 2rem;
+  border-top-right-radius: 2rem;
+}
+
+.monthBarNow {
+  background-color: rgba(0, 0, 0, 0);
+  border-style: solid;
+  border-width: 2rem;
+  border-top-color: var(--accentColorNormal);
+  border-right-color: var(--accentColorNormal);
+  border-bottom-color: var(--accentColorNormal);
+  border-left-color: var(--accentColorNormal);
+}
+
+.monthCount {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.monthInside {
+  color: var(--hubBoardBg);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.monthInsideNow {
+  color: var(--normalTextColor);
+}
+
+.monthName {
+  color: var(--hubTextDim);
+  font-size: var(--fontSizeXS);
+  white-space: nowrap;
+}
+
+.monthLineBox {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  top: 0rem;
+  height: calc(72rem * var(--fontScale));
+  pointer-events: none;
+}
+
+.monthLine {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.monthDash {
+  width: 7rem;
+  height: 2rem;
+  background-color: var(--hubGold);
+}
+
+.monthGoalBox {
+  position: relative;
+  flex-shrink: 0;
+  width: calc(44rem * var(--fontScale));
+  height: calc(72rem * var(--fontScale));
+  margin-left: 6rem;
+}
+
+.monthGoal {
+  position: absolute;
+  left: 0rem;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: calc(-26rem * var(--fontScale));
+}
+
+.monthGoalCount {
+  color: var(--hubTextDim);
+  font-size: var(--fontSizeXS);
+  white-space: nowrap;
+}
+
+// One plain sentence of the Guests view: the room that is left, or why no ticket is sold
+.guestState {
+  flex-shrink: 0;
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  white-space: normal;
 }

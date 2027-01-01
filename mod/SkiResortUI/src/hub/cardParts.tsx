@@ -44,14 +44,14 @@ export function MeterMark({ share }: { share: number }): JSX.Element {
   return <div className={styles.meterMark} style={{ left: pct(share) }} />;
 }
 
-/** A symbol, a bar and its value. */
+/** A symbol (or a trail mark), a bar and its value. */
 export function Meter({ glyph, warn, value, tip, sub, tall, children }: {
-  glyph: string; warn?: boolean; value?: ReactNode; tip?: ReactNode; sub?: boolean; tall?: boolean; children?: ReactNode;
+  glyph: string | JSX.Element; warn?: boolean; value?: ReactNode; tip?: ReactNode; sub?: boolean; tall?: boolean; children?: ReactNode;
 }): JSX.Element {
   return (
     <Tip tip={tip}>
       <div className={cx(styles.meter, sub && styles.meterSub)}>
-        <Glyph src={warn ? PIC_GLYPH.warning : glyph} className={cx(styles.picIcon, warn && styles.glyphWarnTone)} />
+        {typeof glyph === "string" ? <Glyph src={warn ? PIC_GLYPH.warning : glyph} className={cx(styles.picIcon, warn && styles.glyphWarnTone)} /> : <div className={styles.picMark}>{glyph}</div>}
         <div className={cx(styles.meterTrack, tall && styles.meterTall)}>{children}</div>
         {value !== undefined && <div className={styles.meterValue}>{value}</div>}
       </div>
@@ -60,12 +60,14 @@ export function Meter({ glyph, warn, value, tip, sub, tall, children }: {
 }
 
 /** What is wrong, in a full sentence. */
-export function Problem({ sub, children }: { sub?: boolean; children: ReactNode }): JSX.Element {
+export function Problem({ sub, tip, children }: { sub?: boolean; tip?: ReactNode; children: ReactNode }): JSX.Element {
   return (
-    <div className={cx(styles.problem, sub && styles.meterSub)}>
-      <Glyph src={PIC_GLYPH.warning} className={cx(styles.picIcon, styles.glyphWarnTone)} />
-      <div className={styles.cardProblemText}>{children}</div>
-    </div>
+    <Tip tip={tip}>
+      <div className={cx(styles.problem, sub && styles.meterSub)}>
+        <Glyph src={PIC_GLYPH.warning} className={cx(styles.picIcon, styles.glyphWarnTone)} />
+        <div className={styles.cardProblemText}>{children}</div>
+      </div>
+    </Tip>
   );
 }
 
@@ -78,7 +80,7 @@ export function Lever({ sub, children }: { sub?: boolean; children: ReactNode })
 export function IconLine({ glyph, label, value, tip, sub }: { glyph: readonly string[]; label: ReactNode; value?: ReactNode; tip?: ReactNode; sub?: boolean }): JSX.Element {
   return (
     <Tip tip={tip}>
-      <div className={cx(styles.iconLine, sub && styles.meterSub)}>
+      <div className={cx(styles.cardIconLine, sub && styles.meterSub)}>
         {glyph.map((g) => <Glyph key={g} src={g} className={styles.picIcon} />)}
         <div className={styles.iconLineLabel}>{label}</div>
         {value !== undefined && <div className={styles.meterValue}>{value}</div>}

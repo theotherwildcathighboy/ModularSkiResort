@@ -1820,9 +1820,9 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
   }
 }
 
-/** Guests who can still come by car while parking binds: the capacity C# sends then is the guests now plus the free car room
- *  (SkiDayRules.CapacityWithParking). -1 when either number is unknown. */
-export function skiDayCarRoom(l: ResortLive | null): number {
+/** The guests who can still come now: the capacity at once without the ones who are here or on the way. While parking binds, the capacity is the guests now
+ *  plus the free car room (SkiDayRules.CapacityWithParking). -1 when either number is unknown. */
+export function skiDayRoomLeft(l: ResortLive | null): number {
   return !l || l.skiDaysCap < 0 || l.skiDaysNow < 0 ? -1 : Math.max(0, l.skiDaysCap - l.skiDaysNow);
 }
 
@@ -1860,7 +1860,7 @@ export function multiplierPct(m: number): number {
   return typeof m === "number" && Number.isFinite(m) && m >= 0 ? Math.round(m * 100) : -1;
 }
 
-/** A guest bar on a shared scale: integer flex-grow [fill, rest]. value < 0 -> [0, 1] (empty track). */
+
 export function guestBarParts(value: number, max: number): [number, number] {
   const m = Math.max(1, Math.round(max));
   if (!(value >= 0)) return [0, 1];
@@ -2052,19 +2052,6 @@ export function lunchesShown(rows: readonly LodgeSeatRow[] | null | undefined, s
   return mine.length > 0 && !seatsLunchOff(mine);
 }
 
-/** The smallest full-bar scale, so 2 guests do not fill the bar. */
-export const GUEST_BAR_MIN_SCALE = 50;
-
-/** Ladder 50, 100, 200, 500, 1000, … (× 2, × 2, × 2.5 repeating). The result is the smallest step >= both months (an
- *  unknown, negative or non-finite month counts 0). It is capped near 1e9. */
-export function guestBarScale(thisMonth: number, lastMonth: number): number {
-  const a = Number.isFinite(thisMonth) && thisMonth > 0 ? thisMonth : 0;
-  const b = Number.isFinite(lastMonth) && lastMonth > 0 ? lastMonth : 0;
-  const m = Math.max(a, b);
-  let s = GUEST_BAR_MIN_SCALE, k = 0;
-  while (s < m && s < 1e9) { s = k === 2 ? s * 2.5 : s * 2; k = (k + 1) % 3; }
-  return s;
-}
 
 
 export type LiftLine2 = "detail" | "detailOne" | "detailNone" | "sectionMissing" | "unfinished"

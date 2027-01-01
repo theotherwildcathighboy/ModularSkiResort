@@ -1689,6 +1689,23 @@
         lodgeParking: cars >= 0 ? lodgeParking.map((r) => r.lodge.index === 401 ? Object.assign({}, r, { carSpaces: cars }) : r) : [],
         resortStars: [{ sign: SIGN, stars: 2, waits: false, needs: [], months: [], specialties: [], uses: star ? [{ part: 3, need: star[2] % 100, now: star[3], goal: star[4], tooShort: 0 }] : [] }] });
     }
+    // The Guests page. [name, the area's numbers, the months, the goal (0 = the star asks for none), the skiers of today by level, the missing level]
+    const guestMonth = (month, guests) => ({ month, guests, open: 80, full: 0, fullBy: 0, good: false });
+    const guestStates = [
+      ["normal day", { guestsThisMonth: 140, guestsLastMonth: 180, touristsThisMonth: 96, residentsThisMonth: 44, paidThisMonth: 104 }, [guestMonth(10, 60), guestMonth(11, 120), guestMonth(0, 180)], [2, 180, 250], [18, 30, 16, 0], 2],
+      ["the star's month is there", { guestsThisMonth: 420, guestsLastMonth: 610 }, [guestMonth(11, 310), guestMonth(0, 610)], [3, 610, 500], [90, 140, 60, 22], -1],
+      ["no need for the star", { guestsThisMonth: 3860, guestsLastMonth: 4120 }, [guestMonth(10, 1200), guestMonth(11, 2900), guestMonth(0, 4120)], [5, 0, 0], [900, 1400, 800, 310], -1],
+      ["first month", { guestsThisMonth: 12, guestsLastMonth: -1, touristsThisMonth: 8, residentsThisMonth: 4, paidThisMonth: 9 }, [], [2, 12, 250], [3, 0, 0, 0], -1],
+      ["no trail open", { guestsThisMonth: 40, guestsLastMonth: 180, skiDaysState: 3 }, [guestMonth(11, 120), guestMonth(0, 180)], [2, 180, 250], [0, 0, 0, 0], -1],
+      ["full, the price is too high", { guestsThisMonth: 240, guestsLastMonth: 180, skiDaysState: 7, priceTurnedThisMonth: 6 }, [guestMonth(11, 120), guestMonth(0, 180)], [2, 240, 250], [60, 30, 12, 0], -1],
+    ];
+    for (const [what, o, months, [stars, now, goal], levels, missingLevel] of guestStates) {
+      const skiers = levels.reduce((n, x) => n + x, 0);
+      S["Ash Flat (runs, lifts, problems), guests, " + what] = ashWith({
+        city: Object.assign({}, base.city, { month: 1 }), resortLive: [Object.assign({}, live, { priceTurnedThisMonth: 0, skiDaysCap: 104, skiDaysNow: 64, skiDaysLimit: 2 }, o)],
+        skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { skiers, levels, missingLevel, noLevel: [0, 0, 9, 0], boarders: Math.round(skiers / 4), residents: Math.round(skiers / 3), tourists: skiers - Math.round(skiers / 3) })] },
+        resortStars: [{ sign: SIGN, stars, waits: false, needs: goal ? [{ kind: 6, now, goal, done: now >= goal, tooShort: 0, months: 0, monthsNeeded: 0 }] : [], months, specialties: [], uses: [] }] });
+    }
     // The picked lift's card, one scenario for each thing it can say. [name, the lift's row, its rider counts, the area's live row]
     const quad = (row, count, o) => ashWith(Object.assign({ lifts: lifts.map((l, i) => (i === 0 ? Object.assign({}, l, row) : l)),
       liftRiders: Object.assign({}, liftRiders, { open: E(301), more: Math.max(0, (count.chair || 0) + (count.line || 0) - 4), lifts: liftRiders.lifts.map((l, i) => (i === 0 ? Object.assign({}, l, { chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0 }, count) : l)) }),

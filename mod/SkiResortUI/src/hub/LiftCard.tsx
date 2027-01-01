@@ -41,7 +41,7 @@ export function LiftState({ row, info, c, t }: { row: LiftRow; info: LiftInfo; c
       {!running && line !== "state" && <Problem>{text}</Problem>}
       {line === "state" && closed !== "" && !calm && !noTrail && <Problem>{text}</Problem>}
       {line === "state" && calm && (closed !== "" || clockTime) && (
-        <div className={styles.iconLine}>
+        <div className={styles.cardIconLine}>
           <Glyph src={PIC_GLYPH.clock} className={styles.picIcon} />
           <div className={styles.iconLineLabel}>{closed !== "" ? text : clock && clockTime && <ClockText kind={clock.kind} time={clockTime} />}</div>
           {closed !== "" && clock && clockTime && <div className={styles.meterValue}><ClockText kind={clock.kind} time={clockTime} /></div>}
