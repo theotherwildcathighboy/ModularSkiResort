@@ -49,6 +49,8 @@ namespace SkiResortMod.Systems
         /// <summary>A guest who has waited this long at the hill for a coach goes home by the ways of the city (EndsWait). A coach that stands there leaves with
         /// him then (GoesHome).</summary>
         public const double MostHomeWait = 8.0;
+        /// <summary>Nobody can fetch the others soon: that coach still takes the guests who are ready within this time. One who waits since the early morning would else take it away half empty.</summary>
+        public const double LastHomeHold = 0.5;
         /// <summary>That coach waits for those who are on the way to it, so its guests stay for so much longer. The walk takes less than an hour.</summary>
         public const double LeavesWithin = 2.0;
         /// <summary>The coach starts its day at the hill no earlier than this.</summary>
@@ -291,6 +293,7 @@ namespace SkiResortMod.Systems
         {
             public int Ready;       // their day is over: they wait at the lodge or sit in the coach there
             public int Waiting;     // of these, not aboard yet
+            public int Stay;        // of these, at the lodge when nobody more sets out for the bus at the drop-off. They need seats in the other buses
             public int Skiing;      // their day goes on
             public int Seats;
             public double Longest;  // the hours the first one has been ready
@@ -392,13 +395,13 @@ namespace SkiResortMod.Systems
         /// <summary>The coach at the hill leaves for home now: every guest who is up is ready, or it is full. With somebody to fetch the others later it also
         /// goes when the first guest has waited HomeHold, and when the lifts have been closed for a while. Else it is the last ride, and it waits for
         /// all of them: CallsAll ends their day, and who does not come within CallHold no longer counts as Skiing. After MostHomeWait of the first guest
-        /// it leaves in any case, and the others take the next one. Never without a guest. Before the hour on the board only when it is full or everybody is
+        /// (and LastHomeHold, when nobody fetches the others soon) it leaves in any case, and the others take the next one. Never without a guest. Before the hour on the board only when it is full or everybody is
         /// ready. At that hour it needs no other wait, as long as somebody can fetch the others.</summary>
         public static bool GoesHome(in Day day, in RideTimes times, double hour, in Home home)
         {
             if (home.Ready == 0)
                 return false;
-            if (home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats || home.Longest >= MostHomeWait)
+            if (home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats || home.Longest >= MostHomeWait + (home.Covered || BackForLast(day, times, hour) ? 0.0 : LastHomeHold))
                 return true;
             return home.Held <= 0.0 && (home.Covered && (!day.Open || IsNight(day, hour)) || (home.Due || home.Longest >= HomeHold) && (home.Covered || BackForLast(day, times, hour)));
         }
