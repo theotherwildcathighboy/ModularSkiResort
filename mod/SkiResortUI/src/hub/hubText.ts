@@ -2342,7 +2342,7 @@ export const HUB_FMT = {
   busTomorrow: ["SkiResort.Hub.BUS_STOP_FMT[Tomorrow]", "Leaves tomorrow at {TIME}"],
   busSeatsTip: ["SkiResort.Hub.BUS_STOP_FMT[SeatsTip]", "A ski bus seats {SEATS}."],
   busSpacesTip: ["SkiResort.Hub.BUS_STOP_FMT[SpacesTip]", "The game's own parking spaces within {DIST} of the station count."],
-  busParkingTip: ["SkiResort.Hub.BUS_STOP_FMT[ParkingTip]", "People who live far from the hill can park beside the station and take the bus. Build a parking lot within {DIST} of the station."],
+  busParkingTip: ["SkiResort.Hub.BUS_STOP_FMT[ParkingTip]", "People who live too far away to walk to the station can park near it and take the bus. Build a parking lot within {DIST} of the station."],
   busRoomTip: ["SkiResort.Hub.BUS_STOP_FMT[RoomTip]", "The stop can have {N} at most, because its curb has no room for another bus."],
   busCostTip: ["SkiResort.Hub.BUS_STOP_FMT[CostTip]", "A ski bus costs {COST}. The cost depends on the distance to the hill lodge."],
   busUpkeepTip: ["SkiResort.Hub.BUS_STOP_FMT[UpkeepTip]", "{STOP} for the stop and {BUSES} for its buses."],

@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
             public byte Planned;          // 1 = a pass holder's plan for today (SkiPassDayRules)
             public float FirstStopM;     // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
             public byte Bus, BusOut;      // the Ski Bus: BusLeg, and 1 = counted as set out
-            public byte BusCar;           // 1 = he drives to the Ski Bus Station. 0 again when he sets out without a car
+            public byte BusCar;           // CarGuest: he drives to the Ski Bus Station. None again when he sets out without a car
             public Entity BusStop;
             public int Fare;              // the first transit line's TransportLine.m_TicketPrice (FareOf), -1 = not read
         }
@@ -1870,6 +1870,7 @@ namespace SkiResortMod.Systems
             public NativeParallelHashMap<Entity, BusSeen> BusSeen;
             public NativeParallelHashMap<Entity, CarSeen> CarSeen;
             public NativeParallelHashMap<Entity, DriverSeen> DriverSeen;
+            public NativeParallelHashMap<Entity, HomeTrip> HomeTrips;
             public NativeList<Entity> NewDrivers;
             [ReadOnly] public BufferLookup<Renter> Renters;
             public int BusTurn;
@@ -2266,7 +2267,7 @@ namespace SkiResortMod.Systems
                 int rejectSlot = Stat.RejectBase + (int)reject;
                 if (rejectSlot >= Stat.RejectBase && rejectSlot <= Stat.RejectBase + 8)
                     PassStats[rejectSlot]++;
-                if (reject != SkiDayRules.Reject.None)
+                if (reject != SkiDayRules.Reject.None || HomeGoesByStation(hh))
                     return false;
 
                 // Test 3: adults and elderly shop first when the household has a need (CitizenBehaviorSystem.cs
@@ -2515,6 +2516,7 @@ namespace SkiResortMod.Systems
                 if (bestA < active.Length)
                     active[bestA]++;   // in-job countdown: one pass cannot overshoot
                 FoundAWay(e);
+                GoesOwnWay(hh);
                 Claims.Add(parks ? byBus : new SkiDayClaim
                 {
                     Citizen = e,

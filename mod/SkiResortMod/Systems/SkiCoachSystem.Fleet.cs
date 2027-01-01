@@ -432,9 +432,13 @@ namespace SkiResortMod.Systems
                 people.Named = stop.KeptUp.For(hour, IdOf(m_StopLoader));
                 calls = m_StopLoader >= 0 && next != m_StopLoader && stop.Offer.Runs ? stop.Offer.Latest : stop.NextUp.Hour;
                 open = stop.Offer.Runs || stop.Loads.Runs || SkiBusFleetRules.WaitsForLast(stop.Day, stop.Times, hour, people, m_Fleet, m_StopLoader);
+                int guests = people.Waiting + people.Coming + people.OnWay;
+                foreach (SkiBusFleetRules.Bus bus in m_Fleet)
+                    guests += bus.Where == At.Stop ? bus.Up : 0;
                 m_Offers.Add(new SkiDaySystem.BusStop
                 {
                     Stop = stop.Entity, Home = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = stop.Offer, Closes = stop.Closes, OnM = OnM(stop.Entity, frame),
+                    Guests = guests, BusSeats = m_Seats,
                 });
             }
             ReadTraffic(stop, up, frame, hour);

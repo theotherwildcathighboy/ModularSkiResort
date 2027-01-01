@@ -1,6 +1,7 @@
 // Park and ride at a Ski Bus Station. The rest of the day is a bus guest's (SkiBusPlanRules), with the drive in place of the walk to the stop.
 // - Judge / DriverAnswer: a driver who already goes skiing today. Some of those who live far from the hill park at the station.
-// - CarAnswer, IsAsked: the homes from where nobody can drive to the hill today. How far each person there got, for the log.
+// - Chooses, Left, GetsOn: people who could drive to the hill and would rather take the bus. They get only what everybody else leaves.
+// - CarAnswer, IsAsked: the homes that are asked. How far each person there got, for the log.
 // One person per car and household: the guests get off the evening bus one by one, and the game would send the family of the driver home on foot.
 // Pure file: System only, Burst-safe (tests/ResortBatch SkiBusParkTests).
 // Engine notes: EngineNotes/SkiCoachSystem.md
@@ -10,28 +11,40 @@ using System.Text;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>What came of one person who would have to drive to a station today. In the order of the tests: the log counts each person once, at the last one
-    /// that he reached (SkiBusParkRules.Replaces).</summary>
+    /// <summary>Who comes to a station by car. In this order they get seats and parking spaces, after the people who walk to a stop.</summary>
+    public enum CarGuest : byte
+    {
+        None = 0,        // he walks, or comes another way
+        NoWay = 1,       // cannot drive to the hill today
+        Driver = 2,      // was on his way to the hill by car
+        Chooses = 3,     // could drive to the hill and would rather take the bus
+        Loaded = 4,      // of the save: nobody knows any more
+        Count = 5,
+    }
+
+    /// <summary>What came of one person who would drive to a station today. In the order of the tests: the log counts each person once, at the last one
+    /// that he reached (SkiBusParkRules.Replaces). Memory only.</summary>
     public enum CarAnswer : byte
     {
-        AllTheWay = 0,   // a road lodge is within the longest trip in Options and has a parking space: he does not need the bus
-        OneGoes = 1,     // another one of the household goes today
-        Child = 2,
-        NoCar = 3,       // no car of his own is parked within a walk, the household has no free one, or his bicycle is away
-        NearLodge = 4,   // a lodge with a road is within a walk
-        Away = 5,
-        Asleep = 6,
-        Duty = 7,
-        Busy = 8,
-        NotToday = 9,    // the household does not want to ski today
-        NoTimeUp = 10,
-        NoTimeHome = 11,
-        NoSpace = 12,    // no parking space is left near the station
-        NoSeat = 13,
-        NoRoom = 14,     // the ski area is full
-        Early = 15,      // wants a later run
-        Planned = 16,
-        Count = 17,
+        AllTheWay = 0,   // a road lodge is within the longest trip in Options and has a parking space, and the household does not choose the bus today
+        NotOnWay = 1,    // the same, and the station is not near enough (OnWayShare)
+        OneGoes = 2,     // another one of the household goes today
+        Child = 3,
+        NoCar = 4,       // no car of his own is parked within a walk, the household has no free one, or his bicycle is away
+        NearLodge = 5,   // a lodge with a road is within a walk
+        Away = 6,
+        Asleep = 7,
+        Duty = 8,
+        Busy = 9,
+        NotToday = 10,   // the household does not want to ski today
+        NoTimeUp = 11,
+        NoTimeHome = 12,
+        NoSpace = 13,    // no parking space is left near the station
+        NoSeat = 14,
+        NoRoom = 15,     // the ski area is full
+        Early = 16,      // wants a later run
+        Planned = 17,
+        Count = 18,
     }
 
     /// <summary>What came of one driver on the way to a ski day, at the station nearest his home. In the order of the tests.</summary>
@@ -75,6 +88,34 @@ namespace SkiResortMod.Systems
 
         private const ulong DaySalt = 0x534B495041524B31UL;   // "SKIPARK1"
 
+        /// <summary>This part of the households that could drive to the hill would rather take the bus on a day. They go only when they want to ski that day. To be tuned.</summary>
+        public const double ChooseShare = 1.0 / 3.0;
+
+        /// <summary>One roll per household and game day, independent of DayRoll and of SkiBusPlanRules.DayRoll.</summary>
+        public static double ChooseRoll(ulong household, int dayKey)
+            => SkiDayRules.UnitOf(SkiDayRules.Mix64(SkiDayRules.Mix64(household ^ ChooseSalt) ^ (uint)dayKey));
+
+        private const ulong ChooseSalt = 0x534B495041524B32UL;   // "SKIPARK2"
+
+        /// <summary>A home from where one can drive to a lodge <paramref name="lodgeM"/> away. AllTheWay and NotOnWay: nobody there is asked. Planned: ask them.</summary>
+        public static CarAnswer Chooses(float lodgeM, float stationM, double roll)
+            => !(stationM < lodgeM * OnWayShare) ? CarAnswer.NotOnWay : roll < ChooseShare ? CarAnswer.Planned : CarAnswer.AllTheWay;
+
+        /// <summary>The seats or parking spaces for one more who chooses the bus: half of what the others leave. The other half stays for the drivers to the hill, who decide at any time.
+        /// <paramref name="free"/>: now. <paramref name="kept"/>: for the people who go first and want one, or may still want one today. Below 0: not all of them are
+        /// known yet. <paramref name="held"/>: what those who chose the bus have already.</summary>
+        public static int Left(int free, int kept, int held) => kept < 0 ? 0 : Math.Max(0, (Math.Max(0, free - kept) + held) / 2 - held);
+
+        /// <summary>The seats from which Left takes. A bus waits for its first guest and leaves a while after him. Who chose the bus may be that guest only when nobody who goes first may still
+        /// want a bus today: it would leave without them, and a spare bus is no help so close to the last run of the day. Until then only the free seats of the buses that have guests already count.
+        /// <paramref name="seats"/>: free on all buses of this run. <paramref name="guests"/>: of these buses, aboard, at the stop or on the way there. <paramref name="busSeats"/>: of one bus.
+        /// <paramref name="anyTime"/>: who goes first and may want a ride at any time today, below 0: not known.</summary>
+        public static int Open(int seats, int guests, int busSeats, int anyTime)
+            => anyTime == 0 ? seats : anyTime < 0 || guests <= 0 || busSeats <= 0 ? 0 : Math.Min(seats, (busSeats - guests % busSeats) % busSeats);
+
+        /// <summary>At the bus, when a bus is missing and not all find a seat: who chose the bus gets on when every other guest who waits there has a seat.</summary>
+        public static bool GetsOn(int seatsLeft, int othersWaiting) => seatsLeft > othersWaiting;
+
         /// <summary>A driver who goes skiing today, and the next bus of the station nearest his home.</summary>
         public struct Driver
         {
@@ -112,9 +153,9 @@ namespace SkiResortMod.Systems
             return d.LotsFull || d.Roll < ParkShare ? DriverAnswer.Parks : DriverAnswer.ToHill;
         }
 
-        /// <summary>The seats for drivers: those that the people who walk to the stops of this bus leave free. <paramref name="walkers"/>: how many of them want
-        /// a ride and have none yet. Below 0: not all homes are asked yet, so no seat.</summary>
-        public static int SeatsLeft(int seats, int walkers) => walkers < 0 ? 0 : Math.Max(0, seats - walkers);
+        /// <summary>The seats for drivers: those that the people who walk to the stops of this bus, or cannot drive to the hill, leave free. <paramref name="first"/>: how many of
+        /// them want a ride and have none yet. Below 0: not all homes are asked yet, so no seat.</summary>
+        public static int SeatsLeft(int seats, int first) => first < 0 ? 0 : Math.Max(0, seats - first);
 
         private static readonly string[] s_Drivers =
         {
@@ -136,9 +177,26 @@ namespace SkiResortMod.Systems
             return looked + " drivers to the hill were looked at: " + text;
         }
 
+        private static readonly string[] s_Guests = { "", "cannot drive to the hill", "were on their way to the hill", "could drive to the hill and chose the bus", "came before the load" };
+
+        /// <summary>For the log: the people who came by car. Both lists by CarGuest: who set out, and who of them parked near the station and arrived at the hill.</summary>
+        public static string Guests(int[] setOut, int[] arrived)
+        {
+            var text = new StringBuilder();
+            int all = 0, there = 0;
+            for (int i = (int)CarGuest.NoWay; i < (int)CarGuest.Count; i++)
+            {
+                all += setOut[i];
+                there += arrived[i];
+                if (i != (int)CarGuest.Loaded || setOut[i] + arrived[i] > 0)
+                    text.Append(text.Length > 0 ? ", " : "").Append(arrived[i]).Append(" of ").Append(setOut[i]).Append(' ').Append(s_Guests[i]);
+            }
+            return there + " of " + all + " who set out by car parked near the station and arrived at the hill: " + text;
+        }
+
         private static readonly string[] s_Why =
         {
-            "can drive to the hill", "with somebody of the household who goes", "children", "no car", "a lodge is within a walk", "not at home", "asleep", "work or school", "busy",
+            "can drive to the hill", "can drive to the hill, and the station is not on the way", "with somebody of the household who goes", "children", "no car", "a lodge is within a walk", "not at home", "asleep", "work or school", "busy",
             "no wish to ski today", "too late for the bus", "not home in time for bed or work", "no parking space left", "no seat up or home", "no room at the ski area",
             "wanted a later run", "planned",
         };

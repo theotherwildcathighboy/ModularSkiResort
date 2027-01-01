@@ -2883,7 +2883,7 @@
   "SkiResort.Hub.BUS_STOP_FMT[Tomorrow]": "Leaves tomorrow at {TIME}",
   "SkiResort.Hub.BUS_STOP_FMT[SeatsTip]": "A ski bus seats {SEATS}.",
   "SkiResort.Hub.BUS_STOP_FMT[SpacesTip]": "The game's own parking spaces within {DIST} of the station count.",
-  "SkiResort.Hub.BUS_STOP_FMT[ParkingTip]": "People who live far from the hill can park beside the station and take the bus. Build a parking lot within {DIST} of the station.",
+  "SkiResort.Hub.BUS_STOP_FMT[ParkingTip]": "People who live too far away to walk to the station can park near it and take the bus. Build a parking lot within {DIST} of the station.",
   "SkiResort.Hub.BUS_STOP_FMT[RoomTip]": "The stop can have {N} at most, because its curb has no room for another bus.",
   "SkiResort.Hub.BUS_STOP_FMT[CostTip]": "A ski bus costs {COST}. The cost depends on the distance to the hill lodge.",
   "SkiResort.Hub.BUS_STOP_FMT[UpkeepTip]": "{STOP} for the stop and {BUSES} for its buses.",

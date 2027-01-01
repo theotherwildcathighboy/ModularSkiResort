@@ -161,7 +161,7 @@ namespace SkiResortMod.Systems
                 {
                     m_HolderSent.Remove(c.Citizen);   // asked again until the end of the plans
                     if (c.Bus != 0)
-                        BusPlanDropped(c.Citizen);
+                        BusPlanDropped(c.Citizen, plan.Household);
                     if (known && c.Planned != 0)
                     {
                         co.HolderDropped++;
@@ -183,6 +183,8 @@ namespace SkiResortMod.Systems
                 {
                     m_BusClaims++;
                     m_BusNew.Add(c.Lodge, BusGuestsRevision + 1);   // the revision that ReadBusClaims raises after this
+                    if (c.BusCar == (byte)CarGuest.Chooses)
+                        m_ChoseBus[c.Citizen] = m_PassDay;
                 }
                 c.ClaimFrame = now;   // ResolveJob leaves a claim of its own frame alone: the buffer has not played back yet
                 m_Claims.Add(c);
@@ -420,7 +422,7 @@ namespace SkiResortMod.Systems
                 ulong person = SkiPassDayRules.PersonKey(citizen.m_PseudoRandom, citizen.m_BirthDay);
                 double roll = SkiPassDayRules.DayRoll(person, DayKey);
                 int first = FirstPlan(areaCount, roll, held);
-                if (first < 0 || HolderSent.Contains(e))
+                if (first < 0 || HolderSent.Contains(e) || HomeGoesByStation(hh))
                     return;
                 bool isWorker = Workers.TryGetComponent(e, out Worker worker);
                 bool isStudent = Students.TryGetComponent(e, out Game.Citizens.Student student);
@@ -565,6 +567,7 @@ namespace SkiResortMod.Systems
                 active[bestA]++;
                 HolderSent.Add(e);
                 FoundAWay(e);
+                GoesOwnWay(hh);
                 if (parks)
                 {
                     byBus.Planned = 1;

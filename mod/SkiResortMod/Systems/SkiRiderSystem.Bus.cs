@@ -379,6 +379,7 @@ namespace SkiResortMod.Systems
             m_BusScratch.Clear();
             m_BusScratch.AddRange(m_BusRiders.Values);
             CountHomeWalks();
+            CountFirst();
             int off = 0;
             foreach (Rider r in m_BusScratch)
             {
@@ -394,7 +395,12 @@ namespace SkiResortMod.Systems
                     else if (r.Home)
                         HomeStep(r, view, now);
                     else if (view.UpCoach != Entity.Null && view.Open)
-                        GetOn(r, view.UpCoach, view.UpSeats, now);
+                    {
+                        if (IsHisTurn(r, view.UpCoach, view.UpSeats))
+                            GetOn(r, view.UpCoach, view.UpSeats, now);
+                        else
+                            Hide(r);
+                    }
                     else if (IsOver(m_BusOver, r.Host, view.Open, now) || view.Late && now - r.HeldSince > (uint)(SkiBusPlanRules.MostStopWait * SkiDayRules.FramesPerHour))
                     {
                         Entity stop = r.Host;
@@ -679,6 +685,38 @@ namespace SkiResortMod.Systems
                    em.TryGetComponent(creature, out Target target) && target.m_Target == stop;
         }
 
+        private readonly Dictionary<Entity, int> m_BusFirst = new Dictionary<Entity, int>();   // a bus -> the guests who wait for it and could not have driven
+
+        private void CountFirst()
+        {
+            m_BusFirst.Clear();
+            if (!m_SkiDays.AnyChoseBus)
+                return;
+            foreach (Rider r in m_BusScratch)
+            {
+                if (r.Riding || r.Host == Entity.Null || r.WalksTo != Entity.Null || !RiderLive(r) || m_SkiDays.ChoseBus(r.Citizen))
+                    continue;
+                BusView view = ViewOf(r.Host);
+                Entity bus = r.Home ? view.HomeCoach : view.Open ? view.UpCoach : Entity.Null;
+                if (bus == Entity.Null)
+                    continue;
+                m_BusFirst.TryGetValue(bus, out int n);
+                m_BusFirst[bus] = n + 1;
+            }
+        }
+
+        /// <summary>CountFirst counted him, and he waits no more.</summary>
+        private void HasSeat(Rider r, Entity bus)
+        {
+            if (m_BusFirst.TryGetValue(bus, out int others) && !m_SkiDays.ChoseBus(r.Citizen))
+                m_BusFirst[bus] = others - 1;
+        }
+
+        /// <summary>Who could have driven to the hill leaves the seats to the others who wait there. <paramref name="seats"/>: free or taken, less those promised to
+        /// guests on the walk to it.</summary>
+        private bool IsHisTurn(Rider r, Entity bus, int seats) =>
+            !m_SkiDays.ChoseBus(r.Citizen) || !m_BusFirst.TryGetValue(bus, out int others) || SkiBusParkRules.GetsOn(seats - BusLoad(bus), others);
+
         private void GetOn(Rider r, Entity bus, int seats, uint now)
         {
             Anchor coach = Live(bus) ? AnchorAt(bus, SkiCustodyRules.KindHoldingAnchor) : null;
@@ -687,6 +725,8 @@ namespace SkiResortMod.Systems
             Hand(r, coach.Entity, float3.zero, ActivityType.Standing);
             Hide(r);
             r.Riding = true;
+            if (r.WalksTo == Entity.Null)
+                HasSeat(r, bus);
             r.WalksTo = Entity.Null;
             double waited = (now - r.HeldSince) / SkiDayRules.FramesPerHour;
             m_BusWaited.TryGetValue(bus, out double most);
