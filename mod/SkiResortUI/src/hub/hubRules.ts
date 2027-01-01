@@ -1663,10 +1663,10 @@ export function cityIncomeShown(l: ResortLive | null, _city: CityStats): boolean
 /** "Tourist spending" (Overview): the area's share of the game's TouristIncome statistic, the Money view's estimate row. That
  *  statistic is money tourists bring minus money they take home (HouseholdInitializeSystem :242, HouseholdMoveAwaySystem :173), so it
  *  is their spending at city businesses, not city money: it is never added to the resort's net.
- *  null when the Money row is not drawn (no figure). */
+ *  null when the Money row is not drawn (no figure), and when the line would read 0. */
 export function touristSpendingDrawn(l: ResortLive | null, city: CityStats): number | null {
   if (!l || !cityIncomeShown(l, city)) return null;
-  return l.cityIncomeEst;
+  return Math.round(l.cityIncomeEst) === 0 ? null : l.cityIncomeEst;
 }
 
 /** The "Staying at nearby hotels" row: drawn when the area has a hotel (C# sends -1 without one). */
@@ -2956,6 +2956,22 @@ export function breakBeforeHeading(i: number, start: number, heading: readonly b
   while (from - 1 > start && (marker[from - 1] || heading[from - 1])) from--;
   for (let k = start; k < from; k++) if (heights[k] > 0) return from;
   return i;
+}
+
+/** The rows of the view pager that share a page: an open row (`open[i]`) and what follows it, up to the next fold row or marker. The section headings
+ *  and markers right before the open row belong to it. Row -> the first row of its block, -1 = free: in no block, or the block is higher than a page. */
+export function holdBlocks(open: readonly boolean[], fold: readonly boolean[], heading: readonly boolean[], marker: readonly boolean[], heights: readonly number[], room: number): number[] {
+  const out = open.map(() => -1);
+  for (let i = 0; i < open.length; i++) {
+    if (!open[i]) continue;
+    let from = i, to = i + 1;
+    while (from > 0 && (heading[from - 1] || marker[from - 1])) from--;
+    while (to < open.length && !fold[to] && !heading[to] && !marker[to]) to++;
+    let sum = 0;
+    for (let k = from; k < to; k++) sum += heights[k];
+    if (sum <= room) for (let k = from; k < to; k++) out[k] = from;
+  }
+  return out;
 }
 
 /* ---- 1.1 hub life: skier levels (H-B), the Today card (H-C) -------------------------------------------------------------------- */

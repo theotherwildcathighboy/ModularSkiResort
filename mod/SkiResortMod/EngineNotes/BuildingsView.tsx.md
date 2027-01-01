@@ -27,6 +27,9 @@ A row with facts is a fold (folds$ "buildings", one id per building, independent
   together. With two or more the tooltip says so. During the free season the work lines give way to "Needed from <month>". A destroyed
   building has no fold.
 
+An open building's row and its card stay on one page, down to the next fold (`pagerHold`, `hubRules.holdBlocks`). When they do not fit under the
+rows above, the page ends before the open row. "All figures" can go to the next page. Only a card higher than a page splits.
+
 While open groomed trails or cat tracks of the area have no snow guns (`gunless`), `GunlessLine` stands under the first pump house, also with the fold closed.
 Its button adds them to those trails. The price is on the button (`gunsCost`), without a number when it is 0. The first click arms it for 4 s and
 the second one buys, because Ctrl+Z works only while the trail tool is open. The purchase is one charge and one undo step

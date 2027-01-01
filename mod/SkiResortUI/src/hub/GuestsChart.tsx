@@ -1,9 +1,8 @@
 /*
- * src/hub/GuestsChart.tsx - the guests of the last months as bars, under the line that the next star needs. The month that is still counting is an
+ * src/hub/GuestsChart.tsx - the guests of the last months as bars, under the line of the first star that needs more of them. The month that is still counting is an
  * outline. Only host divs with heights in percent, so the picture follows the text size.
  */
 import { Unit } from "cs2/l10n";
-import { STAR_NEED } from "../bindings";
 import type { ResortStarsArea } from "../bindings";
 import { useT } from "../l10n";
 import { StarNumber } from "./cardParts";
@@ -11,6 +10,7 @@ import { guestMonths, monthChart } from "./cardRules";
 import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
 import { LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { StarLine } from "./StarLine";
+import { guestGain } from "./starRules";
 import styles from "./hub.module.scss";
 
 const DASHES = 24;
@@ -22,7 +22,7 @@ export function GuestsChart({ area, month, thisMonth, lastMonth, lastNote }: {
   lastNote: string | false;
 }): JSX.Element | null {
   const t = useT();
-  const need = area?.needs.find((n) => n.kind === STAR_NEED.MonthGuests);
+  const need = guestGain(area);
   const months = guestMonths(area ? area.months : [], month, thisMonth, lastMonth);
   const chart = monthChart(months, need ? need.goal : -1);
   if (months.length === 0) return null;
@@ -54,11 +54,11 @@ export function GuestsChart({ area, month, thisMonth, lastMonth, lastNote }: {
           </div>
         )}
       </div>
-      {need && area && (
-        <Tip tip={<TipLines lines={[<StarLine key="s" kind={need.kind} now={need.now} goal={need.goal} star={area.stars + 1} />, t(HUB_LOC.starTipMonth)]} />}>
+      {need && (
+        <Tip tip={<TipLines lines={[<StarLine key="s" kind={need.kind} now={need.now} goal={need.goal} star={need.star} />, t(HUB_LOC.starTipMonth)]} />}>
           <div className={styles.monthGoalBox}>
             <div className={styles.monthGoal} style={{ bottom: pct(chart.goal) }}>
-              <StarNumber n={area.stars + 1} />
+              <StarNumber n={need.star} />
               <div className={styles.monthGoalCount}>{numArg(need.goal, Unit.Integer)}</div>
             </div>
           </div>

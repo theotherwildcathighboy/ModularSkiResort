@@ -806,6 +806,20 @@
         const own = last && last.nextElementSibling && !/sr-(pagePart|divider)_/.test(String(last.nextElementSibling.className));   // the row under it is its own
         if (last && more && own && String(last.className).includes("sr-infoHeader_") && !String(last.className).includes("sr-foldRow_"))
           fail(`heading ends the page: "${(last.textContent || "").trim()}" view ${view} ${state}`, m);
+        // An open building and its card (pagerHold .. the next fold, heading or marker) share a page when the block would fit on it
+        const all = Array.from(slot.children), is = (c, re) => re.test(String(c.className)), high = slot.getBoundingClientRect().height;
+        all.forEach((open, at) => {
+          if (!is(open, /sr-pagerHold_/)) return;
+          let from = at, to = at + 1;
+          while (from > 0 && is(all[from - 1], /sr-(infoHeader|divider|pagePart)_/)) from--;
+          while (to < all.length && !is(all[to], /sr-(foldRow|infoHeader|divider|pagePart)_/)) to++;
+          const block = all.slice(from, to), off = block.filter((c) => c.style.display === "none");
+          if (!off.length || off.length === block.length) return;
+          off.forEach((c) => { c.style.display = ""; });
+          const need = block.reduce((a, c) => { const s = getComputedStyle(c); return a + c.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom); }, 0);
+          off.forEach((c) => { c.style.display = "none"; });
+          if (need <= high + 0.5) fail(`the card of "${(open.textContent || "").trim()}" is cut by the page: view ${view} ${state}`, m);
+        });
       }
       // T166 (post-release round 1): the planner's plan has no scroll box of its own. An inner box scrolled here but not in game (the
       // wheel moved nothing, lift rows past the fifth were out of reach). The view scrolls as a whole (listAll). The tree controls sit above

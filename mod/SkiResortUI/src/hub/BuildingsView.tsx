@@ -140,7 +140,7 @@ function BuildingLine({ r, seat, parking, stop, nameOf, gain, ops, area, words, 
     <>
       <Tip tip={rowTip(r, t)}>
         <Button focusKey={FOCUS_DISABLED}
-          theme={{ button: cx(styles.infoLine, styles.foldRow, !fold.any && styles.lodgeRow, open && styles.foldRowOpen, last && styles.foldRowLast) }}
+          theme={{ button: cx(styles.infoLine, styles.foldRow, !fold.any && styles.lodgeRow, open && styles.foldRowOpen, open && styles.pagerHold, last && styles.foldRowLast) }}
           onSelect={onSelect}>
           {fold.any && <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />}
           {merged

@@ -41,9 +41,9 @@ export function guestMonths(months: readonly { month: number; guests: number }[]
   return out.slice(-4);
 }
 
-export interface MonthChart { bars: (GuestMonth & { share: number; inside: boolean })[]; /** Where the need of the next star stands, -1 = there is none. */ goal: number }
+export interface MonthChart { bars: (GuestMonth & { share: number; inside: boolean })[]; /** Where the star's need stands, -1 = there is none. */ goal: number }
 
-/** The heights of the bars and of the line that the next star needs, on one scale. inside: the line crosses the place above the bar, so the number stands in it. */
+/** The heights of the bars and of the star's line, on one scale. inside: the line crosses the place above the bar, so the number stands in it. */
 export function monthChart(months: readonly GuestMonth[], goal: number): MonthChart {
   const scale = Math.max(1, goal, ...months.map((m) => m.guests)), line = goal > 0 ? goal / scale : -1;
   return { goal: line, bars: months.map((m) => { const share = m.guests / scale; return { ...m, share, inside: share >= 0.3 && line > share - 0.03 && line < share + 0.3 }; }) };
