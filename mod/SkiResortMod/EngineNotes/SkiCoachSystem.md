@@ -341,14 +341,19 @@ People who live too far away to walk to a stop drive to a station in town, park 
   Guests on the way to a stop, and those whose car stands at one, count as sent (`m_HolderSent`). So nobody else of their household drives to a station that day.
 - **Later runs wait for cars** (`Day.LaterHold`, `IsLater`). People are told the next run only. Who comes by car needs up to 2.6 hours, so with a wait of 1.5 hours most homes never reach a bus.
   At a station with parking spaces a run waits up to 2.5 hours (`ParkHold`) when it is ready after the latest hour of the first run.
+  - Only on a day on which people can come by car (`TryCarsToday`). The station is then not full for cars, and a home that is asked has to drive there.
+    The answer comes once, after 04:00, and holds for the whole day. So the board does not jump. Until then the answer of the day before counts.
+  - The plan of a day counts from the latest hour of such a run (`Offer.Goes`). The bus may stay that long with nobody on the way. Else people with little time are promised hours that they do not get.
+    When the bus that loads is full, the plan counts from the latest hour of the one behind it (`Behind`).
   - It never leaves earlier than without parking, and is at the hill by 14:00. It leaves at once when it is full. It also waits while nobody is on the way: the board has named its hour.
   - `LatestLeave` is the one place for it. So the offers, the orders, both boards and the rows in the hub have the same hour.
-  - The first run keeps its hour. With one bus nothing changes, except on a day on which nobody came for the first run.
+  - The first run keeps its hour. With one bus the rule holds for its second run, and for the first one when nobody came before its hour.
+  - After a load the stand of a bus counts from that hour on. When the first run's hour was still to come, the bus that stands there waits like a first run (`FirstAfterLoad`).
+    That is up to 1.75 hours after the load, as at every stop. The hour that the board had before is not saved.
   - Not on a route with more stops: people at the next stops are told when the bus can be there first. Not for the early run of a powder day.
   - Why every later run and not only the last one: with four buses the last one is seldom needed, and then nothing changes.
-  - In the model (1,172 people in the far homes, 2 or 4 buses) 7 to 11 more people a day come by car. People stand in the bus for up to 2.8 hours, before up to 2 hours, and ski about 1 hour less.
+  - In the model (1,172 people in the far homes, 2 or 4 buses) 6 to 11 more people a day come by car. People stand in the bus for up to 2.8 hours, before up to 2 hours, and ski about 1 hour less.
     A longer wait brings few more people and costs more skiing.
-  - `Stop.Parks` stays true for the whole day, so a named hour does not get earlier when the parking spaces go.
 - **Which station** (`IsBetter`, `IsFull`). People who drive go to the nearest station that is not full for cars. Without one they stay with the nearest. It is the same rule for the homes of
   step D and for drivers to the hill. For a driver, a station that is not on his way is no better than a full one.
   - A station counts only on a day on which its bus runs (`BusStop.DayRuns`, `Parks`). `DayRuns` is a fact of the whole day, also at night. Without it, homes are sent to a closed ski area

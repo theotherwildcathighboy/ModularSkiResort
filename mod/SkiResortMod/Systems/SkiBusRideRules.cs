@@ -192,7 +192,8 @@ namespace SkiResortMod.Systems
             public double LastBus;     // the latest hour for the last coach from the hill: with everybody up aboard it leaves before
             public bool NightAtStop;   // SkiBusRideRules.NightAtStop
             public double Hold;        // MaxHold, or less on a route with more stops (SkiBusRouteRules.HomeHold)
-            public double LaterHold;   // ParkHold at a station with parking spaces: for a run after the first hour of the morning (IsLater). 0: as Hold
+            public double LaterHold;   // ParkHold at a station to which people come by car today: for a run after the first hour of the morning (IsLater). 0: as Hold
+            public double FirstBy;     // after a load before that hour: a run that is ready by now is still the first one (FirstAfterLoad). 0: no load
         }
 
         /// <summary>Where a coach spends the night after the last ride home. True: it stands at the stop until the first run up, with no empty ride down
@@ -327,7 +328,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>A run that is ready only after the latest hour of the first one, at a station with parking spaces. It waits for people who come by car: LaterHold, also while nobody is on
         /// the way just then. The first run keeps its hour for the people who walk.</summary>
-        private static bool IsLater(in Day day, in RideTimes times, double ready) => day.LaterHold > day.Hold && ready > LatestLeave(day, times, day.FirstLeave, day.Hold);
+        internal static bool IsLater(in Day day, in RideTimes times, double ready) => day.LaterHold > day.Hold && ready > Math.Max(day.FirstBy, LatestLeave(day, times, day.FirstLeave, day.Hold));
+
+        /// <summary>After a load the stand of a bus counts from that hour on, and its first guests may have waited much longer. Day.FirstBy when the first run's hour was still to come
+        /// at the load (<paramref name="loaded"/>), else 0.</summary>
+        public static double FirstAfterLoad(in Day day, in RideTimes times, double loaded) => loaded < LatestLeave(day, times, day.FirstLeave, day.Hold) ? loaded + MinStand + SeenWithin : 0.0;
+
+        /// <summary>The buses of a save are seen within this time after the load.</summary>
+        private const double SeenWithin = 0.1;
 
         /// <summary>A coach parked at the stop by day: nobody wants a ride and nobody is at the hill. Its stand begins with the next guest. So the first run of
         /// a day never leaves empty while people still wake up: for guests who are still skiing at the hill it leaves at the first run's latest hour.</summary>

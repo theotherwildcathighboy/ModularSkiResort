@@ -145,6 +145,7 @@ namespace SkiResortMod.Systems
             public bool Sure;       // the coach is at the stop, or near enough to be there in time. Only then people set out
             public double Ready;    // the coach can leave the stop
             public double Latest;   // it leaves by then
+            public double Goes;     // the plan of the day begins with this hour: the bus may wait so long with nobody on the way (SkiBusRideRules.IsLater), or it is the next one (Behind). 0: Ready
             public double Waits;    // hours after that in which it can still wait for a guest who is nearly there
             public double Up;       // the ride
             public double Home, Night;   // the way home a plan allows for, before and after SkiBusRideRules.NightFrom
@@ -192,6 +193,7 @@ namespace SkiResortMod.Systems
             offer.Sure = (at == At.Down || at == At.Stop) && sure + times.Up(sure) <= day.LastArrive;
             offer.Ready = offer.Sure ? sure : offer.Ready;
             offer.Latest = SkiBusRideRules.LatestLeave(day, times, offer.Ready);
+            offer.Goes = SkiBusRideRules.IsLater(day, times, offer.Ready) ? offer.Latest : 0.0;
             offer.Up = times.Up(offer.Latest);
             offer.Waits = SkiBusRideRules.MostWait(day, times, offer.Latest);
             offer.Runs = offer.Ready + times.Up(offer.Ready) <= day.LastArrive && hour <= offer.Latest;
@@ -206,9 +208,17 @@ namespace SkiResortMod.Systems
         {
             offer.Ready = Math.Min(offer.Ready, named);
             offer.Latest = Math.Min(offer.Latest, named);
+            offer.Goes = offer.Goes > 0.0 ? offer.Latest : 0.0;
             offer.Up = times.Up(offer.Latest);
             offer.Waits = SkiBusRideRules.MostWait(day, times, offer.Latest);
             offer.Runs = day.Runs && hour <= offer.Latest && offer.Ready + times.Up(offer.Ready) <= day.LastArrive;
+            return offer;
+        }
+
+        /// <summary>The bus that loads is full with the people on their way, and the free seats are in the one behind it. That one may wait as long as a later run does. Only where runs wait for cars.</summary>
+        public static Offer Behind(Offer offer, in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times)
+        {
+            offer.Goes = day.LaterHold > 0.0 ? SkiBusRideRules.LatestLeave(day, times, offer.Latest + SkiBusRideRules.MinStand) : offer.Goes;
             return offer;
         }
 
@@ -256,6 +266,7 @@ namespace SkiResortMod.Systems
         public static bool MayComeAnyTime(Offer offer, double freeFrom, double walkHours, double homeBy, double closes)
         {
             offer.Ready = offer.Latest = Math.Max(offer.Ready, freeFrom + walkHours + offer.Spare);
+            offer.Goes = 0.0;
             return Arrives(offer, freeFrom, walkHours) <= SkiBusRideRules.HomeFrom && MayCome(offer, freeFrom, walkHours, homeBy, closes);
         }
 
@@ -270,7 +281,7 @@ namespace SkiResortMod.Systems
         public static bool CannotRide(BusAnswer answer) => answer == BusAnswer.NoTimeUp || answer == BusAnswer.NoTimeHome || answer == BusAnswer.NoSeat;
 
         /// <summary>The hour at the lodge.</summary>
-        public static double Arrives(in Offer offer, double hour, double walkHours) => Math.Max(offer.Ready, hour + walkHours) + offer.Up + offer.Walk;
+        public static double Arrives(in Offer offer, double hour, double walkHours) => Math.Max(Math.Max(offer.Ready, offer.Goes), hour + walkHours) + offer.Up + offer.Walk;
 
         /// <summary>What the long way leaves of the wish to go: 1 when the day has as much skiing as traveling, less when it has less, 0 under two hours
         /// of skiing.</summary>

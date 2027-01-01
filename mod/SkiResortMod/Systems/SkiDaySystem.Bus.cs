@@ -185,6 +185,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, double> m_SlowDrive = new Dictionary<Entity, double>(2);   // per station, SkiBusParkRules.LearnDrive
         private readonly Dictionary<Entity, DriveOut> m_DriveOut = new Dictionary<Entity, DriveOut>(16);   // guests on the way to a station by car
         private readonly ChoseBus<Entity> m_ChoseBus = new ChoseBus<Entity>();
+        private readonly Dictionary<Entity, bool> m_CarsToday = new Dictionary<Entity, bool>(2);   // NoteCarsToday
         private NativeList<CarHomes> m_CarHomes;
         private NativeList<NewDriver> m_NewDrivers;                    // out of ClaimJob
         private BufferLookup<Renter> m_RenterLookup;
@@ -240,6 +241,7 @@ namespace SkiResortMod.Systems
             m_SkiHomes.Clear();
             m_ChoseBus.Clear();
             m_FullForCars.Clear();
+            m_CarsToday.Clear();
             m_SlowDrive.Clear();
             m_DriveOut.Clear();
             m_CarHomes.Clear();
@@ -293,8 +295,21 @@ namespace SkiResortMod.Systems
         /// <summary>For the hub: the free parking spaces near a Ski Bus Station in town. -1: no such station, or not counted yet.</summary>
         internal int BusSpaces(Entity stop) => m_Parking != null && m_Parking.TryGetStation(stop, out LodgeParking near) ? math.max(0, near.CarSpaces - near.Parked) : -1;
 
-        /// <summary>A Ski Bus Station in town with parking spaces near it. False while they are not counted yet.</summary>
-        internal bool HasParking(Entity stop) => m_Parking != null && m_Parking.TryGetStation(stop, out LodgeParking near) && near.CarSpaces > 0;
+        /// <summary>Do people come to this station by car today? One answer for the whole day, so the hours on its board do not jump (NoteCarsToday). False: not known yet, or no station.</summary>
+        internal bool TryCarsToday(Entity stop, out bool come) => m_CarsToday.TryGetValue(stop, out come);
+
+        /// <summary>After FromHour, with the homes of the last search: yes when the station has parking spaces, is not full for cars, and a home that is asked has to drive here.
+        /// Main thread, no job of ours runs.</summary>
+        private void NoteCarsToday(in BusStop station)
+        {
+            if (!station.DayRuns || m_CarsToday.ContainsKey(station.Stop) || m_Parking == null || !m_Parking.TryGetStation(station.Stop, out LodgeParking near))
+                return;
+            CarHomes homes = CarHomesOf(station.Stop);
+            if (near.CarSpaces <= 0)
+                m_CarsToday[station.Stop] = false;
+            else if (homes.Station != Entity.Null)
+                m_CarsToday[station.Stop] = station.Full == 0 && homes.Asked > 0;
+        }
 
         /// <summary>He could have driven to the hill and came by bus: he gets on after the others (SkiBusParkRules.GetsOn).</summary>
         internal bool ChoseBus(Entity citizen) => m_ChoseBus.Has(citizen);
@@ -441,6 +456,7 @@ namespace SkiResortMod.Systems
                     if (!m.Value.Said)
                         SayMorning(m.Key, m.Value);
                 m_BusMornings.Clear();
+                m_CarsToday.Clear();
                 m_DriveOut.Clear();
                 m_BusSeen.Clear();
                 m_CarSeen.Clear();
@@ -459,6 +475,8 @@ namespace SkiResortMod.Systems
                 its.Ran |= look.Known;
                 if (its.CarsFrom < 0.0 && CarHomesOf(m_BusStops[i].Stop).Station != Entity.Null)
                     its.CarsFrom = hour;
+                if (hour >= SkiBusPlanRules.FromHour)
+                    NoteCarsToday(m_BusStops[i]);
             }
             if (m_BusTurn == 0)
             {
@@ -770,7 +788,7 @@ namespace SkiResortMod.Systems
             }
             Mod.Log.Info(Invariant($"SkiBus [cars] station {SkiLog.Ent(station)}: {SkiBusParkRules.Guests(m.CarsOut, m.CarsUp)}. ") +
                          Invariant($"{m.Drives} came to the stop by car, in up to {m.LongestDrive:F1} h from their decision at home, {m.DrivesLate} of them too late for the bus. The next ones set out for a way of {SlowOf(station):F2} times {SkiBusParkRules.SetOutHours} h and {SkiBusParkRules.HoursPerKm} h a km. ") +
-                         Invariant($"Within {SkiBusParkRules.SpacesM:F0} m there are {near.CarSpaces} parking spaces, {near.Parked} taken at the last count. ") +
+                         Invariant($"Within {SkiBusParkRules.SpacesM:F0} m there are {near.CarSpaces} parking spaces, {near.Parked} taken at the last count. Later buses {(TryCarsToday(station, out bool come) && come ? "wait" : "do not wait")} for people who come by car. ") +
                          Invariant($"Homes within {SkiBusParkRules.DriveM:F0} m: {who}. {SkiBusParkRules.Drivers(drivers)}"));
         }
 

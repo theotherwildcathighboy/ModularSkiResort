@@ -55,7 +55,11 @@ namespace ResortBatch
             s = Text(Offered(5.0, 7.0, 70, -1, -1, 90, int.MaxValue, 1, B(At.Down, 0, 0, 0.5), B(At.Down, 0, 0, 1.5), B(At.Down, 0, 0, 2.5)));
             check(s == "7.00 0, 7.00 70, 9.25 80", W, "the full bus is never after the one that the board names, and a third one has all its seats: " + s);
             s = Text(Offered(5.0, 8.75, 70, -1, 0, 90, int.MaxValue, 1, B(At.Down, 0, 3, 0.5), B(At.Down, 0, 0, 1.5)));
-            check(s == "ToTown 3 jam, 8.75 70", W, "the full bus is in a jam: " + s);
+            check(s == "8.75 70, ToTown 3 jam", W, "the nearest bus is in a jam, so it comes after the run that the board names: " + s);
+            SkiBusFleetRules.Bus broken = B(At.Down, 0, 3, 0.5);
+            broken.Able = false;
+            s = Text(Offered(5.0, 8.75, 70, -1, -1, 90, int.MaxValue, 1, broken, B(At.Down, 0, 0, 1.5)));
+            check(s == "8.75 70, ToTown 3", W, "the nearest bus cannot drive: " + s);
             s = Text(Fill(9.0, 9.5, 80, 2, -1, B(At.Up, 31), B(At.Hill), B(At.Stop)));
             check(s == "9.50 80, ToHill 31, AtHill", W, "two are away, and the board tells where: " + s);
             s = Text(Fill(9.0, 9.5, 80, 0, -1, B(At.Stop), B(At.Down, 0, 12, 1.0)));

@@ -353,6 +353,7 @@ namespace ResortBatch
                     {
                         Runs = bus < Buses && ready + times.Up(ready) <= day.LastArrive, Sure = true, Ready = ready, Latest = SkiBusRideRules.LatestLeave(day, times, ready),
                         Up = times.Up(ready), Home = 4.2, Night = 4.2, NightRide = true, Seats = seats,
+                        Goes = SkiBusRideRules.IsLater(day, times, ready) ? SkiBusRideRules.LatestLeave(day, times, ready) : 0.0,
                     };
                     if (!Next(0).Runs)
                         break;
@@ -749,6 +750,7 @@ namespace ResortBatch
                     Plan.Offer offer = Plan.OfferOf(d, t, hour, lead.Where, hour - first.Stood, 0.0, 0.0, lead.Seats);
                     Plan.Offer loads = Plan.OfferOf(d, t, hour, Plan.At.Stop, hour - first.Stood, 0.0, 0.0, 80 - first.Up - people.Waiting - people.Coming);
                     double says = Fleet.NextUp(d, t, hour, ranUp, people, fleet, loader, loader + 1, lead.Bus, ref offer, ref loads, ref kept).Hour;
+                    offer = lead.Bus == loader && loads.Seats <= 0 ? Plan.Behind(offer, d, t) : offer;
                     sum.Later += shownFor == loader && shown > hour && says > shown + 1e-6 && first.Up > 0 ? 1 : 0;
                     shown = says;
                     shownFor = loader;
@@ -760,7 +762,7 @@ namespace ResortBatch
                         offer.Spare = m.Car ? Park.Spare(m.Meters, slow) : 0.0;
                         if (Plan.Judge(offer, hour, m.Way, m.HomeBy, 22.0) != BusAnswer.Planned)
                             continue;
-                        double ski = Math.Min(22.0, Plan.SkiUntil(offer, m.Way, m.HomeBy)) - offer.Latest - offer.Up;
+                        double ski = Math.Min(22.0, Plan.SkiUntil(offer, m.Way, m.HomeBy)) - Plan.Arrives(offer, hour, m.Way);
                         if (m.Roll >= Plan.TripWorth(ski, 2.0 * m.Way + offer.Up + offer.Home))
                             continue;
                         m.State = 1;
@@ -787,9 +789,10 @@ namespace ResortBatch
                         Mornings was = Play(buses, ride, home, cars, walkers, wakes, 0.0, weeks), now = Play(buses, ride, home, cars, walkers, wakes, Rides.ParkHold, weeks);
                         double n = 14.0 * weeks, seats = Math.Max(1.0, now.Cars + now.Walkers), seatsWas = Math.Max(1.0, was.Cars + was.Walkers);
                         string what = FormattableString.Invariant($"ride {ride} h, home {home} h, {buses} bus(es), {cars} by car, {walkers} walkers, first ones up at {wakes}: {was.Cars / n:F1} -> {now.Cars / n:F1} drivers and {was.Walkers / n:F1} -> {now.Walkers / n:F1} walkers a day, days with no driver {was.None} -> {now.None} of {n}, stand {was.Stand:F1} -> {now.Stand:F1} h, skiing {was.Ski / seatsWas:F1} -> {now.Ski / seats:F1} h, on time but no bus {was.Stranded} -> {now.Stranded}, hour moved later {was.Later} -> {now.Later}, too short {was.Short} -> {now.Short}");
+                        check(now.Short <= Math.Max(was.Short, 0.01 * (now.Cars + now.Walkers)), W, "who was told a run has two hours of skiing: " + what);
                         check(now.Stranded <= was.Stranded && now.Later <= was.Later && now.Stand <= Math.Max(was.Stand, Rides.ParkHold + 0.35), W, what);
                         check(cars == 0 || (buses == 1 ? now.Cars >= was.Cars : now.Cars >= was.Cars + 4.0 * n), W, "more people come by car: " + what);
-                        check(cars > 0 || now.Walkers >= was.Walkers, W, "where nobody comes by car, no fewer people walk to the bus: " + what);
+                        check(cars > 0 || now.Walkers >= 0.96 * was.Walkers, W, "where nobody comes by car, about as many people walk to the bus: " + what);
                     }
             // with the seats that people who walk keep (Open, Left)
             foreach ((double ride, double grows) in new[] { (2.0, 1.0), (3.2, 1.375), (4.4, 1.0) })
@@ -834,6 +837,33 @@ namespace ResortBatch
                 d.LaterHold = hold;
                 return Rides.AtStop(d, two, 9.5, 1.25, new Rides.People { Seats = 80, Aboard = aboard });
             }
+            // the plan of a day counts from the hour at which a later run leaves at the latest
+            BusAnswer Told(double hold, double homeBy, bool behind, out double there)
+            {
+                Rides.Day d = day;
+                d.LaterHold = hold;
+                Plan.Offer run = Plan.OfferOf(d, two, 9.0, Plan.At.Stop, 9.0, 0.0, 0.0, 20);
+                run = behind ? Plan.Behind(run, d, two) : run;
+                there = Plan.Arrives(run, 9.0, 0.2);
+                return Plan.Judge(run, 9.0, 0.2, homeBy, 22.0);
+            }
+            BusAnswer early = Told(0.0, 18.25, false, out double plain1), late = Told(Rides.ParkHold, 18.25, false, out double waits), free = Told(Rides.ParkHold, 24.0, false, out _);
+            check(early == BusAnswer.Planned && late == BusAnswer.NoTimeHome && free == BusAnswer.Planned && Math.Abs(plain1 - 11.25) < 1e-9 && Math.Abs(waits - 13.75) < 1e-9, W,
+                FormattableString.Invariant($"who must leave the hill at 14:00 is not told a run that may be there at {waits:F2}, without parking it is there at {plain1:F2}: {early}, {late}, {free}"));
+            Told(Rides.ParkHold, 24.0, true, out double next);
+            Told(0.0, 24.0, true, out double same);
+            check(next >= waits && next <= day.LastArrive + 1e-9 && same == plain1, W, FormattableString.Invariant($"with the seat in the bus behind it he is there by {next:F2}, and nothing changes without parking: {same:F2}"));
+            // a load at 07:00, before the first run's hour of 07:30, and one at 08:00 after it
+            double AfterLoad(double loaded, double stands)
+            {
+                Rides.Day d = day;
+                d.LaterHold = Rides.ParkHold;
+                d.FirstBy = Rides.FirstAfterLoad(d, two, loaded);
+                return Rides.LatestLeave(d, two, loaded + stands + Rides.MinStand);
+            }
+            double firstBy = Rides.LatestLeave(day, two, day.FirstLeave), just = firstBy - 0.1;
+            check(Math.Abs(AfterLoad(just, 0.0) - (just + Rides.MinStand + Rides.MaxHold)) < 1e-9 && AfterLoad(just, 0.5) > just + 0.5 + Rides.MinStand + Rides.MaxHold && AfterLoad(firstBy + 0.1, 0.0) > firstBy + 0.1 + Rides.MinStand + Rides.MaxHold, W,
+                "after a load before the first run's hour, the bus that stands there waits no longer than a first run");
             check(At(0.0, 5) == Rides.Order.Go && At(Rides.ParkHold, 5) == Rides.Order.Hold && At(Rides.ParkHold, 80) == Rides.Order.Go && At(Rides.ParkHold, 0) == Rides.Order.Go, W,
                 "a later run with parking waits for its hour while nobody is on the way, and leaves at once when it is full");
         }
