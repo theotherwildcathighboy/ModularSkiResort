@@ -1879,6 +1879,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<HouseholdNeed> HouseholdNeeds;
             [ReadOnly] public ComponentLookup<CarKeeper> CarKeepers;
             [ReadOnly] public ComponentLookup<BicycleOwner> BicycleOwners;
+            [ReadOnly] public ComponentLookup<Game.Vehicles.Bicycle> Bicycles;
             [ReadOnly] public ComponentLookup<Game.Vehicles.PersonalCar> PersonalCars;
             [ReadOnly] public ComponentLookup<Game.Vehicles.ParkedCar> ParkedCars;
             [ReadOnly] public BufferLookup<Game.Vehicles.OwnedVehicle> OwnedVehicles;

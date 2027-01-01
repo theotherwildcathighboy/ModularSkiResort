@@ -1,7 +1,7 @@
 // Park and ride at a Ski Bus Station. The rest of the day is a bus guest's (SkiBusPlanRules), with the drive in place of the walk to the stop.
 // - Judge / DriverAnswer: a driver who already goes skiing today. Some of those who live far from the hill park at the station.
 // - Chooses, MayAsk, Left, GetsOn, ChoseBus: people who could drive to the hill and would rather take the bus. They get only what everybody else leaves.
-// - CarAnswer, IsAsked: the homes that are asked. How far each person there got, for the log.
+// - CarAnswer, IsAsked: the homes that are asked. How far each person there got, for the log. IsFull, IsBetter: at which station.
 // One person per car and household: the guests get off the evening bus one by one, and the game would send the family of the driver home on foot.
 // Pure file: System only, Burst-safe (tests/ResortBatch SkiBusParkTests).
 // Engine notes: EngineNotes/SkiCoachSystem.md
@@ -27,29 +27,30 @@ namespace SkiResortMod.Systems
     /// that he reached (SkiBusParkRules.Replaces). Memory only.</summary>
     public enum CarAnswer : byte
     {
-        AllTheWay = 0,   // a road lodge is within the longest trip in Options and has a parking space, and the household does not choose the bus today
-        Family = 1,      // the same, in a household with children
-        NotOnWay = 2,    // the same, and the station is not near enough (OnWayShare)
-        OneGoes = 3,     // another one of the household goes today
-        Child = 4,
-        NoCar = 5,       // no car of his own is parked within a walk, the household has no free one, or his bicycle is away
-        NearLodge = 6,   // a lodge with a road is within a walk
-        Away = 7,
-        Asleep = 8,
-        Duty = 9,
-        Busy = 10,
-        NotToday = 11,   // the household does not want to ski today
-        NoTimeUp = 12,
-        NoTimeHome = 13,
-        NoSpace = 14,    // no parking space is left near the station
-        NoSeat = 15,
-        NoRoom = 16,     // the ski area is full
-        Early = 17,      // wants a later run
-        Planned = 18,
-        Count = 19,
+        NoneOwned = 0,   // the household has no car
+        AllTheWay = 1,   // a road lodge is within the longest trip in Options and has a parking space, and the household does not choose the bus today
+        Family = 2,      // the same, in a household with children
+        NotOnWay = 3,    // the same, and the station is not near enough (OnWayShare)
+        OneGoes = 4,     // another one of the household goes today
+        Child = 5,
+        NoCar = 6,       // the household has one, and he cannot use it now: another one of them keeps it, it stands too far away, or his bicycle is away
+        NearLodge = 7,   // a lodge with a road is within a walk
+        Away = 8,
+        Asleep = 9,
+        Duty = 10,
+        Busy = 11,
+        NotToday = 12,   // the household does not want to ski today
+        NoTimeUp = 13,
+        NoTimeHome = 14,
+        NoSpace = 15,    // no parking space is left near the station
+        NoSeat = 16,
+        NoRoom = 17,     // the ski area is full
+        Early = 18,      // wants a later run
+        Planned = 19,
+        Count = 20,
     }
 
-    /// <summary>What came of one driver on the way to a ski day, at the station nearest his home. In the order of the tests.</summary>
+    /// <summary>What came of one driver on the way to a ski day, at his station (SkiBusParkRules.IsBetter). In the order of the tests.</summary>
     public enum DriverAnswer : byte
     {
         Near = 0,        // lives at most FromLodgeM from his lodge
@@ -88,6 +89,22 @@ namespace SkiResortMod.Systems
         public const double SetOutHours = 1.3, HoursPerKm = 0.25;
 
         public static double DriveHours(double meters) => SetOutHours + Math.Max(0.0, meters) / 1000.0 * HoursPerKm;
+
+        /// <summary>How many times DriveHours the way to one station takes, from 1 on. Two hours become six at most: nobody could set out early enough for more.</summary>
+        public const double MostSlow = 3.0;
+
+        private const double LateWeight = 0.3, InTimeWeight = 0.015, MostLate = 2.0;
+
+        /// <summary><paramref name="slow"/> after one guest who came by car, also when no bus was left for him. <paramref name="hours"/>: from his decision to the stop. Who needed longer than
+        /// expected counts twenty times as much as who was faster: most of them should be there in time, and not every second one.</summary>
+        public static double LearnDrive(double slow, double meters, double hours)
+        {
+            double took = Math.Min(hours / DriveHours(meters), slow * MostLate);
+            return !(took > 0.0) ? slow : Math.Max(1.0, Math.Min(MostSlow, slow + (took - slow) * (took > slow ? LateWeight : InTimeWeight)));
+        }
+
+        /// <summary>After a day on which nobody came by car. With long ways nobody may set out any more, and then nobody could show that the streets are free again.</summary>
+        public static double ForgetDrive(double slow) => 1.0 + (slow - 1.0) / 2.0;
 
         /// <summary>One roll per household and game day, by the same saved key as the wish for a day by bus (SkiBusPlanRules.DayRoll), and not equal to it.</summary>
         public static double DayRoll(ulong household, int dayKey)
@@ -130,7 +147,7 @@ namespace SkiResortMod.Systems
         /// <summary>At the bus, when a bus is missing and not all find a seat: who chose the bus gets on when every other guest who waits there has a seat.</summary>
         public static bool GetsOn(int seatsLeft, int othersWaiting) => seatsLeft > othersWaiting;
 
-        /// <summary>A driver who goes skiing today, and the next bus of the station nearest his home.</summary>
+        /// <summary>A driver who goes skiing today, and the next bus of his station (IsBetter).</summary>
         public struct Driver
         {
             public float LodgeM, StationM;     // from his home, straight lines
@@ -212,7 +229,7 @@ namespace SkiResortMod.Systems
 
         private static readonly string[] s_Why =
         {
-            "can drive to the hill", "in families who drive themselves", "can drive to the hill, and the station is not on the way", "with somebody of the household who goes", "children", "no car", "a lodge is within a walk", "not at home", "asleep", "work or school", "busy",
+            "in households without a car", "can drive to the hill", "in families who drive themselves", "can drive to the hill, and the station is not on the way", "with somebody of the household who goes", "children", "whose car is in use or stands elsewhere", "a lodge is within a walk", "not at home", "asleep", "work or school", "busy",
             "no wish to ski today", "too late for the bus", "not home in time for bed or work", "no parking space left", "no seat up or home", "no room at the ski area",
             "wanted a later run", "planned",
         };
@@ -273,6 +290,17 @@ namespace SkiResortMod.Systems
             Add(living - looked, "not looked at");
             return text.Length > 0 ? text.ToString() : "nobody";
         }
+
+        /// <summary>A family without a seat does not make a station full.</summary>
+        private const int FewWithoutSeat = 4;
+
+        /// <summary>Is a station full for cars after this day? The people who walk to the stops of its bus go first, and more of them found no seat than people came by car. So it does not matter
+        /// how many came by car: the others would have missed their seats in any case. It is open again only when none is missing, so a few people more or less change nothing.
+        /// <paramref name="was"/>: it was full before.</summary>
+        public static bool IsFull(bool was, int walkersWithoutSeat, int byCar) => walkersWithoutSeat > byCar + (was ? 0 : FewWithoutSeat);
+
+        /// <summary>People who drive go to the nearest station that is not full. Without one they stay with the nearest. Start with an infinite distance and full.</summary>
+        public static bool IsBetter(float meters, bool full, float bestM, bool bestFull) => full != bestFull ? bestFull : meters < bestM;
 
         /// <summary>The game's own parking spaces within this straight distance (m) of a station count. hubRules.ts RULE_DIST_M.busParking is its
         /// mirror (test-hub-rules T-units.3).</summary>

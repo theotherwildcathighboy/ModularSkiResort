@@ -338,8 +338,27 @@ People who live too far away to walk to a stop drive to a station in town, park 
   A household with a ski day by another way does not choose the bus: its car may be in use (`m_SkiHomes`). Tourists go together as a party, and step C plans the days of pass holders.
   So neither choose the bus. Both still park at the station as drivers to the hill. After a load, the households of all guests of the save do not choose the bus that day.
   Guests on the way to a stop, and those whose car stands at one, count as sent (`m_HolderSent`). So nobody else of their household drives to a station that day.
-- **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`). The learned time of a car trip does not fit. It also holds the people who had a car and
-  took the city's buses.
+- **Which station** (`IsBetter`, `IsFull`). People who drive go to the nearest station that is not full for cars. Without one they stay with the nearest. It is the same rule for the homes of
+  step D and for drivers to the hill. For a driver, a station that is not on his way is no better than a full one.
+  - A station is full for cars when more walkers found no seat that day than people came by car. So it does not matter for the answer whether cars came at all.
+    Without this, a station would be full with cars, open without them, and full again. Up to 4 people without a seat do not make it full. It opens after a day on which nobody is missing a seat.
+  - `JudgeStations` decides at the end of a day, for the next one. After a load, or for a new station, nothing is known. Then the first walkers without a seat decide on the same day.
+    Only then the homes change their station within a day, and only once. The next search for homes gives each home to one station. The rolls of the day are by household, so nobody gets a second chance.
+  - In the model (`TwoStations`), a station with 5,143 people near it is full on every day after the first. The cars of both stations together go from 20 to 35 a day.
+  - **Known limit.** With 600 people near the stop and 4 buses, all walkers find a seat. Nobody who chooses the bus gets one (see the table below).
+    Such a station is not full, and the homes near it stay with it.
+- **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`), times what the station has learned (`LearnDrive`, not saved).
+  - In one jammed town (r487) 7 guests came when the last bus was gone. A bus took 7 to 11 hours for a ride of 2.4.
+    So each guest who comes by car teaches the next ones, also when he is too late. Who needed longer than expected counts twenty times as much as who was faster.
+    In the model less than 1 in 5 is late in the second week, with ways up to 2.2 times as long.
+  - The factor is from 1 to 3. After a day without cars, half of the extra time is forgotten. Else nobody would set out any more, and nobody could show that the streets are free again.
+  - The first morning after a load knows nothing yet. Who gives up on the way teaches nothing.
+  - Who finds no bus goes into the station, and his outing is over there: the station is no place for leisure. The game looks for another one for him, or he goes home (`LeisureSystem`, 1.7.0f1).
+    His car is parked near, and he keeps it. He can still ski that day by a leisure decision of the game. Seen in the game: unverified.
+  - The learned time of a car trip to the hill does not fit. It also holds the people who had a car and took the city's buses.
+  - The plan counts the same time for the drive home in the evening.
+  - The last bus waits for a driver as for everybody else, in his last 80 m on foot ("The last minutes"). While he is in the car, nobody can tell the hour.
+    To wait for all who come within the half hour would add only 45 m.
 - **A plan that fails** (step C, the person is busy at the hand-over) keeps no seat and no space. `ScheduleBus` fills `BusStops` again for each pass, from the claims.
   `HandPlans` adds the claim only when the plan was handed over, else `BusPlanDropped` also takes the driver out of `DriverSeen`.
 - **People who cannot drive to the hill.** Step D asks homes within 3 km of a station that are not within the walk of a stop. One can drive to the hill from a home

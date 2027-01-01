@@ -21,6 +21,9 @@ namespace ResortBatch
             Day(check);
             Choosers(check);
             ChooserMorning(check);
+            FullStation(check);
+            TwoStations(check);
+            DriveTimes(check);
             int Asked(int found, int day)
             {
                 int n = 0;
@@ -57,19 +60,20 @@ namespace ResortBatch
             check(SkiParkingRules.FacilityNear(Park.SpacesM + SkiParkingRules.FacilityReachM, Park.SpacesM) && !SkiParkingRules.FacilityNear(Park.SpacesM + SkiParkingRules.FacilityReachM + 1f, Park.SpacesM), W,
                   "and looks at the parking halls that can reach into them");
             // the log counts each person once, at the last test he reached
-            check(Enum.GetValues(typeof(BusAnswer)).Length == Enum.GetValues(typeof(CarAnswer)).Length - 6, W, "a new answer of a bus guest needs one for a driver too");
+            check(Enum.GetValues(typeof(BusAnswer)).Length == Enum.GetValues(typeof(CarAnswer)).Length - 7, W, "a new answer of a bus guest needs one for a driver too");
             for (int i = 0; i < (int)BusAnswer.Count; i++)
                 check(Park.Of((BusAnswer)i).ToString() == (i == (int)BusAnswer.ChildAlone ? "Child" : ((BusAnswer)i).ToString()), W, $"the driver's answer for {(BusAnswer)i}: {Park.Of((BusAnswer)i)}");
             check(Park.Replaces(CarAnswer.NoSpace, CarAnswer.NotToday) && !Park.Replaces(CarAnswer.AllTheWay, CarAnswer.NoCar) && Park.Replaces(CarAnswer.NoSpace, CarAnswer.Early) &&
                   !Park.Replaces(CarAnswer.OneGoes, CarAnswer.Planned), W, "the last test counts, and to want a later run is not an end");
             var people = new int[(int)CarAnswer.Count];
             check(Park.Why(people, 0) == "nobody" && Park.Why(people, 7) == "7 not looked at", W, "nobody lives there, or no bus was still to come");
+            people[(int)CarAnswer.NoneOwned] = 300;
             people[(int)CarAnswer.AllTheWay] = 900;
             people[(int)CarAnswer.NoCar] = 40;
             people[(int)CarAnswer.Away] = 5;
             people[(int)CarAnswer.Busy] = 2;
             people[(int)CarAnswer.NoSpace] = 3;
-            check(Park.Why(people, 960) == "900 can drive to the hill, 40 no car, 7 not free (5 not at home, 2 busy), 3 no parking space left, 10 not looked at", W, "the reasons: " + Park.Why(people, 960));
+            check(Park.Why(people, 1260) == "300 in households without a car, 900 can drive to the hill, 40 whose car is in use or stands elsewhere, 7 not free (5 not at home, 2 busy), 3 no parking space left, 10 not looked at", W, "the reasons: " + Park.Why(people, 1260));
 
             check(Park.DriveM > SkiBusPlanRules.WalkM && Park.CarAtStopM >= Park.SpacesM, W, "who drives lives farther away than who walks");
         }
@@ -274,7 +278,9 @@ namespace ResortBatch
             public int Spaces = 300, Drivers = 4, Hill = 634, OwnWay = 30;   // OwnWay: people of the far homes who go to the hill by another way
             public readonly HashSet<int> Walkers = new HashSet<int>(), Others = new HashSet<int>();   // who has a seat. Others: cannot drive to the hill, or was on the way there
             public readonly HashSet<int> Own = new HashSet<int>(), ByBus = new HashSet<int>();   // people of the far homes: by another way, by the station
+            public readonly HashSet<int> NoSeat = new HashSet<int>();   // who walks and found no seat, at his last look
             public int Chose, Gone;
+            public int ByCar => Others.Count + Chose;
             public bool Twice;   // a second one of a household, or one of a household that has a ski day, chose the bus
 
             private struct Person
@@ -360,9 +366,13 @@ namespace ResortBatch
                                 last = Math.Max(last, hour + 0.2);
                                 break;
                             case BusAnswer.Early: wants++; break;
-                            case BusAnswer.NoSeat: wants++; break;
+                            case BusAnswer.NoSeat:
+                                NoSeat.Add(i);
+                                wants++;
+                                break;
                         }
                     }
+                    NoSeat.ExceptWith(Walkers);
                     for (int i = driverAt.Count - 1; i >= 0; i--)
                         if (driverAt[i] <= hour)
                         {
@@ -463,6 +473,93 @@ namespace ResortBatch
                 }
                 return people;
             }
+        }
+
+        /// <summary>Which station is full for cars, and where people drive.</summary>
+        private static void FullStation(Func<bool, string, string, bool> check)
+        {
+            check(Park.IsFull(false, 60, 1) && Park.IsFull(true, 60, 0), W, "60 people who walk find no seat (bridgeParkRide1): full, and full again without the cars");
+            check(!Park.IsFull(false, 0, 0) && !Park.IsFull(true, 0, 0) && !Park.IsFull(false, 4, 0) && Park.IsFull(true, 4, 0), W, "a family without a seat makes no station full, and keeps a full one full");
+            check(!Park.IsFull(false, 20, 30) && !Park.IsFull(true, 20, 30), W, "without the 30 cars all who walk would have had a seat");
+
+            int Station(float[] meters, bool[] full)
+            {
+                int best = -1;
+                for (int k = 0; k < meters.Length; k++)
+                    if (Park.IsBetter(meters[k], full[k], best < 0 ? float.PositiveInfinity : meters[best], best < 0 || full[best]))
+                        best = k;
+                return best;
+            }
+            check(Station(new[] { 300f, 900f, 2000f }, new[] { true, false, false }) == 1 && Station(new[] { 2000f, 900f, 300f }, new[] { false, false, true }) == 1, W, "past the full station to the nearest other one");
+            check(Station(new[] { 900f, 300f }, new[] { false, false }) == 1 && Station(new[] { 900f, 300f }, new[] { true, true }) == 1 && Station(new[] { 900f }, new[] { true }) == 0, W, "the nearest when none is full, and when all are");
+        }
+
+        /// <summary>The time for the way to a station, learned from who came. Day after day 20 people set out so that they are there for the last bus by the time they are given.</summary>
+        private static void DriveTimes(Func<bool, string, string, bool> check)
+        {
+            check(Park.LearnDrive(1.0, 2000.0, Park.DriveHours(2000.0)) == 1.0 && Park.LearnDrive(1.0, 2000.0, 0.2) == 1.0, W, "nobody is given less than on free streets");
+            check(Park.LearnDrive(1.0, 2000.0, 3.0 * Park.DriveHours(2000.0)) == Park.LearnDrive(1.0, 2000.0, 20.0) && Park.LearnDrive(1.0, 2000.0, 20.0) < 1.5, W, "one guest who was lost for a day is no lesson");
+            check(Park.LearnDrive(1.5, 2000.0, double.NaN) == 1.5 && Park.LearnDrive(1.5, 2000.0, 0.0) == 1.5, W, "no time, no lesson");
+            double most = 1.0;
+            for (int i = 0; i < 100; i++)
+                most = Park.LearnDrive(most, 3000.0, 24.0);
+            check(most == Park.MostSlow, W, "never more than three times as long");
+            for (int day = 0; day < 6; day++)
+                most = Park.ForgetDrive(most);
+            check(most > 1.0 && most < 1.05, W, $"without cars it is as on free streets again within a week: {most:F2}");
+
+            double Late(double jam, out double slow)   // the part that is late in the second week
+            {
+                var random = new Random(7);
+                slow = 1.0;
+                int late = 0, all = 0;
+                for (int day = 0; day < 14; day++)
+                    for (int i = 0; i < 20; i++)
+                    {
+                        double meters = 500.0 + random.NextDouble() * 2500.0, took = Park.DriveHours(meters) * jam * (0.7 + 0.6 * random.NextDouble());
+                        late += day >= 7 && took > slow * Park.DriveHours(meters) ? 1 : 0;
+                        all += day >= 7 ? 1 : 0;
+                        slow = Park.LearnDrive(slow, meters, took);
+                    }
+                return late / (double)all;
+            }
+            foreach (double jam in new[] { 0.75, 1.0, 1.6, 2.2 })
+            {
+                double late = Late(jam, out double slow);
+                check(late < 0.2, W, $"ways of {jam:F2} times the expected time: {late:P0} late in the second week, given {slow:F2} times");
+            }
+        }
+
+        /// <summary>A station in the crowd and one at the edge of town, day after day. Half of the far homes are nearer to the crowded one.</summary>
+        private static void TwoStations(Func<bool, string, string, bool> check)
+        {
+            foreach ((int near, int buses, bool expect) in new[] { (5143, 4, true), (5143, 1, true), (600, 1, true), (600, 4, false), (300, 4, false), (100, 2, false) })
+                foreach (double noWay in new[] { 0.0, 0.5 })
+                {
+                    const int Days = 12, Cities = 6;
+                    int changes = 0, fullDays = 0, before = 0, after = 0;
+                    for (int city = 0; city < Cities; city++)
+                    {
+                        bool full = false;
+                        for (int day = 0; day < Days; day++)
+                        {
+                            Morning Play(int walking, int far, int its, int seed) => new Morning { Walking = walking, Far = far, Buses = its, NoWay = noWay }.Play(city * 1000 + day * 10 + seed);
+                            Morning crowd = Play(near, full ? 0 : 1300, buses, 0), edge = Play(20, full ? 2600 : 1300, 2, 1);
+                            fullDays += full ? 1 : 0;
+                            if (day == 0)
+                                before += crowd.ByCar + edge.ByCar;
+                            if (day == Days - 1)
+                                after += crowd.ByCar + edge.ByCar;
+                            bool next = Park.IsFull(full, crowd.NoSeat.Count, crowd.ByCar);
+                            changes += next != full ? 1 : 0;
+                            full = next;
+                            check(!Park.IsFull(false, edge.NoSeat.Count, edge.ByCar), W, "the station at the edge of town is never full for cars");
+                        }
+                    }
+                    string what = $"{near} people near the stop, {buses} bus(es), {noWay:P0} cannot drive to the hill: full on {fullDays} of {Days * Cities} days, {changes} changes, {before / (double)Cities:F1} cars on the first day and {after / (double)Cities:F1} on the last";
+                    check(expect ? (near > 1000 ? changes == Cities : changes <= 3 * Cities) && fullDays > Days * Cities * 3 / 4 : fullDays == 0, W, what);
+                    check(!expect || after > before, W, "more cars when they go past the full station: " + what);
+                }
         }
 
         /// <summary>Two mornings with the same people, one of them with nobody who chooses the bus. Everybody else has the same ride in both.</summary>

@@ -620,7 +620,7 @@ namespace SkiResortMod.Systems
                     if (w.Home)
                         EndsHisDay(r.Citizen, now);
                     else
-                        m_SkiDays.BusAtStop(r.Host);
+                        m_SkiDays.BusAtStop(r.Host, r.Citizen);
                     // Arrived by the game's rule he is already "in" the stop: out of it again, as the game's own rides do (AmusementRideReleaseUtils)
                     if (em.Exists(r.Citizen) && em.HasComponent<CurrentBuilding>(r.Citizen))
                         em.RemoveComponent<CurrentBuilding>(r.Citizen);   // perf-sync-ok: right after Board, a structural change too
