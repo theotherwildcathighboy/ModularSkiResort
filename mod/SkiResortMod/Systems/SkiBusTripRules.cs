@@ -26,8 +26,10 @@ namespace SkiResortMod.Systems
             bool comes = buses[lead].Where == At.Down;
             int late = 0;   // buses in town that have no run left today
             double before = hour;
+            bool Full(int i) => comes && buses[i].Where == At.Down && Before(buses, i, lead) && buses[i].Able && !stuck[i];   // LeadOf has passed it over
             for (int i = comes && next.Hour < 24.0 ? NextOf(buses, At.Down, -1) : lead; i != lead; i = NextOf(buses, At.Down, i))
-                Later(into, day, times, hour, buses[i], stuck[i], 0, planned ? next.Hour : 24.0, ref before, ref late);
+                if (Full(i))
+                    Later(into, day, times, hour, buses[i], stuck[i], 0, planned ? next.Hour : 24.0, ref before, ref late);
             int named = into.Count;
             into.Add(new BusTrip
             {
@@ -42,7 +44,7 @@ namespace SkiResortMod.Systems
             before = planned && next.Hour > before ? next.Hour : before;
             foreach (At where in new[] { At.Stop, At.Down })
                 for (int i = NextOf(buses, where, -1); i >= 0; i = NextOf(buses, where, i))
-                    if (i != lead && !(comes && where == At.Down && Before(buses, i, lead)))
+                    if (i != lead && !Full(i))
                         Later(into, day, times, hour, buses[i], stuck[i], System.Math.Max(0, seats - (where == At.Stop ? buses[i].Up : 0)), 24.0, ref before, ref late);
             int own = seats - (buses[lead].Where == At.Stop ? buses[lead].Up : 0) - booked, shown = System.Math.Max(0, next.Seats);
             Book(into, named + 1, comes ? shown : own, room - shown, comes ? 0 : own - shown);
