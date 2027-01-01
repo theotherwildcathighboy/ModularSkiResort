@@ -1148,7 +1148,7 @@ function run(srcDir) {
   csFlags.Current = Number((hubCs.match(/public const int HistoryFlagCurrent = (\d+);/) || [, "-1"])[1]);
   eq("T20.5 HISTORY_FLAG = C# HistoryFlags (stored bits) + HistoryFlagCurrent (binding only)", BIND.HISTORY_FLAG, csFlags);
   const historyUsers = allSrc.filter(([p, s]) => /\bhistory\$/.test(s) && !/bindings\.ts$/.test(p)).map(([p]) => path.relative(srcDir, p).split(path.sep).join("/"));
-  eq("T20.6 history$ is subscribed only by the History view, the season page, the Overview, the News page and the open area list (C# builds `history` only while it is observed)", historyUsers.sort(), ["hub/AreaList.tsx", "hub/HistoryView.tsx", "hub/NewsView.tsx", "hub/OverviewPage.tsx", "hub/OverviewReason.tsx", "hub/SeasonView.tsx"]);
+  eq("T20.6 history$ is subscribed only by the History view, the Guests view, the season page, the Overview, the News page and the open area list (C# builds `history` only while it is observed)", historyUsers.sort(), ["hub/AreaList.tsx", "hub/GuestsView.tsx", "hub/HistoryView.tsx", "hub/NewsView.tsx", "hub/OverviewPage.tsx", "hub/OverviewReason.tsx", "hub/SeasonView.tsx"]);
   // T142 B7b (contract 15): the store has the depth too, so the Attraction strip's hover names a month's snow, always as the pair
   // (both labels, both fields, in one conditional block: neither number alone). A chart still has no snow line or series.
   const snowBlock = (viewSrc.match(/hovered\.snowDepthCm >= 0 \|\| hovered\.snowPct >= 0\) \? \[([\s\S]*?)\] : \[\]/) || [, ""])[1];
@@ -4683,11 +4683,17 @@ function run(srcDir) {
     eq("T-cards.6 a lodge: skiers, others and whoever is too many fill the bar together; the mark of the fullest moment stands only above the guests of now; nothing without a count",
       [lb({}), lb({ inside: 250, skiers: 50, fullest: 250 }), lb({ inside: 200, skiers: 300, fullest: 200 }), lb({ inside: 100, skiers: -1, fullest: 220 }), lb({ inside: 0, skiers: 0, fullest: -1, fullestMin: -1 }), lb({ inside: -1 }), lb({ seats: 0 })],
       [[0.32, 0.305, 0, 0.855, false, false], [0.2, 0.6, 0.2, -1, true, false], [1, 0, 0, -1, true, false], [0, 0.5, 0, 1, false, true], [0, 0, 0, -1, false, false], null, null]);
-    const gm = (...a) => CR.guestMonths(...a).map((m) => m.month + ":" + m.guests + (m.now ? "*" : ""));
+    const gc = (n) => ({ guests: n, tourists: n < 0 ? -1 : n, residents: n < 0 ? -1 : 0 });
+    const gm = (months, month, now, last) => CR.guestMonths(months, month, gc(now), gc(last), () => null).map((m) => m.month + ":" + m.guests + (m.now ? "*" : ""));
     eq("T-cards.7 the months of the Guests page: the newest four, the month now as the last one, last month as the area counts it when its row is missing, nothing that is not known",
       [gm([{ month: 9, guests: 5 }, { month: 10, guests: 60 }, { month: 11, guests: 120 }, { month: 0, guests: 180 }], 1, 140, 180), gm([], 0, 12, 9), gm([], 0, 12, -1), gm([], 3, -1, -1), gm([{ month: 3, guests: 8 }], 3, 0, 0)],
       [["10:60", "11:120", "0:180", "1:140*"], ["11:9", "0:12*"], ["0:12*"], [], ["3:0*"]]);
-    const mc = (guests, goal) => { const c = CR.monthChart(guests.map((n, i) => ({ month: i, guests: n, now: false })), goal); return [c.goal, c.bars.map((b) => [b.share, b.inside])]; };
+    const mc = (guests, goal) => { const c = CR.monthChart(guests.map((n, i) => ({ month: i, guests: n, tourists: -1, residents: -1, now: false })), goal); return [c.goal, c.bars.map((b) => [b.share, b.inside])]; };
+    const HIST = { sign: null, firstMonthKey: 24, seasonFirstMonth0: 6, flags: [0, 0, 16, 1], tourists: [5, 30, 0, 8], residents: [5, 10, 0, 2], skiDays: [0, 0, 0, 0], ticketsPaid: [0, 0, 0, 0], ticketIncome: [0, 0, 0, 0], lodgeIncome: [0, 0, 0, 0], passIncome: [0, 0, 0, 0],
+      lessonIncome: [0, 0, 0, 0], liftCost: [0, 0, 0, 0], runCost: [0, 0, 0, 0], buildingsCost: [0, 0, 0, 0], wagesCost: [0, 0, 0, 0], attraction: [0, 0, 0, 0], snowPct: [0, 0, 0, 0], snowDepthCm: [0, 0, 0, 0] };
+    eq("T-one.5 the two parts of a month come from the history, those of the month now from its own count; a month that is not on record has none",
+      [CR.monthChart(CR.guestMonths([{ month: 0, guests: 10 }, { month: 1, guests: 40 }, { month: 2, guests: 9 }], 3, { guests: 10, tourists: 8, residents: 2 }, gc(-1), (m) => HR.guestSplit(HIST, m)), -1).bars.map((b) => b.touristShare),
+        HR.guestSplit(HIST, 7), HR.guestSplit(null, 1)], [[0.5, 0.75, -1, 0.8], null, null]);
     eq("T-cards.8 the months and the star's line have one scale; a number stands in its bar when the line crosses the place above it",
       [mc([50, 200], 250), mc([500, 250], 250), mc([0], -1)], [[1, [[0.2, false], [0.8, true]]], [0.5, [[1, false], [0.5, true]]], [-1, [[0, false]]]]);
     // The game draws a text beside an element in a plain div as two lines, and its amount per month ends with "/mo."

@@ -30,23 +30,33 @@ export function liftTimes(line: number, capacityPerHour: number, rideTimeS: numb
   return { waitMin: Math.ceil(wait - 0.05) || 0, rideMin: Math.max(1, Math.round(ride)), waitShare: wait / scale, rideShare: ride / scale };
 }
 
-export interface GuestMonth { month: number; guests: number; /** The month that is still counting. */ now: boolean }
+/** The guests of a month. tourists and residents -1 = not known. */
+export interface GuestCount { guests: number; tourists: number; residents: number }
+export interface GuestMonth extends GuestCount { month: number; /** The month that is still counting. */ now: boolean }
 
-/** The bars of the Guests page, oldest first, at most four: the newest months with guests (ResortStarsArea.months), the last month as the area counts it,
- *  and the month now. -1 = not counted. */
-export function guestMonths(months: readonly { month: number; guests: number }[], month: number, thisMonth: number, lastMonth: number): GuestMonth[] {
-  const last = (month + 11) % 12, out: GuestMonth[] = months.filter((m) => m.month !== month).map((m) => ({ month: m.month, guests: m.guests, now: false }));
-  if (lastMonth > 0 && !out.some((m) => m.month === last)) out.push({ month: last, guests: lastMonth, now: false });
-  if (thisMonth >= 0) out.push({ month, guests: thisMonth, now: true });
+/** The bars of the Guests page, oldest first, at most four: the newest months with guests (ResortStarsArea.months, `split` from the history), the last month
+ *  as the area counts it, and the month now. -1 = not counted. */
+export function guestMonths(months: readonly { month: number; guests: number }[], month: number, now: GuestCount, lastMonth: GuestCount,
+  split: (month: number) => { tourists: number; residents: number } | null): GuestMonth[] {
+  const last = (month + 11) % 12, out: GuestMonth[] = [];
+  for (const m of months) if (m.month !== month) out.push({ tourists: -1, residents: -1, ...split(m.month), month: m.month, guests: m.guests, now: false });
+  if (lastMonth.guests > 0 && !out.some((m) => m.month === last)) out.push({ ...lastMonth, month: last, now: false });
+  if (now.guests >= 0) out.push({ ...now, month, now: true });
   return out.slice(-4);
 }
 
-export interface MonthChart { bars: (GuestMonth & { share: number; inside: boolean })[]; /** Where the star's need stands, -1 = there is none. */ goal: number }
+export interface MonthChart {
+  /** share: the height of the bar. touristShare: how much of it are tourists, the rest are residents. -1 = not known. inside: see monthChart. */
+  bars: (GuestMonth & { share: number; touristShare: number; inside: boolean })[];
+  /** Where the star's need stands, -1 = there is none. */
+  goal: number;
+}
 
 /** The heights of the bars and of the star's line, on one scale. inside: the line crosses the place above the bar, so the number stands in it. */
 export function monthChart(months: readonly GuestMonth[], goal: number): MonthChart {
   const scale = Math.max(1, goal, ...months.map((m) => m.guests)), line = goal > 0 ? goal / scale : -1;
-  return { goal: line, bars: months.map((m) => { const share = m.guests / scale; return { ...m, share, inside: share >= 0.3 && line > share - 0.03 && line < share + 0.3 }; }) };
+  return { goal: line, bars: months.map((m) => { const share = m.guests / scale, known = m.tourists >= 0 && m.residents >= 0 && m.tourists + m.residents > 0;
+    return { ...m, share, touristShare: known ? m.tourists / (m.tourists + m.residents) : -1, inside: share >= 0.3 && line > share - 0.03 && line < share + 0.3 }; }) };
 }
 
 export interface TrailSnowBar { pct: number; share: number; /** OPEN_STATE, -1 = something else keeps the trail shut: the number alone. */ word: number; /** Where a closed trail opens, -1 = no mark. */ mark: number }

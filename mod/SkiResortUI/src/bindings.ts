@@ -3164,7 +3164,7 @@ export const follow$: ValueBinding<number> = bindValue<number>(GROUP, BINDING.fo
 export const gradeScheme$: ValueBinding<number> = bindValue<number>(GROUP, BINDING.gradeScheme, FALLBACK.gradeScheme);
 /** The unit and slope choices: UNITS bits, decoded by units.ts unpackUnits. Not a panel binding (no Demand). */
 export const displayUnits$: ValueBinding<number> = bindValue<number>(GROUP, BINDING.displayUnits, FALLBACK.displayUnits);
-/** The monthly history of every live ski area. Panel only, and only the History view subscribes it (no Demand).
+/** The monthly history of every live ski area. Panel only, no Demand: the History view, the Overview and the Guests view subscribe it.
  *  C# builds and sends it only while observed. The triggers are a stored month, an area change, or the month in progress (at most every 5 s). */
 export const history$: ValueBinding<readonly HistoryArea[]> = bindValue<readonly HistoryArea[]>(GROUP, BINDING.history, FALLBACK.history);
 /** The shown area's lift riders. Panel only, and only the Lifts view subscribes it (no Demand). C# takes a snapshot

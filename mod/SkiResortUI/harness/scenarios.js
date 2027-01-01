@@ -1704,10 +1704,19 @@
       ["no trail open", { guestsThisMonth: 40, guestsLastMonth: 180, skiDaysState: 3 }, [guestMonth(11, 120), guestMonth(0, 180)], [2, 180, 250], [0, 0, 0, 0], -1],
       ["full, the price is too high", { guestsThisMonth: 240, guestsLastMonth: 180, skiDaysState: 7, priceTurnedThisMonth: 6 }, [guestMonth(11, 120), guestMonth(0, 180)], [2, 240, 250], [60, 30, 12, 0], -1],
     ];
-    for (const [what, o, months, [stars, now, goal], levels, missingLevel] of guestStates) {
-      const skiers = levels.reduce((n, x) => n + x, 0);
+    // two thirds of them tourists, and the same months in the history
+    const split = (n) => (n < 0 ? [-1, -1] : [Math.round(n * 0.66), n - Math.round(n * 0.66)]);
+    for (const [what, counts, months, [stars, now, goal], levels, missingLevel] of guestStates) {
+      const skiers = levels.reduce((n, x) => n + x, 0), first = counts.guestsLastMonth < 0;
+      const past = historyOf(SIGN, first ? NOW_KEY : NOW_KEY - 3, first ? 1 : 4, 1);
+      const guestsAt = (i) => i === past.flags.length - 1 ? counts.guestsThisMonth : (months.find((m) => m.month === (past.firstMonthKey + i) % 12) || { guests: 0 }).guests;
+      for (const k of Object.keys(past)) if (Array.isArray(past[k]) && k !== "flags") past[k][past[k].length - 1] = history[0][k][history[0][k].length - 1];   // this month's money is the area's
+      past.tourists = past.flags.map((_, i) => split(guestsAt(i))[0]);
+      past.residents = past.flags.map((_, i) => split(guestsAt(i))[1]);
+      const o = Object.assign({ touristsThisMonth: split(counts.guestsThisMonth)[0], residentsThisMonth: split(counts.guestsThisMonth)[1],
+        touristsLastMonth: split(counts.guestsLastMonth)[0], residentsLastMonth: split(counts.guestsLastMonth)[1] }, counts);
       S["Ash Flat (runs, lifts, problems), guests, " + what] = ashWith({
-        city: Object.assign({}, base.city, { month: 1 }), resortLive: [Object.assign({}, live, { priceTurnedThisMonth: 0, skiDaysCap: 104, skiDaysNow: 64, skiDaysLimit: 2 }, o)],
+        history: [past], city: Object.assign({}, base.city, { month: 1 }), resortLive: [Object.assign({}, live, { priceTurnedThisMonth: 0, skiDaysCap: 104, skiDaysNow: 64, skiDaysLimit: 2 }, o)],
         skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { skiers, levels, missingLevel, noLevel: [0, 0, 9, 0], boarders: Math.round(skiers / 4), residents: Math.round(skiers / 3), tourists: skiers - Math.round(skiers / 3) })] },
         resortStars: [{ sign: SIGN, stars, waits: false, needs: goal ? [{ kind: 6, now, goal, done: now >= goal, tooShort: 0, months: 0, monthsNeeded: 0 }] : [], months, specialties: [], uses: [] }] });
     }

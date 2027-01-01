@@ -9671,27 +9671,10 @@ $tabH: calc(24rem * var(--fontScale));
   border-bottom-color: var(--hubStarOff);
 }
 
-.monthBar {
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  box-sizing: border-box;
+.monthSvg {
   width: 60%;
   max-width: calc(44rem * var(--fontScale));
-  min-height: 2rem;
-  background-color: var(--accentColorNormal);
-  border-top-left-radius: 2rem;
-  border-top-right-radius: 2rem;
-}
-
-.monthBarNow {
-  background-color: rgba(0, 0, 0, 0);
-  border-style: solid;
-  border-width: 2rem;
-  border-top-color: var(--accentColorNormal);
-  border-right-color: var(--accentColorNormal);
-  border-bottom-color: var(--accentColorNormal);
-  border-left-color: var(--accentColorNormal);
+  height: 100%;
 }
 
 .monthCount {
@@ -9702,13 +9685,17 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
-.monthInside {
-  color: var(--hubBoardBg);
-  font-weight: bold;
-  white-space: nowrap;
+.monthInsideBox {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  bottom: 0rem;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
 }
 
-.monthInsideNow {
+.monthInside {
   color: var(--normalTextColor);
 }
 
