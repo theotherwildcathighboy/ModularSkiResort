@@ -1,18 +1,21 @@
 /*
  * src/hub/cardParts.tsx - the parts that the short cards share, in the hub and on the building card: a meter with a symbol, a problem with its
- * sentence, what helps, the line of the next star, and the fold "All figures".
+ * sentence, what helps, the row that buys one more, the line of the next star, and the fold "All figures".
  * One look: cyan is an amount, gold only a star, yellow only a problem, with a triangle or stripes beside the color.
  * No binding is read here: the building card is always mounted.
  */
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
+import { Button } from "cs2/ui";
 import { STAR_NEED } from "../bindings";
 import { useT } from "../l10n";
 import { Fold } from "./fit";
 import { PIC_GLYPH } from "./hubIcons";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { textScale } from "./iconKey";
-import { Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import { Glyph, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { LengthTip, NEED_NAME, StarLine } from "./StarLine";
 import { hasCount } from "./starRules";
 import type { StarGain } from "./starRules";
@@ -118,6 +121,25 @@ export function StarRow({ gain, sub }: { gain: StarGain | null | undefined; sub?
           {count ? <LocText entry={HUB_FMT.starNow} args={{ N: numArg(gain.now, Unit.Integer), GOAL: numArg(gain.goal, Unit.Integer) }} /> : t(HUB_LOC.starNone)}
         </div>
       </div>
+    </Tip>
+  );
+}
+
+/** What one more bus, groomer or pump brings, and its price. The first click arms it, the second one buys. lead: what stands in the column of the hours. */
+export function BuyRow({ what, price, tip, off, lead, onBuy }: { what: ReactNode; price: JSX.Element | string; tip: ReactNode; off: boolean; lead?: ReactNode; onBuy: () => void }): JSX.Element {
+  const [armed, setArmed] = useState(false);
+  useResetAfter(armed, () => setArmed(false), 4000);
+  return (
+    <Tip tip={tip}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.boardRow, styles.boardBuy, armed && styles.boardBuyArmed) }} disabled={off}
+        onSelect={() => {
+          setArmed(!armed);
+          if (armed) onBuy();
+        }}>
+        {lead}
+        <div className={styles.boardText}>{armed ? <LocText entry={HUB_FMT.opsConfirm} args={{ COST: price }} /> : what}</div>
+        {!armed && <div className={styles.meterValue}>{price}</div>}
+      </Button>
     </Tip>
   );
 }

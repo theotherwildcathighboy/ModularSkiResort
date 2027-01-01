@@ -4,7 +4,7 @@
  * Every number is C#'s (BusStopRow, SkiBusCardRules); one below 0 is not known and draws no line.
  * The views subscribe the bindings and pass them down; nothing here subscribes one.
  */
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -14,13 +14,13 @@ import type { BusChoice, BusSpot, BusStopRow, BusTrip } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { boardRows, busGain, busesForAll, homeLine } from "./buildingRules";
-import { FiguresFold, IconLine, Lever, Meter, MeterFill, MeterOver, Problem, StarRow } from "./cardParts";
+import { BuyRow, FiguresFold, IconLine, Lever, Meter, MeterFill, MeterOver, Problem, StarRow } from "./cardParts";
 import { GLYPH_FOLD_CLOSED } from "./fit";
 import { PIC_GLYPH } from "./hubIcons";
 import { RULE_DIST_M } from "./hubRules";
 import { textScale } from "./iconKey";
 import { BUILD_LABEL, HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { Caption, Glyph, InfoLine, LocText, Tip, TipLines, cx, numArg, useResetAfter, useTwelveHour } from "./parts";
+import { Caption, Glyph, InfoLine, LocText, Tip, TipLines, cx, numArg, useTwelveHour } from "./parts";
 import type { StarGain } from "./starRules";
 import { clockText } from "./trailMapRules";
 import styles from "./hub.module.scss";
@@ -189,26 +189,16 @@ function BoardRow({ b, seats, first, t }: { b: BusTrip; seats: number; first: bo
   );
 }
 
-/** What one more bus brings, and its price: the last row of the board, and a line of the figures while no bus runs (trips 0). Large text needs the room of the dashes. The first click arms it, the second one buys. */
-function BuyRow({ s, trips, t }: { s: BusStopRow; trips: number; t: Translate }): JSX.Element {
-  const [armed, setArmed] = useState(false);
-  useResetAfter(armed, () => setArmed(false), 4000);
+/** One more bus: the last row of the board, and a line of the figures while no bus runs (trips 0). Large text needs the room of the dashes. */
+function BuyBus({ s, trips, t }: { s: BusStopRow; trips: number; t: Translate }): JSX.Element {
   return (
-    <Tip tip={<TipLines lines={[
-      <LocText key="what" entry={HUB_FMT.busBuyTip} args={{ PRICE: money(s.buyPrice), SEATS: int(s.seats), COST: monthly(Math.max(0, s.oneBusMonthly)) }} />,
-      t(HUB_LOC.busMoreTip),
-    ]} />}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.boardRow, styles.boardBuy, armed && styles.boardBuyArmed) }} disabled={!s.canBuy}
-        onSelect={() => {
-          setArmed(!armed);
-          if (armed) hubTriggers.busUnits(s.stop, true);
-        }}>
-        {s.trips.length > 0 && textScale() < 1.4 && <div className={cx(styles.boardTime, styles.boardTimeNone)}>{NO_HOUR}</div>}
-        <div className={styles.boardText}>{armed ? <LocText entry={HUB_FMT.opsConfirm} args={{ COST: money(s.buyPrice) }} />
-          : trips > 1 ? <LocText entry={HUB_FMT.busMoreTrips} args={{ N: int(trips) }} /> : t(trips === 1 ? HUB_LOC.busMoreTrip : HUB_LOC.busMoreBus)}</div>
-        {!armed && <div className={styles.meterValue}>{money(s.buyPrice)}</div>}
-      </Button>
-    </Tip>
+    <BuyRow price={money(s.buyPrice)} off={!s.canBuy} onBuy={() => hubTriggers.busUnits(s.stop, true)}
+      what={trips > 1 ? <LocText entry={HUB_FMT.busMoreTrips} args={{ N: int(trips) }} /> : t(trips === 1 ? HUB_LOC.busMoreTrip : HUB_LOC.busMoreBus)}
+      lead={s.trips.length > 0 && textScale() < 1.4 && <div className={cx(styles.boardTime, styles.boardTimeNone)}>{NO_HOUR}</div>}
+      tip={<TipLines lines={[
+        <LocText key="what" entry={HUB_FMT.busBuyTip} args={{ PRICE: money(s.buyPrice), SEATS: int(s.seats), COST: monthly(Math.max(0, s.oneBusMonthly)) }} />,
+        t(HUB_LOC.busMoreTip),
+      ]} />} />
   );
 }
 
@@ -224,7 +214,7 @@ function Board({ s, sub, t }: { s: BusStopRow; sub: boolean; t: Translate }): JS
           <BoardRow b={trip} seats={s.seats} first={i === 0} t={t} />
         </Fragment>
       ))}
-      {trips !== null && <BuyRow s={s} trips={trips} t={t} />}
+      {trips !== null && <BuyBus s={s} trips={trips} t={t} />}
     </div>
   );
 }
@@ -402,7 +392,7 @@ function StopFigures({ s, nameOf, t }: { s: BusStopRow; nameOf: NameOf; t: Trans
       {s.routeStops > 0 && <InfoLine sub label={t(HUB_LOC.busRouteStops)} value={int(s.routeStops)} tip={t(HUB_LOC.busRouteStopsTip)} />}
       {s.stopMonthly >= 0 && <InfoLine sub label={t(HUB_LOC.cardUpkeep)} value={monthly(s.stopMonthly)} />}
       {s.busesMonthly >= 0 && isNullEntity(s.home) && <InfoLine sub label={t(HUB_LOC.busUpkeep)} value={monthly(s.busesMonthly)} tip={s.oneBusMonthly >= 0 ? <LocText entry={HUB_FMT.busCostTip} args={{ COST: monthly(s.oneBusMonthly) }} /> : undefined} />}
-      {s.trips.length === 0 && busGain(s) !== null && <div className={cx(styles.board, styles.boardSub)}><BuyRow s={s} trips={0} t={t} /></div>}
+      {s.trips.length === 0 && busGain(s) !== null && <div className={cx(styles.board, styles.boardSub)}><BuyBus s={s} trips={0} t={t} /></div>}
       {s.sellPrice >= 0 && s.buses >= 0 && (
         <InfoLine sub label={t(HUB_LOC.busSellOne)} value={
           <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} disabled={!s.canSell} onSelect={() => hubTriggers.busUnits(s.stop, false)}>
