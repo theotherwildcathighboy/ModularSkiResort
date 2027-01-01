@@ -432,7 +432,7 @@ namespace SkiResortMod.Systems
             if (view.HomeStation == Entity.Null)
             {
                 r.WalksTo = Entity.Null;
-                return true;
+                return IsHisTurn(r, view.HomeCoach, view.Seats);
             }
             if (r.WalksTo == view.HomeStation)
             {
@@ -442,8 +442,9 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_BusHomeWalks.TryGetValue(view.Home, out int walks);
-            if (!view.HomeBoards || BusLoad(view.HomeCoach) + walks >= view.Seats)
+            if (!view.HomeBoards || BusLoad(view.HomeCoach) + walks >= view.Seats || !IsHisTurn(r, view.HomeCoach, view.Seats - walks))
                 return false;
+            HasSeat(r, view.HomeCoach);
             r.WalksTo = view.HomeStation;
             r.ThereAt = now + (uint)(view.WalkH * SkiDayRules.FramesPerHour);
             CountHomeWalk(view.Home, 1);

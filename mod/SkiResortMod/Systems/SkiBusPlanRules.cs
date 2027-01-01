@@ -244,6 +244,20 @@ namespace SkiResortMod.Systems
             return offer.Seats <= 0 ? offer.MoreSeats > 0 ? BusAnswer.Early : BusAnswer.NoSeat : !offer.Sure || hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
         }
 
+        /// <summary>Somebody who is not free now could still take this run: he is free from <paramref name="freeFrom"/> on.</summary>
+        public static bool MayCome(in Offer offer, double freeFrom, double walkHours, double homeBy, double closes, double onHours = 0.0)
+        {
+            BusAnswer then = Judge(offer, freeFrom, walkHours, homeBy, closes, onHours);
+            return then != BusAnswer.NoTimeUp && then != BusAnswer.NoTimeHome;
+        }
+
+        /// <summary>The same for a run that leaves when he is at the stop.</summary>
+        public static bool MayComeAnyTime(Offer offer, double freeFrom, double walkHours, double homeBy, double closes)
+        {
+            offer.Ready = offer.Latest = Math.Max(offer.Ready, freeFrom + walkHours);
+            return Arrives(offer, freeFrom, walkHours) <= SkiBusRideRules.HomeFrom && MayCome(offer, freeFrom, walkHours, homeBy, closes);
+        }
+
         /// <summary>The morning's look at the homes within the walk of a stop is for these people. The others plan their day as if there were no stop.
         /// <paramref name="nearLodge"/>: a lodge with a road is within a walk.</summary>
         public static bool AsksHome(in Offer offer, bool nearLodge) => offer.Runs && offer.Seats + offer.MoreSeats > 0 && !nearLodge;

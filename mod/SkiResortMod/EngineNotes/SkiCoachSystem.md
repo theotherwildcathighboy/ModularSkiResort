@@ -302,10 +302,12 @@ stand in them and leave by the side lane.
 
 ## Park and ride
 
-People who live too far away to walk to a stop drive to a station in town, park there and take the bus (`SkiBusParkRules`). There are two groups. Not tested in the game yet.
+People who live too far away to walk to a stop drive to a station in town, park there and take the bus (`SkiBusParkRules`). There are three groups (`CarGuest`). Not tested in the game yet.
+
+- **The order** for seats and parking spaces: people who walk to a stop, `NoWay`, `Driver`, `Chooses`. Each group gets only what the groups before it leave.
 
 - **Drivers to the hill.** Steps B and C of `ClaimJob` decide who skies today and how, as without a station. Only then `ParksAtStation` looks at the drivers. So the
-  number of skiers stays the same. A driver parks at the station when all of these are true (`SkiBusParkRules.Judge`):
+  number of skiers stays the same for them. A driver parks at the station when all of these are true (`SkiBusParkRules.Judge`):
   - He lives more than 3 km from his lodge (`FromLodgeM`), and not within the walk of a stop. With evenly spread homes that is 64 % of the drivers (from
     `DistanceFactor`). With 4 km it was 41 %.
   - The nearest station is less than half as far as the lodge (`OnWayShare`). This cuts more: 9 % of the drivers are left with a station 4 km from the lodge.
@@ -313,18 +315,36 @@ People who live too far away to walk to a stop drive to a station in town, park 
   - The car that he keeps, if he keeps one, stands within 500 m of where he is (`CarNear`). Else he would come to the station without it.
   - The bus gives him a seat and two hours of skiing, and brings him home in time.
   - A parking space is left.
-  - His household is among the third of the day (`ParkShare`, `DayRoll`). With full lots at the hill (`SkiDayPick.LeavesCar`) all of them park at the station.
-- **Walkers first.** `BusStop.Walkers` counts the people within the walk who want a ride and have no seat yet, over all stops of the bus. Drivers get only the
-  seats beyond that. Before each home was looked at once with a bus to come, drivers get none.
+  - His household is in its share of the day (`Share`, `DayRoll`). With full lots at the hill (`SkiDayPick.LeavesCar`) all of them park at the station.
+- **The share by household** (`Share`): one person 1 in 2, two or more without children 1 in 3, with children 1 in 4. In surveys of ski guests, people alone take the bus much more often than
+  couples. Children add a little. Teens count as adults. The shares hold for `Driver` and `Chooses`. `NoWay` has none: for them the bus is the only way.
+  The log counts "in families who drive themselves": people in households with children that are not in their share today.
+- **Who goes first.** `KeepSeats` adds up the last look at each home, over all stops of the bus. `BusStop.Walkers` counts the people within the walk who want a ride and have
+  no seat yet. `First` adds those who cannot drive to the hill. `CarsFirst` is the same for the parking spaces. `NoWay` gets the seats beyond `Walkers`, and `Driver` those beyond
+  `First`. Before each home was looked at once from 04:00 on with a bus to come, nobody gets a seat by car.
+- **People who would rather take the bus** (`Chooses`). One can drive to the hill from their home, and the station is less than half as far as the lodge (`OnWayShare`).
+  A household is asked when it is in its share of the day (`Share`, `ChooseRoll`). The roll is independent of the wish to ski and of `DayRoll`. All other tests are those of a bus guest.
+  - **People still asleep, at work or away.** They ask for a seat later than a driver does, because the drive takes longer than the walk. `Kept` is `First` plus everybody of the
+    earlier groups who may still take this run (`MayComeLater`). `AnyTime` also counts who can only reach a later run. Both are below 0 while anything is unknown. Then nobody is asked.
+  - **Half of the rest** (`Left`). They get half of the seats and spaces beyond `Kept`. The other half stays for the drivers to the hill, who decide at any time.
+    The room at the hill has the same rule, beyond `AnyTime`. So they do not fill a hill that is nearly full.
+  - **A parked bus** (`Open`) leaves a while after its first guest. So they do not call it while somebody of the earlier groups may still want a ride. A spare
+    bus is no help. A late riser often has only the last run of the day.
+  - **A bus that passes by** has its seats for the stops ahead. They take only the next run from the home stop.
+  - **At the bus** they get on after every other guest who waits there has a seat (`GetsOn`, `CountFirst`). This matters when a bus is missing. It holds for both directions.
+  - **Yesterday's guests** keep their turn at the bus until the end of the next day, for a bus home after midnight (`ChoseBus`). Who comes in another group the next day gets on like them.
+- **Who is asked** (`MayAsk`). One of a household goes by a station on a day. That bars nobody of the household from a ski day by another way.
+  A household with a ski day by another way does not choose the bus: its car may be in use (`m_SkiHomes`). Tourists go together as a party, and step C plans the days of pass holders.
+  So neither choose the bus. Both still park at the station as drivers to the hill. After a load, the households of all guests of the save do not choose the bus that day.
 - **The drive** counts as 1.3 hours plus 15 minutes for each km (`DriveHours`). The learned time of a car trip does not fit. It also holds the people who had a car and
   took the city's buses.
 - **A plan that fails** (step C, the person is busy at the hand-over) keeps no seat and no space. `ScheduleBus` fills `BusStops` again for each pass, from the claims.
   `HandPlans` adds the claim only when the plan was handed over, else `BusPlanDropped` also takes the driver out of `DriverSeen`.
-- **People who cannot drive to the hill.** Step D asks homes within 3 km of a station that are not within the walk of a stop. A home from where one can drive to the hill
-  today is not asked (`DrivesToHill`). That takes a road lodge within the longest trip in Options, with a parking space. At most 400 buildings a day are asked for each station.
-- **One adult of a household a day.** Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
+- **People who cannot drive to the hill.** Step D asks homes within 3 km of a station that are not within the walk of a stop. One can drive to the hill from a home
+  with a road lodge within the longest trip in Options that has a parking space (`DriveToHill`). People there are `Chooses`, all others `NoWay`. At most 400 buildings a day are asked for each station.
+- **One adult of a household a day** by park and ride. Guests get off the evening bus one by one. The game would send the family of the driver home on foot, up to 3 km.
 - **The trip** of a driver in step B is the game's own leisure decision, with the station as its target. The others travel like a season pass holder: `Leisure` and `TripNeeded` aimed at the station, and the game's own queue for a car (`HolderPlan.BusCar`).
-  The game picks the road and the space. The claim has `BusCar`: he should come by car and needs a space.
+  The game picks the road and the space. The claim has his group in `BusCar`: he should come by car and needs a space.
   The game may have no car for him. Then `BusCar` goes back to 0 when he sets out (`KeepsCar`). It can also choose a bus of the city for him although he has a car.
   So the card counts a guest only when he set out by car (`BusCar`) and his car is parked near the station (`SkiRiderSystem.NoteCar`).
   The car alone proves nothing. A guest who lives near the stop walks there, and his parked car can stand near his home.
@@ -345,7 +365,22 @@ People who live too far away to walk to a stop drive to a station in town, park 
   either. It was so before the station, and it hits only people whose free time starts with a car from an earlier trip. How many is unverified.
 - **After a load.** The game saves who keeps which car. A guest whose car is parked within 600 m of a stop belongs to that stop (`SkiRiderSystem.StopOfCar`).
   The card does not count him: nobody knows any more whether he drove or walked to the stop. Only who drives at the load itself still counts (`DrivesNow`).
-- The log lines are `SkiBus [cars]`: one with the morning lines, and one with the day line at 06:00 about the cars (`SkiRiderSystem.LookAtCars`).
+  His group is not saved either (`CarGuest.Loaded`). After a load nobody is asked to choose the bus until the guests at the hill have their claims back.
+- The log lines are `SkiBus [cars]`: one with the morning lines, and one with the day line at 06:00 about the cars (`SkiRiderSystem.LookAtCars`). The morning line counts each group:
+  who set out, and who parked near the station and arrived.
+- **How many choose the bus** (`SkiBusParkTests.Morning`, mean of 20 mornings, buses with 80 seats, the far homes of one measured city with 2,597 people):
+
+| People within the walk | 1 bus | 2 buses | 4 buses |
+|---|---|---|---|
+| 5,143 | 0 | 0 | 0 |
+| 600 | 0 | 0 | 0 |
+| 300 | 0 | 11 | 11 |
+| 100 | 20 | 38 | 38 |
+| 0, and 920 people in the far homes | 6 | 12 | 12 |
+
+  Of 20 far households, 5 have one person and 6 have children. That part is an assumption. With 1 in 3 for every household the numbers differ by at most 2.
+
+  With 5,143 people near the stop, the walkers fill all 320 seats. The same mornings without anybody who chooses the bus give everybody else the same ride.
 
 ## Routes
 

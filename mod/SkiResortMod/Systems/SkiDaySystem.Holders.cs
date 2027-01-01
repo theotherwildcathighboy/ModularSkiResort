@@ -184,6 +184,7 @@ namespace SkiResortMod.Systems
                     m_BusClaims++;
                     m_BusNew.Add(c.Lodge, BusGuestsRevision + 1);   // the revision that ReadBusClaims raises after this
                 }
+                m_ChoseBus.Goes(c.Citizen, (CarGuest)c.BusCar, m_PassDay);
                 c.ClaimFrame = now;   // ResolveJob leaves a claim of its own frame alone: the buffer has not played back yet
                 m_Claims.Add(c);
                 if (c.CarEnqueued != 0 || plan.BusCar != 0)
@@ -565,6 +566,7 @@ namespace SkiResortMod.Systems
                 active[bestA]++;
                 HolderSent.Add(e);
                 FoundAWay(e);
+                SkiHomes.Add(hh);
                 if (parks)
                 {
                     byBus.Planned = 1;
