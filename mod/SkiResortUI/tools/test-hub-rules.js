@@ -4812,7 +4812,7 @@ function run(srcDir) {
       eq("T-cards.10 the snow bar: the mark stands where a closed or patchy trail opens; no word while something else shuts it; nothing when not measured or off-season",
         [sb({}), sb({ openState: 2, snowPct: 96 }), sb({ openState: 0, snowPct: 34 }), sb({}, true), sb({ openState: 0 }, false, true), sb({ openState: 2 }, false, true), sb({ snowEstimated: true }), sb({ snowPct: -1 }), sb({ openState: -1 })],
         [[70, 0.7, 1, 0.6], [96, 0.96, 2, -1], [34, 0.34, 0, 0.6], [70, 0.7, -1, 0.6], null, [70, 0.7, 2, -1], null, null, null]);
-      eq("T-cards.2 the colors of the pictures are the tokens'", [CR.PIC_COLOR.warn, CR.PIC_COLOR.accent], [`rgb(${token("hubOnDarkCaution")})`, `rgb(${hex(/--accentColorNormal: (#\w+)/.exec(fs.readFileSync(path.join(srcDir, "..", "harness", "index.html"), "utf8"))[1])})`]);
+      eq("T-cards.2 the colors of the pictures are the tokens'", [CR.PIC_COLOR.warn, CR.PIC_COLOR.accent], [`rgb(${token("hubOnDarkCaution")})`, `rgb(${hex(/--accentColorNormal: (#\w+)/.exec(fs.readFileSync(path.join(__dirname, "..", "harness", "index.html"), "utf8"))[1])})`]);
       // the minute words are gone from every player-facing wait
       const text = read(path.join("hub", "hubText.ts")), locale = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "LocaleEN.cs"), "utf8");
       eq("T-r143.7 no player text names a wait in minutes for a line; the rows say people in line. Only the card of a lift has the minutes, beside those of the ride",
