@@ -83,6 +83,8 @@ Notes...
 - A landmark or signature building near the trails can still be a lodge, with one switch and one price. Its lot decides the size. The largest size costs up to 1,200,000 once and 10,000 a month.
 - Buildings that you merged in an older version keep their size, their price and their monthly fee.
 - Every building of the mod has a card beside the game's panel. It says what the building does, how busy it is, what it costs and what helps.
+- The cards of a ski bus, a lift, a trail, a lodge, the attraction and the guests are shorter. Pictures and bars show how it goes, and a yellow line says what is wrong. The other numbers are under "All figures".
+- A card says which star needs more of this thing, and how far the ski area is.
 
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.

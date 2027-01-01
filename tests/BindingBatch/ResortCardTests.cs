@@ -89,6 +89,9 @@ namespace BindingBatch
             ResortCardRules.AddSeats(seats, 14, 62, 735, 900);
             ResortCardRules.AddSeats(seats, -1, -1, -1, -1);
             check(Facts(seats) == "Now:SeatSplit(14,0) Now:SeatPeak(62,735)" && seats.Lines[1].C == 900, W, "who sits there, the most of today and the guests a month; no line for what is not known: " + Facts(seats));
+            ResortCard farLodge = Card(CardKind.Own);
+            ResortCardRules.AddNoLunchLink(farLodge, 200);
+            check(Facts(farLodge) == "Helps:NoLunchLink(200,0)" && (int)CardFact.NoLunchLink == 64, W, "a lodge without a road and a lift station near it, with the reach: " + Facts(farLodge));
             ResortCard patrol = Card(CardKind.Own), pump = Card(CardKind.Own), shed = Card(CardKind.Own);
             ResortCardRules.AddCapacity(patrol, 11.96, 12, 3, true, CardFact.NeedsPatrol);
             check(Facts(patrol) == "Now:HaInUse(120,120) Now:TrailsMissed(3,0) Helps:NeedsPatrol(0,0)", W, "a patrol at its limit: " + Facts(patrol));
