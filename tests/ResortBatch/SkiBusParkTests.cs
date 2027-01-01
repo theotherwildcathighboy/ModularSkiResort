@@ -57,7 +57,7 @@ namespace ResortBatch
             check(SkiParkingRules.FacilityNear(Park.SpacesM + SkiParkingRules.FacilityReachM, Park.SpacesM) && !SkiParkingRules.FacilityNear(Park.SpacesM + SkiParkingRules.FacilityReachM + 1f, Park.SpacesM), W,
                   "and looks at the parking halls that can reach into them");
             // the log counts each person once, at the last test he reached
-            check(Enum.GetValues(typeof(BusAnswer)).Length == Enum.GetValues(typeof(CarAnswer)).Length - 5, W, "a new answer of a bus guest needs one for a driver too");
+            check(Enum.GetValues(typeof(BusAnswer)).Length == Enum.GetValues(typeof(CarAnswer)).Length - 6, W, "a new answer of a bus guest needs one for a driver too");
             for (int i = 0; i < (int)BusAnswer.Count; i++)
                 check(Park.Of((BusAnswer)i).ToString() == (i == (int)BusAnswer.ChildAlone ? "Child" : ((BusAnswer)i).ToString()), W, $"the driver's answer for {(BusAnswer)i}: {Park.Of((BusAnswer)i)}");
             check(Park.Replaces(CarAnswer.NoSpace, CarAnswer.NotToday) && !Park.Replaces(CarAnswer.AllTheWay, CarAnswer.NoCar) && Park.Replaces(CarAnswer.NoSpace, CarAnswer.Early) &&
@@ -75,7 +75,7 @@ namespace ResortBatch
         }
 
         /// <summary>A driver who lives 6 km from his lodge and 1 km from a station with room, and whose household is among those who park.</summary>
-        private static Park.Driver Good => new Park.Driver { LodgeM = 6000f, StationM = 1000f, Bus = BusAnswer.Planned, Spaces = 5, Seats = 5, Roll = 0.0 };
+        private static Park.Driver Good => new Park.Driver { LodgeM = 6000f, StationM = 1000f, Bus = BusAnswer.Planned, Spaces = 5, Seats = 5, Roll = 0.0, People = 2 };
 
         private static void Drivers(Func<bool, string, string, bool> check)
         {
@@ -97,7 +97,7 @@ namespace ResortBatch
             Is(With(d => { d.Bus = BusAnswer.NoSeat; return d; }), DriverAnswer.NoSeat, "a full bus");
             Is(With(d => { d.Seats = 0; return d; }), DriverAnswer.NoSeat, "seats that the walkers want");
             Is(With(d => { d.Spaces = 0; return d; }), DriverAnswer.NoSpace, "no parking space at the station");
-            Is(With(d => { d.Roll = Park.ParkShare; return d; }), DriverAnswer.ToHill, "the others drive to the hill while its lots have room");
+            Is(With(d => { d.Roll = Park.TogetherShare; return d; }), DriverAnswer.ToHill, "the others drive to the hill while its lots have room");
             Is(With(d => { d.Roll = 0.999; d.LotsFull = true; return d; }), DriverAnswer.Parks, "with full lots at the hill all of them park at the station");
             foreach (Func<Park.Driver, Park.Driver> no in new Func<Park.Driver, Park.Driver>[]
                      { d => { d.LodgeM = Park.FromLodgeM; return d; }, d => { d.Seats = 0; return d; }, d => { d.Spaces = 0; return d; }, d => { d.OneGoes = true; return d; } })
@@ -112,21 +112,21 @@ namespace ResortBatch
             int today = 0, both = 0, bus = 0, linked = 0;
             for (ulong home = 1; home <= Homes; home++)
             {
-                bool parks = Park.DayRoll(home, 700) < Park.ParkShare, rides = SkiBusPlanRules.DayRoll(home, 700) < Park.ParkShare;
+                bool parks = Park.DayRoll(home, 700) < Park.TogetherShare, rides = SkiBusPlanRules.DayRoll(home, 700) < Park.TogetherShare;
                 today += parks ? 1 : 0;
                 bus += rides ? 1 : 0;
-                both += parks && Park.DayRoll(home, 701) < Park.ParkShare ? 1 : 0;
+                both += parks && Park.DayRoll(home, 701) < Park.TogetherShare ? 1 : 0;
                 linked += parks && rides ? 1 : 0;
             }
-            check(Math.Abs(today / (double)Homes - Park.ParkShare) < 0.01, W, $"{today} of {Homes} households are among the third");
-            check(Math.Abs(both / (double)today - Park.ParkShare) < 0.02, W, $"{both} of these {today} again on the next day");
-            check(Math.Abs(linked / (double)bus - Park.ParkShare) < 0.02, W, $"{linked} of the {bus} households that would go by bus");
+            check(Math.Abs(today / (double)Homes - Park.TogetherShare) < 0.01, W, $"{today} of {Homes} households are among the third");
+            check(Math.Abs(both / (double)today - Park.TogetherShare) < 0.02, W, $"{both} of these {today} again on the next day");
+            check(Math.Abs(linked / (double)bus - Park.TogetherShare) < 0.02, W, $"{linked} of the {bus} households that would go by bus");
 
             var people = new int[(int)DriverAnswer.Count];
             check(Park.Drivers(people) == "0 drivers to the hill were looked at: 0 chosen", W, "no drivers: " + Park.Drivers(people));
             for (int i = 0; i < people.Length; i++)
                 people[i] = 1;
-            check(Park.Drivers(people).StartsWith("12 drivers", StringComparison.Ordinal) && Park.Drivers(people).Split(',').Length == people.Length, W, "each test has its words: " + Park.Drivers(people));
+            check(Park.Drivers(people).StartsWith("13 drivers", StringComparison.Ordinal) && Park.Drivers(people).Split(',').Length == people.Length, W, "each test has its words: " + Park.Drivers(people));
         }
 
         /// <summary>A morning with 600 drivers of 400 households. With a station the same people ski. The walkers get what they get without the drivers.</summary>
@@ -172,8 +172,27 @@ namespace ResortBatch
         /// <summary>People who could drive to the hill and choose the bus: the roll, what is left for them, and the turn at the bus.</summary>
         private static void Choosers(Func<bool, string, string, bool> check)
         {
-            check(Park.Chooses(6000f, 1000f, 0.0) == CarAnswer.Planned && Park.Chooses(6000f, 1000f, Park.ChooseShare) == CarAnswer.AllTheWay, W, "a part of the households choose the bus");
-            check(Park.Chooses(2000f, 999f, 0.0) == CarAnswer.Planned && Park.Chooses(2000f, 1000f, 0.0) == CarAnswer.NotOnWay && Park.Chooses(float.NaN, 1000f, 0.0) == CarAnswer.NotOnWay, W,
+            check(Park.Share(1, false) == Park.AloneShare && Park.Share(2, false) == Park.TogetherShare && Park.Share(5, false) == Park.TogetherShare && Park.Share(2, true) == Park.FamilyShare && Park.Share(4, true) == Park.FamilyShare, W,
+                  "the share by household");
+            check(Park.AloneShare > Park.TogetherShare && Park.TogetherShare > Park.FamilyShare, W, "who lives alone takes the bus most often, families the least");
+            foreach ((int people, bool children) in new[] { (1, false), (2, false), (4, true) })
+            {
+                double share = Park.Share(people, children);
+                CarAnswer others = children ? CarAnswer.Family : CarAnswer.AllTheWay;
+                check(Park.Chooses(6000f, 1000f, share - 0.001, people, children) == CarAnswer.Planned && Park.Chooses(6000f, 1000f, share, people, children) == others, W, $"a part of the households of {people} choose the bus");
+                DriverAnswer Parks(double roll, bool full)
+                {
+                    Park.Driver d = Good;
+                    d.People = people;
+                    d.Children = children;
+                    d.Roll = roll;
+                    d.LotsFull = full;
+                    return Park.Judge(d);
+                }
+                check(Parks(share - 0.001, false) == DriverAnswer.Parks && Parks(share, false) == (children ? DriverAnswer.Family : DriverAnswer.ToHill) && Parks(0.999, true) == DriverAnswer.Parks, W,
+                      $"the same part of the drivers, and all of them with full lots: households of {people}");
+            }
+            check(Park.Chooses(2000f, 999f, 0.0, 2, false) == CarAnswer.Planned && Park.Chooses(2000f, 1000f, 0.0, 2, true) == CarAnswer.NotOnWay && Park.Chooses(float.NaN, 1000f, 0.0, 2, false) == CarAnswer.NotOnWay, W,
                   "nobody drives past the hill, or nearly as far as the hill, to take the bus");
             check(Park.Left(80, 0, 0) == 40 && Park.Left(80, 50, 0) == 15 && Park.Left(80, 80, 0) == 0 && Park.Left(80, 500, 0) == 0 && Park.Left(0, 0, 0) == 0, W, "half of what the others leave");
             check(Park.Left(80, -1, 0) == 0, W, "nobody chooses the bus before all homes that go first were asked");
@@ -191,16 +210,16 @@ namespace ResortBatch
             int today = 0, tomorrow = 0, parks = 0, rides = 0, bothParks = 0, bothRides = 0;
             for (ulong home = 1; home <= Homes; home++)
             {
-                bool chooses = Park.ChooseRoll(home, 700) < Park.ChooseShare, drives = Park.DayRoll(home, 700) < Park.ParkShare, skis = SkiBusPlanRules.DayRoll(home, 700) < 0.4;
+                bool chooses = Park.ChooseRoll(home, 700) < Park.TogetherShare, drives = Park.DayRoll(home, 700) < Park.TogetherShare, skis = SkiBusPlanRules.DayRoll(home, 700) < 0.4;
                 today += chooses ? 1 : 0;
-                tomorrow += chooses && Park.ChooseRoll(home, 701) < Park.ChooseShare ? 1 : 0;
+                tomorrow += chooses && Park.ChooseRoll(home, 701) < Park.TogetherShare ? 1 : 0;
                 parks += drives ? 1 : 0;
                 rides += skis ? 1 : 0;
                 bothParks += chooses && drives ? 1 : 0;
                 bothRides += chooses && skis ? 1 : 0;
             }
-            check(Math.Abs(today / (double)Homes - Park.ChooseShare) < 0.01 && Math.Abs(tomorrow / (double)today - Park.ChooseShare) < 0.02, W, $"{today} of {Homes} households choose the bus, {tomorrow} of them again on the next day");
-            check(Math.Abs(bothParks / (double)parks - Park.ChooseShare) < 0.02 && Math.Abs(bothRides / (double)rides - Park.ChooseShare) < 0.02, W, "no link to the other two rolls of the day");
+            check(Math.Abs(today / (double)Homes - Park.TogetherShare) < 0.01 && Math.Abs(tomorrow / (double)today - Park.TogetherShare) < 0.02, W, $"{today} of {Homes} households choose the bus, {tomorrow} of them again on the next day");
+            check(Math.Abs(bothParks / (double)parks - Park.TogetherShare) < 0.02 && Math.Abs(bothRides / (double)rides - Park.TogetherShare) < 0.02, W, "no link to the other two rolls of the day");
 
             SkiBusPlanRules.Offer run = Run(6.4, 0);
             check(SkiBusPlanRules.MayCome(run, 5.0, 0.2, 24.0, 22.0) && !SkiBusPlanRules.MayCome(run, 6.5, 0.2, 24.0, 22.0) && !SkiBusPlanRules.MayCome(run, 5.0, 0.2, 14.0, 22.0), W,
@@ -248,7 +267,7 @@ namespace ResortBatch
         private sealed class Morning
         {
             public int Walking, Far, Buses;        // people near the stops and in the homes with a car trip, buses with 80 seats each
-            public double Share = Park.ChooseShare, NoWay, Wish = 0.39, Cars = 0.44;
+            public double Part = 1.0, NoWay, Wish = 0.39, Cars = 0.44;
             public int Spaces = 300, Drivers = 4, Hill = 634, OwnWay = 30;   // OwnWay: people of the far homes who go to the hill by another way
             public readonly HashSet<int> Walkers = new HashSet<int>(), Others = new HashSet<int>();   // who has a seat. Others: cannot drive to the hill, or was on the way there
             public readonly HashSet<int> Own = new HashSet<int>(), ByBus = new HashSet<int>();   // people of the far homes: by another way, by the station
@@ -257,7 +276,8 @@ namespace ResortBatch
 
             private struct Person
             {
-                public int Home;
+                public int Home, Size;
+                public bool Children;   // in his household
                 public double FreeFrom, HomeBy;
                 public bool Car, Asleep;   // not Asleep: away or busy until FreeFrom, and nobody can tell for how long
             }
@@ -266,6 +286,7 @@ namespace ResortBatch
             {
                 var random = new Random(seed);
                 Person[] near = People(random, Walking), far = People(random, Far);
+                Families(new Random(seed + 9000), far);
                 SkiBusRideRules.RideTimes times = SkiBusRideRules.FromRoad(2.1 * SkiBusRideRules.DriveSecondsPerHour);
                 SkiBusRideRules.Day day = SkiBusRideRules.DayOf(true, 9.0, 22.0, times, hasCoach: true);
                 int planned = 0, chose = 0, cars = 0, carsChose = 0;
@@ -358,7 +379,7 @@ namespace ResortBatch
                             bool noWay = Park.DayRoll((ulong)home + 1UL, 5) < NoWay;
                             if (noWay != (group == 0) || !far[i].Car || Own.Contains(i) || SkiBusPlanRules.DayRoll((ulong)home + 900001UL, 700) >= Wish)
                                 continue;
-                            if (!noWay && Park.Chooses(6000f, 800f, Park.ChooseRoll((ulong)home + 1UL, 700) * Park.ChooseShare / Share) != CarAnswer.Planned)
+                            if (!noWay && Park.Chooses(6000f, 800f, Park.ChooseRoll((ulong)home + 1UL, 700) / Part, far[i].Size, far[i].Children) != CarAnswer.Planned)
                                 continue;
                             if (Park.MayAsk(noWay ? CarGuest.NoWay : CarGuest.Chooses, gone.Contains(home), skis.Contains(home), ownPlans: false) != CarAnswer.Planned)
                                 continue;
@@ -408,6 +429,22 @@ namespace ResortBatch
                 return this;
             }
 
+            /// <summary>Of 20 households: 5 with one person, 9 with two or three adults, 6 with children. An assumption: 2.3 people each, as measured in a city. Children have no car.</summary>
+            private static void Families(Random random, Person[] people)
+            {
+                for (int i = 0, home = 0; i < people.Length; home++)
+                {
+                    int kind = random.Next(20), size = kind < 5 ? 1 : kind < 13 ? 2 : kind < 14 ? 3 : 3 + random.Next(2);
+                    for (int k = 0; k < size && i < people.Length; k++, i++)
+                    {
+                        people[i].Home = home;
+                        people[i].Size = size;
+                        people[i].Children = kind >= 14;
+                        people[i].Car &= kind < 14 || k < 2;
+                    }
+                }
+            }
+
             /// <summary>The shares of the people near the stop of bridgeParkRide1: a quarter never at home, and 1 in 5 busy or at work all morning.</summary>
             private static Person[] People(Random random, int count)
             {
@@ -434,11 +471,11 @@ namespace ResortBatch
             foreach ((int walking, int far) in new[] { (5143, 2597), (600, 2597), (300, 2597), (100, 2597), (40, 2597), (0, 920) })
                 for (int buses = 1; buses <= 4; buses++)
                     foreach (double noWay in new[] { 0.0, 0.05, 0.5 })
-                        foreach (double share in new[] { Park.ChooseShare, 1.0 })
+                        foreach (double part in new[] { 1.0, 1.0 / Park.FamilyShare })   // the rules, and every household
                             for (int seed = 0; seed < (walking > 1000 ? 4 : 40); seed++)   // many: a seat is lost in 1 of 1,000 mornings
                             {
-                                Morning Play(double part) => new Morning { Walking = walking, Far = far, Buses = buses, Share = part, NoWay = noWay, Spaces = seed % 2 == 0 ? 300 : 30, Hill = seed % 4 < 2 ? 634 : 60 }.Play(seed);
-                                Morning without = Play(0.0), with = Play(share);
+                                Morning Play(double of) => new Morning { Walking = walking, Far = far, Buses = buses, Part = of, NoWay = noWay, Spaces = seed % 2 == 0 ? 300 : 30, Hill = seed % 4 < 2 ? 634 : 60 }.Play(seed);
+                                Morning without = Play(0.0), with = Play(part);
                                 if (with.Hill < 634)
                                 {
                                     full += without.Walkers.Count + without.Others.Count + without.Own.Count;
@@ -463,7 +500,7 @@ namespace ResortBatch
                                     lostOwn += with.Own.Contains(who) || with.ByBus.Contains(who) ? 0 : 1;
                                 twice |= with.Twice || without.Chose > 0;
                                 if (lost + lostOthers + lostDrivers > before)
-                                    worst = $", last with {walking} people near the stop, {buses} buses, share {share:F2}, seed {seed}";
+                                    worst = $", last with {walking} people near the stop, {buses} buses, part {part:F0}, seed {seed}";
                             }
             check(walkers > 10000 && lost == 0, W, $"{lost} of {walkers} people who walk to the stop lose their seat to somebody who chose the bus{worst}");
             check(others > 1000 && lostOthers == 0 && lostDrivers == 0, W, $"{lostOthers} people who cannot drive to the hill and {lostDrivers} drivers to the hill lose theirs, of {others}{worst}");

@@ -899,13 +899,12 @@ namespace SkiResortMod.Systems
                 return false;
             }
 
-            /// <summary>One of them went by a station today, or as a pass holder.</summary>
-            private bool OneSent(DynamicBuffer<HouseholdCitizen> people)
+            private bool IsChild(Entity e)
             {
-                for (int k = 0; k < people.Length; k++)
-                    if (HolderSent.Contains(people[k].m_Citizen))
-                        return true;
-                return false;
+                if (!EntityLookup.Exists(e))
+                    return false;
+                EntityStorageInfo at = EntityLookup[e];
+                return at.Chunk.Has(ref CitizenType) && at.Chunk.GetNativeArray(ref CitizenType)[at.IndexInChunk].GetAge() == CitizenAge.Child;
             }
 
             /// <summary>The home has a stop with a run to come and free seats: its people plan with the bus.</summary>
@@ -971,10 +970,15 @@ namespace SkiResortMod.Systems
             {
                 if (who != CarGuest.None && HouseholdCitizens.TryGetBuffer(hh, out DynamicBuffer<HouseholdCitizen> people) && people.Length > 0)
                 {
-                    bool chooses = who == CarGuest.Chooses;
-                    CarAnswer answer = chooses ? SkiBusParkRules.Chooses(lodgeM, home.DriveM, SkiBusParkRules.ChooseRoll(FirstKey(people, 0UL), DayKey)) : CarAnswer.Planned;
+                    bool chooses = who == CarGuest.Chooses, oneSent = false, children = false;   // oneSent: by a station today, or as a pass holder
+                    for (int k = 0; k < people.Length; k++)
+                    {
+                        oneSent |= HolderSent.Contains(people[k].m_Citizen);
+                        children |= chooses && IsChild(people[k].m_Citizen);
+                    }
+                    CarAnswer answer = chooses ? SkiBusParkRules.Chooses(lodgeM, home.DriveM, SkiBusParkRules.ChooseRoll(FirstKey(people, 0UL), DayKey), people.Length, children) : CarAnswer.Planned;
                     if (answer == CarAnswer.Planned)
-                        answer = SkiBusParkRules.MayAsk(who, OneSent(people), chooses && SkiHomes.Contains(hh), chooses && (TouristHouseholds.HasComponent(hh) || HasPass(hh)));
+                        answer = SkiBusParkRules.MayAsk(who, oneSent, chooses && SkiHomes.Contains(hh), chooses && (TouristHouseholds.HasComponent(hh) || HasPass(hh)));
                     if (answer != CarAnswer.Planned)
                     {
                         SeeCars(hh, home.Stop, answer, who);
@@ -1289,14 +1293,18 @@ namespace SkiResortMod.Systems
                 BusAnswer bus = SkiBusPlanRules.Judge(offer, hour, way, homeBy, stop.Closes);
                 if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= Now + (uint)((homeBy - hour) * SkiDayRules.FramesPerHour))
                     bus = BusAnswer.NoTimeHome;
-                bool oneGoes = false;
-                for (int k = 0; k < people.Length && !oneGoes; k++)
-                    oneGoes = DriverSeen.TryGetValue(people[k].m_Citizen, out DriverSeen other) && other.Answer == DriverAnswer.Parks ||
+                bool oneGoes = false, children = false;
+                for (int k = 0; k < people.Length; k++)
+                {
+                    children |= IsChild(people[k].m_Citizen);
+                    oneGoes |= DriverSeen.TryGetValue(people[k].m_Citizen, out DriverSeen other) && other.Answer == DriverAnswer.Parks ||
                               CarSeen.TryGetValue(people[k].m_Citizen, out CarSeen asked) && asked.Answer == CarAnswer.Planned;
+                }
                 DriverAnswer answer = SkiBusParkRules.Judge(new SkiBusParkRules.Driver
                 {
                     LodgeM = lodgeM, StationM = stationM, Walks = BusHomeStop.ContainsKey(home), OneGoes = oneGoes, CarAway = holdsParkedCar && !CarNear(e, origin), LotsFull = lotsFull, Bus = bus,
                     Spaces = stop.Cars - stop.CarsFirst, Seats = SkiBusParkRules.SeatsLeft(offer.Seats, stop.First), Roll = SkiBusParkRules.DayRoll(FirstKey(people, 0UL), DayKey),
+                    People = people.Length, Children = children,
                 });
                 if (!DriverSeen.TryGetValue(e, out DriverSeen seen) || seen.Answer != DriverAnswer.Parks)
                     DriverSeen[e] = new DriverSeen { Station = stop.Stop, Answer = answer };

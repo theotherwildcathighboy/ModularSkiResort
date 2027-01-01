@@ -315,12 +315,15 @@ People who live too far away to walk to a stop drive to a station in town, park 
   - The car that he keeps, if he keeps one, stands within 500 m of where he is (`CarNear`). Else he would come to the station without it.
   - The bus gives him a seat and two hours of skiing, and brings him home in time.
   - A parking space is left.
-  - His household is among the third of the day (`ParkShare`, `DayRoll`). With full lots at the hill (`SkiDayPick.LeavesCar`) all of them park at the station.
+  - His household is in its share of the day (`Share`, `DayRoll`). With full lots at the hill (`SkiDayPick.LeavesCar`) all of them park at the station.
+- **The share by household** (`Share`): one person 1 in 2, two or more without children 1 in 3, with children 1 in 4. In surveys of ski guests, people alone take the bus much more often than
+  couples. Children add a little. Teens count as adults. The shares hold for `Driver` and `Chooses`. `NoWay` has none: for them the bus is the only way.
+  The log counts "in families who drive themselves": people in households with children that are not in their share today.
 - **Who goes first.** `KeepSeats` adds up the last look at each home, over all stops of the bus. `BusStop.Walkers` counts the people within the walk who want a ride and have
   no seat yet. `First` adds those who cannot drive to the hill. `CarsFirst` is the same for the parking spaces. `NoWay` gets the seats beyond `Walkers`, and `Driver` those beyond
   `First`. Before each home was looked at once from 04:00 on with a bus to come, nobody gets a seat by car.
 - **People who would rather take the bus** (`Chooses`). One can drive to the hill from their home, and the station is less than half as far as the lodge (`OnWayShare`).
-  One household in three is asked on a day (`ChooseShare`, `ChooseRoll`). The roll is independent of the wish to ski and of `DayRoll`. All other tests are those of a bus guest.
+  A household is asked when it is in its share of the day (`Share`, `ChooseRoll`). The roll is independent of the wish to ski and of `DayRoll`. All other tests are those of a bus guest.
   - **People still asleep, at work or away.** They ask for a seat later than a driver does, because the drive takes longer than the walk. `Kept` is `First` plus everybody of the
     earlier groups who may still take this run (`MayComeLater`). `AnyTime` also counts who can only reach a later run. Both are below 0 while anything is unknown. Then nobody is asked.
   - **Half of the rest** (`Left`). They get half of the seats and spaces beyond `Kept`. The other half stays for the drivers to the hill, who decide at any time.
@@ -372,8 +375,10 @@ People who live too far away to walk to a stop drive to a station in town, park 
 | 5,143 | 0 | 0 | 0 |
 | 600 | 0 | 0 | 0 |
 | 300 | 0 | 11 | 11 |
-| 100 | 22 | 41 | 41 |
-| 0, and 920 people in the far homes | 8 | 14 | 14 |
+| 100 | 20 | 38 | 38 |
+| 0, and 920 people in the far homes | 6 | 12 | 12 |
+
+  Of 20 far households, 5 have one person and 6 have children. That part is an assumption. With 1 in 3 for every household the numbers differ by at most 2.
 
   With 5,143 people near the stop, the walkers fill all 320 seats. The same mornings without anybody who chooses the bus give everybody else the same ride.
 
