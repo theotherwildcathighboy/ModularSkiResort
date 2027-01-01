@@ -9,7 +9,7 @@ import { useT } from "../l10n";
 import type { LocEntry } from "../l10n";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { LocText, meterArg, numArg, useUnits } from "./parts";
-import { COUNT_FROM_M, starUse } from "./starRules";
+import { COUNT_FROM_M, hasCount, starUse } from "./starRules";
 
 /** The name of each need, in the list of the next star too (ResortStars.tsx). */
 export const NEED_NAME: Readonly<Record<number, LocEntry>> = {
@@ -32,8 +32,6 @@ export const NEED_NAME: Readonly<Record<number, LocEntry>> = {
   [STAR_NEED.Lit]: HUB_LOC.goalLit,
 };
 
-const COUNTED: readonly number[] = [STAR_NEED.Lift, STAR_NEED.Lodge, STAR_NEED.Trail];
-
 /** What counts as a lift or a trail, with the shortest length (ResortStarRules.CountFromM). */
 export function LengthTip({ lift }: { lift: boolean }): JSX.Element {
   const args = { LENGTH: meterArg(COUNT_FROM_M, Unit.Length, useUnits().lengthImperial) };
@@ -42,7 +40,7 @@ export function LengthTip({ lift }: { lift: boolean }): JSX.Element {
 
 export function StarLine({ kind, now, goal, star }: { kind: number; now: number; goal: number; star: number }): JSX.Element {
   const t = useT(), THING = t(NEED_NAME[kind]), STAR = String(star);
-  if (goal === 1 && COUNTED.indexOf(kind) < 0) return <LocText entry={HUB_FMT.starForOne} args={{ THING, STAR }} />;
+  if (!hasCount(kind, goal)) return <LocText entry={HUB_FMT.starForOne} args={{ THING, STAR }} />;
   return <LocText entry={HUB_FMT.starFor} args={{ THING, N: numArg(now, Unit.Integer), GOAL: numArg(goal, Unit.Integer), STAR }} />;
 }
 

@@ -1,33 +1,34 @@
 /*
- * src/hub/GuestsView.tsx - the Guests view: arrivals this month and last month, the game-formula tourist estimate, and the notes on
- * what is counted. Fixed slots only (StableWidth cells, fixed-height note slots), so a state change moves nothing.
+ * src/hub/GuestsView.tsx - the Guests view: the months as bars under the line of the next star, the skiers of today by level, what keeps guests away,
+ * and four folds with the rest (tourists and residents, residents who ski, lift tickets, seats and parking).
  * Last month is never a fake 0 (hubRules.lastMonthMark): "full" = a whole month, "partial" = counted since the load, "none" = "–".
- * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$. SkierFolds (its own file) adds the
- * "Skiers today" and "Residents who ski" folds after the trips.
+ * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$, resortStars$. SkierFolds (its own file) adds the
+ * skiers of today and "Residents who ski".
  * Engine notes: EngineNotes/GuestsView.tsx.md
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { city$, lodgeParking$, lodgeSeats$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
-import type { CityStats, LodgeParkingRow, LodgeSeatRow, ResortLive } from "../bindings";
+import { city$, lodgeParking$, lodgeSeats$, resortLive$, resortStars$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import type { CityStats, LodgeParkingRow, LodgeSeatRow, ResortLive, ResortStarsArea } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, lodgeGuests, passesShown, priceTurnedShown, seatTotals, skiDayCarRoom, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
+  areaTicketOf, lastMonthMark, lessonsShown, liveOf, lodgeGuests, passesShown, priceTurnedShown, seatTotals, todaySummer, skiDayRoomLeft, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
   RULE_DIST_M, SLOPESIDE_M, tripPlannerNote,
 } from "./hubRules";
-import type { LastMonthMark, TicketNote, TripPlannerNote } from "./hubRules";
-import { HUB_FMT, HUB_LOC, LODGE_BUILDING, allMonthNames, monthName } from "./hubText";
+import type { LastMonthMark, SkiDayLine, TicketNote, TripPlannerNote } from "./hubRules";
+import { HUB_FMT, HUB_LOC, LODGE_BUILDING, monthName } from "./hubText";
 import { LODGE_SKIER_ROOM } from "./buildItems";
-import {
-  Divider, FlexBar, InfoLine, LocText, Num, PagePart, StableWidth, SubLine, Tip, TipLines, cx, numArg, useNumberSamples,
-} from "./parts";
+import { Lever, Problem } from "./cardParts";
+import { GuestsChart } from "./GuestsChart";
+import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { Fold } from "./fit";
 import { ofText, seatTotalTip } from "./LodgeSeats";
-import { SkierFolds } from "./SkierFolds";
+import { SkierRows, SkiersNow, TramRides, WinterFolds } from "./SkierFolds";
+import { starsOf } from "./starRules";
 import styles from "./hub.module.scss";
 
 const DASH = "–";
@@ -35,24 +36,6 @@ const DASH = "–";
 /* A count cell: numArg (Integer) or "–" for -1. */
 function countCell(v: number): JSX.Element | string {
   return numArg(v, Unit.Integer);
-}
-
-function GuestBar({ label, labels, value, max, samples, tip }: {
-  label: JSX.Element | string; labels: readonly JSX.Element[]; value: number; max: number; samples: NumberSamples; tip?: JSX.Element | string;
-}): JSX.Element {
-  const [fill, rest] = guestBarParts(value, max);
-  return (
-    <Tip tip={tip}>
-      <div className={styles.guestBar}>
-        <StableWidth samples={labels} align="start" className={styles.guestLabel}>{label}</StableWidth>
-        <FlexBar
-          className={styles.guestTrack}
-          parts={[{ grow: fill, className: styles.guestFill }, { grow: rest, className: styles.barRest }]}
-        />
-        <StableWidth samples={samples.count} align="end">{countCell(value)}</StableWidth>
-      </div>
-    </Tip>
-  );
 }
 
 function GuestRow({ label, thisMonth, lastMonth, tip, samples }: {
@@ -79,12 +62,11 @@ function skiDaysBlocked(l: ResortLive | null, trip: TripPlannerNote): trip is "k
 }
 
 /*
- * The ski-day state line as ONE text node per branch. N = the capacity at once (skiDaysCap), with parking the free car room. The blocked case renders
- * TripPlannerNoteText.
+ * The ski-day state line as ONE text node per branch. N = the skiers that can still come now. The blocked case renders TripPlannerNoteText.
  */
 function SkiDayLineText({ l, t, trip, tripName }: { l: ResortLive | null; t: Translate; trip: TripPlannerNote; tripName: string }): JSX.Element {
   if (skiDaysBlocked(l, trip)) return <TripPlannerNoteText note={trip} name={tripName} t={t} />;
-  const N = numArg(l ? l.skiDaysCap : -1, Unit.Integer);
+  const N = numArg(skiDayRoomLeft(l), Unit.Integer);
   switch (skiDayLine(l)) {
     case "off": return <>{t(HUB_LOC.skiDaysOff)}</>;
     case "signOff": return <>{t(HUB_LOC.skiDaysSignOff)}</>;
@@ -96,7 +78,7 @@ function SkiDayLineText({ l, t, trip, tripName }: { l: ResortLive | null; t: Tra
     case "cutOff": return l && l.cutOffRoad ? <LocText entry={HUB_FMT.skiDaysCutOff} args={{ ROAD: l.cutOffRoad }} /> : <>{t(HUB_LOC.skiDaysCutOffNoRoad)}</>;
     case "roomRuns": return <LocText entry={HUB_FMT.skiDaysRoomRuns} args={{ N }} />;
     case "roomLodges": return <LocText entry={HUB_FMT.skiDaysRoomLodges} args={{ N }} />;
-    case "roomParking": return <LocText entry={HUB_FMT.skiDaysRoomParking} args={{ N: numArg(skiDayCarRoom(l), Unit.Integer) }} />;
+    case "roomParking": return <LocText entry={HUB_FMT.skiDaysRoomParking} args={{ N }} />;
     case "roomLifts": return <LocText entry={HUB_FMT.skiDaysRoomLifts} args={{ N }} />;
     case "room": return <LocText entry={HUB_FMT.skiDaysRoom} args={{ N }} />;
     default: return <>{DASH}</>;
@@ -120,6 +102,16 @@ function skiDayLineTip(l: ResortLive | null, t: Translate, trip: TripPlannerNote
     })]} />;
     default: return undefined;
   }
+}
+
+/** States that only say how much room there is, or that it is night. Every other known one keeps guests away. */
+const CALM: readonly SkiDayLine[] = ["unknown", "night", "room", "roomRuns", "roomLodges", "roomParking", "roomLifts"];
+
+/* Why no skier can come now, as a problem (in the closed season it is none), or the room that is left. Nothing before the first pass. */
+function SkiDayState({ l, t, trip, tripName }: { l: ResortLive | null; t: Translate; trip: TripPlannerNote; tripName: string }): JSX.Element {
+  const blocked = skiDaysBlocked(l, trip), state = skiDayLine(l), tip = skiDayLineTip(l, t, trip), text = <SkiDayLineText l={l} t={t} trip={trip} tripName={tripName} />;
+  if (!blocked && state === "unknown") return <></>;
+  return blocked || !todaySummer(l) && CALM.indexOf(state) < 0 ? <Problem tip={tip}>{text}</Problem> : <Tip tip={tip}><div className={styles.guestState}>{text}</div></Tip>;
 }
 
 /* The last-month note of a tooltip: partial -> GUESTS_LAST_PARTIAL, none -> GUESTS_LAST_NA, full -> nothing. */
@@ -161,7 +153,13 @@ function parkingTotal(rows: readonly LodgeParkingRow[]): JSX.Element | string {
 /* The area's seats total: the people inside of the seats over the rows with a known count ("–" while none is known). */
 function SeatTotal({ rows, l, t }: { rows: readonly LodgeSeatRow[]; l: ResortLive | null; t: Translate }): JSX.Element {
   const total = seatTotals(rows);
-  return <InfoLine header label={t(HUB_LOC.guestsGroupSeats)} tip={seatTotalTip(rows, l, t)} value={total.inside < 0 ? DASH : ofText(total.inside, total.seats)} />;
+  return <InfoLine label={t(HUB_LOC.guestsGroupSeats)} tip={seatTotalTip(rows, l, t)} value={total.inside < 0 ? DASH : ofText(total.inside, total.seats)} />;
+}
+
+/* The closed fold of the room: the seats, or the car spaces of an area whose seats are not known. */
+function RoomValue({ seats, parking }: { seats: readonly LodgeSeatRow[]; parking: readonly LodgeParkingRow[] }): JSX.Element {
+  const total = seatTotals(seats);
+  return total.inside >= 0 ? <LocText entry={HUB_FMT.seatsTaken} args={{ N: numArg(total.inside, Unit.Integer), SEATS: numArg(total.seats, Unit.Integer) }} /> : <>{parkingTotal(parking)}</>;
 }
 
 /* The GUESTS header with its Info glyph. The notes are its tooltip. */
@@ -170,6 +168,7 @@ function GuestsHeader({ l, city, note, t }: { l: ResortLive | null; city: CitySt
     <InfoLine
       header
       label={t(HUB_LOC.sectionGuests)}
+      value={note === "open" ? <LocText entry={HUB_FMT.guestsTicket} args={{ PRICE: numArg(areaTicketOf(l, city), Unit.Money) }} /> : undefined}
       tip={<TipLines lines={[
         t(HUB_LOC.guestsNoteWhere),
         !!l && l.thisMonthSinceLoad && t(HUB_LOC.guestsNoteSinceLoad),
@@ -179,29 +178,18 @@ function GuestsHeader({ l, city, note, t }: { l: ResortLive | null; city: CitySt
   );
 }
 
-function SignGuests({ sign, l, city, parking, seats, samples, t }: {
-  sign: Entity; l: ResortLive | null; city: CityStats; parking: readonly LodgeParkingRow[]; seats: readonly LodgeSeatRow[]; samples: NumberSamples; t: Translate;
+function SignGuests({ sign, l, area, city, parking, seats, samples, t }: {
+  sign: Entity; l: ResortLive | null; area: ResortStarsArea | null; city: CityStats; parking: readonly LodgeParkingRow[]; seats: readonly LodgeSeatRow[]; samples: NumberSamples; t: Translate;
 }): JSX.Element {
   // The last-month numbers show whenever C# sent them (>= 0). The view marks a since-load month "partial".
   const mark = lastMonthMark(l);
   const thisMonth = l ? l.guestsThisMonth : -1;
   const lastMonth = l && l.guestsLastMonth >= 0 ? l.guestsLastMonth : -1;
-  // A fixed ladder (50, 100, 200, 500, ...) instead of the larger month.
-  const scale = guestBarScale(thisMonth, lastMonth);
   // The months by name (city.month). Last month = the one before, because the ledger only rolls to the next calendar month.
-  // A jump leaves last month unknown. Bars, column heads and the row tooltips all carry the bare name (the column cells are the money
-  // sample's width).
+  // A jump leaves last month unknown.
   const thisName = monthName(city.month, t);
   const lastName = monthName(city.month, t, 1);
-  const thisLabel = <LocText entry={HUB_FMT.guestsMonthThis} args={{ MONTH: thisName }} />;
-  // The bar label is the plain month name. A partial month says so in its rows' tooltips (lastNote: GUESTS_LAST_PARTIAL).
-  const lastLabel = <LocText entry={HUB_FMT.guestsMonthLast} args={{ MONTH: lastName }} />;
-  /*
-   * Bar label samples: every month name, so the track keeps its width whatever the month.
-   */
-  const barLabels = allMonthNames(t).map((n, i) => <LocText key={i} entry={HUB_FMT.guestsMonthLast} args={{ MONTH: n }} />);
   const lastNote = lastMonthNote(mark, t);
-  const scaleLine = <LocText key="s" entry={HUB_FMT.guestsBarScale} args={{ MAX: numArg(scale, Unit.Integer) }} />;
   /* A last-month value: the number when C# sent one (a whole or a partial month), else "–". */
   const last = (v: number | undefined, money?: boolean): JSX.Element | string =>
     v === undefined || v < 0 ? DASH : money ? <Num value={v} unit={Unit.Money} /> : countCell(v);
@@ -230,7 +218,7 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
     ]} />
   );
 
-  // The month heads of the two value columns, drawn as the first row of the open fold (the bars above carry the month names).
+  // The month heads of the two value columns, drawn as the first row of the open fold (the chart above has the short month names).
   const heads = (
     <div className={styles.colHeads}>
       <div className={styles.colHeadSpacer} />
@@ -249,14 +237,20 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       {/* the view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageGuestsMonth)} />
       <GuestsHeader l={l} city={city} note={note} t={t} />
-      <GuestBar label={thisLabel} labels={barLabels} value={thisMonth} max={scale} samples={samples}
-        tip={<TipLines lines={[thisLabel, scaleLine]} />} />
-      <GuestBar label={lastLabel} labels={barLabels} value={lastMonth} max={scale} samples={samples}
-        tip={<TipLines lines={[lastLabel, lastNote, scaleLine]} />} />
+      <GuestsChart area={area} month={city.month} thisMonth={thisMonth} lastMonth={lastMonth} lastNote={lastNote} />
+      <SkiersNow sign={sign} l={l} t={t} />
+      <SkiDayState l={l} t={t} trip={tripNote} tripName={tripName} />
+      {!!l && l.priceTurnedThisMonth > 0 && (
+        <>
+          <Problem>{l.priceTurnedThisMonth === 1 ? t(HUB_LOC.guestsPriceLeftOne) : <LocText entry={HUB_FMT.guestsPriceLeftN} args={{ N: numArg(l.priceTurnedThisMonth, Unit.Integer) }} />}</Problem>
+          <Lever>{t(HUB_LOC.guestsPriceLever)}</Lever>
+        </>
+      )}
+      <TramRides sign={sign} l={l} t={t} />
       <PagePart name={t(HUB_LOC.pageGuestsLodges)} />
       <Divider />
-      {/* group 1: the people at the lodges (open or not), and the note that not all of them ski. */}
-      <Fold view="guests" id="lodges" header label={t(HUB_LOC.guestsGroupLodges)} value={countCell(lodgeGuests(l))} tip={t(HUB_LOC.guestsNoteNeverSki)}>
+      {/* who comes: the people at the lodges, the ones who came for a ski day, and the skiers of today. Not all of them ski. */}
+      <Fold view="guests" id="who" header label={t(HUB_LOC.guestsGroupWho)} value={countCell(lodgeGuests(l))} tip={t(HUB_LOC.guestsNoteNeverSki)}>
       {heads}
       {/* the tourist groups are a line of the Tourists tooltip */}
       <GuestRow
@@ -271,23 +265,17 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
         thisMonth={countCell(l ? l.residentsThisMonth : -1)} lastMonth={last(l?.residentsLastMonth)}
         tip={rowTip(t(HUB_LOC.guestsTipResidents))}
       />
-      </Fold>
-      {/* group 2: the Ski days row and its state line. */}
-      <PagePart name={t(HUB_LOC.pageGuestsTrips)} />
-      <Fold view="guests" id="sent" header label={t(HUB_LOC.guestsGroupSent)} value={countCell(l ? l.skiDaysThisMonth : -1)}>
-      {heads}
       <GuestRow
         label={t(HUB_LOC.guestsRowSkiDays)} samples={samples}
         thisMonth={countCell(l ? l.skiDaysThisMonth : -1)} lastMonth={last(l?.skiDaysLastMonth)}
         tip={skiDaysTip}
       />
-      <SubLine tip={skiDayLineTip(l, t, tripNote)}><SkiDayLineText l={l} t={t} trip={tripNote} tripName={tripName} /></SubLine>
+      <SkierRows sign={sign} l={l} t={t} />
       </Fold>
-      {/* on the trails today (this area) and the city's resident skiers, between the trips and the tickets. */}
-      <SkierFolds sign={sign} l={l} t={t} />
+      <WinterFolds l={l} t={t} />
       {/* group 3: what the gate charged. */}
       <PagePart name={t(HUB_LOC.pageGuestsTickets)} />
-      <Fold view="guests" id="tickets" header label={t(HUB_LOC.guestsGroupTickets)} value={countCell(l ? l.paidThisMonth : -1)}>
+      <Fold view="guests" id="tickets" header label={t(HUB_LOC.guestsGroupTickets)} value={l && l.paidThisMonth >= 0 ? <LocText entry={HUB_FMT.guestsPaidN} args={{ N: numArg(l.paidThisMonth, Unit.Integer) }} /> : DASH}>
       {heads}
       <GuestRow
         label={t(HUB_LOC.guestsRowPaid)} samples={samples}
@@ -321,14 +309,18 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       )}
       {/* the ticket money is Finances' Income row */}
       </Fold>
-      {/* the area's lodge totals (each lodge's own seats and car spaces are in its Buildings fold). */}
-      {seats.length > 0 ? <PagePart name={t(HUB_LOC.pageGuestsSeats)} /> : parking.length > 0 && <PagePart name={t(HUB_LOC.pageGuestsParking)} />}
-      <Divider />
-      {seats.length > 0 && <SeatTotal rows={seats} l={l} t={t} />}
-      {/* the car spaces total ("–" before the first count) */}
-      {parking.length > 0 && (
-        <InfoLine header label={t(HUB_LOC.guestsGroupCarSpaces)} value={parkingTotal(parking)}
-          tip={<LocText entry={HUB_FMT.guestsTipCarSpacesAll} args={{ DIST: numArg(RULE_DIST_M.parking, Unit.Length) }} />} />
+      {/* the area's totals: each lodge's own seats and parking spaces are on its card in the Buildings view */}
+      {(seats.length > 0 || parking.length > 0) && (
+        <>
+          <PagePart name={t(HUB_LOC.pageGuestsSeats)} />
+          <Fold view="guests" id="room" header label={t(HUB_LOC.guestsGroupRoom)} value={<RoomValue seats={seats} parking={parking} />}>
+            {seats.length > 0 && <SeatTotal rows={seats} l={l} t={t} />}
+            {parking.length > 0 && (
+              <InfoLine label={t(HUB_LOC.guestsGroupCarSpaces)} value={parkingTotal(parking)}
+                tip={<LocText entry={HUB_FMT.guestsTipCarSpacesAll} args={{ DIST: numArg(RULE_DIST_M.parking, Unit.Length) }} />} />
+            )}
+          </Fold>
+        </>
       )}
       {/* the formula estimate "Tourists drawn" gave way to the measured "Tourists in the city" (Overview tourism group). */}
       {tripNote !== "none" && (
@@ -338,15 +330,8 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
           </div>
         </Tip>
       )}
-      <Divider />
-      {/* The ticket note has no tooltip: it would only repeat the note, which wraps instead of being cut. */}
-      <div className={styles.noteArea}>
-        {note !== null && note !== "open" ? (
-          <div className={styles.note1}><TicketNoteText note={note} t={t} /></div>
-        ) : (
-          <div className={styles.note1}>{note === null ? DASH : ""}</div>
-        )}
-      </div>
+      {/* no tickets are sold, and why */}
+      {note !== null && note !== "open" && <div className={styles.guestState}><TicketNoteText note={note} t={t} /></div>}
     </>
   );
 }
@@ -360,6 +345,7 @@ export function GuestsView(): JSX.Element {
   const city = useValue(city$);
   const parking = useValue(lodgeParking$);
   const seatRows = useValue(lodgeSeats$);
+  const stars = useValue(resortStars$);
 
   const cur = currentResort(resortEntries(resorts), selected);
   if (!cur.row || cur.isUnlinked) {
@@ -375,5 +361,5 @@ export function GuestsView(): JSX.Element {
   const sign = cur.row.sign;
   const rows = parking.filter((r) => sameEntity(r.sign, sign));
   const seats = seatRows.filter((r) => sameEntity(r.sign, sign));
-  return <SignGuests sign={sign} l={liveOf(live, sign)} city={city} parking={rows} seats={seats} samples={samples} t={t} />;
+  return <SignGuests sign={sign} l={liveOf(live, sign)} area={starsOf(stars, sign)} city={city} parking={rows} seats={seats} samples={samples} t={t} />;
 }

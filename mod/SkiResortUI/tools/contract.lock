@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 183
+contract 184
 core build
 core buildStamp
 core contract
@@ -219,6 +219,7 @@ shape BuildingCardLine.slot : number
 shape BuildingCardState.action : number
 shape BuildingCardState.area : string
 shape BuildingCardState.building : Entity
+shape BuildingCardState.bus : readonly BusStopRow[]
 shape BuildingCardState.item : BuildItemId | ""
 shape BuildingCardState.kind : number
 shape BuildingCardState.lines : readonly BuildingCardLine[]
@@ -236,11 +237,17 @@ shape BuildingRow.number : number
 shape BuildingRow.sign : Entity
 shape BuildingRow.staff : number
 shape BuildingRow.state : number
+shape BuildingRow.street : string
 shape BuildingRow.tier : number
 shape BuildingRow.units : number
 shape BusChoice.addMin : number
 shape BusChoice.can : number
 shape BusChoice.home : Entity
+shape BusChoice.name : string
+shape BusSpot.aboard : number
+shape BusSpot.at : number
+shape BusSpot.buses : number
+shape BusSpot.stuck : boolean
 shape BusStopRow.allSeats : number
 shape BusStopRow.brought : number
 shape BusStopRow.buses : number
@@ -250,16 +257,19 @@ shape BusStopRow.canBuy : boolean
 shape BusStopRow.canSell : boolean
 shape BusStopRow.cars : number
 shape BusStopRow.choices : readonly BusChoice[]
+shape BusStopRow.dayTrips : number
 shape BusStopRow.dropOff : boolean
 shape BusStopRow.free : number
 shape BusStopRow.fromStops : number
 shape BusStopRow.home : Entity
+shape BusStopRow.homeName : string
 shape BusStopRow.kept : number
 shape BusStopRow.lastMin : number
 shape BusStopRow.left : number
 shape BusStopRow.maxBuses : number
 shape BusStopRow.nextDay : number
 shape BusStopRow.nextMin : number
+shape BusStopRow.nowMin : number
 shape BusStopRow.onBoard : number
 shape BusStopRow.oneBusMonthly : number
 shape BusStopRow.openMonth : number
@@ -269,11 +279,19 @@ shape BusStopRow.seats : number
 shape BusStopRow.sellPrice : number
 shape BusStopRow.slowHome : number
 shape BusStopRow.spaces : number
+shape BusStopRow.spots : readonly BusSpot[]
 shape BusStopRow.station : boolean
 shape BusStopRow.stop : Entity
 shape BusStopRow.stopMonthly : number
 shape BusStopRow.stuck : number
+shape BusStopRow.trips : readonly BusTrip[]
 shape BusStopRow.why : number
+shape BusTrip.aboard : number
+shape BusTrip.day : number
+shape BusTrip.free : number
+shape BusTrip.min : number
+shape BusTrip.state : number
+shape BusTrip.stuck : boolean
 shape CityStats.backcountryPct : number
 shape CityStats.daysPerYear : number
 shape CityStats.known : boolean
@@ -817,6 +835,11 @@ shape ResortLive.paidThisMonth : number
 shape ResortLive.parkLiftValue : number
 shape ResortLive.parkValue : number
 shape ResortLive.parksCounted : number
+shape ResortLive.partLifts : number
+shape ResortLive.partLodge : number
+shape ResortLive.partParks : number
+shape ResortLive.partSchool : number
+shape ResortLive.partTrails : number
 shape ResortLive.passDemandPct : number
 shape ResortLive.passEarly : number
 shape ResortLive.passHoldersLastMonth : number

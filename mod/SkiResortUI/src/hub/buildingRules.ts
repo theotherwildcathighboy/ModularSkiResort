@@ -3,8 +3,8 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, isNullEntity, sameEntity } from "../bindings";
-import type { BuildingRow, BusStopRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
+import { BUS_WHY_NOT, BUILDING_KIND, BUILDING_STATE, BUS_DAY, BUS_TRIP, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, isNullEntity, sameEntity } from "../bindings";
+import type { BuildingRow, BusStopRow, BusTrip, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
 /** The word a row shows: the binding's state, and "full" for an open lodge whose people inside reach its seats. */
@@ -94,6 +94,53 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
 /** Something of the stop is known that its fold shows (the reason why no bus runs stands under the row). */
 export function busStopFolds(s: BusStopRow): boolean {
   return s.dropOff || s.buses >= 0 || !isNullEntity(s.home) || s.nextMin >= 0 || s.lastMin >= 0 || s.onBoard >= 0 || s.brought >= 0 || s.left > 0;
+}
+
+/** What one more bus brings: so many more trips to the hill a day at most, 0 = not known (the season is over, or no ride has been timed). Null: no more
+ *  bus to buy, or no bus runs: whatever stops the first one stops another one too. */
+export function busGain(s: BusStopRow): number | null {
+  return s.why !== BUS_WHY_NOT.None || s.buyPrice < 0 || s.buses < 0 || s.buses >= s.maxBuses ? null : Math.max(0, s.dayTrips);
+}
+
+/** The buses that would have seated everybody who found no seat today. all = that many fit at the stop, else n is what still fits. Null: nobody was left
+ *  behind, or no bus can be bought here. */
+export function busesForAll(s: BusStopRow): { n: number; all: boolean } | null {
+  const room = s.maxBuses - s.buses;
+  if (!(s.left > 0) || busGain(s) === null || !(s.seats > 0)) return null;
+  const want = Math.ceil(s.left / (s.seats * Math.max(1, s.dayTrips)));
+  return want <= room ? { n: want, all: true } : { n: room, all: false };
+}
+
+/** Before this hour it is still the evening of the day before (minutes). */
+const NIGHT_END = 300;
+/** Where the line of the day begins: nobody rides home earlier. */
+const HOME_START = 600;
+/** The least distance of two hours on the line of the day, so that their texts do not touch. */
+const HOME_GAP = 0.24;
+const HOME_EDGE = 0.12;
+
+export interface HomePoint { min: number; x: number; last: boolean }
+
+/** The line of the day of a station at the hill: where the next and the last bus home are on it, 0 to 1. A time after midnight belongs to the evening before.
+ *  tomorrow: the next bus home leaves on another day, so there is no "now". Null: no bus home is planned. */
+export function homeLine(s: BusStopRow): { now: number; points: HomePoint[]; tomorrow: boolean } | null {
+  if (s.nextMin < 0 && s.lastMin < 0) return null;
+  const evening = s.nowMin >= NIGHT_END;
+  const at = (min: number): number => (min < NIGHT_END ? min + 1440 : min);
+  const now = evening ? s.nowMin : s.nowMin + 1440;
+  const tomorrow = s.nextMin >= NIGHT_END && s.nextDay === BUS_DAY.Tomorrow;
+  const hours = [s.nextMin, ...(tomorrow || s.lastMin === s.nextMin || at(s.lastMin) < now ? [] : [s.lastMin])].filter((m) => m >= 0);
+  const end = Math.max(1440, ...hours.map(at));
+  const x = (min: number): number => Math.max(0, (min - HOME_START) / (end - HOME_START)) * (1 - 2 * HOME_EDGE) + HOME_EDGE;
+  const points = hours.map((min) => ({ min, x: x(at(min)), last: min === s.lastMin }));
+  if (points.length === 2 && points[1].x - points[0].x < HOME_GAP) points[0].x = points[1].x - HOME_GAP;
+  return points.length === 0 ? null : { now: tomorrow ? -1 : Math.min(x(now), points[0].x - 0.05), points, tomorrow };
+}
+
+/** The board's rows, with the one where tomorrow's buses begin. */
+export function boardRows(trips: readonly BusTrip[]): { trip: BusTrip; tomorrow: boolean }[] {
+  const late = (b: BusTrip | undefined): boolean => !!b && b.state === BUS_TRIP.Leaves && b.day === BUS_DAY.Tomorrow;
+  return trips.map((trip, i) => ({ trip, tomorrow: late(trip) && !late(trips[i - 1]) }));
 }
 
 /** Why an avalanche cannon that is switched on fires for no trail (CANNON_IDLE). None: it works, or that is not known. */

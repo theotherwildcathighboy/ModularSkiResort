@@ -71,27 +71,11 @@ namespace SkiResortMod.Systems
         CannonNoZone = 38,   // A: its reach in meters; no start zone lies within it
         CannonTooLow = 39,   // it stands below the start zone
         CannonTaken = 40,    // another cannon covers its trails
-        BusCount = 41,       // A of B buses of a Ski Bus Stop
-        BusNext = 42,        // A: minutes since midnight, B: BusDay; the next bus to the hill
-        BusLastHome = 43,    // A: minutes since midnight
-        BusOnBoard = 44,     // A people on its buses, B seats of all of them
-        BusBrought = 45,     // A: people it took to the hill since midnight
-        BusNoSeat = 46,      // A: people who found no seat today, above 0
-        BusMonthly = 47,     // A: money a month for all its buses
-        NeedsBus = 48,       // people found no seat, and the stop has room for a bus
-        NoBusWhy = 49,       // A: BusWhyNot, B: the month (0..11) the ski area opens in, -1 = not known
-        BusShared = 50,      // another stop's buses serve this one
-        BusRouteStops = 51,  // A: stops that ride along with its buses
-        BusFree = 52,        // A free seats on the next bus
-        BusCars = 53,        // A: of BusBrought, those who drove to the station
-        BusSpaces = 54,      // A free parking spaces near the station
-        NeedsBusParking = 55, // no space is free near the station: a parking lot helps
-        BusOneTrip = 56,      // the way is so long that the stop's only bus makes one trip a day
-        BusNextHome = 57,    // as BusNext, at a drop-off: the next bus home
-        BusFromStops = 58,   // A: the stops that send their buses to this drop-off
-        BusStuck = 59,       // A of its B buses are in a traffic jam. B -1: another stop's buses, all of them
-        BusSlowHome = 60,    // A: the hours of the ride home, so long that few people come
+        // 41 to 60 stay free: they were the lines of a Ski Bus Stop. Its card has the stop's row (ResortCard.Bus)
         StarNeed = 61,       // A: 100 x the next star + StarNeedKind, B of C; what this kind of building does for that star
+        SeatSplit = 62,      // A: skiers of the people in the lodge now (Seats)
+        SeatPeak = 63,       // A the most people today, B the minute of the day, C guests a month (-1 = not known)
+        NoLunchLink = 64,    // A: no lift station is that near (m), so no skier comes to a lodge without a road
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -129,6 +113,8 @@ namespace SkiResortMod.Systems
         /// <summary>The city can pay the button's price now.</summary>
         public bool Payable = true;
         public readonly List<CardLine> Lines = new List<CardLine>(10);
+        /// <summary>The row of a Ski Bus Stop, as the Buildings page has it. Empty for any other building.</summary>
+        public SkiBusCardRules.Row[] Bus = Array.Empty<SkiBusCardRules.Row>();
 
         public static readonly ResortCard Hidden = new ResortCard();
 
@@ -136,13 +122,13 @@ namespace SkiResortMod.Systems
 
         public bool SameAs(ResortCard o)
         {
-            if (o == null || Kind != o.Kind || !Building.Equals(o.Building) || Action != o.Action || Payable != o.Payable || Lines.Count != o.Lines.Count ||
+            if (o == null || Kind != o.Kind || !Building.Equals(o.Building) || Action != o.Action || Payable != o.Payable || Lines.Count != o.Lines.Count || Bus.Length != o.Bus.Length ||
                 !string.Equals(Area, o.Area, StringComparison.Ordinal) || !string.Equals(Item, o.Item, StringComparison.Ordinal))
                 return false;
             for (int i = 0; i < Lines.Count; i++)
                 if (!Lines[i].Equals(o.Lines[i]))
                     return false;
-            return true;
+            return Bus.Length == 0 || Bus[0].Equals(o.Bus[0]);
         }
     }
 
@@ -224,6 +210,18 @@ namespace SkiResortMod.Systems
             else if (seats > 0 && inside >= seats)
                 card.Add(CardSlot.Helps, CardFact.NeedsSeats);
         }
+
+        /// <summary>What the picture of the lodge's seats needs next to AddLodge. Below 0: not known, no line.</summary>
+        public static void AddSeats(ResortCard card, int skiers, int fullest, int fullestMin, int perMonth)
+        {
+            if (skiers >= 0)
+                card.Add(CardSlot.Now, CardFact.SeatSplit, skiers);
+            if (fullest >= 0)
+                card.Add(CardSlot.Now, CardFact.SeatPeak, fullest, fullestMin, perMonth);
+        }
+
+        /// <summary>A lodge without a road gets its skiers from the lift stations within <paramref name="reachM"/>, and there is none.</summary>
+        public static void AddNoLunchLink(ResortCard card, int reachM) => card.Add(CardSlot.Helps, CardFact.NoLunchLink, reachM);
 
         /// <summary>A patrol building, the sheds or the pump houses of a ski area: hectares in use of what they can, and the one thing that helps.
         /// missed = the trails left out, 0 for the pump houses (they count area, not trails).</summary>
@@ -336,6 +334,8 @@ namespace SkiResortMod.Systems
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
+            writer.PropertyName("bus");
+            SkiBusCardRules.Write(writer, card.Bus, entity);
             writer.TypeEnd();
         }
     }

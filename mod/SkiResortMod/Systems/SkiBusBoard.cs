@@ -9,6 +9,35 @@ using System;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>bindings.ts BUS_TRIP: what one bus of a stop does, in the hub (SkiBusTripRules). APPEND ONLY.</summary>
+    public enum BusTripState : byte
+    {
+        Leaves = 0,       // at Hour, for the hill
+        WithGuests = 1,   // no hour: it leaves when guests come
+        InTown = 2,       // the other ones have no run to come today, or nobody can tell its hour
+        ToHill = 3,
+        AtHill = 4,
+        ToTown = 5,
+    }
+
+    /// <summary>One row of the board in the hub. Hour as SkiBusBoard.Next, over 24 = tomorrow.</summary>
+    public struct BusTrip
+    {
+        public BusTripState State;
+        public double Hour;
+        public int Free, Aboard;
+        /// <summary>It is in a traffic jam.</summary>
+        public bool Stuck;
+    }
+
+    /// <summary>The buses at one place (InTown, ToHill, AtHill, ToTown) and the people aboard.</summary>
+    public struct BusSpot
+    {
+        public BusTripState At;
+        public int Buses, Aboard;
+        public bool Stuck;
+    }
+
     public static class SkiBusBoard
     {
         public const int Fields = 6;

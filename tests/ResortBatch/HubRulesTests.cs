@@ -546,6 +546,24 @@ namespace ResortBatch
             Check(Near(tr, terrain, 1e-6), "hub B", $"{name}: Terrain {tr}, want {terrain}");
             Check(r.AttractionFullEfficiency == full, "hub B", $"{name}: AttractionFullEfficiency {r.AttractionFullEfficiency}, want {full}");
             Check(r.Attraction == a, "hub B", $"{name}: Attraction {r.Attraction}, want {a}");
+            Parts(r, name);
+        }
+
+        /// <summary>The bar's parts: whole points that add up to the shown attraction, each as large as its share, and 0 for what gives nothing.</summary>
+        private static void Parts(in SkiResortScore.Result r, string name)
+        {
+            int[] p = HubRules.AttractionParts(in r);
+            double s = r.RunsValue + r.LiftsApplied + r.SchoolValue + r.ParkValue + r.ParkLiftValue, sum = HubRules.LodgePart(in r) + HubRules.Terrain(in r);
+            bool ok = p.Length == 5;
+            int total = 0;
+            for (int i = 0; ok && i < 5; i++)
+            {
+                double value = i == 1 ? r.RunsValue : i == 2 ? r.LiftsApplied : i == 3 ? r.SchoolValue : r.ParkValue + r.ParkLiftValue;
+                double share = sum <= 0.0 ? 0.0 : i == 0 ? HubRules.LodgePart(in r) / sum * r.Attraction : s > 0.0 ? HubRules.Terrain(in r) * value / s / sum * r.Attraction : 0.0;
+                ok = p[i] >= 0 && Math.Abs(p[i] - share) < 1.0;
+                total += p[i];
+            }
+            Check(ok && total == r.Attraction, "hub B", $"{name}: parts {string.Join("+", p)} = {total}, attraction {r.Attraction}");
         }
 
         private static void Adds(in SkiResortScore.Result r, string name)
@@ -553,6 +571,7 @@ namespace ResortBatch
             double sum = HubRules.LodgePart(in r) + HubRules.Terrain(in r);
             int full = Clamp200(SkiResortScore.RoundToEven(sum));
             int a = Clamp200(SkiResortScore.RoundToEven(sum * r.Efficiency));
+            Parts(r, name);
             Check(r.ActiveLodges >= 1 && full == r.AttractionFullEfficiency && a == r.Attraction, "hub B",
                 $"{name}: receipt round {full} / {a} vs result {r.AttractionFullEfficiency} / {r.Attraction} (lodges {r.ActiveLodges})");
         }

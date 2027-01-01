@@ -4,7 +4,7 @@
  * The lifts of a gondola with a mid station stand together (hubRules.liftGroups), with one line between them that says so.
  * One list, no pager: this view and the Runs view may scroll.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$ (summer), lifts$, liftRiders$, problems$ (each lift's
- * geometry facts in its tooltip), skiDay$ (rides today pick the clock word) and liftLine$.
+ * geometry facts), skiDay$ (rides today pick the clock word), resortStars$ and liftLine$.
  * editLift$ remembers which lift's Edit opened the lift tool, so only that Edit is lit; the tool closing by any path clears it.
  * Engine notes: EngineNotes/LiftsView.tsx.md
  */
@@ -12,7 +12,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
+import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, STAR_PART, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resortStars$, resorts$, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
 import {
@@ -23,11 +23,13 @@ import { Fold } from "./fit";
 import { NO_FOCUS, editLift$, focused$, showFold } from "./hubState";
 import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { CapacityLine, LiftLine2, liftId } from "./LiftTable";
-import { LiftEditRow, LiftRiderRows, riderCountOf } from "./LiftRiders";
+import type { LiftInfo } from "./LiftTable";
+import { LiftDetail } from "./LiftRiders";
 import type { LiftEdit } from "./LiftRiders";
 import { Divider, Num, cx, useFalling, useRowRename } from "./parts";
 import { LiftSheetAside } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
+import { starGain, starsOf } from "./starRules";
 import styles from "./hub.module.scss";
 
 /** A rider count's value by base station (entityId), for the counts whose value is not 0. */
@@ -53,6 +55,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const editing = useValue(editLift$);
   const problems = useValue(problems$);
   const day = useValue(skiDay$);
+  const starRows = useValue(resortStars$);
   const live = useValue(resortLive$);   // summer (a tram reads "sightseeing")
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(liftId);
 
@@ -146,9 +149,15 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
       }
     },
   } : null;
-  const detail = !focusedRow || !edit ? null
-    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={focusedId} row={focusedRow} riders={riders} edit={edit} summer={summer} pairCost={summerPairCost(focusedRow, lifts)} />
-    : <LiftEditRow key={focusedId} row={focusedRow} edit={edit} />;
+  const infoOf = (l: LiftRow): LiftInfo => {
+    const id = l.hasBase ? entityId(l.entity) : "";
+    return {
+      partner: partnerPlaced(l, lone), why: whyOf.get(id) ?? 0, opensMin: opensOf.get(id) ?? -1, feed: feedOf.get(id) ?? 0, service: serviceOf.get(id) ?? 0,
+      summer, rodeToday: rode, areaNight, seasonDone: done, areaOpen: !!liveNow && !liveNow.summer, unlitOpenMin: liveNow ? liveNow.unlitOpenMin : LIFTS_OPEN_MIN, facts: factsByName.get(l.name),
+    };
+  };
+  const detail = focusedRow && edit
+    ? <LiftDetail key={focusedId} row={focusedRow} riders={riders} info={infoOf(focusedRow)} edit={edit} pairCost={summerPairCost(focusedRow, lifts)} gain={starGain(starsOf(starRows, selected), STAR_PART.Lift)} /> : null;
 
   const sections = liftSections(lifts);
   const foldView = lifts.filter((l) => l && l.status !== LIFT_STATUS.Unfinished).length >= LIFTS_FOLDED_FROM ? "liftsMany" : "lifts";
@@ -167,22 +176,11 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
       <LiftLine2
         key={seen === 0 ? id : `${id}#${seen}`}
         row={l}
-        partner={partnerPlaced(l, lone)}
+        {...infoOf(l)}
         t={t}
         words={words}
-        why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
-        opensMin={l.hasBase ? opensOf.get(entityId(l.entity)) ?? -1 : -1}
-        feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
-        service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}
         typeWords={rowTypes}
-        summer={summer}
-        rodeToday={rode}
-        areaNight={areaNight}
-        seasonDone={done}
-        areaOpen={!!liveNow && !liveNow.summer}
-        unlitOpenMin={liveNow ? liveNow.unlitOpenMin : LIFTS_OPEN_MIN}
         lineN={l.hasBase ? lineNOf.get(entityId(l.entity)) ?? 0 : 0}
-        facts={factsByName.get(l.name)}
         focused={id === focusedId}
         renaming={seen === 0 && id === renaming}
         onPick={onPick}

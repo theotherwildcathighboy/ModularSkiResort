@@ -18,7 +18,7 @@ Line 2 ends with the lift's clock (`hubRules.liftClock`), right-aligned beside t
 - "Opens 08:00" before the first chair.
 - Nothing while it is stopped or closed for another reason.
 
-A closed lift without a clock says why on line 2 (`hubRules.liftClosedLine`). The words are those of the picked lift's Close row:
+A closed lift without a clock says why on line 2 (`hubRules.liftClosedLine`). The picked lift's card says the same in full (LiftCard.tsx):
 
 - Avalanche control: "Avalanche control until 13:00". Without a known time: "Avalanche control".
 - Every trail in reach of the top is closed: "No open trail at the top".

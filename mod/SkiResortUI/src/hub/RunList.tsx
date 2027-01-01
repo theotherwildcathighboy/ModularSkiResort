@@ -11,18 +11,16 @@ import { memo } from "react";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { OPEN_STATE, RUN_END, RUN_GROOM_WHY, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, TRAIL_KIND, gradeScheme$, hubTriggers } from "../bindings";
+import { OPEN_STATE, RUN_END, RUN_GROOM_WHY, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, TRAIL_KIND, hubTriggers } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
-import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, NIGHT_CLOSE_MIN, PATROL_RADIUS_M, TRAIL_SEASON_DONE, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm, trailHazardShown, trailStateShown } from "./hubRules";
+import { DANGER_WORDS, NIGHT_CLOSE_MIN, PATROL_RADIUS_M, TRAIL_SEASON_DONE, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm, trailHazardShown, trailStateShown } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
-import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
-import { BandMarker, ColumnLength, Glyph, HalfDot, InfoLine, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, meterArg, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
+import { HUB_FMT, HUB_LOC, runFeaturesEntry } from "./hubText";
+import { BandMarker, ColumnLength, Glyph, HalfDot, LocText, Num, NumCell, Tip, TipLines, cx, depthValue, meterArg, numArg, RowShell, useTwelveHour, useUnits } from "./parts";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
-import { LoadLine } from "./LoadRow";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
@@ -79,19 +77,27 @@ export function groomLineOf(live: RunLive, t: Translate): string | JSX.Element |
     case RUN_GROOM_WHY.NoShed: return t(HUB_LOC.runGroomNoShed);
     case RUN_GROOM_WHY.ShedOff: return t(HUB_LOC.runGroomShedOff);
     case RUN_GROOM_WHY.NoGroomer: return t(HUB_LOC.runGroomNoGroomer);
-    case RUN_GROOM_WHY.Partly: return <LocText key="gr" entry={HUB_FMT.runGroomPart} args={{ PCT: numArg(live.groomPct, Unit.Percentage) }} />;
+    case RUN_GROOM_WHY.Partly: return <LocText key="gr" entry={HUB_FMT.runGroomPart} args={{ PCT: numArg(Math.max(0, 100 - live.groomPct), Unit.Percentage) }} />;
     default: return null;
   }
 }
 
-/** A trail's state and problem lines (the row's tooltip and the picked trail's detail read the same lines). */
-interface TrailState {
+type Line = string | JSX.Element | false | null;
+
+/** A trail's state and problem lines (the row's tooltip and the picked trail's card read the same lines). */
+export interface TrailState {
   open: string | JSX.Element | null;
-  lines: Array<string | JSX.Element | false | null>;
+  lines: Line[];
+  /** The lines again by what they are: a problem, what the player can do, a fact. */
+  problems: Line[];
+  levers: Line[];
+  facts: Line[];
+  /** What the card does with `open`: a problem, a plain line (its season, its night, no reading), or the word of the snow bar alone. */
+  openAs: "problem" | "plain" | "bar";
   depth: JSX.Element | null;
 }
 
-function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: Translate, units: DisplayUnits, twelve: boolean, night: number, closedSeason = false): TrailState {
+export function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: Translate, units: DisplayUnits, twelve: boolean, night: number, closedSeason = false): TrailState {
   const imperial = units.depthImperial;   // snow depth in cm or inches (Options > Weather)
   let openLine: string | JSX.Element | null = null;
   // A trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
@@ -152,30 +158,32 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
   const nightLine = hz === RUN_HAZARD.Control ? null : night === TRAIL_SEASON_DONE ? t(HUB_LOC.runOpenSeason) : night < 0 ? t(HUB_LOC.runOpenNoDaylight)
     : night ? <LocText key="nt" entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(night, twelve) ?? "–" }} /> : null;
   const snowAtNight = night && night !== TRAIL_SEASON_DONE && openLine && nightSnowLineShown(live) ? openLine : null;
-  return {
-    open: night ? nightLine : openLine,
-    depth,
-    lines: [
-      snowAtNight,
-      hz === RUN_HAZARD.Control && (until ? <LocText key="hc" entry={HUB_FMT.runHazardControl} args={{ TIME: until }} /> : t(HUB_LOC.runHazardControlNoTime)),
-      hz === RUN_HAZARD.Danger && t(HUB_LOC.runHazardDanger),
-      hz === RUN_HAZARD.Danger && <LocText key="hl" entry={HUB_FMT.runHazardLever} args={{ DIST: numArg(PATROL_RADIUS_M, Unit.Length) }} />,
-      hz === RUN_HAZARD.Debris && (until ? <LocText key="hd" entry={HUB_FMT.runHazardDebrisTime} args={{ TIME: until }} /> : t(HUB_LOC.runHazardDebris)),
-      !!live && live.hazardLevel >= 1 && live.hazardLevel < DANGER_WORDS.length
-        && <LocText key="hv" entry={HUB_FMT.runHazardLevel} args={{ LEVEL: t(HUB_LOC[DANGER_WORDS[live.hazardLevel]]) }} />,
-      row.climbM > 0 && <LocText key="cl" entry={HUB_FMT.runClimb} args={{ M: meterArg(row.climbM, Unit.Height, units.lengthImperial) }} />,
-      gapLine,
-      thinLine,
-      icyLine,
-      gunLine,
-      live ? groomLineOf(live, t) : null,
-      // A served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
-      row.served && !!live && live.runEnd === RUN_END.Nowhere && t(HUB_LOC.runEndNowhere),
-      // The lever line alone. A natural trail counts less (SkiResortScore.TypeFactorOf: natural green 0.5, blue 0.75); groomed
-      // it counts 1. A bowl cannot be groomed, a cat track always rates green (its own rule): neither gets the line.
-      leverShown(row) && t(HUB_LOC.runTypeNote),
-    ],
-  };
+  const waits = !!live && closedWaitsForCheck(live), measured = !!live && !live.snowEstimated && live.snowPct >= 0;
+  const openAs: TrailState["openAs"] = !row.bound && !night ? "problem" : night || !gating || !measured || (live?.openState === OPEN_STATE.Closed && (closedSeason || (waits && !live.snowGap))) ? "plain"
+    : live?.openState === OPEN_STATE.Closed && !live.snowGap ? "problem" : "bar";
+  const gunsStuck = !!live && (live.gunWhy === RUN_GUN_WHY.NoPump || live.gunWhy === RUN_GUN_WHY.NoPumpHouse || live.gunWhy === RUN_GUN_WHY.PumpHouseOff);
+  const lines: ReadonlyArray<readonly ["bad" | "help" | "fact", Line]> = [
+    [live && !live.snowEstimated && (live.openState === OPEN_STATE.Partly || live.snowGap !== RUN_SNOW_GAP.None) ? "fact" : "bad", snowAtNight],   // the bar or the line of the gap says it already
+    ["bad", hz === RUN_HAZARD.Control && (until ? <LocText key="hc" entry={HUB_FMT.runHazardControl} args={{ TIME: until }} /> : t(HUB_LOC.runHazardControlNoTime))],
+    ["bad", hz === RUN_HAZARD.Danger && t(HUB_LOC.runHazardDanger)],
+    ["help", hz === RUN_HAZARD.Danger && <LocText key="hl" entry={HUB_FMT.runHazardLever} args={{ DIST: numArg(PATROL_RADIUS_M, Unit.Length) }} />],
+    ["bad", hz === RUN_HAZARD.Debris && (until ? <LocText key="hd" entry={HUB_FMT.runHazardDebrisTime} args={{ TIME: until }} /> : t(HUB_LOC.runHazardDebris))],
+    [hz === RUN_HAZARD.Danger ? "fact" : "bad", !!live && live.hazardLevel >= 1 && live.hazardLevel < DANGER_WORDS.length
+      && <LocText key="hv" entry={HUB_FMT.runHazardLevel} args={{ LEVEL: t(HUB_LOC[DANGER_WORDS[live.hazardLevel]]) }} />],
+    ["bad", row.climbM > 0 && <LocText key="cl" entry={HUB_FMT.runClimb} args={{ M: meterArg(row.climbM, Unit.Height, units.lengthImperial) }} />],
+    ["bad", gapLine],
+    ["bad", thinLine],
+    ["fact", icyLine],
+    [gunsStuck ? "bad" : "fact", gunLine],
+    ["bad", live ? groomLineOf(live, t) : null],
+    // A served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
+    ["bad", row.served && !!live && live.runEnd === RUN_END.Nowhere && t(HUB_LOC.runEndNowhere)],
+    // The lever line alone. A natural trail counts less (SkiResortScore.TypeFactorOf: natural green 0.5, blue 0.75); groomed
+    // it counts 1. A bowl cannot be groomed, a cat track always rates green (its own rule): neither gets the line.
+    ["help", leverShown(row) && t(HUB_LOC.runTypeNote)],
+  ];
+  const of = (kind: "bad" | "help" | "fact"): Line[] => lines.filter((l) => l[0] === kind && l[1]).map((l) => l[1]);
+  return { open: night ? nightLine : openLine, openAs, depth, lines: lines.map((l) => l[1]), problems: of("bad"), levers: of("help"), facts: of("fact") };
 }
 
 /** The "groom it" lever line: a counted natural trail (or 1.0.x natural run area) whose type keeps it under its full value. */
@@ -189,8 +197,8 @@ export function runTitle(row: RunRow, t: Translate): string {
   return trailLabel(row.number, row.name || typeName);
 }
 
-/** The row's tooltip is the name, the state and the problems. The stats live in the picked trail's detail
- *  (TrailStats). */
+/** The row's tooltip is the name, the state and the problems. The figures are on the picked trail's card
+ *  (TrailCard.tsx). */
 function runTip(p: RunLineProps, name: string, units: DisplayUnits, twelve: boolean): JSX.Element {
   const s = trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night, p.closedSeason);
   return (
@@ -201,47 +209,6 @@ function runTip(p: RunLineProps, name: string, units: DisplayUnits, twelve: bool
         p.joinBottom !== null && <LocText key="jb" entry={HUB_FMT.trailJoinEndBottom} args={{ NAME: p.joinBottom }} />,
       ]}
     />
-  );
-}
-
-/** The picked trail's stats at the top of its detail (RunPropControls): type and band, the open / snow state
- *  and its problems (icy, thin, hazards, guns), snow depth, the lift that serves it, the pitches, area, upkeep. */
-export function TrailStats({ row, live, liftName, gating, night, closedSeason = false }: { row: RunRow; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: number; closedSeason?: boolean }): JSX.Element {
-  const t = useT();
-  const units = useUnits();
-  const twelve = useTwelveHour();
-  const s = trailState(row, live, gating, t, units, twelve, night, closedSeason);
-  const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
-  const rated = row.band >= 0;
-  const notes = [s.open, ...s.lines].filter((l): l is string | JSX.Element => !!l);
-  return (
-    <>
-      <LoadLine trail={row.entity} t={t} />{/* first: it may ask for a decision */}
-      <InfoLine label={typeName} value={t(bandEntry(row.band, gradeScheme$.value, row.gradePct))} />
-      {notes.length > 0 && (
-        <div className={styles.noteArea}>
-          {notes.map((l, i) => <div key={i} className={styles.note1}>{l}</div>)}
-        </div>
-      )}
-      {s.depth && <InfoLine label={t(HUB_LOC.mountainRunSnowDepth)} value={s.depth} />}
-      {row.served && liftName && <InfoLine label={t(HUB_LOC.colLift)} value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName} />}
-      {(row.served && !liftName) || (!row.served && row.member) ? (
-        <div className={styles.noteArea}>
-          <div className={styles.note1}>
-            {row.served ? t(HUB_LOC.runServedAnon)
-              : <LocText entry={HUB_FMT.runNotServed} args={{ PCT: numArg(Math.round(row.servedFactor * 100), Unit.Percentage) }} />}
-          </div>
-        </div>
-      ) : null}
-      {/* A cat track's green is the tool's (graded under 25 %), not the rater's: no pitch rows (GradeBatch GR-20). Degrees; the data stays percent. */}
-      {rated && row.kind !== RUN_KIND.CatTrack && row.gradePct >= 0 && <InfoLine label={t(HUB_LOC.cruxPitch)} value={slopeArg(row.gradePct, units)} />}
-      {rated && row.easier && <div className={styles.noteArea}><div className={styles.note1}>{t(HUB_LOC.runEasier)}</div></div>}
-      {rated && row.kind !== RUN_KIND.CatTrack && row.steepestPct > row.gradePct && <InfoLine label={t(HUB_LOC.steepestPatch)} value={slopeArg(row.steepestPct, units)} />}
-      <InfoLine label={t(HUB_LOC.colArea)} value={areaArg(hectares(row.areaM2), units.lengthImperial)} />
-      {row.kind !== RUN_KIND.Natural && row.bound && (
-        <InfoLine label={t(HUB_LOC.runCost)} value={live && live.costMonth >= 0 ? <Num value={live.costMonth} unit={Unit.MoneyPerMonth} /> : "–"} />
-      )}
-    </>
   );
 }
 

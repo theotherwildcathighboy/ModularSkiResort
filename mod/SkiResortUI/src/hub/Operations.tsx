@@ -20,6 +20,7 @@ import {
   GROOMER_HA, LOSS_NAMES_MAX, ORDER_WORDS, PUMP_COLD, PUMP_HA, PUMP_STOP_C, PUMP_TEMP_C, PUMP_WARM, OPS_UNITS_MAX, orderWord, pumpHaAt,
 } from "./buildingRules";
 import type { OrderWord } from "./buildingRules";
+import { BuyRow } from "./cardParts";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
@@ -55,9 +56,7 @@ export function OperationsFold({ r, state, area, t }: { r: BuildingRow; state: O
   const n = (v: number): JSX.Element | string => numArg(v, Unit.Integer);
   const money = (v: number): JSX.Element | string => numArg(v, Unit.Money);
   const temp = (c: number): JSX.Element | string => numArg(c, Unit.Temperature, false, false);
-  const [armed, setArmed] = useState(false);
-  useResetAfter(armed, () => setArmed(false), 4000);
-  const canBuy = shed ? state.canBuyGroomer : state.canBuyPump;
+  const canBuy = shed ? state.canBuyGroomer : state.canBuyPump, price = money(shed ? state.groomerBuy : state.pumpBuy);
   const works = r.state === BUILDING_STATE.Open && !!area;
   const upkeepOfOne = numArg(shed ? state.groomerUpkeep : state.pumpUpkeep, Unit.MoneyPerMonth);
   return (
@@ -67,16 +66,17 @@ export function OperationsFold({ r, state, area, t }: { r: BuildingRow; state: O
         tip={shed
           ? <LocText entry={HUB_FMT.opsGroomerTip} args={{ AREA: areaArg(GROOMER_HA, imperial), COST: upkeepOfOne }} />
           : <LocText entry={HUB_FMT.opsPumpTip} args={{ AREA: areaArg(PUMP_HA, imperial), TEMP: temp(PUMP_TEMP_C), COST: upkeepOfOne }} />} />
+      {/* one more brings nothing to a building that does not work */}
+      {r.units < OPS_UNITS_MAX && r.state === BUILDING_STATE.Open && (
+        <div className={cx(styles.board, styles.boardSub)}>
+          <BuyRow price={price} off={!canBuy} onBuy={() => hubTriggers.operationsUnits(r.building, true)}
+            what={shed ? <LocText entry={HUB_FMT.opsMoreGroomed} args={{ AREA: areaArg(GROOMER_HA, imperial) }} />
+              : <LocText entry={HUB_FMT.opsMoreSnow} args={{ AREA: areaArg(pumpKnown(state.gunSeason, area) && area ? area.pumpEachHa : PUMP_HA, imperial) }} />}
+            tip={shed ? <LocText entry={HUB_FMT.opsBuyGroomerTip} args={{ PRICE: price, COST: upkeepOfOne }} /> : <LocText entry={HUB_FMT.opsBuyPumpTip} args={{ PRICE: price, COST: upkeepOfOne }} />} />
+        </div>
+      )}
       <div className={styles.opsActions}>
-        <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, armed && styles.buttonOn)} disabled={r.units >= OPS_UNITS_MAX || !canBuy}
-          onSelect={() => {
-            setArmed(!armed);
-            if (armed) hubTriggers.operationsUnits(r.building, true);
-          }}>
-          {armed ? <LocText entry={HUB_FMT.opsConfirm} args={{ COST: money(shed ? state.groomerBuy : state.pumpBuy) }} />
-            : <LocText entry={HUB_FMT.opsBuy} args={{ COST: money(shed ? state.groomerBuy : state.pumpBuy) }} />}
-        </Button>
-        <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, styles.segButtonNext)} disabled={r.units <= 1}
+        <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} disabled={r.units <= 1}
           onSelect={() => hubTriggers.operationsUnits(r.building, false)}>
           <LocText entry={HUB_FMT.opsSell} args={{ COST: money(shed ? state.groomerSell : state.pumpSell) }} />
         </Button>
@@ -104,10 +104,15 @@ function ShedWork({ area, open, units, t }: { area: OperationsArea; open: boolea
   );
 }
 
+/** C# read the air at the pump house. Out of season and too warm, the reference stands for it. */
+function pumpKnown(season: boolean, area: OperationsArea | null): boolean {
+  return !!area && season && area.pumpEachHa > 0 && area.airC <= PUMP_STOP_C;
+}
+
 function PumpWork({ area, season, units, t }: { area: OperationsArea; season: boolean; units: number; t: Translate }): JSX.Element {
   const imperial = useUnits().lengthImperial;
   const temp = (c: number): JSX.Element | string => numArg(c, Unit.Temperature, false, false);
-  const known = season && area.pumpEachHa > 0 && area.airC <= PUMP_STOP_C;   // C# read the air at the pump house; out of season and too warm the line names the reference
+  const known = pumpKnown(season, area);
   return (
     <>
       {area.order.length === 0 && area.gunsCost < 0 && <div className={styles.opsNote}>{t(HUB_LOC.opsNoGuns)}</div>}

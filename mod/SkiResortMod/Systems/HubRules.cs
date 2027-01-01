@@ -1069,6 +1069,37 @@ namespace SkiResortMod.Systems
             return FiniteOr0(r.K * Math.Sqrt(r.S));
         }
 
+        /// <summary>The parts of the shown attraction, in the order of the bar: lodges, trails, lifts, ski school, terrain parks. Whole points that add up to
+        /// r.Attraction. The root and the bonuses act on the sum of all but the lodges, so those share its points by their values. -1 each: no result.</summary>
+        public static int[] AttractionParts(in SkiResortScore.Result r)
+        {
+            double lodge = LodgePart(r), rest = Terrain(r), values = 0.0;
+            var raw = new[] { 0.0, FiniteOr0(r.RunsValue), FiniteOr0(r.LiftsApplied), FiniteOr0(r.SchoolValue), FiniteOr0(r.ParkValue) + FiniteOr0(r.ParkLiftValue) };
+            for (int i = 1; i < raw.Length; i++)
+                values += raw[i] = Math.Max(0.0, raw[i]);
+            for (int i = 1; i < raw.Length; i++)
+                raw[i] = values > 0.0 ? rest * raw[i] / values : 0.0;
+            raw[0] = Math.Max(0.0, lodge);
+            double sum = raw[0] + (values > 0.0 ? rest : 0.0);
+            var parts = new int[raw.Length];
+            int left = Math.Max(0, r.Attraction);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                raw[i] = sum > 0.0 ? raw[i] / sum * r.Attraction : i == 0 ? r.Attraction : 0.0;
+                parts[i] = Math.Min(left, (int)Math.Floor(raw[i]));
+                left -= parts[i];
+            }
+            for (; left > 0; left--)   // the points lost by rounding down go to the largest remainders
+            {
+                int best = 0;
+                for (int i = 1; i < raw.Length; i++)
+                    if (raw[i] - parts[i] > raw[best] - parts[best])
+                        best = i;
+                parts[best]++;
+            }
+            return parts;
+        }
+
         /// <summary>The receipt's Vertical "To the full bonus" meters: max(0, VerticalRefM − r.VerticalM), so 0 once the
         /// multiplier is 2.00. Non-finite VerticalM gives the whole VerticalRefM (no vertical counts).</summary>
         public static double VerticalShortM(in SkiResortScore.Result r)

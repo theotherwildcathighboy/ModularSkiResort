@@ -88,8 +88,29 @@ namespace SkiResortMod.Systems
                 return false;
             if (card.StopMonthly < 0)
                 card.StopMonthly = StopUpkeep(stop);
+            card.HomeName = card.Home.IsNull ? "" : StopName(LiftCensusSystem.Ent(card.Home));
+            for (int i = 0; card.Choices != null && i < card.Choices.Count; i++)
+            {
+                BusChoice c = card.Choices[i];
+                c.Name = StopName(LiftCensusSystem.Ent(c.Home));
+                card.Choices[i] = c;
+            }
             return SkiBusCardRules.TryRow(LiftCensusSystem.Ref(stop), card, m_Time.normalizedTime * 24.0, MergeSystem.CityMoney(),
                                           SeasonWindowRules.OpenMonth(m_Seasons.SavedOf(sign)), out row);
+        }
+
+        private string StopName(Entity stop) =>
+            m_NameSystem.TryGetCustomName(stop, out string custom) && !string.IsNullOrEmpty(custom) ? LodgeNumberRule.DisplayName(custom) : StreetOf(stop);
+
+        /// <summary>The address as the game writes the one of a house. "" without a street.</summary>
+        private string StreetOf(Entity stop)
+        {
+            if (!BuildingUtils.GetAddress(EntityManager, stop, out Entity road, out int number) || road == Entity.Null)
+                return "";
+            string street = m_NameSystem.GetRenderedLabelName(road);
+            string format = null;
+            Game.SceneFlow.GameManager.instance?.localizationManager?.activeDictionary?.TryGetValue("Assets.ADDRESS_NAME_FORMAT", out format);
+            return string.IsNullOrEmpty(street) ? "" : (string.IsNullOrEmpty(format) ? "{NUMBER} {ROAD}" : format).Replace("{ROAD}", street).Replace("{NUMBER}", number.ToString());
         }
 
         /// <summary>The building's own upkeep a month, as its card names it (OwnCard).</summary>

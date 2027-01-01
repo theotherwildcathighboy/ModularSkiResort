@@ -18,6 +18,7 @@ import {
   doneNeeds, isOneThing, missingNeeds, monthWhy, needShare, starMarks, starsOf,
 } from "./starRules";
 import type { MonthWhy } from "./starRules";
+import { StarNumber } from "./cardParts";
 import { LengthTip, NEED_NAME } from "./StarLine";
 import styles from "./hub.module.scss";
 
@@ -54,10 +55,7 @@ export function StarCount({ sign }: { sign: Entity }): JSX.Element {
   const area = starsOf(useValue(resortStars$), sign);
   if (!area || !(area.stars > 0)) return <></>;
   return (
-    <div className={styles.starCount}>
-      <div>{String(Math.min(MAX_STARS, area.stars))}</div>
-      <Glyph src={STAR_GLYPH} className={cx(styles.starCountMark, styles.starMarkOn)} />
-    </div>
+    <StarNumber n={Math.min(MAX_STARS, area.stars)} className={styles.starCount} />
   );
 }
 

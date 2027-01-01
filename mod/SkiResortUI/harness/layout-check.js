@@ -419,6 +419,8 @@
       const fly = rowNow() && q('button[class*="runFly"]', rowNow());
       if (!fly) { say("no trail row"); continue; }
       if (!q(cls("detailFold"), panel())) { fly.click(); await settle(); }   // a click on the picked row folds it
+      const fold = what === "park" && qa(cls("foldRow"), panel()).find((e) => /^Settings/.test(e.textContent.trim()));   // the park's own Edit is in it
+      if (fold && !/foldRowOpen/.test(fold.className)) { fold.click(); await settle(); }
       const edit = act("Edit", what === "park" ? 1 : 0);
       if (!edit) { say("no Edit button"); continue; }
       edit.click(); await settle();
@@ -1740,8 +1742,8 @@
 
   /** The cards beside the game's selected-info panel (src/hub/SideCard.tsx), with the longest words each one has. */
   const CARD_SCENARIOS = ["Ash Flat, skier card on a lift", "Ash Flat, skier card after a load, long names", "Ash Flat, skier card, little known",
-    "Ash Flat, building card, lodge", "Ash Flat, building card, patrol", "Ash Flat, building card, grooming shed", "Ash Flat, building card, bus stop, four buses",
-    "Ash Flat, building card, bus stop, people left behind", "Ash Flat, building card, bus stop, no bus 4", "Ash Flat, building card, bus stop, no bus 7", "Ash Flat, skier card, waiting for the ski bus",
+    "Ash Flat, building card, lodge", "Ash Flat, building card, patrol", "Ash Flat, building card, grooming shed", "Ash Flat, building card, ski bus, four buses",
+    "Ash Flat, building card, ski bus, full, people left", "Ash Flat, building card, ski bus, no bus 4", "Ash Flat, building card, ski bus, no bus 7", "Ash Flat, skier card, waiting for the ski bus",
    
     "Ash Flat, snow report card", "Ash Flat, building card, cannot pay", "Ash Flat, building card, used as a lodge",
     "Ash Flat, building card, used, too far", "Ash Flat, building card, hotel", "Ash Flat, building card, hotel, outlines on", "Ash Flat, building card, too far"];

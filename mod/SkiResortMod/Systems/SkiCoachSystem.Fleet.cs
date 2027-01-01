@@ -476,11 +476,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; planned && i < m_Fleet.Count; i++)
             {
                 SkiBusFleetRules.Bus bus = m_Fleet[i];
-                Coach coach = m_FleetOf[i];
-                if (bus.Where != At.Up && bus.Where != At.Down || coach.NoRoadSince != 0 || coach.Crashed || coach.MissingSince != 0)
-                    continue;   // another cause than traffic
-                double left = (LeftAt(coach, frame) + 48.0) % 24.0;
-                stuck += SkiBusRideRules.IsStuck(bus.Stood, coach.Up ? stop.Times.Up(left) : stop.Times.Down(left), stop.Times.Taught(coach.Up, left)) ? 1 : 0;
+                stuck += (bus.Where == At.Up || bus.Where == At.Down) && IsStuck(stop, m_FleetOf[i], bus.Stood, frame) ? 1 : 0;
             }
             stop.LostDay = planned && SkiBusRideRules.LosesDay(stop.Day, hour, stop.RanUp, stop.Offer.Runs || stop.Loads.Runs, stuck > 0, was);
             if (stuck > stop.Stuck || stop.LostDay && !was)

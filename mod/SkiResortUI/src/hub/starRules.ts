@@ -30,6 +30,17 @@ export function starUse(area: ResortStarsArea | null, part: number): { use: Star
   return area && use ? { use, star: area.stars + 1 } : null;
 }
 
+/** What an open need of the next star has and wants, for a card's star line. */
+export interface StarGain { kind: number; now: number; goal: number; star: number }
+
+export function starGain(area: ResortStarsArea | null, ...parts: number[]): StarGain | null {
+  for (const part of parts) {
+    const u = starUse(area, part);
+    if (u) return { kind: u.use.need, now: u.use.now, goal: u.use.goal, star: u.star };
+  }
+  return null;
+}
+
 /** Five marks, true = earned. */
 export function starMarks(stars: number): boolean[] {
   const n = Number.isFinite(stars) ? stars : 0;
@@ -37,6 +48,12 @@ export function starMarks(stars: number): boolean[] {
 }
 
 const KINDS: readonly number[] = Object.values(STAR_NEED);
+const COUNTED: readonly number[] = [STAR_NEED.Lift, STAR_NEED.Lodge, STAR_NEED.Trail];
+
+/** A need with a number to reach. One ski school or one hotel is there or not, one lift is still "0 of 1". */
+export function hasCount(kind: number, goal: number): boolean {
+  return goal !== 1 || COUNTED.indexOf(kind) >= 0;
+}
 
 const known = (area: ResortStarsArea | null): StarNeed[] => (area ? area.needs.filter((n) => KINDS.indexOf(n.kind) >= 0) : []);
 

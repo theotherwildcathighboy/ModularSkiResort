@@ -243,7 +243,7 @@ export function Tip({ tip, children, up, off }: { tip?: ReactNode; children: JSX
 /** One tooltip line: a plain text, ONE element (a <LocText>: one text node), or a label (a string or ONE <LocText>) with a value */
 export type TipLine = string | JSX.Element | { label: string | JSX.Element; value: ReactNode } | false | null | undefined;
 
-function isPair(l: string | JSX.Element | { label: string | JSX.Element; value: ReactNode }): l is { label: string | JSX.Element; value: ReactNode } {
+export function isPair(l: string | JSX.Element | { label: string | JSX.Element; value: ReactNode }): l is { label: string | JSX.Element; value: ReactNode } {
   return typeof l === "object" && l !== null && !isValidElement(l) && "label" in l;
 }
 

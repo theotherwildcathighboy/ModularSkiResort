@@ -1,24 +1,27 @@
 /*
- * src/hub/LiftRiders.tsx - the picked lift's rows in the Lifts view (LiftRiderRows): Close lift, Edit, Delete lift, the day counts, the rider names
- * and the foot row. Real citizens ride our lifts in custody (C# SkiRiderSystem).
+ * src/hub/LiftRiders.tsx - the picked lift's card in the Lifts view (LiftDetail): the parts of LiftCard.tsx, the riders by name, and the buttons.
+ * Real citizens ride our lifts in custody (C# SkiRiderSystem).
  * C# owns every value (Close lift is the saved SkiLiftService choice): a click sends a trigger, and C# answers by pushing the new value.
- * The name slots and the foot row keep their height when riders come and go, so the lift list below never moves.
  * A world click on a rider is not offered: the moving search tree would cost about 1.4 ms per tick for 500 riders.
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  * Engine notes: EngineNotes/LiftRiders.tsx.md
  */
 import { memo, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
-import { LIFT_CLOSED_WHY, LIFT_SERVICE, LIFT_STATE, LIFT_TOP_END, LIFT_WAIT, RIDER_FLAG, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
+import { LIFT_STATE, RIDER_FLAG, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
+import { FiguresFold, StarRow } from "./cardParts";
+import { Fold } from "./fit";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
-import { LIFT_WHY_WORDS, liftLineRowOn, liftRidersSightseeing, liftStillOnWay, liftStillRiding, liftWhyIndex, summerPairCost } from "./hubRules";
+import { liftRidersSightseeing, summerPairCost } from "./hubRules";
+import { LiftFigures, LiftPicture, LiftState, LiftTimesBars, liftPictureShown } from "./LiftCard";
+import type { LiftInfo } from "./LiftTable";
 import { Act, BandMarker, DeleteButton, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
+import type { StarGain } from "./starRules";
 import styles from "./hub.module.scss";
 
 /** The count row of a lift (LiftRow.entity = its base station), or undefined while C# lists none for it. */
@@ -69,11 +72,6 @@ export interface LiftEdit {
   onSelect: () => void;
 }
 
-function EditAct({ edit, next }: { edit: LiftEdit; next: boolean }): JSX.Element {
-  const t = useT();
-  return <Act label={t(HUB_LOC.liftEdit)} on={edit.on} next={next} onSelect={edit.onSelect} />;
-}
-
 /** The whole lift with its stations; the second click within 4 s does it. One section goes with Edit or the bulldozer. */
 function DeleteAct({ row }: { row: LiftRow }): JSX.Element {
   const t = useT();
@@ -86,59 +84,28 @@ function DeleteAct({ row }: { row: LiftRow }): JSX.Element {
   );
 }
 
-/** A picked lift that C# lists no rider count for: its Edit and Delete lift alone, in the Close row's place. */
-export function LiftEditRow({ row, edit }: { row: LiftRow; edit: LiftEdit }): JSX.Element {
+/** The names of the lift's riders and the number of the others. `riders.open` = the lift that C# lists. */
+function RiderList({ row, riders, total, t }: { row: LiftRow; riders: LiftRidersState; total: number; t: Translate }): JSX.Element {
+  const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
+  const open = entityId(riders.open) === entityId(row.entity), listed = open ? riders.riders ?? [] : [];
+  const more = open ? Math.max(0, riders.more | 0) : 0;
+  const slots: Array<RiderRow | undefined> = [];
+  for (let i = 0; i < Math.min(total, RIDER_LIST_MAX); i++) slots.push(listed[i]);
   return (
-    <div className={cx(styles.quickRow, styles.liftCloseRow)}>
-      <div />
-      <div className={styles.liftActEnd}>
-        <EditAct edit={edit} next={false} />
-        <DeleteAct row={row} />
-      </div>
-    </div>
+    <>
+      {slots.map((r, i) => <RiderSlot key={i} rider={r} words={words} t={t} />)}
+      {more > 0 && <div className={styles.dimLine}><LocText entry={HUB_FMT.liftRidersMore} args={{ N: numArg(more, Unit.Integer) }} /></div>}
+    </>
   );
 }
 
-/** The picked lift's rider rows. `riders` = liftRiders$; its list is this lift's only while `open` is this lift. */
-export function LiftRiderRows({ row, riders, edit, summer, pairCost }: {
-  row: LiftRow; riders: LiftRidersState; edit: LiftEdit; summer: boolean;
-  /** hubRules.summerPairCost: the lower lift of a mid station */
-  pairCost: ReturnType<typeof summerPairCost>;
-}): JSX.Element | null {
-  const t = useT();
-  const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
-  const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
-  // The reason beside the word. The player's own Close says itself in its check box: no reason.
-  const whyWords = useMemo(() => LIFT_WHY_WORDS.map((k) => t(HUB_LOC[k])), [t]);
-  const whySamples = useMemo(() => serviceWords.flatMap((w) => whyWords.map((r, i) => (
-    <LocText key={w + i} entry={HUB_FMT.liftServiceWhy} args={{ WORD: w, REASON: r }} />))), [serviceWords, whyWords]);
-  const c = riderCountOf(riders, row);
-  if (!c) return null;
+/** Close lift, Edit, Follow a skier, Delete lift. A lift without a rider count, or a ruin, has no Close lift. */
+function LiftButtons({ row, c, edit, total, sightseeing, t }: { row: LiftRow; c: LiftRiderCount | undefined; edit: LiftEdit; total: number; sightseeing: boolean; t: Translate }): JSX.Element {
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
-  const listed = entityId(riders.open) === entityId(row.entity) ? riders.riders ?? [] : [];
-  const more = entityId(riders.open) === entityId(row.entity) ? Math.max(0, riders.more | 0) : 0;
-  const total = Math.max(0, c.chair | 0) + Math.max(0, c.line | 0);
-  const long = c.wait === LIFT_WAIT.Long;
-  const closing = c.service === LIFT_SERVICE.Closing;
-  const serviceWord0 = closing ? serviceWords[0] : c.service === LIFT_SERVICE.Closed ? serviceWords[1] : "";
-  const whyIndex = liftWhyIndex(c.closedWhy);
-  // A ruin reads Closed whatever the service flags say
-  const serviceWord = !serviceWord0 && c.closedWhy === LIFT_CLOSED_WHY.Destroyed ? serviceWords[1] : serviceWord0;
-  const serviceShown: ReactNode = serviceWord && whyIndex >= 0
-    ? <LocText entry={HUB_FMT.liftServiceWhy} args={{ WORD: serviceWord, REASON: whyWords[whyIndex] }} /> : serviceWord;
-  // A ruin has no Close toggle (it is no complete lift): its row holds the word alone
-  const ruin = c.closedWhy === LIFT_CLOSED_WHY.Destroyed && !complete;
-  const sightseeing = liftRidersSightseeing(summer, row);   // sightseers: nobody skis from it
-  const stillWay = liftStillOnWay(c);
-  const slots: Array<RiderRow | undefined> = [];
-  for (let i = 0; i < RIDER_LIST_MAX; i++) slots.push(listed[i]);
   return (
-    <>
-      {/* The Close row: the check box (a complete lift), the service word (a closed or ruined one), Edit (every lift). Delete lift stands in the last row:
-          beside the longest service word it would run out of the panel */}
-      <div className={cx(styles.quickRow, styles.liftCloseRow)}>
-        {complete ? (
-          <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
+    <div className={cx(styles.quickRow, styles.liftButtons)}>
+      {c && complete && (
+        <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
           tip={<TipLines lines={[
             t(HUB_LOC.liftCloseTip),
             t(HUB_LOC.liftCloseTipLine),
@@ -147,19 +114,36 @@ export function LiftRiderRows({ row, riders, edit, summer, pairCost }: {
             t(HUB_LOC.liftCloseTipDay),
             c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
           ]} />} />
-        ) : <div />}
-        <div className={styles.liftActEnd}>
-          {(complete || ruin) && (
-            <StableWidth samples={[...serviceWords, ...whySamples]} align="end" className={cx(styles.liftWord, closing ? styles.liftWordWarn : styles.liftWordDim)}>
-              {serviceShown}
-            </StableWidth>
-          )}
-          <EditAct edit={edit} next={complete || ruin} />
-        </div>
-      </div>
+      )}
+      <Act label={t(HUB_LOC.liftEdit)} on={edit.on} next={!!c && complete} onSelect={edit.onSelect} />
+      {total > 0 && <Act label={t(sightseeing ? HUB_LOC.followRider : HUB_LOC.followSkier)} tip={t(sightseeing ? HUB_LOC.followRiderTip : HUB_LOC.followSkierTip)} next onSelect={() => hubTriggers.followSkier(row.entity)} />}
+      <DeleteAct row={row} />
+    </div>
+  );
+}
+
+/** The card of the picked lift, under its row. */
+export function LiftDetail({ row, riders, info, edit, pairCost, gain }: {
+  row: LiftRow; riders: LiftRidersState; info: LiftInfo; edit: LiftEdit; gain: StarGain | null;
+  /** hubRules.summerPairCost: the lower lift of a mid station */
+  pairCost: ReturnType<typeof summerPairCost>;
+}): JSX.Element {
+  const t = useT();
+  const c = riderCountOf(riders, row);
+  const total = c ? Math.max(0, c.chair | 0) + Math.max(0, c.line | 0) : 0;
+  return (
+    <>
+      <LiftState row={row} info={info} c={c} t={t} />
+      {c && liftPictureShown(row, c, info.why) && <LiftPicture row={row} c={c} summer={info.summer} t={t} />}
+      {c && info.why === 0 && <LiftTimesBars row={row} c={c} t={t} />}
+      <StarRow gain={gain} />
+      <FiguresFold view="liftCard" id="figures" value={row.costMonth >= 0 ? <Num value={row.costMonth} unit={Unit.MoneyPerMonth} /> : ""}><LiftFigures row={row} info={info} c={c} t={t} /></FiguresFold>
+      {total > 0 && (
+        <Fold view="liftCard" id="riders" label={t(HUB_LOC.liftRidersFold)} value={<Num value={total} unit={Unit.Integer} />}><RiderList row={row} riders={riders} total={total} t={t} /></Fold>
+      )}
       {pairCost && (
         <>
-          <div className={cx(styles.quickRow, styles.liftCloseRow)}>
+          <div className={styles.quickRow}>
             <ToggleAct label={t(HUB_LOC.liftSummer)} on={row.summer === 1} onSelect={() => hubTriggers.setLiftSummer(row.entity, row.summer !== 1)}
               tip={<TipLines lines={[
                 t(HUB_LOC.liftSummerTip),
@@ -170,45 +154,7 @@ export function LiftRiderRows({ row, riders, edit, summer, pairCost }: {
           <InfoLine label={t(HUB_LOC.liftSummerCost)} value={<Num value={pairCost.now} unit={Unit.MoneyPerMonth} />} />
         </>
       )}
-      {/* a closed lift's riders ride down or out; nobody boards (hubRules.liftStillRiding) */}
-      <InfoLine label={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRiding : HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />}
-        tip={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRidingTip : HUB_LOC.liftRidersRidingTip)} />
-      {!sightseeing && (
-        <InfoLine
-          label={t(HUB_LOC.liftRidersSkiing)}
-          value={<Num value={c.skiing} unit={Unit.Integer} />}
-          tip={<TipLines lines={[t(HUB_LOC.liftRidersSkiingTip), c.topEnd === LIFT_TOP_END.Nowhere && t(HUB_LOC.liftTopNowhere)]} />}
-        />
-      )}
-      {/* no In line on a lift closed for good today: its line turns back (hubRules.liftLineRowOn) */}
-      {liftLineRowOn(c) && <InfoLine
-        label={t(HUB_LOC.liftRidersLine)}
-        value={<Num value={c.line} unit={Unit.Integer} />}
-        flag={long ? t(HUB_LOC.liftWaitLong) : undefined}
-        tip={<TipLines lines={[
-          t(HUB_LOC.liftRidersLineTip),
-          long && t(HUB_LOC.liftWaitLongTip),
-          c.held > 0 && <LocText key="held" entry={HUB_FMT.liftRidersHeldTip} args={{ N: numArg(c.held, Unit.Integer) }} />,
-        ]} />}
-      />}
-      <InfoLine label={t(stillWay ? HUB_LOC.liftRidersStillWay : HUB_LOC.liftRidersWay)} value={<Num value={c.way} unit={Unit.Integer} />}
-        tip={t(stillWay ? HUB_LOC.liftRidersStillWayTip : sightseeing ? HUB_LOC.liftRidersWayTipSightseeing : HUB_LOC.liftRidersWayTip)} />
-      {slots.map((r, i) => i === 0 && !r && total === 0
-        ? <div key={i} className={styles.riderSlot}><div className={styles.riderNone}>{t(HUB_LOC.liftRidersNone)}</div></div>
-        : <RiderSlot key={i} rider={r} words={words} t={t} />)}
-      <div className={styles.riderFoot}>
-        <div className={styles.riderMore}>
-          {more > 0 ? <LocText entry={HUB_FMT.liftRidersMore} args={{ N: numArg(more, Unit.Integer) }} /> : ""}
-        </div>
-        {total > 0 && (
-          <Tip tip={t(sightseeing ? HUB_LOC.followRiderTip : HUB_LOC.followSkierTip)}>
-            <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.followSkier(row.entity)}>
-              {t(sightseeing ? HUB_LOC.followRider : HUB_LOC.followSkier)}
-            </Button>
-          </Tip>
-        )}
-        <DeleteAct row={row} />
-      </div>
+      <LiftButtons row={row} c={c} edit={edit} total={total} sightseeing={liftRidersSightseeing(info.summer, row)} t={t} />
     </>
   );
 }

@@ -275,7 +275,9 @@ namespace SkiResortMod.Systems
                 case StarPart.Lights:
                     return f.Lit >= LitGoal || SpecialtyRules.Has(f.Specialties, Specialty.Night) || Open(needs, StarNeedKind.Extra).Kind == StarNeedKind.None
                         ? default : new StarNeed { Kind = StarNeedKind.Lit, Now = f.Lit, Goal = LitGoal };
-                case StarPart.BusStop: return SpecialtyRules.Room(f.Specialties, Specialty.ByBus) ? Open(needs, StarNeedKind.Extra) : default;
+                case StarPart.BusStop:
+                    StarNeed guests = Open(needs, StarNeedKind.FirstGuest, StarNeedKind.MonthGuests);
+                    return guests.Kind != StarNeedKind.None ? guests : SpecialtyRules.Room(f.Specialties, Specialty.ByBus) ? Open(needs, StarNeedKind.Extra) : default;
                 default: return default;
             }
         }

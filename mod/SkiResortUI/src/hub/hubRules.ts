@@ -1820,9 +1820,9 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
   }
 }
 
-/** Guests who can still come by car while parking binds: the capacity C# sends then is the guests now plus the free car room
- *  (SkiDayRules.CapacityWithParking). -1 when either number is unknown. */
-export function skiDayCarRoom(l: ResortLive | null): number {
+/** The guests who can still come now: the capacity at once without the ones who are here or on the way. While parking binds, the capacity is the guests now
+ *  plus the free car room (SkiDayRules.CapacityWithParking). -1 when either number is unknown. */
+export function skiDayRoomLeft(l: ResortLive | null): number {
   return !l || l.skiDaysCap < 0 || l.skiDaysNow < 0 ? -1 : Math.max(0, l.skiDaysCap - l.skiDaysNow);
 }
 
@@ -1851,67 +1851,16 @@ export function tripPlannerNote(city: CityStats | null | undefined): TripPlanner
 }
 
 
-/** Score bar (0 to SCORE_MAX): integer flex-grow of [fill, ghost, rest]. Unknown attraction -> [0, 0, SCORE_MAX]. */
-export function scoreBarParts(attraction: number, full: number): [number, number, number] {
-  const clamp = (x: number): number => Math.min(SCORE_MAX, Math.max(0, Math.round(x)));
-  if (!(attraction >= 0)) return [0, 0, SCORE_MAX];
-  const a = clamp(attraction);
-  const f = Math.max(a, full >= 0 ? clamp(full) : a);
-  return [a, f - a, SCORE_MAX - f];
-}
-
 /** The score bar's ticks: the attraction the stars 2 to 5 need (C# ResortStarRules.AttractionGoal), out of SCORE_MAX (C# SkiResortScore.MaxAttraction). */
 export const SCORE_TICKS: readonly number[] = [50, 100, 150, 200];
 export const SCORE_MAX = 300;
-
-export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
-
-/** The tick row under the score bar as flex items: spaces (flex-grow in score points), the ticks
- *  and one value marker at the score (rounded, 0..max). A value on a tick replaces that tick. Unknown value (< 0, not finite): the
- *  ticks only. A space of 0 is left out. */
-export function scoreTickRow(value: number, ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreTickItem[] {
-  const v = typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(max, Math.round(value)) : -1;
-  const points: ScoreTickItem[] = ticks.filter((t) => t !== v).map((t): ScoreTickItem => ({ kind: "tick", at: t }));
-  if (v >= 0) points.push({ kind: "value", at: v });
-  points.sort((a, b) => (a as { at: number }).at - (b as { at: number }).at);
-  const out: ScoreTickItem[] = [];
-  let prev = 0;
-  for (const p of points) {
-    const at = (p as { at: number }).at;
-    if (at > prev) out.push({ kind: "space", grow: at - prev });
-    out.push(p);
-    prev = at;
-  }
-  if (max > prev) out.push({ kind: "space", grow: max - prev });
-  return out;
-}
-
-export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; grow: number; index: number };
-
-/** The label row as flex cells, each label's cell centered on its tick (a
- *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
- *  50 [25, 75], 100 [75, 125], 150 [125, 175], 200 [175, 225] of 300. Gaps of 0 are left out. */
-export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
-  const out: ScoreLabelCell[] = [];
-  let prev = 0;
-  ticks.forEach((t, i) => {
-    const lo = i === 0 ? 0 : (ticks[i - 1] + t) / 2;
-    const hi = i === ticks.length - 1 ? max : (t + ticks[i + 1]) / 2;
-    const half = Math.max(0, Math.min(t - lo, hi - t));
-    if (t - half > prev) out.push({ kind: "gap", grow: t - half - prev });
-    out.push({ kind: "label", grow: 2 * half, index: i });
-    prev = t + half;
-  });
-  if (max > prev) out.push({ kind: "gap", grow: max - prev });
-  return out;
-}
 
 /** a receipt multiplier as a whole percent (1.15 -> 115), the Efficiency row's style. Unknown (< 0, not finite) -> -1. */
 export function multiplierPct(m: number): number {
   return typeof m === "number" && Number.isFinite(m) && m >= 0 ? Math.round(m * 100) : -1;
 }
 
-/** A guest bar on a shared scale: integer flex-grow [fill, rest]. value < 0 -> [0, 1] (empty track). */
+
 export function guestBarParts(value: number, max: number): [number, number] {
   const m = Math.max(1, Math.round(max));
   if (!(value >= 0)) return [0, 1];
@@ -2058,22 +2007,6 @@ export function patrolShown(l: { hazardsOn: boolean; patrolCoveragePct: number }
 
 // ---- The Lodge seats fold ---------------------------------------------------------------------------------------------------
 
-/** A seat row's bar: integer flex-grow [fill, rest]. The fill is the people inside, clamped at the seats (over full is a full bar: the value
- *  says it). Unknown people inside (-1) or no seats (0, -1) give an empty track [0, 1]. */
-export function seatBarParts(inside: number, seats: number): [number, number] {
-  if (!(seats > 0) || !(inside >= 0) || !Number.isFinite(seats) || !Number.isFinite(inside)) return [0, 1];
-  const total = Math.round(seats);
-  const fill = Math.min(total, Math.round(inside));
-  return [fill, total - fill];
-}
-
-/** The share of the seats taken, in whole percent (half rounds up), over full included (112 of 100 = 112). -1 = unknown (people inside
- *  unknown, or no seats). */
-export function seatPercent(inside: number, seats: number): number {
-  if (!(seats > 0) || !(inside >= 0) || !Number.isFinite(seats) || !Number.isFinite(inside)) return -1;
-  return Math.floor((200 * inside + seats) / (2 * seats));
-}
-
 /** The fold header's total: the people inside over the seats of the rows whose people inside are known. -1 / -1 while none is known. */
 export function seatTotals(rows: readonly LodgeSeatRow[] | null | undefined): { inside: number; seats: number } {
   let inside = 0, seats = 0, known = 0;
@@ -2086,46 +2019,24 @@ export function seatTotals(rows: readonly LodgeSeatRow[] | null | undefined): { 
   return known > 0 ? { inside, seats } : { inside: -1, seats: -1 };
 }
 
-/** Which lines a seat row's tooltip shows, in order (the view renders each branch's own <LocText>). A line whose number is -1 is skipped,
- *  never a fake 0. "overFull" and "lever" show while the lodge is over full now or was at its fullest today. A lodge that takes no arrivals
- *  (the Hut, the Summit) says one of three things: "noArrivals" while skiers may lunch there (a lift station is within reach),
- *  "noLink" with its "lunchLever" while none is, "noArrivalsOff" while the lunch break is off in Options. "lunches" shows with the lunch
- *  break on and a lodge that has a link or has served a lunch today. */
+/** What the card of a lodge says beside its seats. sinceLoad: the fullest moment counts since the load. lunches: the lunches of today, with the lunch break on
+ *  and a lodge that has a link or has served one. A lodge that takes no arrivals (the Hut, the Summit) says one of three things: "noArrivals" while skiers may
+ *  lunch there (a lift station is within reach), "noLink" while none is, "noArrivalsOff" while the lunch break is off in Options. */
 export interface SeatTipParts {
-  full: boolean;
-  split: boolean;
-  lunches: boolean;
-  fullest: boolean;
   sinceLoad: boolean;
-  perMonth: boolean;
-  overFull: boolean;
-  lever: boolean;
+  lunches: boolean;
   noArrivals: boolean;
   noArrivalsOff: boolean;
   noLink: boolean;
-  lunchLever: boolean;
-}
-
-export function seatOverFull(r: LodgeSeatRow): boolean {
-  return r.seats > 0 && (r.inside > r.seats || r.fullest > r.seats);
 }
 
 export function seatTipParts(r: LodgeSeatRow): SeatTipParts {
-  const fullest = r.fullest >= 0 && r.fullestMin >= 0;
-  const over = seatOverFull(r);
   return {
-    full: seatPercent(r.inside, r.seats) >= 0,
-    split: r.inside >= 0 && r.skiers >= 0,
+    sinceLoad: r.sinceLoad && r.fullest >= 0 && r.fullestMin >= 0,
     lunches: r.lunchOn && r.lunches >= 0 && (r.lunchLink || r.lunches > 0),
-    fullest,
-    sinceLoad: fullest && r.sinceLoad,
-    perMonth: r.perMonth >= 0,
-    overFull: over,
-    lever: over,
     noArrivals: !r.road && r.lunchOn && r.lunchLink,
     noArrivalsOff: !r.road && !r.lunchOn,
     noLink: !r.road && r.lunchOn && !r.lunchLink,
-    lunchLever: !r.road && r.lunchOn && !r.lunchLink,
   };
 }
 
@@ -2141,24 +2052,6 @@ export function lunchesShown(rows: readonly LodgeSeatRow[] | null | undefined, s
   return mine.length > 0 && !seatsLunchOff(mine);
 }
 
-/** The people inside who are not skiers at lunch (town visitors, skiers we do not hold). -1 = unknown. */
-export function seatOthers(r: LodgeSeatRow): number {
-  return r.inside >= 0 && r.skiers >= 0 ? Math.max(0, r.inside - r.skiers) : -1;
-}
-
-/** The smallest full-bar scale, so 2 guests do not fill the bar. */
-export const GUEST_BAR_MIN_SCALE = 50;
-
-/** Ladder 50, 100, 200, 500, 1000, … (× 2, × 2, × 2.5 repeating). The result is the smallest step >= both months (an
- *  unknown, negative or non-finite month counts 0). It is capped near 1e9. */
-export function guestBarScale(thisMonth: number, lastMonth: number): number {
-  const a = Number.isFinite(thisMonth) && thisMonth > 0 ? thisMonth : 0;
-  const b = Number.isFinite(lastMonth) && lastMonth > 0 ? lastMonth : 0;
-  const m = Math.max(a, b);
-  let s = GUEST_BAR_MIN_SCALE, k = 0;
-  while (s < m && s < 1e9) { s = k === 2 ? s * 2.5 : s * 2; k = (k + 1) % 3; }
-  return s;
-}
 
 
 export type LiftLine2 = "detail" | "detailOne" | "detailNone" | "sectionMissing" | "unfinished"

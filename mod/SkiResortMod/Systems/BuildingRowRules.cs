@@ -36,10 +36,11 @@ namespace SkiResortMod.Systems
             public int Number;       // 0 = the only one of its item in the area (no number shown)
             public string RawName;   // own: NameSystem's custom name (null = none); merged: unused
             public string Name;      // own: the shown custom name, null = none; merged: the building's name
+            public string Street;    // a Ski Bus Stop without a custom name: its address
             public BuildingState State;
             public int Tier;         // merged: its tier (0..4, MERGE_TIER_ITEM); own: -1
             public int Merge;        // merged: MergeRules.State; own: -1
-            public int Monthly;      // merged: the monthly fee while billed, else 0; a shed or pump house: its upkeep with its bought units; other own: 0
+            public int Monthly;      // merged: the monthly fee while billed, else 0; a lodge: its upkeep; a shed or pump house: its upkeep with its bought units; other own: 0
             public int Jobs;         // own: its workplaces now, what it carries for the ski area included; -1 = none of its own (or merged)
             public int Staff;        // the people employed there, -1 = no workplaces or not known
             public int Carried;      // of Jobs, the ones it carries for the ski area (MountainJobsSystem.CarriedBy)
@@ -49,7 +50,7 @@ namespace SkiResortMod.Systems
 
             public bool SameAs(in Row o) =>
                 Sign.Equals(o.Sign) && Building.Equals(o.Building) && Kind == o.Kind && string.Equals(Item, o.Item, StringComparison.Ordinal) &&
-                Number == o.Number && string.Equals(Name, o.Name, StringComparison.Ordinal) && State == o.State && Tier == o.Tier &&
+                Number == o.Number && string.Equals(Name, o.Name, StringComparison.Ordinal) && string.Equals(Street ?? "", o.Street ?? "", StringComparison.Ordinal) && State == o.State && Tier == o.Tier &&
                 Merge == o.Merge && Monthly == o.Monthly && Jobs == o.Jobs && Staff == o.Staff && Carried == o.Carried && Units == o.Units && Idle == o.Idle && Rank == o.Rank;
         }
 
@@ -156,6 +157,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.Number);
                 writer.PropertyName("name");
                 writer.Write(r.Name ?? "");
+                writer.PropertyName("street");
+                writer.Write(r.Street ?? "");
                 writer.PropertyName("state");
                 writer.Write((int)r.State);
                 writer.PropertyName("tier");

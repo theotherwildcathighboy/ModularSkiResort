@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 183;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 184;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4385,6 +4385,16 @@ namespace SkiResortMod.Systems
                 WriteSignPanel(writer, r.SignPanel);
                 writer.PropertyName("terrainSum");
                 writer.Write(Fin(r.TerrainSum));
+                writer.PropertyName("partLodge");
+                writer.Write(r.PartLodge);
+                writer.PropertyName("partTrails");
+                writer.Write(r.PartTrails);
+                writer.PropertyName("partLifts");
+                writer.Write(r.PartLifts);
+                writer.PropertyName("partSchool");
+                writer.Write(r.PartSchool);
+                writer.PropertyName("partParks");
+                writer.Write(r.PartParks);
                 // Mountain hazards. Every path writes every field.
                 writer.PropertyName("hazardsOn");
                 writer.Write(r.HazardsOn);

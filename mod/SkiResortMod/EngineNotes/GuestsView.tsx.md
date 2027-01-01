@@ -1,21 +1,23 @@
-# GuestsView.tsx: bars, folds and the area totals
+# GuestsView.tsx: the months, the skiers of today and four folds
 
-## Bars
+## The months
 
-The arrivals of this month and last month are two bars on one scale (`hubRules.guestBarScale`, integer flex-grow through
-`guestBarParts`).
+`GuestsChart.tsx` draws the newest months with guests as bars, at most four (`cardRules.guestMonths`). They are `ResortStarsArea.months`, the last
+month of the area's own count, and the month now as an outline. The gold line is the need for guests in one month of the next star. Bars and
+line have one scale (`cardRules.monthChart`). A number stands in its bar when the line crosses the place above it. Without such a need there
+is no line.
+
+## What keeps guests away
+
+Under the skiers of today (SkierFolds.tsx) stands the state of the ski days (`hubRules.skiDayLine`). A state that stops every skier is a problem
+with the yellow triangle, except in the closed season. The other states say how many more skiers there is room for
+(`hubRules.skiDayRoomLeft`). Tourist groups that left because of the price are a problem too, with what helps.
 
 ## Folds
 
-The table is three Folds: Lodges, Sent and Tickets. Their populations differ by design.
-The notes say what is counted and what tickets do.
-
-## Area totals
-
-The per-lodge seat and car space rows are in each lodge's fold of the Buildings view. Under the folds, this view keeps only the area's
-totals:
-
-- "Lodge seats": the people inside over the seats of the active own lodges (lodgeSeats$).
-- "Car spaces": the area's spaces, each counted once (lodgeParking$).
-
-Each line shows while the area has a row of its kind.
+- Tourists and residents: the people at the lodges, the ones who came for a ski day, and who skis today. Their populations differ by
+  design. The notes say what is counted.
+- Residents who ski (SkierFolds.tsx).
+- Lift tickets.
+- Seats and parking: the area's totals, each while the area has a row of its kind. The people inside over the seats of the active own
+  lodges (lodgeSeats$), and the spaces, each counted once (lodgeParking$). The numbers of one lodge are on its card in the Buildings view.

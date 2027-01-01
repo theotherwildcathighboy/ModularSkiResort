@@ -248,6 +248,7 @@ const ENUM_PAIRS = [
   ["RIDER_STATE", "Systems/SkiCustodyRules.cs", "CustodyState"],
   ["SKIER_PLACE", "Systems/SkierCardRules.cs", "SkierPlace"],
   ["BUS_WHY_NOT", "Systems/SkiBusCardData.cs", "BusWhyNot"],
+  ["BUS_TRIP", "Systems/SkiBusBoard.cs", "BusTripState"],
   ["BUS_DAY", "Systems/SkiBusCardData.cs", "BusDay"],
   ["RUN_END", "Systems/SkiRunGraphRules.cs", "RunEnd"],
   ["LIFT_TOP_END", "Systems/SkiRunGraphRules.cs", "LiftTopEnd"],
