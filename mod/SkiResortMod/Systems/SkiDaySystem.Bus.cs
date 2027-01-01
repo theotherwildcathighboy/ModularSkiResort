@@ -293,6 +293,9 @@ namespace SkiResortMod.Systems
         /// <summary>For the hub: the free parking spaces near a Ski Bus Station in town. -1: no such station, or not counted yet.</summary>
         internal int BusSpaces(Entity stop) => m_Parking != null && m_Parking.TryGetStation(stop, out LodgeParking near) ? math.max(0, near.CarSpaces - near.Parked) : -1;
 
+        /// <summary>A Ski Bus Station in town with parking spaces near it. False while they are not counted yet.</summary>
+        internal bool HasParking(Entity stop) => m_Parking != null && m_Parking.TryGetStation(stop, out LodgeParking near) && near.CarSpaces > 0;
+
         /// <summary>He could have driven to the hill and came by bus: he gets on after the others (SkiBusParkRules.GetsOn).</summary>
         internal bool ChoseBus(Entity citizen) => m_ChoseBus.Has(citizen);
 

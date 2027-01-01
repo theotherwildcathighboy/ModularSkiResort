@@ -48,10 +48,13 @@ namespace SkiResortMod.Systems
         /// <summary>On a route with more stops the bus waits at the home at most this long for people on the way: others wait for it further on.</summary>
         public const double HomeHold = 0.5;
 
-        /// <summary>The home's day as its route drives it.</summary>
+        /// <summary>The home's day as its route drives it. With more stops no run waits for cars (LaterHold): people at the next stops are told the hour at which the bus can be there first.</summary>
         public static SkiBusRideRules.Day DayOf(SkiBusRideRules.Day home, int stops)
         {
-            home.Hold = stops > 1 ? HomeHold : home.Hold;
+            if (stops <= 1)
+                return home;
+            home.Hold = HomeHold;
+            home.LaterHold = 0.0;
             return home;
         }
 

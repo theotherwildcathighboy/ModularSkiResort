@@ -90,8 +90,8 @@ namespace SkiResortMod.Systems
 
         public static double DriveHours(double meters) => SetOutHours + Math.Max(0.0, meters) / 1000.0 * HoursPerKm;
 
-        /// <summary>People set out for one station so early that the way may take so many times DriveHours, from 1 on. Never much more: two buses leave less than two hours apart, so each
-        /// half hour halves the number of people who can come at all. Who misses the bus has only lost a drive.</summary>
+        /// <summary>People set out for one station so early that the way may take so many times DriveHours, from 1 on. Never much more: people are told a run less than three hours ahead (SkiBusRideRules.ParkHold), so each
+        /// half hour takes away many of those who can come at all. Who misses the bus has only lost a drive.</summary>
         public const double MostSlow = 1.25;
 
         /// <summary>The hours that they set out sooner for it. Only for that: for the way home and for the wish to ski the way takes DriveHours, because nobody misses a bus then.</summary>

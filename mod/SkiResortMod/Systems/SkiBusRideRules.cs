@@ -192,6 +192,7 @@ namespace SkiResortMod.Systems
             public double LastBus;     // the latest hour for the last coach from the hill: with everybody up aboard it leaves before
             public bool NightAtStop;   // SkiBusRideRules.NightAtStop
             public double Hold;        // MaxHold, or less on a route with more stops (SkiBusRouteRules.HomeHold)
+            public double LaterHold;   // ParkHold at a station with parking spaces: for a run after the first hour of the morning (IsLater). 0: as Hold
         }
 
         /// <summary>Where a coach spends the night after the last ride home. True: it stands at the stop until the first run up, with no empty ride down
@@ -233,6 +234,7 @@ namespace SkiResortMod.Systems
         {
             day.Hold = Math.Min(day.Hold, day.FirstLeave - day.EarlyLeave);
             day.FirstLeave = day.EarlyLeave;
+            day.LaterHold = 0.0;
             return day;
         }
 
@@ -304,6 +306,10 @@ namespace SkiResortMod.Systems
         /// between 04:12 and 09:00. Twice as long after the early run of a powder day (DayOf).</summary>
         public const double MaxHold = 1.5;
 
+        /// <summary>The same for a run after the first hour of the morning at a station with parking spaces. Who comes by car sets out up to 2.6 hours before (SkiBusParkRules.DriveHours with
+        /// MostSlow, 3 km), and is told the next run only. Much longer would cost those aboard more of their ski day than it brings.</summary>
+        public const double ParkHold = 2.5;
+
         /// <summary>A guest who needs no longer than this is nearly there: 60 m to a station and 20 m on to its farthest bay.</summary>
         public const double LastStand = 1.0 / 3.0;
 
@@ -315,7 +321,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The latest hour at which a coach that was ready at <paramref name="ready"/> leaves with people.</summary>
         public static double LatestLeave(in Day day, in RideTimes times, double ready) =>
-            Math.Max(ready, Math.Min(ready + day.Hold, day.LastArrive - times.Up(ready + day.Hold)));
+            IsLater(day, times, ready) ? Math.Max(LatestLeave(day, times, ready, day.Hold), LatestLeave(day, times, ready, day.LaterHold)) : LatestLeave(day, times, ready, day.Hold);
+
+        private static double LatestLeave(in Day day, in RideTimes times, double ready, double hold) => Math.Max(ready, Math.Min(ready + hold, day.LastArrive - times.Up(ready + hold)));
+
+        /// <summary>A run that is ready only after the latest hour of the first one, at a station with parking spaces. It waits for people who come by car: LaterHold, also while nobody is on
+        /// the way just then. The first run keeps its hour for the people who walk.</summary>
+        private static bool IsLater(in Day day, in RideTimes times, double ready) => day.LaterHold > day.Hold && ready > LatestLeave(day, times, day.FirstLeave, day.Hold);
 
         /// <summary>A coach parked at the stop by day: nobody wants a ride and nobody is at the hill. Its stand begins with the next guest. So the first run of
         /// a day never leaves empty while people still wake up: for guests who are still skiing at the hill it leaves at the first run's latest hour.</summary>
@@ -326,7 +338,7 @@ namespace SkiResortMod.Systems
         /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first.
         /// After the hour of the last bus that also holds with somebody on the way to a stop: no ride up is left for him. Before the first run it waits for such
         /// people and takes them along. By day it leaves when it is full, when nobody waits or is on the way, or at the latest hour. The first run of a day
-        /// (<paramref name="ranUp"/> false) with free seats waits for the latest hour: most people still sleep. In the night it stays and takes the first ride. Without NightAtStop it goes home to
+        /// (<paramref name="ranUp"/> false) with free seats waits for the latest hour: most people still sleep. So does a later one at a station with parking spaces (IsLater). In the night it stays and takes the first ride. Without NightAtStop it goes home to
         /// the hill, unless it would not be there before the next day starts. When only the people further on make it full, it still waits until the latest hour
         /// for its own guests who can be here by then: the board has named them that hour. The named hour is never passed for people who come later.</summary>
         public static Order AtStop(in Day day, in RideTimes times, double hour, double stood, in People people, bool ranUp = true)
@@ -341,7 +353,7 @@ namespace SkiResortMod.Systems
             StandOf(day, times, hour, stood, people, out double ready, out double latest);
             if (hour < ready)
                 return Order.Hold;
-            if (people.Waiting + people.Coming == 0 && (ranUp || people.Aboard == 0) || people.Seats > 0 && people.Aboard >= people.Seats)
+            if (people.Waiting + people.Coming == 0 && (ranUp && !IsLater(day, times, hour - stood + MinStand) || people.Aboard == 0) || people.Seats > 0 && people.Aboard >= people.Seats)
                 return Order.Go;
             if (hour >= latest)
                 return WaitsForLast(day, times, hour, stood, people) ? Order.Hold : Order.Go;

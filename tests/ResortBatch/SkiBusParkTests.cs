@@ -6,7 +6,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using SkiResortMod.Systems;
+using Fleet = SkiResortMod.Systems.SkiBusFleetRules;
 using Park = SkiResortMod.Systems.SkiBusParkRules;
+using Plan = SkiResortMod.Systems.SkiBusPlanRules;
+using Rides = SkiResortMod.Systems.SkiBusRideRules;
 using V = SkiResortMod.Systems.ParkingLaneVerdict;
 
 namespace ResortBatch
@@ -25,6 +28,7 @@ namespace ResortBatch
             TwoStations(check);
             DriveTimes(check);
             SecondDay(check);
+            LaterRuns(check);
             int Asked(int found, int day)
             {
                 int n = 0;
@@ -282,7 +286,8 @@ namespace ResortBatch
         private sealed class Morning
         {
             public int Walking, Far, Buses;        // people near the stops and in the homes with a car trip, buses with 80 seats each
-            public double Part = 1.0, NoWay, Wish = 0.39, Cars = 0.44;
+            public double Part = 1.0, NoWay, Wish = 0.39, Cars = 0.44, LaterHold = SkiBusRideRules.ParkHold, Ride = 2.1, Grows = SkiBusRideRules.LaterFactor;   // Grows: the ride from 10:00 on
+            public double FarM = 800.0, Slow = 1.0;   // the farthest home with a car trip, from 500 m on, and what the station has learned (LearnDrive)
             public int Spaces = 300, Drivers = 4, Hill = 634, OwnWay = 30;   // OwnWay: people of the far homes who go to the hill by another way
             public readonly HashSet<int> Walkers = new HashSet<int>(), Others = new HashSet<int>();   // who has a seat. Others: cannot drive to the hill, or was on the way there
             public readonly HashSet<int> Own = new HashSet<int>(), ByBus = new HashSet<int>();   // people of the far homes: by another way, by the station
@@ -304,8 +309,10 @@ namespace ResortBatch
                 var random = new Random(seed);
                 Person[] near = People(random, Walking), far = People(random, Far);
                 Families(new Random(seed + 9000), far);
-                SkiBusRideRules.RideTimes times = SkiBusRideRules.FromRoad(2.1 * SkiBusRideRules.DriveSecondsPerHour);
+                SkiBusRideRules.RideTimes times = SkiBusRideRules.FromRoad(Ride * SkiBusRideRules.DriveSecondsPerHour);
+                times.UpLater = times.UpMorning * Grows;
                 SkiBusRideRules.Day day = SkiBusRideRules.DayOf(true, 9.0, 22.0, times, hasCoach: true);
+                day.LaterHold = LaterHold;
                 int planned = 0, chose = 0, cars = 0, carsChose = 0;
                 int bus = 0, aboard = 0;
                 double ready = day.FirstLeave, last = 0.0;   // last: the last guest of this bus is there
@@ -396,7 +403,7 @@ namespace ResortBatch
                         for (int i = 0; i < far.Length; i++)
                         {
                             int home = far[i].Home;
-                            double way = Park.DriveHours(800.0);
+                            double meters = FarM <= 800.0 ? FarM : Math.Sqrt(0.25 + (FarM * FarM / 1e6 - 0.25) * Park.DayRoll((ulong)home + 77UL, 3)) * 1000.0, way = Park.DriveHours(meters);
                             bool noWay = Park.DayRoll((ulong)home + 1UL, 5) < NoWay;
                             if (noWay != (group == 0) || !far[i].Car || Own.Contains(i) || SkiBusPlanRules.DayRoll((ulong)home + 900001UL, 700) >= Wish)
                                 continue;
@@ -407,6 +414,7 @@ namespace ResortBatch
                             int seats = noWay ? Park.SeatsLeft(Seats(), wants) : Park.Left(Park.Open(Seats(), planned - Gone, 80, wants + anyTime), wants + later, chose);
                             int spaces = noWay ? Spaces - cars : Park.Left(Spaces - cars, carsWanted, carsChose);
                             SkiBusPlanRules.Offer run = Next(seats);
+                            run.Spare = Park.Spare(meters, Slow);
                             if (far[i].FreeFrom > hour)
                             {
                                 bool now = noWay && SkiBusPlanRules.MayCome(run, far[i].Asleep ? far[i].FreeFrom : hour, way, far[i].HomeBy, 22.0);
@@ -434,7 +442,7 @@ namespace ResortBatch
                             Twice |= !gone.Add(home) || !noWay && skis.Contains(home);
                             ByBus.Add(i);
                             planned++;
-                            last = Math.Max(last, hour + way);
+                            last = Math.Max(last, hour + way + run.Spare);
                             cars++;
                             if (noWay)
                                 Others.Add(i);
@@ -620,6 +628,214 @@ namespace ResortBatch
             check(learned > 1.1 && learned <= Park.MostSlow && next >= 0.4 * free && worst >= 0.4 * free && before < 0.1, W, what);
             check(late > 0 && lateAtWorst >= late && SkiBusPlanRules.StaysHome(BusAnswer.NoTimeUp, false) == BusAnswer.NotToday && SkiBusPlanRules.StaysHome(BusAnswer.NoSeat, true) == BusAnswer.NotToday &&
                   SkiBusPlanRules.StaysHome(BusAnswer.NoTimeHome, true) == BusAnswer.NoTimeHome && SkiBusPlanRules.StaysHome(BusAnswer.Asleep, false) == BusAnswer.Asleep, W, "the log says too late, and not no wish: " + what);
+        }
+
+        private sealed class Comer
+        {
+            public bool Car;
+            public double Meters, Way, Needs, Free, HomeBy, Roll, At, Until;
+            public int State;   // 0 at home, 1 on the way or waiting, 2 aboard or at the hill, 3 missed it
+        }
+
+        private struct Mornings
+        {
+            public int Cars, Walkers, Stranded, Later, None, Short;
+            public double Stand, Ski;
+        }
+
+        /// <summary>Two weeks of mornings at one station by the rules of the bus system: the order, the offer and the board. <paramref name="wakes"/>: the first people are up then.</summary>
+        private static Mornings Play(int buses, double ride, double home, int cars, int walkers, double wakes, double laterHold, int weeks)
+        {
+            var sum = new Mornings();
+            Rides.RideTimes t = new Rides.RideTimes { UpMorning = ride, UpLater = ride, DownMorning = ride, DownLater = ride, Home = home, Night = ride };
+            t.HomePlan.Hours = home;
+            t.NightPlan.Hours = ride;
+            Rides.Day d = Rides.DayOf(true, 9.0, 22.0, t, true);
+            d.LaterHold = laterHold;
+            double slow = 1.0;
+            for (int day = 0; day < 14 * weeks; day++)
+            {
+                slow = day % 14 == 0 ? 1.0 : slow;
+                var random = new Random(day);
+                var men = new List<Comer>();
+                for (int i = 0; i < cars + walkers; i++)
+                {
+                    var m = new Comer { Car = i < cars, Free = wakes + (9.0 - wakes) * random.NextDouble(), HomeBy = 21.0 + 4.8 * random.NextDouble(), Roll = random.NextDouble() };
+                    m.Meters = Math.Sqrt(0.25 + 8.75 * random.NextDouble()) * 1000.0;
+                    m.Way = m.Car ? Park.DriveHours(m.Meters) : 2.0 * Math.Sqrt(random.NextDouble());
+                    m.Needs = m.Way * (!m.Car ? 1.0 : random.Next(20) == 0 ? 2.5 : 0.75 + 0.45 * random.NextDouble());
+                    men.Add(m);
+                }
+                var fleet = new List<Fleet.Bus>();
+                for (int i = 0; i < buses; i++)
+                    fleet.Add(new Fleet.Bus { Where = Plan.At.Stop, Able = true, HasPlace = true, CanStand = true });
+                var since = new double[buses];
+                var aboard = new List<Comer>[buses];
+                for (int i = 0; i < buses; i++)
+                    aboard[i] = new List<Comer>();
+                SkiBusBoard.Kept kept = default;
+                bool ranUp = false, late = false;
+                double shown = -1.0;
+                int shownFor = -1, came = 0;
+                for (int step = 80; step < 290; step++)
+                {
+                    double hour = step * 0.05;
+                    int loader = fleet.FindIndex(b => b.Where == Plan.At.Stop);
+                    for (int i = 0; i < buses; i++)
+                    {
+                        Fleet.Bus b = fleet[i];
+                        b.Loads = i == loader;
+                        b.Stood = hour - since[i];
+                        b.Up = aboard[i].Count;
+                        b.Where = b.Where == Plan.At.Up && b.Stood >= ride ? Plan.At.Hill : b.Where;
+                        b.Up = b.Where == Plan.At.Hill ? 0 : b.Up;
+                        fleet[i] = b;
+                    }
+                    foreach (Comer m in men.Where(m => m.State == 1 && m.At <= hour).OrderBy(m => m.At))
+                        if (loader >= 0 && aboard[loader].Count < 80)
+                        {
+                            aboard[loader].Add(m);
+                            m.State = 2;
+                            came += m.Car ? 1 : 0;
+                        }
+                        else if (loader < 0)
+                        {
+                            m.State = 3;
+                            sum.Stranded += m.Needs <= m.Way * slow + 1e-6 ? 1 : 0;
+                            bool tooLate = Park.IsLate(slow, m.Meters, m.Needs, true);
+                            late |= m.Car && tooLate;
+                            slow = m.Car ? Park.LearnDrive(slow, tooLate) : slow;
+                        }
+                    Rides.People people = new Rides.People { Seats = 80, Waiting = men.Count(m => m.State == 1 && m.At <= hour), Coming = men.Count(m => m.State == 1 && m.At > hour) };
+                    people.Comes = men.Where(m => m.State == 1 && m.At > hour).Select(m => m.Car ? double.PositiveInfinity : m.At - hour).ToList();
+                    for (int i = 0; loader >= 0 && i < buses; i++)
+                    {
+                        if (fleet[i].Where != Plan.At.Stop)
+                            continue;
+                        Fleet.Bus b = fleet[i];
+                        b.Up = aboard[i].Count;
+                        fleet[i] = b;
+                        people.Named = kept.For(hour, loader + 1);
+                        Rides.Order order = Fleet.Decide(d, t, hour, ranUp, people, new Rides.Home { Seats = 80 }, fleet, i, true, out bool parks);
+                        since[i] = parks ? hour : since[i];
+                        b.Stood = hour - since[i];
+                        if (order == Rides.Order.Go)
+                        {
+                            foreach (Comer m in aboard[i])
+                            {
+                                sum.Cars += m.Car ? 1 : 0;
+                                sum.Walkers += m.Car ? 0 : 1;
+                                sum.Stand = Math.Max(sum.Stand, hour - m.At);
+                                sum.Ski += m.Until - hour - ride;
+                                sum.Short += m.Until - hour - ride < SkiDayRules.MinStayHours - 0.1 ? 1 : 0;
+                                slow = m.Car ? Park.LearnDrive(slow, false) : slow;
+                            }
+                            b.Where = Plan.At.Up;
+                            b.Loads = false;
+                            since[i] = hour;
+                            ranUp = true;
+                            for (int k = 0; k < buses; k++)
+                                since[k] = fleet[k].Where == Plan.At.Stop && k != i ? hour : since[k];
+                        }
+                        fleet[i] = b;
+                    }
+                    loader = fleet.FindIndex(b => b.Where == Plan.At.Stop);
+                    if (loader < 0)
+                        continue;
+                    Fleet.Bus first = fleet[loader];
+                    first.Loads = true;
+                    fleet[loader] = first;
+                    Fleet.Lead lead = Fleet.LeadOf(people, fleet, buses, loader, 80 * buses - people.Waiting - people.Coming - aboard.Sum(a => a.Count), false);
+                    Plan.Offer offer = Plan.OfferOf(d, t, hour, lead.Where, hour - first.Stood, 0.0, 0.0, lead.Seats);
+                    Plan.Offer loads = Plan.OfferOf(d, t, hour, Plan.At.Stop, hour - first.Stood, 0.0, 0.0, 80 - first.Up - people.Waiting - people.Coming);
+                    double says = Fleet.NextUp(d, t, hour, ranUp, people, fleet, loader, loader + 1, lead.Bus, ref offer, ref loads, ref kept).Hour;
+                    sum.Later += shownFor == loader && shown > hour && says > shown + 1e-6 && first.Up > 0 ? 1 : 0;
+                    shown = says;
+                    shownFor = loader;
+                    for (int i = 0; step % 5 == 0 && i < men.Count; i++)
+                    {
+                        Comer m = men[i];
+                        if (m.State != 0 || hour < m.Free || hour >= 12.0)
+                            continue;
+                        offer.Spare = m.Car ? Park.Spare(m.Meters, slow) : 0.0;
+                        if (Plan.Judge(offer, hour, m.Way, m.HomeBy, 22.0) != BusAnswer.Planned)
+                            continue;
+                        double ski = Math.Min(22.0, Plan.SkiUntil(offer, m.Way, m.HomeBy)) - offer.Latest - offer.Up;
+                        if (m.Roll >= Plan.TripWorth(ski, 2.0 * m.Way + offer.Up + offer.Home))
+                            continue;
+                        m.State = 1;
+                        m.At = hour + m.Needs;
+                        m.Until = Math.Min(22.0, Plan.SkiUntil(offer, m.Way, m.HomeBy));
+                        offer.Seats--;
+                    }
+                }
+                slow = late ? slow : Park.ForgetDrive(slow);
+                sum.None += came == 0 ? 1 : 0;
+            }
+            return sum;
+        }
+
+        /// <summary>A run after the first hour of the morning waits for people who come by car (Day.LaterHold). Nobody who was told a run and is on time misses it, and the hour on the
+        /// board never gets later for those aboard.</summary>
+        private static void LaterRuns(Func<bool, string, string, bool> check)
+        {
+            foreach ((double ride, double home) in new[] { (4.4, 4.4), (4.4, 5.8), (3.2, 5.8), (2.0, 2.0) })
+                foreach (int buses in new[] { 1, 2, 4 })
+                    foreach ((int cars, int walkers, double wakes) in new[] { (88, 12, 4.2), (88, 3, 5.2), (0, 12, 4.2), (0, 100, 4.2), (0, 400, 4.2) })
+                    {
+                        const int weeks = 2;
+                        Mornings was = Play(buses, ride, home, cars, walkers, wakes, 0.0, weeks), now = Play(buses, ride, home, cars, walkers, wakes, Rides.ParkHold, weeks);
+                        double n = 14.0 * weeks, seats = Math.Max(1.0, now.Cars + now.Walkers), seatsWas = Math.Max(1.0, was.Cars + was.Walkers);
+                        string what = FormattableString.Invariant($"ride {ride} h, home {home} h, {buses} bus(es), {cars} by car, {walkers} walkers, first ones up at {wakes}: {was.Cars / n:F1} -> {now.Cars / n:F1} drivers and {was.Walkers / n:F1} -> {now.Walkers / n:F1} walkers a day, days with no driver {was.None} -> {now.None} of {n}, stand {was.Stand:F1} -> {now.Stand:F1} h, skiing {was.Ski / seatsWas:F1} -> {now.Ski / seats:F1} h, on time but no bus {was.Stranded} -> {now.Stranded}, hour moved later {was.Later} -> {now.Later}, too short {was.Short} -> {now.Short}");
+                        check(now.Stranded <= was.Stranded && now.Later <= was.Later && now.Stand <= Math.Max(was.Stand, Rides.ParkHold + 0.35), W, what);
+                        check(cars == 0 || (buses == 1 ? now.Cars >= was.Cars : now.Cars >= was.Cars + 4.0 * n), W, "more people come by car: " + what);
+                        check(cars > 0 || now.Walkers >= was.Walkers, W, "where nobody comes by car, no fewer people walk to the bus: " + what);
+                    }
+            // with the seats that people who walk keep (Open, Left)
+            foreach ((double ride, double grows) in new[] { (2.0, 1.0), (3.2, 1.375), (4.4, 1.0) })
+                foreach (int buses in new[] { 1, 2, 4 })
+                    foreach ((int near, double slow) in new[] { (30, 1.0), (30, 1.25), (600, 1.25), (5143, 1.25) })
+                    {
+                        int wasCars = 0, nowCars = 0, wasWalk = 0, nowWalk = 0;
+                        for (int seed = 0; seed < 14; seed++)
+                        {
+                            Morning Of(double hold) => new Morning { Walking = near, Far = 1172, Buses = buses, Ride = ride, Grows = grows, FarM = 3000.0, Slow = slow, LaterHold = hold }.Play(seed);
+                            Morning was = Of(0.0), now = Of(Rides.ParkHold);
+                            wasCars += was.ByCar;
+                            nowCars += now.ByCar;
+                            wasWalk += was.Walkers.Count;
+                            nowWalk += now.Walkers.Count;
+                        }
+                        string what = FormattableString.Invariant($"ride {ride} h, {buses} bus(es), {near} people near the stop, learned {slow}: {wasCars / 14.0:F1} -> {nowCars / 14.0:F1} by car, {wasWalk / 14.0:F1} -> {nowWalk / 14.0:F1} walk");
+                        check(nowWalk >= wasWalk * 0.99, W, "no fewer people walk to the bus: " + what);
+                        check(buses == 1 ? nowCars == wasCars : near > 30 || nowCars >= wasCars + 5 * 14, W, "at the edge of town at least 5 more people a day come by car with two buses or more, and one bus is as before: " + what);
+                    }
+            // the hour itself: never earlier than without parking, never too late for the hill, and the first run keeps its hour
+            string wrong = "";
+            foreach (double ride in new[] { 0.5, 1.5, 2.2, 3.2, 4.4, 6.0 })
+                foreach (double later in new[] { 1.0, 1.4, 2.0 })
+                    for (double ready = 5.0; ready < 14.0; ready += 0.05)
+                    {
+                        Rides.RideTimes t = new Rides.RideTimes { UpMorning = ride, UpLater = ride * later, DownMorning = ride, DownLater = ride, Home = ride, Night = ride };
+                        Rides.Day plain = Rides.DayOf(true, 9.0, 22.0, t, true), parks = plain, route;
+                        parks.LaterHold = Rides.ParkHold;
+                        route = SkiBusRouteRules.DayOf(parks, 2);
+                        double a = Rides.LatestLeave(plain, t, ready), b = Rides.LatestLeave(parks, t, ready), first = Rides.LatestLeave(plain, t, plain.FirstLeave);
+                        bool ok = b >= a && b <= ready + Rides.ParkHold + 1e-9 && (b == a || b + t.Up(b) <= plain.LastArrive + 1e-9) && (ready > first || b == a) && Rides.LatestLeave(route, t, ready) == Rides.LatestLeave(SkiBusRouteRules.DayOf(plain, 2), t, ready);
+                        if (!ok && wrong == "")
+                            wrong = FormattableString.Invariant($"ride {ride} x {later}, ready {ready:F2}: {a:F2}, with parking {b:F2}");
+                    }
+            check(wrong == "", W, "the latest hour at a station with parking: " + wrong);
+            Rides.RideTimes two = new Rides.RideTimes { UpMorning = 2.0, UpLater = 2.0, DownMorning = 2.0, DownLater = 2.0, Home = 2.0, Night = 2.0 };
+            Rides.Day day = Rides.DayOf(true, 9.0, 22.0, two, true);
+            Rides.Order At(double hold, int aboard)
+            {
+                Rides.Day d = day;
+                d.LaterHold = hold;
+                return Rides.AtStop(d, two, 9.5, 1.25, new Rides.People { Seats = 80, Aboard = aboard });
+            }
+            check(At(0.0, 5) == Rides.Order.Go && At(Rides.ParkHold, 5) == Rides.Order.Hold && At(Rides.ParkHold, 80) == Rides.Order.Go && At(Rides.ParkHold, 0) == Rides.Order.Go, W,
+                "a later run with parking waits for its hour while nobody is on the way, and leaves at once when it is full");
         }
 
         /// <summary>A station in the crowd and one at the edge of town, day after day. Half of the far homes are nearer to the crowded one.</summary>
