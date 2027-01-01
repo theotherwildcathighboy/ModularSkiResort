@@ -645,8 +645,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>At the day roll, the outing skiers still in custody (0 expected: the closing sends everyone home), up to 5 with their
-        /// state, deadline and vehicle, so a leftover has a name in the log.</summary>
+        /// <summary>At the day roll, the outing skiers still in custody, up to 5 with their state, deadline and vehicle, so a leftover has a name in the log. The closing sends everyone
+        /// home. Who took the last cabin down, or is on the hidden way back to the lodge, is released at ReadyAt. That is no fault.</summary>
         private void LogOutingsAtMidnight(uint now, int inCustody)
         {
             int n = 0;
@@ -655,9 +655,11 @@ namespace SkiResortMod.Systems
                 if (!r.Day || !r.Outing || n >= 5)
                     continue;
                 n++;
-                LogAfterFrame($"Riders [outings]: WARN at the day roll outing rider {r.Body.Index}:{r.Body.Version} (citizen {r.Citizen.Index}:{r.Citizen.Version}) " +
-                             $"is still in custody: state {r.State}, vehicle {r.Vehicle.Index}:{r.Vehicle.Version}, lodge {r.Lodge.Index}:{r.Lodge.Version}, " +
-                             $"deadline {(int)(r.Deadline - now)} frames from now; {inCustody} outing skier(s) in custody at frame {now}");
+                int ready = (int)(r.ReadyAt - now);
+                string what = r.Leaving && ready > 0 ? "is on the way back to the lodge and leaves the hill there" : r.Down ? "is on the way down from the top" : "WARN is still at the hill";
+                LogAfterFrame($"Riders [outings]: at the day roll outing rider {r.Body.Index}:{r.Body.Version} (citizen {r.Citizen.Index}:{r.Citizen.Version}) " +
+                             $"{what}: state {r.State}, leaving {r.Leaving}, down {r.Down}, ready {ready} frames from now, vehicle {r.Vehicle.Index}:{r.Vehicle.Version}, " +
+                             $"lodge {r.Lodge.Index}:{r.Lodge.Version}, deadline {(int)(r.Deadline - now)} frames from now; {inCustody} outing skier(s) in custody at frame {now}");
             }
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
             {
