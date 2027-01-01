@@ -1685,6 +1685,20 @@
       ["thousands", {}, { chair: 1236, line: 2320, skiing: 1152, way: 1040, wait: 3 }],
     ];
     for (const [what, row, count] of liftStates) S["Ash Flat (runs, lifts, problems), lift card, " + what] = quad(row, count);
+    // The attraction's page, one scenario for each thing its bar and its help can say. [name, the live row, the problems of the area]
+    const attract = (o, rows) => ashWith({ resortLive: [Object.assign({}, live, o), live2], problems: (rows || []).map((p) => Object.assign({ sign: SIGN, severity: 2, subject: NULL, subjectTop: NULL, name: "", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" }, p)) });
+    const attractStates = [
+      ["a black trail missing", { attraction: 55, attractionFull: 58, lodgePart: 30, terrain: 28.5, runsValue: 9.4, runsValueFull: 9.4, liftsValue: 21, schoolValue: 12, varietyMultiplier: 1, varietyBands: 3, bandsWhenOpen: 3, terrainSum: 50.9 }],
+      ["every level open", { attraction: 81, attractionFull: 85, lodgePart: 46, terrain: 39.4, runsValue: 24, runsValueFull: 24, liftsValue: 40, terrainSum: 97 }],
+      ["two levels missing", { attraction: 37, attractionFull: 40, varietyMultiplier: 1, varietyBands: 1, bandsWhenOpen: 1 }],
+      ["no lodge", { attraction: 13, attractionFull: 29, lodgePart: 0, lodgesActive: 0, lodgeBest: "" }, [{ code: 1, ifFixed: 29, buildItem: "lodgeMid" }]],
+      ["no green trail for the school", { attraction: 30, attractionFull: 32, schoolValue: 0, varietyMultiplier: 1, varietyBands: 6, bandsWhenOpen: 6 }, [{ code: 25 }]],
+      ["terrain parks", { attraction: 132, attractionFull: 140, lodgePart: 64, terrain: 76.4, runsValue: 80, runsValueFull: 80, liftsValue: 120, parkValue: 20, parkLiftValue: 4, terrainSum: 364 }],
+      ["every star", { attraction: 236, attractionFull: 236, efficiencyPct: 100, lodgePart: 84, terrain: 152, runsValue: 420, runsValueFull: 420, liftsValue: 560, parkValue: 24, terrainSum: 1444 }],
+      ["lodges closed for the off-season", { attraction: 20, attractionFull: 22, lodgesOffSeason: 3, lodgePart: 2 }],
+      ["after a load", { attractionHeld: true }],
+    ];
+    for (const [what, o, rows] of attractStates) S["Ash Flat (runs, lifts, problems), attraction, " + what] = attract(o, rows);
     // The skier card on the way with the ski bus: at the stop, up, home
     S["Ash Flat, skier card, waiting for the ski bus"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 18, placeKind: 4, place: E(8501), placeName: "Schlossplatz", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });
     S["Ash Flat, skier card, ski bus up"] = Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({ doing: 19, placeKind: 0, place: NULL, placeName: "", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) });
@@ -1999,6 +2013,19 @@
   // for the shown area's complete lifts. In summer its summer picture, with `mountainPaint: "line"` the one with a snow line (the same view). `stillLifts`: the numbers of the lifts that stand although their status says they run.
   const paint = window.SkiMountain && window.SkiMountain.corwen;
   const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
+  // The parts of the attraction, as HubRules.AttractionParts splits it: whole points that add up to it.
+  const partsOf = (l) => {
+    const raw = [0, l.runsValue, l.liftsValue, l.schoolValue, l.parkValue + (l.parkLiftValue || 0)].map((x) => Math.max(0, x || 0)), values = raw.reduce((a, x) => a + x, 0), rest = Math.max(0, l.terrain || 0);
+    const share = raw.map((x, i) => (i === 0 ? Math.max(0, l.lodgePart || 0) : values > 0 ? rest * x / values : 0)), sum = share.reduce((a, x) => a + x, 0);
+    const exact = share.map((x, i) => (sum > 0 ? x / sum * l.attraction : i === 0 ? l.attraction : 0)), out = exact.map(Math.floor);
+    for (let left = l.attraction - out.reduce((a, x) => a + x, 0); left > 0; left--) out[exact.reduce((best, x, i) => (x - out[i] > exact[best] - out[best] ? i : best), 0)]++;
+    return out;
+  };
+  for (const v of Object.values(window.SkiScenarios)) {
+    if (!v.resortLive) continue;
+    v.resortLive = v.resortLive.map((l) => { if (!l) return l; const p = l.attraction >= 0 ? partsOf(l) : [-1, -1, -1, -1, -1];
+      return Object.assign({}, l, { partLodge: p[0], partTrails: p[1], partLifts: p[2], partSchool: p[3], partParks: p[4] }); });
+  }
   for (const [name, v] of Object.entries(window.SkiScenarios)) {
     if (v.mountain) { window.SkiScenarios[name] = Object.assign({ mountainMoves: [] }, v); continue; }
     const sign = v.selectedResort && v.selectedResort.index ? v.selectedResort : (v.resorts.find((r) => r.kind === 0) || { sign: NULL }).sign;

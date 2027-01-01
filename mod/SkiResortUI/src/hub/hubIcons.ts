@@ -53,6 +53,8 @@ import glyphSlow from "./toolGlyphs/slow.svg";
 import glyphSignMerge from "./toolGlyphs/signMerge.svg";
 import glyphRope from "./toolGlyphs/rope.svg";
 import glyphSkier from "./toolGlyphs/skier.svg";
+import glyphTrail from "./toolGlyphs/trail.svg";
+import glyphMonthly from "./toolGlyphs/monthly.svg";
 import glyphSeat from "./toolGlyphs/seat.svg";
 import glyphWait from "./toolGlyphs/wait.svg";
 import glyphClock from "./toolGlyphs/clock.svg";
@@ -149,7 +151,7 @@ export const SIGN_KIND_ART: Readonly<Record<string, SignKindArt>> = {
 export const PIC_GLYPH = {
   guests: "Media/Game/Icons/Tourist.svg", parking: "Media/Game/Icons/Parking.svg", warning: "Media/Glyphs/Warning.svg", star: "Media/Glyphs/RatingStar.svg",
   snow: "Media/Game/Climate/Snow.svg", skier: glyphSkier, seat: glyphSeat, wait: glyphWait, clock: glyphClock, bus: glyphBus, town: glyphTown, hill: glyphHill,
-  lodge: glyphLodge, lift: glyphLift,
+  lodge: glyphLodge, lift: glyphLift, trail: glyphTrail, money: glyphMonthly,
 } as const;
 
 /** the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */

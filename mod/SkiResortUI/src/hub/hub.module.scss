@@ -55,6 +55,8 @@ $tabH: calc(24rem * var(--fontScale));
   --hubBoardDash: rgba(255, 183, 74, 0.5);
   --hubBuyEdge: rgba(240, 251, 255, 0.75);  // the frame of a row that can be bought
   --hubBuyBg: rgba(255, 255, 255, 0.05);
+  --hubAccentLight: rgba(143, 220, 248, 1);   // every second piece of a bar, beside --accentColorNormal
+  --hubPieceGap: rgba(36, 48, 66, 1);         // the line between two pieces
   --hubOther: rgba(169, 184, 197, 1);       // the second amount of a meter: other guests beside the skiers
   --hubPlanSale: rgba(76, 175, 80, 0.45);   // T284: a pass plan month on sale (MonthStrip)
   --hubPlanRise: rgba(255, 196, 70, 0.5);   // T284: a pass plan month that starts a price rise
@@ -3771,22 +3773,7 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 0rem;
 }
 
-// -- score bar, ticks, labels (design 5.2) ------------------------------------------------------------
-.scoreBar {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  height: 0.5em;
-  margin-top: 6rem;
-  margin-left: 10rem;
-  margin-right: 10rem;
-  font-size: var(--fontSizeS);
-  background-color: var(--sectionBackgroundColor);
-  border-radius: 2rem;
-  overflow: hidden;
-}
-
+// -- bars of pieces (FlexBar) ------------------------------------------------------------
 .barPart {
   flex-shrink: 1;
   flex-basis: 0rem;
@@ -3797,83 +3784,8 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--accentColorNormal);
 }
 
-.scoreGhost {
-  background-color: var(--accentColorNormal);
-  opacity: 0.35;
-}
-
 .barRest {
   background-color: rgba(0, 0, 0, 0);
-}
-
-.scoreTicks {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  height: 5rem;
-  margin-left: 10rem;
-  margin-right: 10rem;
-}
-
-.tickSpace {
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-}
-
-.tick {
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: 2rem;
-  background-color: var(--hubTick);
-}
-
-// The marker at the score (hubRules.scoreTickRow), the bar's fill color, a little wider than a tick
-.tickValue {
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: 4rem;
-  background-color: var(--accentColorNormal);
-}
-
-.scoreLabels {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  height: 1.3em;
-  margin-bottom: 4rem;
-  margin-left: 10rem;
-  margin-right: 10rem;
-  line-height: 130%;
-  font-size: var(--fontSizeXS);
-  color: var(--normalTextColor);
-}
-
-// A label's cell is centered on its tick (hubRules.scoreLabelCells), so a centered text sits under the tick
-.scoreLabel {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-  white-space: nowrap;
-}
-
-.scoreLabelStar {
-  flex-shrink: 0;
-  width: 1em;
-  height: 1em;
-  margin-left: 2rem;
-  background-color: var(--hubGold);
-}
-
-.scoreGap {
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
 }
 
 // -- runs view (design 5.2) ---------------------------------------------------------------------------
@@ -9063,6 +8975,141 @@ $tabH: calc(24rem * var(--fontScale));
 
 .starRowFill {
   background-color: var(--hubGold);
+}
+
+// The attraction as a bar that grows toward the next star (AttractionCard.tsx): symbols above, the stars' points below
+.at {
+  flex-shrink: 0;
+  padding-top: 4rem;
+  padding-bottom: 8rem;
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+}
+
+.atIcons,
+.atStars {
+  position: relative;
+  height: calc(24rem * var(--fontScale));
+}
+
+.atTrack {
+  position: relative;
+  height: calc(20rem * var(--fontScale));
+  background-color: var(--hubStarOff);
+}
+
+.atSpot {
+  position: absolute;
+  top: 0rem;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+}
+
+.atIcon {
+  flex-shrink: 0;
+  width: calc(18rem * var(--fontScale));
+  height: calc(18rem * var(--fontScale));
+}
+
+.atPart {
+  position: absolute;
+  top: 0rem;
+  height: 100%;
+  background-color: var(--accentColorNormal);
+  border-right-width: 2rem;
+  border-right-style: solid;
+  border-right-color: var(--hubPieceGap);
+}
+
+.atPartLight {
+  background-color: var(--hubAccentLight);
+}
+
+.atValue {
+  position: absolute;
+  top: 0rem;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 100%;
+  padding-left: 8rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.atMark {
+  position: absolute;
+  top: -4rem;
+  bottom: -4rem;
+  width: 2rem;
+  margin-left: -1rem;
+  background-color: var(--normalTextColor);
+}
+
+.atMarkEnd {
+  margin-left: -2rem;
+}
+
+.atStar {
+  position: absolute;
+  top: 6rem;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-left: calc(-9rem * var(--fontScale));
+  font-weight: bold;
+}
+
+.atStarEnd {
+  right: 0rem;
+  margin-left: 0rem;
+}
+
+// The trail levels of the bonus. A missing one has a dashed ring
+.atLevels {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding-top: 4rem;
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeM);
+}
+
+.atLevel {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: calc(28rem * var(--fontScale));
+  height: calc(28rem * var(--fontScale));
+  margin-right: 6rem;
+}
+
+.atRing {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 100%;
+  height: 100%;
+}
+
+.atLevelIcon {
+  width: calc(20rem * var(--fontScale));
+  height: calc(20rem * var(--fontScale));
+}
+
+.atLevelOff {
+  opacity: 0.45;
+}
+
+.atBonus {
+  margin-left: 4rem;
+  font-weight: bold;
 }
 
 // The picked lift: up the mountain, down on skis, back to the line (LiftCard.tsx). The numbers stand over the picture's own 380 by 160 grid

@@ -367,11 +367,6 @@ function run(srcDir) {
     ["full", "partial", "partial", "none", "none"]);
 
   // T7 bars
-  eq("T7.1 score Copper Bowl", R.scoreBarParts(34, 69), [34, 35, 231]);
-  eq("T7.2 score unknown", R.scoreBarParts(-1, -1), [0, 0, 300]);
-  eq("T7.3 score above full (budget > 100 %)", R.scoreBarParts(60, 48), [60, 0, 240]);
-  eq("T7.4 score clamp", [R.scoreBarParts(350, 400), R.scoreBarParts(208, 250)], [[300, 0, 0], [208, 42, 50]]);
-  eq("T7.5 score zero", R.scoreBarParts(0, 0), [0, 0, 300]);
   eq("T7.6 guests", [R.guestBarParts(84, 210), R.guestBarParts(210, 210), R.guestBarParts(-1, 210), R.guestBarParts(0, 0)], [[84, 126], [210, 0], [0, 1], [0, 1]]);
   // The fixed ladder 50, 100, 200, 500, 1000, 2000, and two field-observed cases.
   eq("T7.7 guestBarScale", [R.guestBarScale(2, -1), R.guestBarScale(0, 0), R.guestBarScale(50, 46), R.guestBarScale(51, 0), R.guestBarScale(90, 46),
@@ -1049,12 +1044,12 @@ function run(srcDir) {
     eq("T299 folds are independent: opening one never closes another; a click on an open one closes only it",
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
-    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2), the Finances view's prices and the two Guests folds that say why guests stay away, the News page's newest season + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar", bldFamilies: "lodges,services,safety" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Finances view's prices and the two Guests folds that say why guests stay away, the News page's newest season + independent folds (T299), pager always drawn, folds in Attraction (the figures apart) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar", bldFamilies: "lodges,services,safety" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Tourism bonus (T226). Finances: Prices, Season pass, Income, Running costs
+      [true, true, true, 3, 3, 4, false, false]);   // Attraction: Mountain, Welcome Sign (1.1), Tourism bonus (T226). Finances: Prices, Season pass, Income, Running costs
     {
       // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
       const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
@@ -1186,12 +1181,9 @@ function run(srcDir) {
     [5, true, true, true, false]);
   eq("T21.3 B5a: the status line renders STATUS_SNOW (or its inch form, T130) from snowDepthCm and snowPct (snow is two numbers, T18)",
     ["HUB_FMT.statusSnow", "HUB_FMT.statusSnowIn", "l.snowDepthCm", "l.snowPct", "useUnits().depthImperial"].map((x) => statusSrc.includes(x)), [true, true, true, true, true]);
-  // r126: the top rows read as the column sum they are: Lodge base, + Trails, lifts and school (its rows, = Sum, After diminishing
-  // returns), × Efficiency, (Welcome Sign), = Attraction. An empty op keeps a row's label in the column. diminishing returns is a
-  // factor (× 17 %), so its row carries ×.
-  eq("T21.4 B6: operator cells on the receipt: lodge base, + fold (+ + + + terrain parks x x = sum, x diminishing returns), x efficiency, = result, sign fold; no SCORE_OF key left",
-    [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF"), overview.includes("STAR_GLYPH")],
-    [["", "+", "+", "+", "+", "+", "×", "×", "=", "×", "×", "=", ""], false, true]);
+  eq("T21.4 B6: operator cells on the receipt, one running sum: trails + lifts + school + terrain parks x x = sum, x diminishing returns, = the terrain's points, + lodge base, x efficiency, = result; no SCORE_OF key left",
+    [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF")],
+    [["", "+", "+", "+", "×", "×", "=", "×", "=", "+", "×", "="], false]);
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
   // T22 the Finances column holds the Net's eight rows in order, and they add up to netMonth (C#'s invariant: Σ max(0, income) −
@@ -2424,8 +2416,8 @@ function run(srcDir) {
           if (m[1] !== "none" && m[1] !== "rgb(240,251,255)") gBad.push(`${g}: color ${m[1]} (a mask glyph is one color, rgb(240,251,255))`);
         }
       }
-      const R25_GLYPHS = ["bowl.svg", "bus.svg", "caution.svg", "clock.svg", "groomed.svg", "hill.svg", "liftparts.svg", "lifttool.svg", "lights.svg", "lodge.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
-        "parkRail.svg", "parkRailKink.svg", "planner.svg", "rope.svg", "seat.svg", "shed.svg", "signMerge.svg", "signs.svg", "skier.svg", "skiway.svg", "slow.svg", "snowmaking.svg", "town.svg", "tree.svg", "wait.svg"];   // r111: the trail row toggles; r114: the Signs tile and the hazard signs
+      const R25_GLYPHS = ["bowl.svg", "bus.svg", "caution.svg", "clock.svg", "groomed.svg", "hill.svg", "liftparts.svg", "lifttool.svg", "lights.svg", "lodge.svg", "merge.svg", "monthly.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
+        "parkRail.svg", "parkRailKink.svg", "planner.svg", "rope.svg", "seat.svg", "shed.svg", "signMerge.svg", "signs.svg", "skier.svg", "skiway.svg", "slow.svg", "snowmaking.svg", "town.svg", "trail.svg", "tree.svg", "wait.svg"];   // r111: the trail row toggles; r114: the Signs tile and the hazard signs
       const gImported = [...iconSrc.matchAll(/from "\.\/toolGlyphs\/([\w-]+\.svg)"/g)].map((m) => m[1]).sort();
       const strip = ["BuildStrip.tsx", "BuildDock.tsx", "QuickRunsControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
       const toolButtons = (strip.match(/button: cx\(styles\.toolButton\b/g) || []).length;
@@ -4697,16 +4689,18 @@ function run(srcDir) {
       [true, true, true]);
   }
 
-  // T126b (r126) the score bar: a marker at the score among the ticks, each label's cell centered on its tick, one multiplier style
+  // T126b (r126) the attraction bar and one multiplier style
   {
-    const sh = (xs) => xs.map((x) => x.kind === "space" ? "_" + x.grow : x.kind === "gap" ? "_" + x.grow : x.kind === "label" ? `L${x.index}:${x.grow}` : `${x.kind[0]}${x.at}`).join(" ");
-    eq("T126.6 scoreTickRow: spaces in points, the ticks, the value marker (rounded, clamped, on a tick it replaces it); unknown: ticks only",
-      [157, 50, 0, 350, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
-      ["_50 t50 _50 t100 _50 t150 _7 v157 _43 t200 _100", "_50 v50 _50 t100 _50 t150 _50 t200 _100", "v0 _50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100 v300",
-        "_10 v10 _40 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100"]);
-    eq("T126.7 scoreLabelCells: 50 [25, 75], 100 [75, 125], 150 [125, 175], 200 [175, 225] of 300 (each centered on its tick)",
-      [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
-      ["_25 L0:50 L1:50 L2:50 L3:50 _75", "L0:200", "L0:0 _200 L1:0", [50, 100, 150, 200], 300]);
+    const ab = (points, total) => { const b = CR.attractionBar(points, total, R.SCORE_TICKS, R.SCORE_MAX), p = (x) => Math.round(x * 100);
+      return [b.goal, p(b.share), b.beside, b.parts.map((x) => `${x.part}:${p(x.from)}+${p(x.share)}${x.icon ? "" : "-"}`).join(" "), b.stars.map((x) => `${x.star}@${p(x.share)}`).join(" ")]; };
+    eq("T-cards.3 attractionBar: it ends at the points of the next star and has one piece for each part that adds something; a piece under 6% has no symbol; the number stands beside the pieces while there is room; 200 and more: the scale is 300; not known: no piece",
+      [ab([28, 6, 13, 8, 0], 55), ab([20, 0, 24, 0, 0], 44), ab([30, 2, 10, 8, 0], 50), ab([60, 60, 60, 20, 30], 230), ab([-1, -1, -1, -1, -1], -1), R.SCORE_TICKS, R.SCORE_MAX],
+      [[100, 55, true, "0:0+28 1:28+6 2:34+13 3:47+8", "2@50 3@100"], [50, 88, false, "0:0+40 2:40+48", "2@100"], [100, 50, true, "0:0+30 1:30+2- 2:32+10 3:42+8", "2@50 3@100"],
+        [-1, 77, false, "0:0+20 1:20+20 2:40+20 3:60+7 4:67+10", "2@17 3@33 4@50 5@67"], [50, 0, false, "", "2@100"], [50, 100, 150, 200], 300]);
+    eq("T-cards.4 the harness shows parts that add up to the attraction, as HubRules.AttractionParts sends them",
+      Object.entries(harnessWin.SkiScenarios).filter(([, v]) => (v.resortLive || []).some((l) => l && l.attraction >= 0 && l.partLodge + l.partTrails + l.partLifts + l.partSchool + l.partParks !== l.attraction)).map(([n]) => n), []);
+    const halfSum = (fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortScore.cs"), "utf8").match(/VarietyFactor = 1\.(\d+);/) || [])[1];
+    eq("T-cards.5 the bonus for a trail of every level is the model's", [halfSum, read(path.join("hub", "AttractionCard.tsx")).includes(`>+${halfSum}%<`)], ["15", true]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
     const ov126 = read(path.join("hub", "AttractionView.tsx"));
     eq("T126.9 the receipt: Variety and Vertical as percents, the sum and the diminishing step as rows (no \"counts as\"), no halved label",

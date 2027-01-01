@@ -1851,60 +1851,9 @@ export function tripPlannerNote(city: CityStats | null | undefined): TripPlanner
 }
 
 
-/** Score bar (0 to SCORE_MAX): integer flex-grow of [fill, ghost, rest]. Unknown attraction -> [0, 0, SCORE_MAX]. */
-export function scoreBarParts(attraction: number, full: number): [number, number, number] {
-  const clamp = (x: number): number => Math.min(SCORE_MAX, Math.max(0, Math.round(x)));
-  if (!(attraction >= 0)) return [0, 0, SCORE_MAX];
-  const a = clamp(attraction);
-  const f = Math.max(a, full >= 0 ? clamp(full) : a);
-  return [a, f - a, SCORE_MAX - f];
-}
-
 /** The score bar's ticks: the attraction the stars 2 to 5 need (C# ResortStarRules.AttractionGoal), out of SCORE_MAX (C# SkiResortScore.MaxAttraction). */
 export const SCORE_TICKS: readonly number[] = [50, 100, 150, 200];
 export const SCORE_MAX = 300;
-
-export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
-
-/** The tick row under the score bar as flex items: spaces (flex-grow in score points), the ticks
- *  and one value marker at the score (rounded, 0..max). A value on a tick replaces that tick. Unknown value (< 0, not finite): the
- *  ticks only. A space of 0 is left out. */
-export function scoreTickRow(value: number, ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreTickItem[] {
-  const v = typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(max, Math.round(value)) : -1;
-  const points: ScoreTickItem[] = ticks.filter((t) => t !== v).map((t): ScoreTickItem => ({ kind: "tick", at: t }));
-  if (v >= 0) points.push({ kind: "value", at: v });
-  points.sort((a, b) => (a as { at: number }).at - (b as { at: number }).at);
-  const out: ScoreTickItem[] = [];
-  let prev = 0;
-  for (const p of points) {
-    const at = (p as { at: number }).at;
-    if (at > prev) out.push({ kind: "space", grow: at - prev });
-    out.push(p);
-    prev = at;
-  }
-  if (max > prev) out.push({ kind: "space", grow: max - prev });
-  return out;
-}
-
-export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; grow: number; index: number };
-
-/** The label row as flex cells, each label's cell centered on its tick (a
- *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
- *  50 [25, 75], 100 [75, 125], 150 [125, 175], 200 [175, 225] of 300. Gaps of 0 are left out. */
-export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
-  const out: ScoreLabelCell[] = [];
-  let prev = 0;
-  ticks.forEach((t, i) => {
-    const lo = i === 0 ? 0 : (ticks[i - 1] + t) / 2;
-    const hi = i === ticks.length - 1 ? max : (t + ticks[i + 1]) / 2;
-    const half = Math.max(0, Math.min(t - lo, hi - t));
-    if (t - half > prev) out.push({ kind: "gap", grow: t - half - prev });
-    out.push({ kind: "label", grow: 2 * half, index: i });
-    prev = t + half;
-  });
-  if (max > prev) out.push({ kind: "gap", grow: max - prev });
-  return out;
-}
 
 /** a receipt multiplier as a whole percent (1.15 -> 115), the Efficiency row's style. Unknown (< 0, not finite) -> -1. */
 export function multiplierPct(m: number): number {
