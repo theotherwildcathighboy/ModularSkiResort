@@ -817,7 +817,7 @@ export const HUB_LOC = {
   moneyNoteDistrict: ["SkiResort.Hub.MONEY_NOTE[District]", "Guests who paid the entry fee of a park district skip the lift ticket."],
   moneyNoteEst: ["SkiResort.Hub.MONEY_NOTE[Est]", "≈ means some income or costs are not known yet and show as 0."],
   // the lodge-spend income row (drawn only while lodgeSpendMonth > 0, hubRules.lodgeSpendShown)
-  moneyRowLodgeSpend: ["SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spending"],
+  moneyRowLodgeSpend: ["SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spend"],
   moneyRowPassesMonth: ["SkiResort.Hub.MONEY_ROW[PassesMonth]", "Passes"],
   moneyTipLodgeSpend: ["SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What guests spend at the lodges. The amount is set in the advanced Options."],
   // rows drawn while passes are on or used (hubRules.passesShown)
@@ -925,7 +925,7 @@ export const HUB_LOC = {
   historyResidents: ["SkiResort.Hub.HISTORY[Residents]", "Residents"],
   historySkiDays: ["SkiResort.Hub.HISTORY[SkiDays]", "Ski-day trips"],
   historyTickets: ["SkiResort.Hub.HISTORY[Tickets]", "Lift tickets"],
-  historyLodge: ["SkiResort.Hub.HISTORY[Lodge]", "Lodge spending"],
+  historyLodge: ["SkiResort.Hub.HISTORY[Lodge]", "Lodge spend"],
   historyPasses: ["SkiResort.Hub.HISTORY[Passes]", "Passes"],
   historyLessons: ["SkiResort.Hub.HISTORY[Lessons]", "Lessons"],
   historyLifts: ["SkiResort.Hub.HISTORY[Lifts]", "Lifts"],

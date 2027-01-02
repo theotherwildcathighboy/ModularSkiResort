@@ -2318,7 +2318,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_NOTE[Rwh]", "The Realistic Workplaces mod is active, so the real wage bill can differ." },
                 { "SkiResort.Hub.MONEY_NOTE[Est]", "≈ means some income or costs are not known yet and show as 0." },
                 // The Money view's lodge-spend income row (only while it earned money this month).
-                { "SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spending" },
+                { "SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spend" },
                 { "SkiResort.Hub.MONEY_ROW[PassesMonth]", "Passes" },
                 // The Net's pass row with its count ({N} = this month's passes sold).
                 { "SkiResort.Hub.MONEY_ROW[PassesSold]", "Passes sold · {N}" },
@@ -3148,7 +3148,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.HISTORY[Residents]", "Residents" },
                 { "SkiResort.Hub.HISTORY[SkiDays]", "Ski-day trips" },
                 { "SkiResort.Hub.HISTORY[Tickets]", "Lift tickets" },
-                { "SkiResort.Hub.HISTORY[Lodge]", "Lodge spending" },
+                { "SkiResort.Hub.HISTORY[Lodge]", "Lodge spend" },
                 { "SkiResort.Hub.HISTORY[Passes]", "Passes" },
                 { "SkiResort.Hub.HISTORY[Lessons]", "Lessons" },
                 { "SkiResort.Hub.HISTORY[Lifts]", "Lifts" },
