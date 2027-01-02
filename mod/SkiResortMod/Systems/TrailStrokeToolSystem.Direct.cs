@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
         private void TrackPress(UnityEngine.InputSystem.Mouse mouse) =>
             m_PressPx = math.max(m_PressPx, (mouse.position.ReadValue() - m_PressAt).magnitude);
 
-        private bool PressWasClick => TrailPressRules.IsClick(m_PressPx, UnityEngine.Time.unscaledTime - m_PressTime, m_Raw.Count);
+        private bool PressWasClick => TrailPressRules.IsClick(m_PressOn, m_PressPx, UnityEngine.Time.unscaledTime - m_PressTime, m_Raw.Count);
 
         private void ClickOn()
         {

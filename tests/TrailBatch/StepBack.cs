@@ -135,7 +135,9 @@ namespace TrailBatch
             Check(files.Skip(1).Append("TrailStrokeToolSystem.Direct.cs").All(f => !CtSrc(f).Contains("RequestDelete")), W, "a stroke, a click and the bowl brush never request a delete");
             string[] deletes = tool.Split(new[] { "RequestDelete(" }, StringSplitOptions.None);
             int key = deletes[0].LastIndexOf("keyboard.deleteKey.wasPressedThisFrame", StringComparison.Ordinal);
-            Check(deletes.Length == 2 && key >= 0 && deletes[0].IndexOf(';', key) < 0 && deletes[1].StartsWith("Picked, ") && deletes[0].Substring(key).Contains("Mode.Idle"), W,
+            string rule = key >= 0 ? deletes[0].Substring(key) : "";   // TB-PR10 tests the rule itself
+            Check(deletes.Length == 2 && rule.Split(';').Length == 2 && rule.Contains("TrailPressRules.DeleteKey(typing, m_Mode == Mode.Idle, ParkMode, Picked != Entity.Null,") &&
+                  rule.TrimEnd().EndsWith("if (act == TrailDeleteAct.DeletePicked)\n                    m_Trails.") && deletes[1].StartsWith("Picked, "), W,
                   "the tool requests one delete: of the picked trail, by the Delete key, while nothing is drawn");
             Check(tool.Split(new[] { "TrailEndRules.Snap(" }, StringSplitOptions.None).Length == 2 && !pend.Contains("TrailEndRules.Snap("), W,
                   "one place snaps a start or an end (SnapFor, behind the Snapping check)");

@@ -1,11 +1,11 @@
-// The trail tool's left button, the picked trail and build on release (TrailPressRules). Cases TB-PR1..TB-PR8:
-// - TB-PR1 a press: a handle of the picked trail edits, a press on any other ground or trail starts a stroke
-// - TB-PR2 the bar's acts and the short ways (Shift, Alt) work on the picked trail only; on another trail they pick it
-// - TB-PR3 a click picks, unpicks, or says a trail needs a length; it never builds
+// The trail tool's left button, the picked trail and build on release (TrailPressRules, NoticeTime). Cases TB-PR1..TB-PR11:
+// - TB-PR1 a press edits a handle or starts a stroke; TB-PR2 the bar's acts and the short ways work on the picked trail only, on another they pick it
+// - TB-PR3 a click picks, unpicks, or says a trail needs a length; it never builds; TB-PR11 a still press on a trail is a click
 // - TB-PR4 a released stroke is built once or dropped with its reason, never kept and never tried twice
 // - TB-PR5 a felled tree does not stand up on a trail that lies there now
 // - TB-PR6 the tool's sources: one shape for the price and the build, undo by serial, trees and ground on the undo step; TB-PR7 the Ground option
-// - TB-PR8 the game's bulldozer: only a click that starts and ends on one trail deletes it
+// - TB-PR8 the game's bulldozer: only a click that starts and ends on one trail deletes it; TB-PR9 a notice stays for seconds, not for frames
+// - TB-PR10 the Delete key: the picked trail, else the drawn one that waits
 
 using System;
 using System.Linq;
@@ -40,9 +40,53 @@ namespace TrailBatch
             Check(!Run((none, true, false, 0f), (a, false, false, 0f)), D, "a press on nothing that comes up over a trail");
         }
 
+        private static void NoticeTests()
+        {
+            const string D = "TB-PR9";
+            foreach (int fps in new[] { 20, 60, 144, 300 })
+            {
+                int frames = 0;
+                while (NoticeTime.Shows(100f + frames / (float)fps, 100f, NoticeTime.ShortS))
+                    frames++;
+                Check(Math.Abs(frames / (float)fps - NoticeTime.ShortS) <= 1f / fps + 0.001f, D, $"a refusal stays {NoticeTime.ShortS} s at {fps} fps ({frames} frames)");
+            }
+            Check(!NoticeTime.Shows(0f, float.NegativeInfinity, NoticeTime.LongS), D, "nothing was said yet");
+            string[] files = { "TrailSystem.cs", "TrailSystem.TrackEarth.cs", "TrailTooltipSystem.cs", "TrailTooltipSystem.Park.cs", "QuickRunsToolSystem.cs",
+                               "QuickRunsToolSystem.Build.cs", "QuickRunsToolSystem.Worker.cs", "ResortLiftBuildSystem.cs" };
+            Check(files.All(f => !CtSrc(f).Contains("NoticeFrames")), D, "no notice counts frames");
+            Check(CtSrc("TrailStrokeToolSystem.Park.cs").Contains("ToolNotice(\"REFUSE_MONEY\", live.Price)"), D, "a park feature the city cannot pay names its price");
+        }
+
+        private static void DeleteKeyTests()
+        {
+            const string D = "TB-PR10";
+            bool[] bits = { false, true };
+            foreach (bool typing in bits) foreach (bool idle in bits) foreach (bool park in bits) foreach (bool picked in bits) foreach (bool waits in bits)
+            {
+                TrailDeleteAct act = TrailPressRules.DeleteKey(typing, idle, park, picked, waits);
+                TrailDeleteAct want = typing || !idle || park ? TrailDeleteAct.None : picked ? TrailDeleteAct.DeletePicked : waits ? TrailDeleteAct.CancelPending : TrailDeleteAct.None;
+                Check(act == want, D, $"typing {typing}, idle {idle}, park {park}, picked {picked}, waits {waits}: {want}");
+            }
+            string tool = CtSrc("TrailStrokeToolSystem.cs");
+            int z = tool.IndexOf("keyboard.zKey.wasPressedThisFrame", StringComparison.Ordinal), last = tool.IndexOf("float2 last = m_Cursor;", StringComparison.Ordinal);
+            Check(z > 0 && last > z && !tool.Substring(z, last - z).Contains("overWorld"), D, "Ctrl+Z and Delete also work with the mouse over the hub");
+            Check(tool.Contains("bool typing = InputManager.instance.hasInputFieldFocus;"), D, "but not in a text field");
+
+            const string C = "TB-PR11";
+            foreach (TrailPressOn on in (TrailPressOn[])Enum.GetValues(typeof(TrailPressOn)))
+            {
+                bool trail = on != TrailPressOn.Ground;
+                Check(TrailPressRules.IsClick(on, 6f, 2f, 9) == trail, C, $"a slow press on {on} that slips 6 px is {(trail ? "a click" : "a stroke")}");
+                Check(TrailPressRules.IsClick(on, 6f, 0.2f, 9) && TrailPressRules.IsClick(on, 0f, 9f, 1), C, $"a tap and a still press on {on} are clicks");
+                Check(!TrailPressRules.IsClick(on, 7f, 0.1f, 2), C, $"a drag from {on} is a stroke");
+            }
+        }
+
         private static void PressTests()
         {
             BulldozeClicks();
+            NoticeTests();
+            DeleteKeyTests();
             var all = (TrailPressOn[])Enum.GetValues(typeof(TrailPressOn));
             var ops = (TrailOp[])Enum.GetValues(typeof(TrailOp));
             bool[] bits = { false, true };

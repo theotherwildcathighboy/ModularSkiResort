@@ -21,6 +21,9 @@ namespace SkiResortMod.Systems
     /// <summary>What a released stroke does while the tool builds on release.</summary>
     public enum DirectBuild : byte { Wait, Build, Drop }
 
+    /// <summary>What the Delete key does in the trail tool.</summary>
+    public enum TrailDeleteAct : byte { None, DeletePicked, CancelPending }
+
     /// <summary>A click of the game's bulldozer on a trail (TrailBulldozeSystem): the button went down and came up on the same trail, and the
     /// mouse stayed on its spot. A press on anything else, or a drag over trees that ends on a trail, never deletes one.</summary>
     public struct TrailBulldozeClick
@@ -60,10 +63,19 @@ namespace SkiResortMod.Systems
             return on == TrailPressOn.PickedNode ? TrailPressAct.MoveNode : on == TrailPressOn.PickedEdge ? TrailPressAct.MoveEdge : TrailPressAct.Stroke;
         }
 
-        /// <summary>Was the released press a click? It stayed on its spot, and it was short or drew nothing (one raw sample): a long still press
-        /// between two snap targets must not build a trail from one to the other. From far away 6 pixels are a whole trail.</summary>
-        public static bool IsClick(float movedPx, float heldS, int samples) =>
-            movedPx <= TrailRightClick.ClickPixels && (heldS <= TrailRightClick.TapSeconds || samples <= 1);
+        /// <summary>Was the released press a click? It stayed on its spot, and it was short, drew nothing (one raw sample) or began on a trail:
+        /// a long still press between two snap targets must not build a trail from one to the other, and a slow press on a trail means that
+        /// trail. From far away 6 pixels are a whole trail.</summary>
+        public static bool IsClick(TrailPressOn on, float movedPx, float heldS, int samples) =>
+            movedPx <= TrailRightClick.ClickPixels && (on != TrailPressOn.Ground || heldS <= TrailRightClick.TapSeconds || samples <= 1);
+
+        /// <summary>The Delete key. It counts wherever the mouse is, since the dock shows it, but never while the player types in a text field or
+        /// holds a stroke or a handle (<paramref name="idle"/> false). In park mode the player means a feature. <paramref name="waits"/>: a drawn
+        /// trail waits for Create.</summary>
+        public static TrailDeleteAct DeleteKey(bool typing, bool idle, bool park, bool picked, bool waits) =>
+            typing || !idle || park ? TrailDeleteAct.None
+            : picked ? TrailDeleteAct.DeletePicked
+            : waits ? TrailDeleteAct.CancelPending : TrailDeleteAct.None;
 
         /// <summary>A press that became a stroke came up on one spot. <paramref name="on"/>: what lay under the press.
         /// <paramref name="picked"/>: a trail is picked.</summary>
