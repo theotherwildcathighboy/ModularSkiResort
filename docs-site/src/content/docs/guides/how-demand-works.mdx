@@ -5,7 +5,7 @@ description: The curves behind ticket price, season pass, destination pass, tour
 
 import DemandChart from '../../../components/DemandChart.astro'
 
-Every price in the mod answers to one of six curves. The curves for the lift ticket stretch with the attraction of the ski area. The graphs and tables here are generated from the mod's code, so they
+Six curves decide how guests react to your prices. The curves for the lift ticket stretch with the attraction of the ski area. The graphs and tables here are generated from the mod's code, so they
 show the numbers of the version you run. Where the options live: [Passes and Lessons](/guides/passes-and-lessons/). Where the
 money lands: [Economy](/guides/economy-panel/).
 
@@ -17,10 +17,10 @@ how much price they accept, and so does its attraction ([below](#what-a-better-r
 <DemandChart name="ticket-demand" caption="Ski-day guests who still come, by lift ticket price, for each lodge tier, at an attraction of 100 or less. The dotted line marks the default ticket." />
 
 {/* DEMAND:begin ticket-demand */}
-**Equation:** the share of ski-day guests who still come is (240 + tolerance - ticket price) / 200, held between 0 and 1. It holds at an attraction of 100 or less.
-The tolerance comes from the best lodge in the ski area. It is **0** for Hut or A-frame, **20** for Chalet Lodge, **40** for Swanky Summit or Grand Lodge.
+**Equation:** the share of ski-day guests who still come is (240 + lodge bonus - ticket price) / 200, held between 0 and 1. It holds at an attraction of 100 or less.
+The lodge bonus comes from the best lodge in the ski area. It is **0** for Hut or A-frame, **20** for Chalet Lodge, **40** for Swanky Summit or Grand Lodge.
 
-Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ticket point costs **0.5 %** of the guests. Nobody pays **240** plus the tolerance.
+Up to a ticket of **40** plus the lodge bonus, everyone comes. That price is the [ticket tolerance](/guides/lodges-school-patrol/#ticket-tolerance): **40**, **60** or **80**. Above that, each ticket point costs **0.5 %** of the guests. Nobody pays **240** plus the lodge bonus.
 
 | Ticket price | Hut or A-frame | Chalet | Summit or Grand |
 | --- | ---: | ---: | ---: |
@@ -49,7 +49,7 @@ guests accept higher prices, the highest at **300**. The lift ticket goes up to 
 <DemandChart name="resort-worth" caption="Ski-day guests who still come, by lift ticket price, for three attractions. The dotted line marks the default ticket." />
 
 {/* DEMAND:begin resort-worth */}
-**Equation:** the worth of a day is the attraction / 100, held between 1 and 3. The share of ski-day guests who still come is (240 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1.
+**Equation:** the worth of a day is the attraction / 100, held between 1 and 3. The share of ski-day guests who still come is (240 × worth + lodge bonus - ticket price) / (200 × worth), held between 0 and 1.
 
 The table is for a ski area with a **Swanky Summit or Grand Lodge**.
 
@@ -120,7 +120,7 @@ A ski area with a lot of room makes up for that. Residents choose a ski day ther
 - **After you load a city,** half of the extra guests come at first. All of them come once the mod knows how long the way takes. That is after a day or two with guests.
 - **When too many are late,** fewer guests set out, and nobody sets out too late to arrive. The hub then says *Guests not arriving in time*.
 - **When the room is taken,** no more extra guests come. Those who would come anyway still do. Guests who go home make room for others.
-- **Two ski areas** that both draw as many as they can: residents choose the more attractive one, not the nearer one.
+- **Two ski areas** that both draw as many as they can: residents choose the more attractive one, even when the other is nearer.
 - Price, snow, grooming and distance still count. At most **80 %** of the residents who decide will go.
 
 To get more guests from a large city, build trails, lifts and lodges together, and give them a way that is fast enough.
@@ -194,9 +194,9 @@ Their curve is gentler than the one for ski-day guests, because the ticket is a 
 <DemandChart name="tourist-party" caption="Share of game-sent tourist parties that pay at the gate, against the ski-day curve, at an attraction of 100 or less." />
 
 {/* DEMAND:begin tourist-party */}
-**Equation:** the share of parties that pay is (300 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1. The numbers below are for an attraction of 100 or less, where the worth is 1. There it is the ski-day curve moved **60** to the right, with the same slope.
+**Equation:** the share of parties that pay is (300 × worth + lodge bonus - ticket price) / (200 × worth), held between 0 and 1. The numbers below are for an attraction of 100 or less, where the worth is 1. There it is the ski-day curve moved **60** to the right, with the same slope.
 
-Up to a ticket of **100** plus the tolerance, every party pays (the default ticket is **100**). At **200** it is **50 %**, or **70 %** with a Swanky Summit or Grand Lodge. At an attraction of **200**, a party puts up with twice as much: everyone pays up to **200** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.
+Up to a ticket of **100** plus the lodge bonus, every party pays (the default ticket is **100**). At **200** it is **50 %**, or **70 %** with a Swanky Summit or Grand Lodge. At an attraction of **200**, a party puts up with twice as much: everyone pays up to **200** plus the lodge bonus. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.
 
 | Ticket price | Ski-day guests, Hut or A-frame | Tourist parties, Hut or A-frame | Tourist parties, Chalet | Tourist parties, Summit or Grand |
 | --- | ---: | ---: | ---: | ---: |
@@ -210,7 +210,7 @@ Up to a ticket of **100** plus the tolerance, every party pays (the default tick
 
 - At the automatic ticket, every party pays.
 - They choose a building to visit by its own attraction. The best lodge with a road carries the attraction of the whole ski area, so they go there.
-- To keep every game-sent party, keep the ticket at or below the automatic price, plus the lodge tier's tolerance.
+- To keep every game-sent party, keep the ticket at or below the automatic price, plus the lodge bonus.
 
 ## Ski Lessons
 

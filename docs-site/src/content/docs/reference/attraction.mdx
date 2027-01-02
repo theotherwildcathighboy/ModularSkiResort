@@ -1,6 +1,6 @@
 ---
 title: Attraction Formula
-description: Ski area attraction score from lodges, runs, lifts, Ski School, variety and vertical, and its conversion to tourists.
+description: Ski area attraction score from lodges, trails, lifts, Ski School, variety and vertical, and its conversion to tourists.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -14,22 +14,22 @@ counts for the ski area's [stars](#resort-stars).
 ```text
 score = min( 300 , efficiency × ( lodge base + K × √S ) )
 
-S     = ( runs + lifts + Ski School ) × variety × vertical
+S     = ( trails + lifts + Ski School + terrain parks ) × variety × vertical
 ```
 
-- **K:** advanced option *Attraction strength*, default **4**. All runs open, full efficiency: small ski area about **50**, medium about **95**, large about **160**.
-- **Square root:** doubling runs and lifts does not double the score. The game squares each building's attraction score when counting tourists. So tourists scale in proportion to ski area size.
+- **K:** advanced option *Attraction strength*, default **4**. All trails open, full efficiency: small ski area about **50**, medium about **95**, large about **160**.
+- **Square root:** doubling trails and lifts does not double the score. The game squares each building's attraction score when counting tourists. So tourists scale in proportion to ski area size.
 - **Cap:** **300**.
 
 What a score takes with *Attraction strength* 4, lodges for **64** points, all difficulties open and 600 vertical meters:
 
-| Score | Runs + lifts + Ski School |
+| Score | Trails + lifts + Ski School |
 |---|---|
 | 200 | 503 |
 | 250 | 940 |
 | 300 | 1,513 |
 
-A black run of 20 ha adds **34**, a gondola **25**. The last 100 points take twice as much as the first 200.
+A black trail of 20 ha adds **34**, a gondola **25**. The last 100 points take twice as much as the first 200.
 
 ## Lodge Base
 
@@ -43,15 +43,15 @@ The best lodge contributes its **base**. Every other lodge contributes its **ext
 | Swanky Summit Lodge | 40 | 12 |
 | Swanky Grand Lodge | 40 | 12 |
 
-- **No run counts (summer):** lodge base ×**0.5** for Hut, A-frame, Chalet and Summit, ×**0.6** for Grand. A cat track alone does not end it.
-- **Summer with a working lift top station within 300 m, or a lift-served run within 100 m:** Hut **75 %**, Summit **100 %**.
+- **No trail counts (summer):** lodge base ×**0.5** for Hut, A-frame, Chalet and Summit, ×**0.6** for Grand. A cat track alone does not end it.
+- **Summer with a working lift top station within 300 m, or a lift-served trail within 100 m:** Hut **75 %**, Summit **100 %**.
 
-## Run Value
+## Trail Value
 
-Each run adds:
+Each trail adds:
 
 ```text
-run value = difficulty × size × type × lift × open
+trail value = difficulty × size × type × lift × open
 ```
 
 | Factor | Values |
@@ -59,12 +59,12 @@ run value = difficulty × size × type × lift × open
 | **Difficulty** | Green **6**, blue **12**, black **20**, double black **28**. Flat **0**. Cannot be rated **3**. Pending **0**. |
 | **Size** | `1 + 0.3 × ln(area ÷ 2 ha)`, at most **2**. Below 1 ha, scales down in proportion to the area. See [Size Factor](#size-factor). |
 | **Type** | Groomed and snowmaking **1**. Night **1.25**. Natural: green **0.5**, blue **0.75**, black and double black **1**. Cat track **0.25**. |
-| **Lift** | **1** if a running lift reaches the top. Otherwise *Backcountry run value* (default **40 %**). Patrolled run: at least **70 %**. |
+| **Lift** | **1** if a running lift reaches the top. Otherwise *Backcountry trail value* (default **40 %**). Patrolled trail: at least **70 %**. |
 | **Open** | Open **1**. Closed **0**. Patchy: partial. |
 
 Ratings use the North American names. In European grading the same values apply: green and blue piste = green, red = blue, black = black, ski route = double black. See [Rating](/guides/runs-and-snow/#rating).
 
-Snow moves the score: a closed run adds **0**. The receipt shows both the actual and the all-open sum.
+Snow moves the score: a closed trail adds **0**. The receipt shows both the actual and the all-open sum.
 
 ### Size Factor
 
@@ -91,20 +91,20 @@ Each complete, powered lift adds its type's **score value**. A lift you kept clo
 |---|---|---|---|---|
 | 3 | 6 | 15 | 25 | 30 |
 
-- **No run counts (summer):** chairlifts and gondolas ×**0.25**, tram ×**1**, T-bar **0**.
+- **No trail counts (summer):** chairlifts and gondolas ×**0.25**, tram ×**1**, T-bar **0**.
 - **T-bar at a terrain park:** a running T-bar that serves a counted park adds **4**, once per ski area ([Terrain Parks](/guides/terrain-parks/#attraction)).
 
 ## Ski School
 
-**+12** while a green run counts. Otherwise **0**. The hub names the cause.
+**+12** while a green trail or a cat track counts. Otherwise **0**. The hub names the cause.
 
 ## Variety
 
-**×1.15** while a green, a blue and a black (or harder) run all count. Otherwise **×1**.
+**×1.15** while a green, a blue and a black (or harder) trail all count. Otherwise **×1**.
 
 ## Vertical
 
-Drop from the lowest run bottom to the highest run top, among counting runs.
+Drop from the lowest trail bottom to the highest trail top, among counting trails.
 
 ```text
 vertical factor = 1 + clamp( vertical meters ÷ 600 , 0 , 1 )
@@ -161,7 +161,7 @@ Each ski area has one to five stars. The Overview of the hub shows them, with wh
 
 Its own guests come **15 %** more often. A ski area is known for at most two of these, the strongest. Nobody comes less often.
 
-The hub says it with a wink. The tooltip names the guests and what each one needs.
+The tooltip names the guests and what each one needs.
 
 | Known for | Needs | Who comes more often |
 |---|---|---|
@@ -179,12 +179,12 @@ Except for the ski bus, only what stands there counts. A closed season, avalanch
 
 ## Resort Tourism Bonus
 
-Ski areas also raise the whole city's Tourist Appeal, as an airport does. That brings more tourists to the city, not more skiers to the runs.
+Ski areas also raise the whole city's Tourist Appeal, as an airport does. That brings more tourists to the city. It does not bring more skiers.
 
 - **Per ski area:** **2 %** for a ski area with a running lift and a lodge. Each running lift line adds **0.25 %**. Each lodge point adds **0.25 %**: Mountain Hut and A-Frame **1**, Chalet **2**, Summit and Grand **3**, a city building used as a lodge **2**. A ski area without a running lift or a lodge adds **0**.
 - **Limit:** together this is at most the option *Resort tourism bonus*: **0** to **20 %**, default **10 %**. **0** turns it off, the stars too.
 - **Stars:** each [star](#resort-stars) adds **1 %** on top of the limit, all ski areas together at most **5 %**.
-- **Open share:** each ski area's part is multiplied by the open share of its run and lift value. So the bonus is highest in the ski season.
+- **Open share:** each ski area's part is multiplied by the open share of its trail and lift value. So the bonus is highest in the ski season.
 - **Hub:** the fold *Tourism bonus* on the attraction page. The bonus itself is not saved: an uninstall leaves no trace of it.
 
 <Aside type="note" title="Ski Days">

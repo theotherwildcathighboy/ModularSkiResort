@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="dc" viewBox="0 0 640 360" width="640" height="360" role="img" aria-labelledby="dc-ticket-demand-t dc-ticket-demand-d" style="width:100%;height:auto;max-width:640px">
-<title id="dc-ticket-demand-t">Ski-day guests who still come, by lift ticket price (attraction 100 or less)</title><desc id="dc-ticket-demand-d">Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of 40 plus the tier's tolerance, then falls by 0.5 percentage points per ticket point. At a ticket of 200 the shares are 20 %, 30 %, 40 %.</desc>
+<title id="dc-ticket-demand-t">Ski-day guests who still come, by lift ticket price (attraction 100 or less)</title><desc id="dc-ticket-demand-d">Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of 40 plus the tier's lodge bonus, then falls by 0.5 percentage points per ticket point. At a ticket of 200 the shares are 20 %, 30 %, 40 %.</desc>
 <style>.dc{--bg:none;--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
 @media (prefers-color-scheme:dark){.dc{--tx:#f0fbff;--mu:#b9c9d8;--gr:#2a3753;--s1:#6fcf74;--s2:#6aa8ff;--s3:#d5dde6;--s4:#ffa42d;--ref:#56698a}}
 :root[data-theme='light'] .dc{--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
@@ -30,7 +30,7 @@
 <path class="ln s3 d3" d="M58 58L68 58L78.1 58L88.1 58L98.1 58L108.2 58L118.2 58L128.3 58L138.3 58L148.3 58L158.4 58L168.4 58L178.4 58L188.5 58L198.5 58L208.5 58L218.6 58L228.6 64.2L238.6 70.4L248.7 76.6L258.7 82.8L268.8 89L278.8 95.2L288.8 101.4L298.9 107.6L308.9 113.8L318.9 120L329 126.2L339 132.4L349 138.6L359.1 144.8L369.1 151L379.1 157.2L389.2 163.4L399.2 169.6L409.3 175.8L419.3 182L429.3 188.2L439.4 194.4L449.4 200.6L459.4 206.8L469.5 213L479.5 219.2L489.5 225.4L499.6 231.6L509.6 237.8L519.6 244L529.7 250.2L539.7 256.4L549.8 262.6L559.8 268.8L569.8 275L579.9 281.2L589.9 287.4L599.9 293.6L610 299.8L620 306"/>
 <text class="mu" x="339" y="350" text-anchor="middle">Lift ticket price</text>
 <text class="mu" transform="translate(14 182) rotate(-90)" text-anchor="middle">Ski-day guests who come</text>
-<path class="ln s1" d="M58 10h34"/><text x="100" y="14">Hut or A-frame (tolerance 0)</text>
-<path class="ln s2 d2" d="M58 26h34"/><text x="100" y="30">Chalet Lodge (tolerance 20)</text>
-<path class="ln s3 d3" d="M58 42h34"/><text x="100" y="46">Swanky Summit or Grand Lodge (tolerance 40)</text>
+<path class="ln s1" d="M58 10h34"/><text x="100" y="14">Hut or A-frame (lodge bonus 0)</text>
+<path class="ln s2 d2" d="M58 26h34"/><text x="100" y="30">Chalet Lodge (lodge bonus 20)</text>
+<path class="ln s3 d3" d="M58 42h34"/><text x="100" y="46">Swanky Summit or Grand Lodge (lodge bonus 40)</text>
 </svg>

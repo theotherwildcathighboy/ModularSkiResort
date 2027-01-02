@@ -36,12 +36,12 @@ Start with the hub's problem line. If the hub shows nothing, or a hub line point
 | *Ski Bus Stop: ride too long* | The ski bus cannot reach the hill early enough for a ski day. Build a faster road to the hill, or place a stop closer to it. |
 | *Ski Bus Stop: no bus today because of a traffic jam* | The bus comes back too late for the morning. Get cars off that road, place the stop nearer the main road, or buy one more bus ([A Day of a Ski Bus](/guides/ski-bus/#a-day-of-a-ski-bus)). |
 | *Ski Bus Stop: the bus is stuck in traffic* / *Ski Bus Stop: all buses are stuck in traffic* | Each bus of the stop is on the road much longer than its ride takes. The buses drive on when the jam clears. The same steps help. |
-| *Chalet: cat track stops short* | The cat track of a lodge with no road does not reach a lodge or a Ski Bus Stop with a road. The tip gives the missing distance. Extend the track by that much. It has arrived when it enters the base area of the lodge, or comes within **25 m** of the Ski Bus Stop ([Guest Requirements](/guides/lodges-school-patrol/#guest-requirements)). |
+| *Chalet: cat track is too short* | The cat track of a lodge with no road does not reach a lodge or a Ski Bus Stop with a road. The tip gives the missing distance. Extend the track by that much. It has arrived when it enters the base area of the lodge, or comes within **25 m** of the Ski Bus Stop ([Guest Requirements](/guides/lodges-school-patrol/#guest-requirements)). |
 | A warning triangle on a trail in the Trails list: a loose end | Trails meet only within **25 m** of each other's edges, and skiers change trails only where they meet. Press **Connect** on the trail ([Trail Joins](/guides/runs-and-snow/#trail-joins)). |
 | *Lodges closed until the old runs are converted: N* / *convert old runs* | A save from 1.0 still has its painted runs. Press Convert, then Keep trails ([Old Saves](/guides/migration/)). |
 | *Trails closed for avalanche danger: N* | No patrol covers these trails. They reopen when the danger falls ([Hazards](/guides/hazards/#morning-decision)). |
 | *Trails buried by an avalanche: N* | A slide closed these trails. They reopen when the debris is cleared. How long that takes depends on the size of the slide and is shorter with an active patrol building ([Sizes](/guides/hazards/#sizes)). |
-| *Cut off: avalanche debris on a road* | New guests cannot arrive until a road crew clears the debris, in **24** hours at most. Skiers already there stay. |
+| *No skiers come because avalanche debris blocks the road.* | New guests cannot arrive until a road crew clears the debris, in **24** hours at most. Skiers already there stay. |
 | *Ski school: no green trail or cat track* (European: *no green or blue trail or cat track*) | Ski School adds to score only while a green trail or a cat track counts (European: green or blue). With *no open*, they exist but all are closed. |
 
 ## Trail Lines
@@ -96,8 +96,8 @@ Tickets missing from the Economy panel: check the log first, then [Economy](/gui
 - **Trail never opens.** Open requires **50 cm** of snow on **60 %** of the trail and snow from top to bottom ([Snow Conditions](/guides/runs-and-snow/#snow-conditions)). When the trail's tooltip says the snow is too thin at the bottom, the lower end is too warm. End the trail higher up. Fixes: turn on the trail's **Snow guns** or raise *Snowmaking margin*. On a map without winter, turn off **Trails need snow to open**. Both options are in Options > Modular Ski Resort > Mountain.
 - **Chairs stopped.** Hub: *Lift X: chairs stopped*. The lift still counts. Log: `Lifts [state]`, `Lift [power]`.
 - **Hub button missing.** Options > Modular Ski Resort > General. The hub is always in the Universal Mod Panel.
-- **DLL and UI version mismatch notice.** Reinstall the mod. Building works. Resort statistics stay hidden until both halves match.
-- **Resort Planner scan stops with an error.** The planner stays usable: change the outline and scan again. An error elsewhere in the tool turns it off until the next game load (hub: *The Resort Planner hit an error and is off until the next load*). Reload the save. Log: `QuickRuns [scan]`.
+- **The mod is only partly updated.** Reinstall the mod. Building works. Resort statistics stay hidden until both halves match.
+- **Resort Planner scan stops with an error.** The planner stays usable: change the outline and scan again. An error elsewhere in the tool turns it off until the next game load (hub: *The Resort Planner had an error. It is off until you reload the city. See the mod log.*). Reload the save. Log: `QuickRuns [scan]`.
 - **Trails gone after a Welcome Sign was bulldozed.** Bulldozing a sign deletes the trails linked to it, with their glade trees, after a warning. Trails whose lifts join another ski area move there instead. Trail fees are not refunded. **Relocate** in the sign's info panel moves it and keeps its trails.
 
 ## Bug Reports
