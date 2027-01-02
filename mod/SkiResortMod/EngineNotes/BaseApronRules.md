@@ -25,7 +25,8 @@ FoldShare x the local bend radius, so no row folds over its neighbor.
 
 The apron takes the look of the trail's end segment and is always groomed. A base area is groomed whatever the trail is. The apron is
 never icy. The aprons of one station overlap at one lift, and the sag raise lifts each on its own grid. So they cut through each other.
-One color hides that. Ice has half the albedo of groomed snow, so an icy apron showed as dark flakes in its neighbors (TB-BA12). The apron has a
+One color hides that. Ice has half the albedo of groomed snow, so an icy apron shows as dark, streaked pieces in its neighbors (TB-BA12).
+This does not cure the grainy, teal flakes beside a station, which occur with no ice on any trail (Known fault, below). The apron has a
 flat top at FlatLiftM, under every trail's interior lift. So a trail draws over its apron, and its frayed end dissolves into it. The
 apron's start is square, as at a joined end with no fray, because it lies under the trail.
 
@@ -34,3 +35,12 @@ apron's start is square, as at a joined end with no fray, because it lies under 
 Buildings, at-grade roads, water and tree trunks are holes (`ApronClip`: a signed distance, negative inside). The spine stops with a
 square end at the first obstacle that may cut it. `CutAt` never picks a tree or the box that holds the station itself. So the groomed
 snow runs up to a lodge's lot or a road, and the clip draws the edge. A runout shorter than MinRunM past the trail's end is dropped.
+
+## Known fault: the ground shows through beside a leveled lot
+
+Grainy, teal flakes with straight edges can show in the aprons, in the smoothing band (8 m) around a station's cut. They are the game's
+ground. Measured on one city: over the base heightmap the sheets clear the ground everywhere, so the base ground is not the cause.
+With a modeled station cut (level, then a straight 8 m bank) the modeled ground stands up to 0.04 m over the aprons at the bank's top edge.
+The sheets are draped on 3.5 m texels, and the camera's height cascades draw the cut finer. An apron's flat top is only FlatLiftM over the
+read ground. StationBank holes only banks steeper than BankGrade as read, so a low bank keeps its sheet. Not proven: the drawn
+heights themselves were not read.
