@@ -762,8 +762,61 @@ namespace LiftBatch
                 s_Check(RiderGearRules.StandsOnDeck(500f + deck, 500f), W, t.Lift + ": the skis of a gate rider lie on the terrain under the deck");
             }
             TopCrest(W);
+            BentLine(W);
             s_Check(StationDeckRules.GateY(null, 500f, 503f) == 503f && StationDeckRules.GateY("tbar", 500f, 499f) == 499f, W, "no deck known: the terrain");
             s_Check(!RiderGearRules.StandsOnDeck(500.01f, 500f), W, "a rider on the snow is not on a deck");
+        }
+
+        /// <summary>GR115-DECK. A fixed-grip line that leaves its base at an angle to the way to the top: where its load point lies up the
+        /// line, the gate has no deck and its riders stand on the terrain.</summary>
+        private static void BentLine(string w)
+        {
+            const float R = 1.8f, First = 60f, Second = 400f;
+            int away = 0;
+            foreach (float deg in new[] { -40f, -25f, -10f, 0f, 10f, 25f, 40f })
+            {
+                float a = math.radians(deg);
+                float2 f = new float2(math.sin(a), math.cos(a)), side = new float2(f.y, -f.x), up = new float2(0f, 1f);
+                // half the turn at the base, the first section, the second one straight toward the top, then the way down
+                float arc = math.PI * R;
+                SkiLiftDayRules.LoopSampler sample = (double d, out float3 p, out float3 t) =>
+                {
+                    float s = (float)d;
+                    float2 at, dir;
+                    if (s < arc)
+                    {
+                        float g = math.PI - s / R;
+                        at = R * (math.cos(g) * side - math.sin(g) * f);
+                        dir = math.sin(g) * side + math.cos(g) * f;
+                    }
+                    else if (s < arc + First + Second)
+                    {
+                        float m = s - arc;
+                        at = R * side + math.min(m, First) * f + math.max(0f, m - First) * up;
+                        dir = m < First ? f : up;
+                    }
+                    else
+                    {
+                        float m = 2f * (First + Second) + arc - s;
+                        at = -R * side + math.min(m, First) * f + math.max(0f, m - First) * up;
+                        dir = m < First ? -f : -up;
+                    }
+                    p = new float3(at.x, 0f, at.y);
+                    t = new float3(dir.x, 0f, dir.y);
+                };
+                if (!s_Check(SkiLiftDayRules.FindLoadPoint(arc + 2.0 * (First + Second), 256, float2.zero, up, sample, out double load), w, "no load point at a bend of " + deg))
+                    continue;
+                sample(load, out float3 head, out _);
+                bool deck = StationDeckRules.HeadAtDeck("fixedGrip", float2.zero, head.xz);
+                float off = math.length(head.xz);
+                s_Check(deck == off < 3f, w, FormattableString.Invariant($"a bend of {deg} deg: the gate is {off:F1} m from the base and its riders stand {(deck ? "on a deck" : "on the terrain")}"));
+                away += off > 10f ? 1 : 0;
+            }
+            s_Check(away > 0, w, "no bend moves the load point up the line (the replay lost the fault)");
+            s_Check(!StationDeckRules.HeadAtDeck("fixedGrip", float2.zero, new float2(4f, 4f)), w, "no load point known (SkiRiderSystem.AnchorPose): the gate is beside the station");
+            foreach (string id in new[] { "gondola", "tram", "tbar", null })
+                s_Check(!StationDeckRules.HeadAtDeck(id, float2.zero, float2.zero), w, (id ?? "unknown") + ": a load deck");
+            s_Check(StationDeckRules.HeadAtDeck("detachable", float2.zero, new float2(SkiLiftDayRules.DetachableLaneXM, 0f)), w, "detachable: no load deck at its load point");
         }
 
         private static void Line()

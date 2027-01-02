@@ -111,8 +111,8 @@ namespace SkiResortMod.Systems
         private void PauseLoadPointWatch(Entity baseStation, uint now) => m_LoadPointSeen[baseStation] = now;
 
         /// <summary>Starts rider r's skate from where it stands to gate place <paramref name="place"/> (LayOutLine). The gate stands on the
-        /// station's load deck (StationDeckRules), not on the terrain under it.</summary>
-        private void StartShuffle(Rider r, Anchor a, Transform pose, int place, int seats, string liftId, float stationY, uint now, ref Game.Simulation.TerrainHeightData heights)
+        /// load deck of <paramref name="deckId"/>'s base (StationDeckRules), not on the terrain under it; null = no deck there.</summary>
+        private void StartShuffle(Rider r, Anchor a, Transform pose, int place, int seats, string deckId, float stationY, uint now, ref Game.Simulation.TerrainHeightData heights)
         {
             EntityManager em = EntityManager;
             float2 g = SkiLiftDayRules.GateSpot(place, seats);
@@ -120,12 +120,12 @@ namespace SkiResortMod.Systems
             if (heights.isCreated)
             {
                 float3 world = pose.m_Position + math.mul(pose.m_Rotation, to);
-                to.y = StationDeckRules.GateY(liftId, stationY, Game.Simulation.TerrainUtils.SampleHeight(ref heights, world)) - pose.m_Position.y;
+                to.y = StationDeckRules.GateY(deckId, stationY, Game.Simulation.TerrainUtils.SampleHeight(ref heights, world)) - pose.m_Position.y;
             }
             float3 from = em.TryGetComponent(r.Body, out Relative rel) ? rel.m_Position : to;
             r.GateAt = now + SkiLiftDayRules.ShuffleFrames(math.distance(from.xz, to.xz));
             r.GatePlace = place;
-            m_Shuffles.Add(new Shuffle { Rider = r, Anchor = a.Entity, From = from, To = to, Start = now, End = r.GateAt, DeckHalfM = StationDeckRules.LoadHalfM(liftId) });
+            m_Shuffles.Add(new Shuffle { Rider = r, Anchor = a.Entity, From = from, To = to, Start = now, End = r.GateAt, DeckHalfM = StationDeckRules.LoadHalfM(deckId) });
             m_GateMoves++;
         }
 

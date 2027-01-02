@@ -24,6 +24,15 @@ namespace SkiResortMod.Systems
         /// <summary>The deck's half width about the loading lane, m.</summary>
         public static float LoadHalfM(string liftId) => liftId == "fixedGrip" ? FixedGripLoadHalfM : liftId == "detachable" ? DetachableLoadHalfM : 0f;
 
+        /// <summary>Whether the line's head stands beside its station's origin, where the deck is (both in plan). On a line that bends near
+        /// its base, or at a station moved off its line, the load point is elsewhere (SkiLiftDayRules.FindLoadPoint): on the terrain.</summary>
+        public static bool HeadAtDeck(string liftId, float2 station, float2 head) =>
+            LoadDeckM(liftId) > 0f && math.distance(station, head) <=
+            (liftId == "fixedGrip" ? SkiLiftDayRules.FixedGripLaneXM : SkiLiftDayRules.DetachableLaneXM) + HeadSlackM;
+
+        /// <summary>HeadAtDeck: this much past the loading lane still counts, m.</summary>
+        public const float HeadSlackM = 1f;
+
         /// <summary>The height a gate place stands at: the deck over the station's origin, or the terrain where that is higher.</summary>
         public static float GateY(string liftId, float stationY, float terrainY)
         {
