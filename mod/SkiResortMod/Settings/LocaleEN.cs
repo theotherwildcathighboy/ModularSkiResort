@@ -247,7 +247,7 @@ namespace SkiResortMod.Settings
                 // Multipliers: SkiCatalog.LodgeDef.SpendMultiplier
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
-                    "Lodge spending per guest"
+                    "Lodge spend per guest"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
