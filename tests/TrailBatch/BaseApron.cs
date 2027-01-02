@@ -10,8 +10,7 @@
 //   TB-BA9  the clip: a building across the way cuts the spine before it; a road beside it is a hole; a tree is a hole, never a cut;
 //           an obstacle at the trail's end drops the runout; the station's own lot is no obstacle
 //   TB-BA10 the top: the uphill end of a trail runs out to an unload station the same way
-//   TB-BA11 the look: the runout draws the trail's end segment, groomed, and dissolves with the trail (the shown share)
-//   TB-BA12 an icy trail beside a dry one: their runouts cut through each other on rough ground, so the runout never draws ice
+//   TB-BA11 the look: the trail's end segment, groomed, dissolving with the trail; TB-BA12 never its ice (overlapping runouts cut through each other)
 //   TB-GP1  a gun makes snow only for the trail it stands beside (TrailSnowRules.GunSegment: half width + GunReachM)
 //   TB-SN1  slow, merge and caution signs stand only while the area is in season; trailheads, park gates and plain signs all year
 // With TB_PREVIEW_DIR set, it writes the base area before and after (plan view: trails gray-white, runouts white, the station red).
