@@ -88,7 +88,8 @@ namespace LiftBatch
             s_Check(LiftAlignMath.PitchSoftDeg(id) < LiftAlignMath.PitchCapDeg(id) && LiftAlignMath.PitchCapDeg(id) > gradeDeg, W,
                 "the pitch cap " + S(LiftAlignMath.PitchCapDeg(id)) + " is not over the steepest ground, " + S(gradeDeg));
             s_Check(LiftAlignMath.LeanDeg(id, LiftAlignMath.PitchCapDeg(id)) == 0f, W, "a T-bar tower leans");
-            s_Check(SkiCustodyRules.UnloadRadiusM(id) == TBarRules.UnloadFromM && SkiCustodyRules.UnloadRadiusM("fixedGrip") == SkiCustodyRules.StationRadiusM &&
+            s_Check(SkiCustodyRules.UnloadRadiusM(id) == TBarRules.UnloadFromM && SkiCustodyRules.UnloadRadiusM("fixedGrip") == SkiCustodyRules.CrestUnloadM &&
+                    SkiCustodyRules.UnloadRadiusM("detachable") == SkiCustodyRules.StationRadiusM &&
                     SkiCustodyRules.UnloadRadiusM(Unknown) == SkiCustodyRules.StationRadiusM, W, "the unload radius");
             s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, id, false, false, false) == RiderGearRules.ModeBar, W, "a T-bar rider's skis are not on the ground");
             // The planner's row: the ladder and the twins are the five models, at the ropes of TBarRules.

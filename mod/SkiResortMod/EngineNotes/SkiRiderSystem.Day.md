@@ -36,7 +36,9 @@ Every `DayEvery` frames, each line is laid out again. Ready riders stand in `Ski
 idle, because WaitingAccess has no clip.
 
 The load gate is in `SkiRiderSystem.Gate.cs`. A drawn rider stands `LineStandFrames`. Then the head of the line skates up to the gate at
-the load point and boards from there.
+the load point and boards from there. The gate stands on the base's load deck, 0.83 m (fixed grip) or 0.30 m (detachable) over the terrain
+(`StationDeckRules`, the numbers of the models). A rider climbs it over the last meter before its edge. On a line that bends near its base, the load point
+is not beside the station. There the gate stands on the terrain (`StationDeckRules.HeadAtDeck`).
 
 The pass is budgeted: at most `LinePassReleases` releases and `LinePassVisibility` hide or show changes per pass. The rest carries over,
 and the pass runs again the next frame.

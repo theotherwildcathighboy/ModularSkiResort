@@ -315,6 +315,10 @@ namespace SkiResortMod.Systems
 
     public static class BootWalkRules
     {
+        /// <summary>Whether a standing body still blends the walk clip of a boot walk that is over (SkiRiderComposeSystem's WalkJob set it).
+        /// The game clears that blend only when it changes the body clip, and a walker and a rider in line stand on the same one.</summary>
+        public static bool WalkLeft(short body, short nextBody, short blend, short walk) => walk >= 0 && blend == walk && body != walk && nextBody == -1;
+
         /// <summary>A rider still inside its lodge (its walk to the line planned, <paramref name="walkPlanned"/>, and its hidden walk not
         /// over, !<paramref name="ready"/>) whose lift closed for riders (<paramref name="liftClosed"/>: the player's Close, a blocked top,
         /// its area closed; a timed wait is no close) never walks out to it: the line pass turns it to another lift or home now, as it does

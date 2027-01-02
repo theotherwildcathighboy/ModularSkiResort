@@ -25,6 +25,7 @@ namespace SkiResortMod.Systems
             public Entity Anchor;
             public float3 From, To;
             public uint Start, End;
+            public float DeckHalfM;   // the load deck it climbs onto (StationDeckRules); 0 = the terrain all the way
         }
 
         private readonly List<Shuffle> m_Shuffles = new List<Shuffle>();
@@ -109,8 +110,9 @@ namespace SkiResortMod.Systems
         /// <summary>A held lift (stopped or closed) pauses the load point watch: its carriers do not pass the load point.</summary>
         private void PauseLoadPointWatch(Entity baseStation, uint now) => m_LoadPointSeen[baseStation] = now;
 
-        /// <summary>Starts rider r's skate from where it stands to gate place <paramref name="place"/> (LayOutLine).</summary>
-        private void StartShuffle(Rider r, Anchor a, Transform pose, int place, int seats, uint now, ref Game.Simulation.TerrainHeightData heights)
+        /// <summary>Starts rider r's skate from where it stands to gate place <paramref name="place"/> (LayOutLine). The gate stands on the
+        /// load deck of <paramref name="deckId"/>'s base (StationDeckRules), not on the terrain under it; null = no deck there.</summary>
+        private void StartShuffle(Rider r, Anchor a, Transform pose, int place, int seats, string deckId, float stationY, uint now, ref Game.Simulation.TerrainHeightData heights)
         {
             EntityManager em = EntityManager;
             float2 g = SkiLiftDayRules.GateSpot(place, seats);
@@ -118,12 +120,12 @@ namespace SkiResortMod.Systems
             if (heights.isCreated)
             {
                 float3 world = pose.m_Position + math.mul(pose.m_Rotation, to);
-                to.y = Game.Simulation.TerrainUtils.SampleHeight(ref heights, world) - pose.m_Position.y;
+                to.y = StationDeckRules.GateY(deckId, stationY, Game.Simulation.TerrainUtils.SampleHeight(ref heights, world)) - pose.m_Position.y;
             }
             float3 from = em.TryGetComponent(r.Body, out Relative rel) ? rel.m_Position : to;
             r.GateAt = now + SkiLiftDayRules.ShuffleFrames(math.distance(from.xz, to.xz));
             r.GatePlace = place;
-            m_Shuffles.Add(new Shuffle { Rider = r, Anchor = a.Entity, From = from, To = to, Start = now, End = r.GateAt });
+            m_Shuffles.Add(new Shuffle { Rider = r, Anchor = a.Entity, From = from, To = to, Start = now, End = r.GateAt, DeckHalfM = StationDeckRules.LoadHalfM(deckId) });
             m_GateMoves++;
         }
 
@@ -146,7 +148,10 @@ namespace SkiResortMod.Systems
                     }
                     float span = math.max(1f, (float)(s.End - s.Start));
                     float t = math.saturate((int)(now - s.Start) / span);
-                    Place(em, r.Body, new Relative { m_Position = math.lerp(s.From, s.To, t), m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+                    float3 at = math.lerp(s.From, s.To, t);
+                    if (s.DeckHalfM > 0f)
+                        at.y = math.lerp(s.From.y, s.To.y, StationDeckRules.Climb(at.x, s.DeckHalfM));
+                    Place(em, r.Body, new Relative { m_Position = at, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
                     if (t >= 1f)
                         m_Shuffles.RemoveAt(i);
                 }

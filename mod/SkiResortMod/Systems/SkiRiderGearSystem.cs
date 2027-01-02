@@ -434,14 +434,17 @@ namespace SkiResortMod.Systems
                 quaternion facing = quaternion.LookRotationSafe(fwd, math.up());
                 float3 boot = body.m_Position + fwd * (RiderGearRules.StandBootZ * it.Scale);
                 boot.y = TerrainUtils.SampleHeight(ref Heights, boot);
+                bool deck = it.Mode != RiderGearRules.ModeBar && RiderGearRules.StandsOnDeck(body.m_Position.y, TerrainUtils.SampleHeight(ref Heights, body.m_Position));
                 float3 behind = boot - fwd * RiderGearRules.SkiTailM, ahead = boot + fwd * RiderGearRules.SkiTipM;
                 float3 left = boot - right * 0.5f, rightP = boot + right * 0.5f;
                 behind.y = TerrainUtils.SampleHeight(ref Heights, behind);
                 ahead.y = TerrainUtils.SampleHeight(ref Heights, ahead);
                 left.y = TerrainUtils.SampleHeight(ref Heights, left);
                 rightP.y = TerrainUtils.SampleHeight(ref Heights, rightP);
+                if (deck)
+                    behind.y = ahead.y = left.y = rightP.y = body.m_Position.y;   // the load deck is level, whatever the terrain under it does
                 quaternion ground = RiderGearRules.GroundRotation(behind, ahead, left, rightP);
-                if (it.Mode == RiderGearRules.ModeBar)
+                if (deck || it.Mode == RiderGearRules.ModeBar)
                     boot.y = body.m_Position.y;   // the bar holds the feet on the drawn snow, which lies over the terrain
                 RiderGearRules.LineGear(it.Board, BoardFlip, boot, ground, out float3 gp, out quaternion gr);
                 Write(it.Gear, gp, gr);

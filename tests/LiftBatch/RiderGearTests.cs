@@ -44,6 +44,7 @@ namespace LiftBatch
             Seats();
             Hangs();
             Line();
+            Deck();
             BarBoard();
             Poles();
             Ledger();
@@ -691,6 +692,129 @@ namespace LiftBatch
             float foot = PlaneY(body, grade, cross);
             shapes.Add(Cap("slot " + slot + " body", body + new float3(0f, foot + BodyLowM, 0f), body + new float3(0f, foot + BodyHighM, 0f), BodyR));
             return shapes;
+        }
+
+        /// <summary>The fixed grip's top as the building draws it: the crest and the toe of the up-ramp, from the manifest.</summary>
+        private static void TopCrest(string w)
+        {
+            string path = CatalogTests.RepoFile("gamedata-mirror/ImportedData/SkiTopStationBuilding/SkiTopStationBuilding.Prefab");
+            Match cid = path == null ? Match.Empty : Regex.Match(File.ReadAllText(path), "\"m_Mesh\": \\$fstrref:\"CID:([0-9a-f]+)\"");
+            string mesh = cid.Success ? DeployedMesh(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(path)), "c030ee3ff256df91"), "SkiLiftTopStation", cid.Groups[1].Value) : null;
+            if (!s_Check(mesh != null, w, "the fixed grip's top draws no SkiLiftTopStation<letter> mesh of the mirror"))
+                return;
+            string text = Read("assets/import/stations/fixedgrip/" + mesh.Substring("SkiLiftTopStation".Length) + "/" + mesh + "/" + mesh + ".manifest.json", w);
+            if (text == null)
+                return;
+            using (var doc = System.Text.Json.JsonDocument.Parse(text))
+            {
+                System.Text.Json.JsonElement m7 = doc.RootElement.GetProperty("contracts").GetProperty("M7"), crest = m7.GetProperty("surfaces").GetProperty("crest");
+                CheckNear(s_Check, crest[0].GetDouble(), StationDeckRules.CrestM, 1e-3, w, mesh + " crest height");
+                CheckNear(s_Check, crest[1][0].GetDouble(), StationDeckRules.CrestFromZ, 1e-3, w, mesh + " crest, line side");
+                CheckNear(s_Check, crest[1][1].GetDouble(), StationDeckRules.CrestToZ, 1e-3, w, mesh + " crest, far side");
+                double slope = math.radians(m7.GetProperty("ramps").GetProperty("rampup").GetProperty("slope_deg").GetDouble());
+                CheckNear(s_Check, StationDeckRules.CrestM / (StationDeckRules.CrestFromZ - StationDeckRules.RampToeZ), Math.Tan(slope), 2e-3, w, mesh + " up-ramp grade");
+            }
+        }
+
+        /// <summary>GR115-DECK. Every gate place lies on the load deck, at the height in the manifest. The load frame on the terminal: the load point abreast of the station's origin, the travel toward prefab -z,
+        /// the loading side toward prefab -x.</summary>
+        private static void Deck()
+        {
+            const string W = "gear/GR115-DECK";
+            const float LoadSlackM = 0.25f;   // the load point's own tolerance along the lane (SkiLiftDayRules.AnchorMoves)
+            foreach (Terminal t in Terminals(W))
+            {
+                float deck = StationDeckRules.LoadDeckM(t.Lift), half = StationDeckRules.LoadHalfM(t.Lift);
+                string text = Read(t.Manifest, W);
+                if (text == null)
+                    continue;
+                using (var doc = System.Text.Json.JsonDocument.Parse(text))
+                {
+                    if (t.Lift == "fixedGrip")
+                    {
+                        // [height, [z from, to], [x from, to]]
+                        System.Text.Json.JsonElement all = doc.RootElement.GetProperty("contracts").GetProperty("M7").GetProperty("surfaces");
+                        System.Text.Json.JsonElement d = all.GetProperty("loaddeck");
+                        CheckNear(s_Check, all.GetProperty("carpet_ld")[0].GetDouble(), deck, 1e-3, W, t.Mesh + " load carpet height");
+                        CheckNear(s_Check, math.min(-t.LaneX - d[2][0].GetDouble(), d[2][1].GetDouble() + t.LaneX), half, 1e-3, W, t.Mesh + " load deck half width");
+                        for (int p = 0; p < SkiLiftDayRules.GatePlaces(3); p++)
+                        {
+                            float2 at = SkiLiftDayRules.GateSpot(p, 3);
+                            s_Check(-at.y - LoadSlackM >= d[1][0].GetDouble() && -at.y + LoadSlackM <= d[1][1].GetDouble(), W, t.Mesh + ": gate place " + p + " is off the deck along the lane");
+                        }
+                    }
+                    else if (t.Lift == "detachable")
+                        CheckNear(s_Check, doc.RootElement.GetProperty("contract").GetProperty("deck_top_y").GetDouble(), deck, 1e-3, W, t.Mesh + " deck height");
+                }
+                if (!(deck > 0f))
+                    continue;
+                int seats = SkiCatalog.LiftById(t.Lift).SeatsPerCarrier;
+                for (int p = 0; p < SkiLiftDayRules.GatePlaces(seats); p++)
+                {
+                    float2 at = SkiLiftDayRules.GateSpot(p, seats);
+                    s_Check(StationDeckRules.Climb(at.x, half) == 1f, W, t.Lift + ": gate place " + p + " is beside the deck");
+                }
+                CheckNear(s_Check, StationDeckRules.GateY(t.Lift, 500f, 499.9f), 500f + deck, 1e-3, W, t.Lift + " gate rider on the deck, not in it");
+                CheckNear(s_Check, StationDeckRules.GateY(t.Lift, 500f, 502f), 502f, 1e-3, W, t.Lift + " gate rider on terrain over the deck");
+                s_Check(StationDeckRules.Climb(SkiLiftDayRules.LineSideM(t.Lift), half) == 0f, W, t.Lift + ": the corral's head floats");
+                s_Check(RiderGearRules.StandsOnDeck(500f + deck, 500f), W, t.Lift + ": the skis of a gate rider lie on the terrain under the deck");
+            }
+            TopCrest(W);
+            BentLine(W);
+            s_Check(StationDeckRules.GateY(null, 500f, 503f) == 503f && StationDeckRules.GateY("tbar", 500f, 499f) == 499f, W, "no deck known: the terrain");
+            s_Check(!RiderGearRules.StandsOnDeck(500.01f, 500f), W, "a rider on the snow is not on a deck");
+        }
+
+        /// <summary>GR115-DECK. A fixed-grip line that leaves its base at an angle to the way to the top: where its load point lies up the
+        /// line, the gate has no deck and its riders stand on the terrain.</summary>
+        private static void BentLine(string w)
+        {
+            const float R = 1.8f, First = 60f, Second = 400f;
+            int away = 0;
+            foreach (float deg in new[] { -40f, -25f, -10f, 0f, 10f, 25f, 40f })
+            {
+                float a = math.radians(deg);
+                float2 f = new float2(math.sin(a), math.cos(a)), side = new float2(f.y, -f.x), up = new float2(0f, 1f);
+                // half the turn at the base, the first section, the second one straight toward the top, then the way down
+                float arc = math.PI * R;
+                SkiLiftDayRules.LoopSampler sample = (double d, out float3 p, out float3 t) =>
+                {
+                    float s = (float)d;
+                    float2 at, dir;
+                    if (s < arc)
+                    {
+                        float g = math.PI - s / R;
+                        at = R * (math.cos(g) * side - math.sin(g) * f);
+                        dir = math.sin(g) * side + math.cos(g) * f;
+                    }
+                    else if (s < arc + First + Second)
+                    {
+                        float m = s - arc;
+                        at = R * side + math.min(m, First) * f + math.max(0f, m - First) * up;
+                        dir = m < First ? f : up;
+                    }
+                    else
+                    {
+                        float m = 2f * (First + Second) + arc - s;
+                        at = -R * side + math.min(m, First) * f + math.max(0f, m - First) * up;
+                        dir = m < First ? -f : -up;
+                    }
+                    p = new float3(at.x, 0f, at.y);
+                    t = new float3(dir.x, 0f, dir.y);
+                };
+                if (!s_Check(SkiLiftDayRules.FindLoadPoint(arc + 2.0 * (First + Second), 256, float2.zero, up, sample, out double load), w, "no load point at a bend of " + deg))
+                    continue;
+                sample(load, out float3 head, out _);
+                bool deck = StationDeckRules.HeadAtDeck("fixedGrip", float2.zero, head.xz);
+                float off = math.length(head.xz);
+                s_Check(deck == off < 3f, w, FormattableString.Invariant($"a bend of {deg} deg: the gate is {off:F1} m from the base and its riders stand {(deck ? "on a deck" : "on the terrain")}"));
+                away += off > 10f ? 1 : 0;
+            }
+            s_Check(away > 0, w, "no bend moves the load point up the line (the replay lost the fault)");
+            s_Check(!StationDeckRules.HeadAtDeck("fixedGrip", float2.zero, new float2(4f, 4f)), w, "no load point known (SkiRiderSystem.AnchorPose): the gate is beside the station");
+            foreach (string id in new[] { "gondola", "tram", "tbar", null })
+                s_Check(!StationDeckRules.HeadAtDeck(id, float2.zero, float2.zero), w, (id ?? "unknown") + ": a load deck");
+            s_Check(StationDeckRules.HeadAtDeck("detachable", float2.zero, new float2(SkiLiftDayRules.DetachableLaneXM, 0f)), w, "detachable: no load deck at its load point");
         }
 
         private static void Line()

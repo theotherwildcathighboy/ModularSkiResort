@@ -867,6 +867,21 @@ namespace SkiResortMod.Systems
             return SkiCustodyRules.KindChair;   // a T-bar too: the kind is saved, the look (LookOf) is not
         }
 
+        /// <summary>The height of the unload deck over the terrain at <paramref name="at"/>, where a rider gets off at this top, m
+        /// (StationDeckRules.UnloadDeckM). 0 = it steps onto the terrain.</summary>
+        internal float StepOffM(Entity top, float3 at)
+        {
+            foreach (RideLoop loop in m_Loops)
+            {
+                if (loop.Top != top || !EntityManager.TryGetComponent(top, out Transform t))
+                    continue;
+                float deck = StationDeckRules.UnloadDeckM(LiftIdOf(loop), math.mul(math.conjugate(t.m_Rotation), at - t.m_Position).z);
+                TerrainHeightData heights = m_Terrain.GetHeightData();
+                return deck > 0f && heights.isCreated ? math.max(0f, t.m_Position.y + deck - TerrainUtils.SampleHeight(ref heights, at)) : 0f;
+            }
+            return 0f;
+        }
+
         private static string LiftIdOf(in RideLoop loop) => SkiCatalog.LiftByIndex(loop.TypeIndex)?.Id;
 
         private SkiCustodyRules.SeatLook LookOf(in RideLoop loop) => SkiCustodyRules.LookOf(KindOf(loop), LiftIdOf(loop));
@@ -1152,7 +1167,7 @@ namespace SkiResortMod.Systems
                     float3 basePos = em.GetComponentData<Transform>(loop.Base).m_Position;
                     float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
                     int seats = SeatsOf(loop);
-                    float unloadM = SkiCustodyRules.UnloadRadiusM(LiftIdOf(loop));
+                    string liftId = LiftIdOf(loop);
                     uint ride = 0u;
                     if (held)
                         PauseLoadPointWatch(loop.Base, now);
@@ -1196,7 +1211,7 @@ namespace SkiResortMod.Systems
                             SkiWaitProbe.ProximityBoardMs += SkiFrameCost.Ms(b0);
                             SkiWaitProbe.ProximityBoards++;
                         }
-                        else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && math.distancesq(p.xz, topPos.xz) < unloadM * unloadM)
+                        else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && SkiCustodyRules.UnloadsAtTop(liftId, math.distancesq(p.xz, topPos.xz), comingDown))
                         {
                             long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
                             UnloadAtTop(loop, v);

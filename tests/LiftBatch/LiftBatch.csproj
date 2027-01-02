@@ -173,6 +173,7 @@
     <Compile Include="TramCloseTests.cs" />
     <!-- the riders' gear off the runs and the skiers' poles (GR115-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\StationDeckRules.cs" Link="StationDeckRules.cs" />
     <Compile Include="RiderGearTests.cs" />
     <!-- the skiers' bodies on a run (SP-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPoseRules.cs" Link="SkiPoseRules.cs" />

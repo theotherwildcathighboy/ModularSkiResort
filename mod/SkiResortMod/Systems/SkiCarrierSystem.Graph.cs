@@ -648,6 +648,7 @@ namespace SkiResortMod.Systems
                 Phase = PhaseTransfer, Decided = 1, S = 0f, CruiseMps = SkiCarrierRules.TransferCruiseMps(line.SpeedMps, drop, len),
                 Path = new SkiPath { GlideFrom = from, OutTo = gate, OutLen = len },
                 Line = line, LastPos = composed.m_Position, LastUp = math.up(), Prev1 = from, Prev2 = from,
+                StepOffM = m_Riders.StepOffM(topStation, composed.m_Position),
             };
             NoteGlide(ref started, from, gate, true);   // hidden over a transfer that does not read
             m_States.Add(started);
