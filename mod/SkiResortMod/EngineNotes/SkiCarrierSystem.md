@@ -18,6 +18,9 @@ SC-P). They cover lines across the width, S-turns, the lean, the time budget and
 - **down**: the job glides from the unload point to the run and skis the line. The skier has its own lane and turns. It leans INTO the turn
   by the sideways acceleration only, with the tier cap and 32 deg at most. It writes `Transform`, `InterpolatedTransform` and the culling
   bounds. The glide ends on the skier's own lane point at the entry. The lane holds from the entry and tapers only toward the end.
+- **step off**: a fixed-grip chair keeps its riders to the crest at the unload line (`SkiCustodyRules.CrestUnloadM`). The crest stands
+  1 m over the terrain, so the skier starts at its height (`CarrierState.StepOffM`) and comes down to the snow along the glide
+  (`StationDeckRules.StepOffLift`). Not saved: after a load a skier in the glide stands on the snow.
 - **unload**: the riders of one carrier come off at one top in one frame. Each starts `UnloadGapM` after the one before it
   (`UnloadSlot`, `SkiCarrierRules.UnloadStartS`). A later rider stands at the unload point until its turn. So a cabin empties one by one.
 - **bottom**: near the end, the time budget decides (`SkiCarrierRules.AtBottom`: `Leisure.m_LastPossibleFrame` against a lap estimate, and

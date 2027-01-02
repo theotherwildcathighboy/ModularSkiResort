@@ -11,6 +11,7 @@
 //                 tilted terrain, every rider facing the lift; riders (gear, poles, body) 5 cm apart, 5 cm outside the station building
 //                 and clear of the carriers' sweep around the bullwheel; both pole tips on the snow.
 // - GR115-DECK    the load gate on the shipped base terminals: every place lies on the load deck, at the deck's height in the manifest.
+//                 The fixed grip's top: the crest the riders get off on.
 // - GR115-POLE    a skier's poles on slopes 0-35 deg, stack rolls -32..32 deg, cross slopes -15..15 deg: the counter-rotation keeps
 //                 both tips and baskets TipMarginM over the snow plane (the ribbon allowance from TrailRibbonRules' numbers), is the
 //                 largest such angle, and turns the "barbell" (shafts 56-77 deg back) into shafts pointing down and back.
@@ -695,6 +696,28 @@ namespace LiftBatch
             return shapes;
         }
 
+        /// <summary>The fixed grip's top as the building draws it: the crest and the toe of the up-ramp, from the manifest.</summary>
+        private static void TopCrest(string w)
+        {
+            string path = CatalogTests.RepoFile("gamedata-mirror/ImportedData/SkiTopStationBuilding/SkiTopStationBuilding.Prefab");
+            Match cid = path == null ? Match.Empty : Regex.Match(File.ReadAllText(path), "\"m_Mesh\": \\$fstrref:\"CID:([0-9a-f]+)\"");
+            string mesh = cid.Success ? DeployedMesh(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(path)), "c030ee3ff256df91"), "SkiLiftTopStation", cid.Groups[1].Value) : null;
+            if (!s_Check(mesh != null, w, "the fixed grip's top draws no SkiLiftTopStation<letter> mesh of the mirror"))
+                return;
+            string text = Read("assets/import/stations/fixedgrip/" + mesh.Substring("SkiLiftTopStation".Length) + "/" + mesh + "/" + mesh + ".manifest.json", w);
+            if (text == null)
+                return;
+            using (var doc = System.Text.Json.JsonDocument.Parse(text))
+            {
+                System.Text.Json.JsonElement m7 = doc.RootElement.GetProperty("contracts").GetProperty("M7"), crest = m7.GetProperty("surfaces").GetProperty("crest");
+                CheckNear(s_Check, crest[0].GetDouble(), StationDeckRules.CrestM, 1e-3, w, mesh + " crest height");
+                CheckNear(s_Check, crest[1][0].GetDouble(), StationDeckRules.CrestFromZ, 1e-3, w, mesh + " crest, line side");
+                CheckNear(s_Check, crest[1][1].GetDouble(), StationDeckRules.CrestToZ, 1e-3, w, mesh + " crest, far side");
+                double slope = math.radians(m7.GetProperty("ramps").GetProperty("rampup").GetProperty("slope_deg").GetDouble());
+                CheckNear(s_Check, StationDeckRules.CrestM / (StationDeckRules.CrestFromZ - StationDeckRules.RampToeZ), Math.Tan(slope), 2e-3, w, mesh + " up-ramp grade");
+            }
+        }
+
         /// <summary>GR115-DECK. The load frame on the terminal: the load point abreast of the station's origin, the travel toward prefab -z,
         /// the loading side toward prefab -x.</summary>
         private static void Deck()
@@ -738,6 +761,7 @@ namespace LiftBatch
                 s_Check(StationDeckRules.Climb(SkiLiftDayRules.LineSideM(t.Lift), half) == 0f, W, t.Lift + ": the corral's head floats");
                 s_Check(RiderGearRules.StandsOnDeck(500f + deck, 500f), W, t.Lift + ": the skis of a gate rider lie on the terrain under the deck");
             }
+            TopCrest(W);
             s_Check(StationDeckRules.GateY(null, 500f, 503f) == 503f && StationDeckRules.GateY("tbar", 500f, 499f) == 499f, W, "no deck known: the terrain");
             s_Check(!RiderGearRules.StandsOnDeck(500.01f, 500f), W, "a rider on the snow is not on a deck");
         }

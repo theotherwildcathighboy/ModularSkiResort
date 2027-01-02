@@ -95,6 +95,7 @@ namespace SkiResortMod.Systems
             public float CarryScale;
             public float Pace;           // m/s: WalkMps, slower when the path came out shorter than planned (BootWalkRules.PaceFor)
             public float RibbonLift;     // m over the terrain: the drawn trail ribbon under the skis (SkierRibbonRules, rate-limited); 0 off it
+            public float StepOffM;       // m over the terrain: the unload deck it started on (StationDeckRules.StepOffLift over its glide); 0 = none
             public float EaseM, EaseSlope, EaseS;   // the rest of the line it had before its run's things changed (SkierClear.Shift), from arc EaseS on
             public byte Hidden;          // 1 = skied hidden (a glide or transfer that does not read, SkiCarrierRules.GlideVisible)
             public WorldPickRules.PickTrail Trail;   // its last places, for a click (SkiCarrierSystem.Pick.cs)
@@ -236,7 +237,10 @@ namespace SkiResortMod.Systems
                 // the terrain mesh and the ribbon's chords bulge between their samples
                 c.RibbonLift = SkierRibbonRules.Approach(c.RibbonLift, ribbon, RibbonStep);
                 float3 pos = new float3(p.Position.x, 0f, p.Position.y);
-                pos.y = TerrainUtils.SampleHeight(ref Heights, pos) + c.RibbonLift + RiderGearRules.GearClearM;
+                float lift = c.RibbonLift;
+                if (c.StepOffM > 0f)
+                    lift = math.max(lift, StationDeckRules.StepOffLift(c.StepOffM, math.distance(c.Path.GlideFrom, p.Position)));
+                pos.y = TerrainUtils.SampleHeight(ref Heights, pos) + lift + RiderGearRules.GearClearM;
                 float2 heading = p.Heading;
                 float across = 0f, down = 0f, stoodS = 0f;   // across 1 = it stands at the side of the trail, the skis across the slope; down 1 = it fell
                 bool rests = c.Rest.At.Any && math.abs(c.S - c.Rest.At.S) < SkiStopRules.FallInM, fall = rests && c.Rest.Kind == RestFall;
@@ -1418,6 +1422,7 @@ namespace SkiResortMod.Systems
             }
             c.Line = SkiCarrierRules.FitToRun(c.Line, sp.UsableRef);
             c.EaseM = c.EaseSlope = 0f;
+            c.StepOffM = 0f;   // the glide starts anew from here
             c.Phase = PhaseSki;
             c.Decided = 0;
             c.Flags = 0;
@@ -1605,6 +1610,7 @@ namespace SkiResortMod.Systems
                     S = SkiCarrierRules.UnloadStartS(path.Begin, UnloadSlot(topStation)), Path = path, Line = line,
                     LastPos = composed.m_Position, LastUp = math.up(),
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
+                    StepOffM = m_Riders.StepOffM(topStation, composed.m_Position),
                 };
                 NoteGlide(ref started, path.GlideFrom, entry, false);   // hidden over a glide that does not read
                 ArmFork(ref started, sp, TopForkFrom(sp, cand.SEntry, list), true);

@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
                 if (pick < 0 || pick >= m_PatrolRuns.Count)
                     pick = 0;
             }
-            taken = StartPatrol(creature, list[m_PatrolCand[pick]]);
+            taken = StartPatrol(creature, topStation, list[m_PatrolCand[pick]]);
             if (!taken)
                 patrol.DropClaim(creature);   // the carrier did not take it: the trail goes back to the pool
             else if (sweep)
@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A patroller's carrier on this candidate: the expert's line on skis, at the sweep pace (the run-start block of OnTopHandoff
         /// with the patrol line). False when the handoff seated nobody (the carrier is deleted empty).</summary>
-        private bool StartPatrol(Entity creature, Candidate cand)
+        private bool StartPatrol(Entity creature, Entity topStation, Candidate cand)
         {
             EntityManager em = EntityManager;
             ReadSkill(creature, out uint hash, out _, out _, out _);
@@ -165,6 +165,7 @@ namespace SkiResortMod.Systems
                 Slice = sp.Slice, SpineId = sp.Id, Skill = skill,
                 S = path.Begin, Path = path, Line = line, LastPos = composed.m_Position, LastUp = math.up(),
                 Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
+                StepOffM = m_Riders.StepOffM(topStation, composed.m_Position),
             });
             m_Started++;
             return true;

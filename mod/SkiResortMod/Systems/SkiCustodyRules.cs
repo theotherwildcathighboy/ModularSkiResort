@@ -400,8 +400,22 @@ namespace SkiResortMod.Systems
         public const float SeatPitchM = 0.6f;
 
         /// <summary>How near the top station's origin a carrier of this lift lets its riders off, m. A T-bar's ride to the last meters
-        /// before the wheel; a chair's step off anywhere under the terminal.</summary>
-        public static float UnloadRadiusM(string liftId) => liftId == "tbar" ? TBarRules.UnloadFromM : StationRadiusM;
+        /// before the wheel; a fixed-grip chair's step off on the crest at the unload line (StationDeckRules); a detachable chair's or a
+        /// cabin's anywhere under the terminal.</summary>
+        public static float UnloadRadiusM(string liftId) => liftId == "tbar" ? TBarRules.UnloadFromM : liftId == "fixedGrip" ? CrestUnloadM : StationRadiusM;
+
+        /// <summary>The fixed grip: from 1.43 m before the unload line (the lane is 1.8 m beside the origin) and all the way around the
+        /// bullwheel (at most 2.0 m from the origin), so a chair is inside for at least 7 m of rope. A pass at 8x is 2.7 m.</summary>
+        public const float CrestUnloadM = 2.3f;
+
+        /// <summary>Whether a carrier at <paramref name="distSq"/> (plan, squared) from the top station's origin lets its riders off. A
+        /// fixed-grip chair already on its way down (<paramref name="comingDown"/>: a pass came late) does so anywhere in the station: nobody
+        /// rides down.</summary>
+        public static bool UnloadsAtTop(string liftId, float distSq, bool comingDown)
+        {
+            float m = comingDown && liftId == "fixedGrip" ? StationRadiusM : UnloadRadiusM(liftId);
+            return distSq < m * m;
+        }
 
         /// <summary>A carrier this near a station's origin is at the station, m.</summary>
         public const float StationRadiusM = 14f;

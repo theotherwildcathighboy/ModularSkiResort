@@ -35,6 +35,8 @@
 // - LD-16 the way home after closing (T339 item 2; slot 1: day riders in custody until 23:29 and 01:38 after the 21:00 closing): the
 //        hidden run down and walk end at most AfterCloseHomeFrames past the later of the deadline and the start home, never later than
 //        the uncapped walk; with the last rides off by closing + grace, custody is empty by closing + grace + AfterCloseHomeFrames.
+// - LD-18 off at the top: a fixed-grip chair keeps its riders to the crest at the unload line at every sim speed, a late pass still gets
+//        them off behind the bullwheel, and the skier comes down from the crest to the snow without a step.
 
 using System;
 using SkiResortMod.Systems;
@@ -67,6 +69,7 @@ namespace LiftBatch
             Ld15CloseDrain();
             Ld16HomeAfterClose();
             Ld17LoadGate();
+            Ld18OffAtTheTop();
             s_Check = null;
         }
 
@@ -122,7 +125,7 @@ namespace LiftBatch
                         float x = s[i] <= oneWay + bullwheel ? math.min(s[i], oneWay) : math.max(0f, loopLen - s[i] - bullwheel);
                         bool comingDown = !float.IsNaN(lastX[i]) && x < lastX[i] - 0.1f;
                         lastX[i] = x;
-                        bool atBase = x < radius, atTop = math.abs(x - oneWay) < radius;
+                        bool atBase = x < radius, atTop = SkiCustodyRules.UnloadsAtTop("fixedGrip", (x - oneWay) * (x - oneWay), comingDown);
                         if (atTop || (baseUnload && atBase && SkiLiftDayRules.OffAtBase(comingDown, boarded[i], now, ride)))
                         {
                             if (atBase && boarded[i] != 0u && now - boarded[i] < ride / 2)
@@ -169,6 +172,66 @@ namespace LiftBatch
 
         /// <summary>SkiRiderSystem.StationRadiusM (the system is not linked into the host): the station radius the model unloads within.</summary>
         private const float SkiRiderSystemRadius = 14f;
+
+        /// <summary>LD-18. The top of a fixed grip in plan, prefab-local: the up lane at x 1.8 from z -inf, the bullwheel (1.8 m, its center
+        /// 0.2 m behind the origin), the down lane back. The base lies 1 km down the line.</summary>
+        private static void Ld18OffAtTheTop()
+        {
+            const string W = "lift-day/LD-18", Lift = "fixedGrip";
+            const float lane = 1.8f, wheelZ = 0.2f, start = 60f;
+            float half = math.PI * lane;
+            float2 At(float s)   // s = 0 at the wheel's tangent point
+            {
+                if (s < 0f)
+                    return new float2(lane, wheelZ + s);
+                if (s > half)
+                    return new float2(-lane, wheelZ - (s - half));
+                return new float2(lane * math.cos(s / lane), wheelZ + lane * math.sin(s / lane));
+            }
+            var baseAt = new float2(0f, -1000f);
+            foreach (float step in new[] { 0.333f, 0.667f, 1.333f, 2.667f, 6f, 10f })
+            {
+                float first = float.MaxValue, last = float.MinValue, low = float.MaxValue;
+                int missed = 0;
+                for (int k = 0; k < 200; k++)
+                {
+                    float s = -start + step * k / 200f, d2 = float.NaN;
+                    bool off = false;
+                    for (; s < start && !off; s += step)
+                    {
+                        float2 p = At(s);
+                        float b2 = math.distancesq(p, baseAt);
+                        bool down = !float.IsNaN(d2) && b2 < d2 - 0.01f;
+                        d2 = b2;
+                        if (!SkiCustodyRules.UnloadsAtTop(Lift, math.lengthsq(p), down))
+                            continue;
+                        off = true;
+                        first = math.min(first, s);
+                        last = math.max(last, s);
+                        low = math.min(low, StationDeckRules.UnloadDeckM(Lift, p.y));
+                    }
+                    missed += off ? 0 : 1;
+                }
+                s_Check(missed == 0, W, step + " m a pass: " + missed + " of 200 chairs take their riders down again");
+                s_Check(first > -2f, W, step + " m a pass: a rider gets off " + (-first).ToString("F1") + " m before the wheel");
+                if (step < 2.7f)   // the game's passes, 1x to 8x
+                    s_Check(low >= 0.85f && last < half, W, step + " m a pass: off at a deck of " + low.ToString("F2") + " m, " + last.ToString("F1") + " m around the wheel");
+            }
+            s_Check(!SkiCustodyRules.UnloadsAtTop(Lift, 13f * 13f, false) && SkiCustodyRules.UnloadsAtTop(Lift, 13f * 13f, true), W, "13 m before the top: still on, behind it: off");
+            foreach (string id in new[] { "detachable", "gondola", "tram", "tbar", null })
+                s_Check(SkiCustodyRules.UnloadsAtTop(id, 8f * 8f, false) && StationDeckRules.UnloadDeckM(id, 0f) == 0f, W, (id ?? "unknown") + ": off in the station, as before");
+            // the step off: level over the crest, then down the run-out, never steeper than it
+            float prev = StationDeckRules.StepOffLift(1f, 0f);
+            s_Check(prev == 1f && StationDeckRules.StepOffLift(1f, StationDeckRules.CrestToZ + 1.4f) == 1f, W, "a skier sinks into the crest");
+            bool smooth = true;
+            for (float m = 0.1f; m < 8f; m += 0.1f)
+            {
+                float y = StationDeckRules.StepOffLift(1f, m);
+                smooth &= y <= prev && prev - y <= 0.1f / StationDeckRules.StepOffFallM + 1e-4f;
+                prev = y;
+            }
+            s_Check(smooth && prev == 0f, W, "the way down from the crest jumps, or ends " + prev + " m over the snow");
+        }
 
         /// <summary>LD-16 (T339 item 2).</summary>
         private static void Ld16HomeAfterClose()
