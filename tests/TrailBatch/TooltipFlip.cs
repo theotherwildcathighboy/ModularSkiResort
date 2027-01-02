@@ -66,11 +66,12 @@ namespace TrailBatch
                   sn != null && sn.Contains("{N}") && sn.Contains("{NAT}") && !sn.Contains("{GUNS}") &&
                   snaps != null && snaps.Contains("{A}") && snaps.Contains("{B}"), "TB-R126-3a",
                   "LocaleEN lacks SIZE_WIDTH {L} {D} {W}, SKIERS_SNOW {N} {NAT} {GUNS}, SKIERS_SNOW_NO_GUNS without {GUNS} or SNAPS {A} {B}");
-            // TB-R126-3b the tooltip: lines through Emit (the hidden AddMouseTooltip), the width joins the size line with a readout, no
+            // TB-R126-3b the tooltip: lines through Emit (the hidden AddMouseTooltip), the width joins the size line with a readout and
+            // stays off over a built trail, no
             // prompt over a readout, the notice and the same refusal once
             string tip = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailTooltipSystem.cs"));
             Check(tip.Contains("private new void AddMouseTooltip(IWidget tooltip) => m_Lines.Add(tooltip);") && tip.Contains("Emit();") &&
-                  tip.Contains("Prefix + \"SIZE_WIDTH\"") && tip.Contains("if (!readout)") && tip.Contains("promptKey == \"PROMPT\"") &&
+                  tip.Contains("Prefix + \"SIZE_WIDTH\"") && tip.Contains("if (!readout && hover == Entity.Null)") && tip.Contains("promptKey == \"PROMPT\"") &&
                   tip.Contains("notice != live.Refusal") && tip.Contains("TooltipFlipRules.WarningsFirst(") && tip.Contains("TooltipFlipRules.Above("),
                   "TB-R126-3b", "TrailTooltipSystem lost a part of the r126 readout (Emit, SIZE_WIDTH, no prompt, one refusal, warnings first, flip)");
             // TB-R126-3c the snow line's tooltip keeps quiet while the readout shows

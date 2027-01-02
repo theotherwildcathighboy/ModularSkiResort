@@ -212,7 +212,8 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_Prompt);
             }
             ILocElement width = DisplayText.Length(dragging ? m_Tool.DragWidthM : m_Tool.WidthM);
-            if (!readout)   // with a readout the width joins its size line
+            // The width of the next trail. Over a built trail it would read as that trail's own width. With a readout it joins the size line.
+            if (!readout && hover == Entity.Null)
             {
                 m_Width.value = LocalizedString.Id(Prefix + "WIDTH", ("W", width));
                 AddMouseTooltip(m_Width);

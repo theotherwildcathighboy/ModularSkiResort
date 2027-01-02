@@ -17,7 +17,7 @@
 // - r19 (TrailEdgeFix.cs, TB-R14, TB-R15, TB-R12h, TB-TF5): the drape on the terrain, round ends, the debris outline, the glade log
 // - RibbonSurface.cs (TB-X1..X8): natural snow, the vanilla snow color, joins without a gap, patchy wear and ice
 // - NightWash.cs (TB-L1..L2): the night wash of the trail masts (40 m, alternating walls, fanned spots), the brighter corduroy
-// - BaseApron.cs (TB-BA1..BA11, TB-GP1, TB-SN1): the base apron (a trail end near a lift station runs out to it as a flat groomed
+// - BaseApron.cs (TB-BA1..BA12, TB-GP1, TB-SN1): the base apron (a trail end near a lift station runs out to it as a flat groomed
 //   ribbon), the snow guns' reach, the seasonal signs
 // - NaturalBar.cs (TB-NB1..NB4): the open bar (20 in for every trail; keep 6 in without snow guns, 1 ft with them), a mild-map year, Corwen
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
