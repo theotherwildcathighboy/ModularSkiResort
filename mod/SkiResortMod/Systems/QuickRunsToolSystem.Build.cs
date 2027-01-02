@@ -149,8 +149,11 @@ namespace SkiResortMod.Systems
         {
             if (!IsActive)
                 m_Frame++;
-            if (m_Notice != null && m_Frame - m_NoticeFrame == NoticeFrames)
+            if (m_Notice != null && Notice == null)
+            {
+                m_Notice = null;
                 Bump();   // the notice expired: the hub drops it too
+            }
             if (m_BindCheckFrame < 0 || m_Frame < m_BindCheckFrame)
                 return;
             m_BindCheckFrame = -1;

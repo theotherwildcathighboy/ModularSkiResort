@@ -1511,12 +1511,14 @@
     S["r410 dock: trail kept to blue, European"] = ashWith({ gradeScheme: 1, build: onTile("runGroomed"), drawRun: dr({ target: 2 }) });
     S["r410 dock: natural trail"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ groomed: false, guns: false }) });
     S["r25 dock: bowl"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ bowl: true, groomed: false, guns: false }) });
+    // a bowl opened with its card's Edit: its name and Delete stand over the Shape row
+    S["r25 dock: bowl edited"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ bowl: true, groomed: false, guns: false, picked: E(201), pickedName: "Upper Ptarmigan Ridge Traverse", pickedKind: 4, pickedRefund: 18400 }) });
     // contract 99: a drawn trail waits for Create: Create and Cancel take the Mode cell's place; a blocked Create is off with its reason
-    S["r25 dock: trail, pending"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true }) });
-    S["r25 dock: trails, pending, snow guns on some"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, gunTrails: 2, drawn: 3, gunsHa: 14.2, feedHa: 12, feedC: -4 }) });
-    S["r25 dock: trail, pending, too short"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, pendingBlock: "REFUSE_SHORT" }) });
-    S["r25 dock: trail, pending, no money"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, pendingBlock: "REFUSE_MONEY" }) });
-    S["r25 dock: trail, pending, outside the city"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, pendingBlock: "REFUSE_LAND" }) });
+    S["r25 dock: trail, pending"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, direct: false }) });
+    S["r25 dock: trails, pending, snow guns on some"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, direct: false, gunTrails: 2, drawn: 3, gunsHa: 14.2, feedHa: 12, feedC: -4 }) });
+    S["r25 dock: trail, pending, too short"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, direct: false, pendingBlock: "REFUSE_SHORT" }) });
+    S["r25 dock: trail, pending, no money"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, direct: false, pendingBlock: "REFUSE_MONEY" }) });
+    S["r25 dock: trail, pending, outside the city"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, direct: false, pendingBlock: "REFUSE_LAND" }) });
     S["r25 dock: trail picked"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ picked: E(201), pickedName: "Ash Flat Meadow", pickedKind: 1, pickedRefund: 18400, op: 1 }) });
     // contract 175: the picked trail's regrade: the offer, the plan that waits for Build (and one the city cannot pay), and an offer that is off
     const regradePick = { picked: E(201), pickedName: "Upper Ptarmigan Ridge Traverse", pickedKind: 1, pickedRefund: 18400, regradeTo: 2, regrade: 2 };
@@ -1531,7 +1533,7 @@
     // Cat track is a mode of the trail tool (one width, the Ski way check, pieces graded on Create)
     S["r25 dock: cat track"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true }) });
     S["r25 dock: cat track, ski way"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, skiWay: true, evenSlope: true }) });
-    S["r25 dock: cat track, pending"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, pending: true }) });
+    S["r25 dock: cat track, pending"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, pending: true, direct: false }) });
     S["r25 dock: trees"] = ashWith({ build: buildItems({ built: ["school"] }), glade: Object.assign({}, glade, { active: true }) });
     S["r25 dock: planner"] = ashWith({ build: buildItems({ built: ["school"] }), quickRuns: quickPreview });
     S["r25 dock: lift tool, towers"] = ashWith({ build: onTile("liftGondola"), liftLine: { available: true, active: true, state: "Edit", type: "gondola", midStation: "", typeFree: true } });

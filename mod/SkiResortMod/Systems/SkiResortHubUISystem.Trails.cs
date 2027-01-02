@@ -309,8 +309,8 @@ namespace SkiResortMod.Systems
                         return;
                     }
                     bool bowl = t.m_Kind == TrailRules.TrailBowl;
-                    // from park mode, or with another trail picked, Edit switches to this trail
-                    if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode && (bowl || tool.Picked == r.Entity))
+                    // from park mode, or with another trail or bowl picked, Edit switches to this one
+                    if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode && tool.Picked == r.Entity)
                     {
                         tool.Deactivate(source);   // the Edit button is a toggle, like the tile
                         LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: tool closed";
@@ -321,8 +321,7 @@ namespace SkiResortMod.Systems
                     string why = "hub edit" + SourceSuffix(r.Source);
                     tool.DropKeptForTiles(why);   // the player wants this trail now, not the pending one from before a map tile purchase
                     string opened = bowl ? tool.ActivateArea(0f, why) : tool.ActivateStroke(why);
-                    if (!bowl)
-                        tool.PickTrail(r.Entity, why);   // its handles show
+                    tool.PickTrail(r.Entity, why);   // a trail shows its handles; the dock has the name and Delete of both
                     m_DrawBowl = bowl;
                     ApplyFocusRun(r.Entity, r.Source);
                     Mod.Log.Info($"Hub [trail] edit {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source}; {SinceClick(r)})");

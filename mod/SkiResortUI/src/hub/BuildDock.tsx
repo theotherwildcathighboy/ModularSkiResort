@@ -72,16 +72,17 @@ export interface DockInfo {
 
 /* ---- controls ------------------------------------------------------------------------------------------------------------------ */
 
-/** A segmented choice: text chips, the chosen one lit. */
+/** A segmented choice: text chips, the chosen one lit. A chip that is off is no button: a disabled button takes no hover, so its tooltip would not show. */
 function Seg({ items }: { items: ReadonlyArray<{ key: string; label: string; on: boolean; tip?: ReactNode; disabled?: boolean; onSelect: () => void }> }): JSX.Element {
   return (
     <>
       {items.map((c, i) => (
         <Tip key={c.key} tip={c.tip}>
-          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockChip, c.on && styles.dockChipOn, i > 0 && styles.dockChipNext) }}
-            selected={c.on} disabled={!!c.disabled} onSelect={c.onSelect}>
-            {c.label}
-          </Button>
+          {c.disabled ? <div className={cx(styles.dockChip, styles.dockChipOff, i > 0 && styles.dockChipNext)}>{c.label}</div>
+            : <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockChip, c.on && styles.dockChipOn, i > 0 && styles.dockChipNext) }}
+              selected={c.on} onSelect={c.onSelect}>
+              {c.label}
+            </Button>}
         </Tip>
       ))}
     </>
@@ -204,6 +205,15 @@ function regradeCells(draw: DrawRun, t: Translate): DockCell[] {
   ];
 }
 
+/** The picked trail's or bowl's name with its Delete. */
+function pickedNameCell(draw: DrawRun, t: Translate, extra?: ReactNode): DockCell {
+  const back = <LocText entry={HUB_FMT.trailRefund} args={{ MONEY: numArg(draw.pickedRefund, Unit.Money) }} />;
+  return nameCell(draw.pickedName,
+    { label: t(HUB_LOC.dockDelete), tip: draw.pickedKind === TRAIL_KIND.CatTrack ? <TipLines lines={[back, t(HUB_LOC.trailDeleteGround)]} /> : back,
+      onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) },
+    extra);
+}
+
 /** The picked trail: its name and what can be done to it. It takes the whole dock until a click on the ground. */
 function pickedCells(draw: DrawRun, t: Translate, stars: ResortStarsArea | null): DockCell[] {
   if (draw.regrade === REGRADE.Open) return regradeCells(draw, t);
@@ -211,11 +221,7 @@ function pickedCells(draw: DrawRun, t: Translate, stars: ResortStarsArea | null)
   // no tooltip: the lit act says beside the cursor what to click
   const op = (key: string, text: LocEntry, id: number) =>
     ({ key, label: t(text), on: draw.op === id, disabled: bowl, onSelect: () => hubTriggers.setDrawRun("op", id) });
-  const name = nameCell(draw.pickedName,
-    { label: t(HUB_LOC.dockDelete), tip: <LocText entry={HUB_FMT.trailRefund} args={{ MONEY: numArg(draw.pickedRefund, Unit.Money) }} />,
-      onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) },
-    draw.regradeTo > 0 && regradeChip(draw, t));
-  return [name, {
+  return [pickedNameCell(draw, t, draw.regradeTo > 0 && regradeChip(draw, t)), {
     key: "picked",
     label: "",
     wide: true,
@@ -259,10 +265,11 @@ function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[]
     key, label: "",
     control: (
       <Tip tip={tip}>
-        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.dockChip }} disabled={disabled} onSelect={onSelect}>
-          {cap !== "" && <div className={styles.keyCap}>{cap}</div>}
-          {word}
-        </Button>
+        {disabled ? <div className={cx(styles.dockChip, styles.dockChipOff)}>{cap !== "" && <div className={styles.keyCap}>{cap}</div>}{word}</div>
+          : <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.dockChip }} onSelect={onSelect}>
+            {cap !== "" && <div className={styles.keyCap}>{cap}</div>}
+            {word}
+          </Button>}
       </Tip>
     ),
   });
@@ -362,7 +369,9 @@ function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: Order
   ];
 }
 
+/** The bowl brush. A bowl that the hub's Edit opened has its name and Delete in the note's place, until the brush works on another one. */
 function bowlCells(draw: DrawRun, t: Translate): DockCell[] {
+  if (!sameEntity(draw.picked, NULL_ENTITY)) return [pickedNameCell(draw, t), shapeCell(draw, t)];
   return [shapeCell(draw, t), { key: "note", label: "", wide: true, info: true, control: <Fact dim>{t(HUB_LOC.trailBowlNote)}</Fact> }];
 }
 

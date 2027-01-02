@@ -369,7 +369,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   // The status row
   const hints = d && tool && OUR_TOOLS.indexOf(tool) >= 0
-    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state, picked: !isNullEntity(d.draw.picked) }) : [];
+    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state, picked: !isNullEntity(d.draw.picked) && !(d.draw.pending && !d.draw.direct) }) : [];   // while a drawn trail waits, Del cancels that one
   const backHint = d && tool === "vanilla" ? toolKeyHints(tool, d.keys) : [];
   let sideHints: readonly KeyHint[] = [];
   let line: JSX.Element | null = null;

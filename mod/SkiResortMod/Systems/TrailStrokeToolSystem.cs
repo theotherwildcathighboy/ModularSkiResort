@@ -481,12 +481,19 @@ namespace SkiResortMod.Systems
                 m_RightDown = false;
                 return;   // a graded create reports at the next PostTool: no pending edit before it (TrailStrokeToolSystem.Grade.cs)
             }
-            if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
+            // The two keys also work with the mouse over the hub, but not in a text field and not behind the pause menu, a dialog or photo mode
+            bool typing = InputManager.instance.hasInputFieldFocus || !SkiWorldPickSystem.ToolInputOpen();
+            if (ctrl && keyboard.zKey.wasPressedThisFrame && !typing && m_Mode == Mode.Idle &&
                 !PendingUndo("Ctrl+Z"))   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
                 m_Trails.RequestUndo("Ctrl+Z");
-            if (keyboard != null && keyboard.deleteKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
-                !ParkMode && Picked != Entity.Null)   // as the dock's Delete (in park mode the player means a feature)
-                m_Trails.RequestDelete(Picked, "Delete key");
+            if (keyboard != null && keyboard.deleteKey.wasPressedThisFrame)
+            {
+                TrailDeleteAct act = TrailPressRules.DeleteKey(typing, m_Mode == Mode.Idle, ParkMode, Picked != Entity.Null, HasPending && !BuildOnRelease);
+                if (act == TrailDeleteAct.DeletePicked)
+                    m_Trails.RequestDelete(Picked, "Delete key");   // as the dock's Delete
+                else if (act == TrailDeleteAct.CancelPending)
+                    CancelPending("Delete key");                    // as the dock's Cancel
+            }
 
             float2 last = m_Cursor;
             bool hadCursor = m_HasCursor;

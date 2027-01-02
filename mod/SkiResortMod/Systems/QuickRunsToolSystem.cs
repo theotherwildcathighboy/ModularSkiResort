@@ -41,7 +41,6 @@ namespace SkiResortMod.Systems
     {
         private const float PickPointM = 12f;      // press within this (xz) of a corner drags it
         private const float PickCornerPathM = 12f; // a click within this of an edge inserts a corner there
-        private const int NoticeFrames = 300;
 
         /// <summary>Region: corners (and a stale or no preview). Scanning: the planner runs a budget per frame. Preview: candidates shown,
         /// clicks toggle runs. Emitted: the run definitions are out, waiting for the game's Temp areas and validation. Retry: the frame
@@ -69,7 +68,7 @@ namespace SkiResortMod.Systems
         internal ToolPhase Phase => m_Phase;
         internal int Corners => m_Edit.Count;
         internal bool Dragging => m_DragIndex >= 0;
-        internal string Notice => m_Notice != null && m_Frame - m_NoticeFrame < NoticeFrames ? m_Notice : null;
+        internal string Notice => m_Notice != null && NoticeTime.Shows(UnityEngine.Time.unscaledTime, m_NoticeAt, NoticeTime.LongS) ? m_Notice : null;
         internal bool CanUndoBatch => m_Batch.Count > 0;
         internal int BatchRuns => m_Batch.Count;
         internal AutoPlanKnobs Knobs => m_Knobs;
@@ -123,7 +122,7 @@ namespace SkiResortMod.Systems
         private int m_HoverPoint = -1, m_DragIndex = -1;
         private float2 m_DragTo;
         private string m_Notice;
-        private int m_NoticeFrame;
+        private float m_NoticeAt;   // UnityEngine.Time.unscaledTime of m_Notice
 
         // The run prefabs by RunKind (resolved per load)
 
@@ -834,7 +833,7 @@ namespace SkiResortMod.Systems
             if (notice != null)
             {
                 m_Notice = notice;
-                m_NoticeFrame = m_Frame;
+                m_NoticeAt = UnityEngine.Time.unscaledTime;
                 Bump();
             }
             Mod.Log.Info(line);

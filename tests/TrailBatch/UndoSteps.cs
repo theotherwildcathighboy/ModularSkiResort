@@ -84,8 +84,9 @@ namespace TrailBatch
             Check(TrailSnowRules.Fit(new TrailSnowPart[] { part[0], null }, 450f) == null && TrailSnowRules.Fit(new[] { new TrailSnowPart() }, 450f) == null, L, "nothing to lay");
 
             const string C = "TB-UN5";
-            Check(TrailPressRules.IsClick(0f, 5f, 1) && TrailPressRules.IsClick(6f, 0.31f, 1) && TrailPressRules.IsClick(6f, 0.3f, 40) && !TrailPressRules.IsClick(6f, 0.31f, 2) &&
-                  !TrailPressRules.IsClick(6.5f, 0.1f, 1), C, "one sample within 6 pixels is a click at any time; from far away a slow stroke is not");
+            Check(TrailPressRules.IsClick(TrailPressOn.Ground, 0f, 5f, 1) && TrailPressRules.IsClick(TrailPressOn.Ground, 6f, 0.31f, 1) &&
+                  TrailPressRules.IsClick(TrailPressOn.Ground, 6f, 0.3f, 40) && !TrailPressRules.IsClick(TrailPressOn.Ground, 6f, 0.31f, 2) &&
+                  !TrailPressRules.IsClick(TrailPressOn.Ground, 6.5f, 0.1f, 1), C, "one sample within 6 pixels is a click at any time; from far away a slow stroke is not");
             var a = new SnapPoint { Kind = SnapKind.LiftTop, Pos = new float2(0f, 0f), Target = 0 };
             var b = new SnapPoint { Kind = SnapKind.LiftBottom, Pos = new float2(0f, 400f), Target = 0 };
             Check(TrailRules.Smooth(TrailEditRules.SnapRaw(new List<float3> { new float3(0f, 20f, 30f) }, a, b)) == null &&

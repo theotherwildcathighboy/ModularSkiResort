@@ -27,8 +27,7 @@ namespace SkiResortMod.Systems
         private LiftCensusSystem m_CensusSystem;
         private int m_HandSheetRev = -1, m_HandCensusRev = -1;   // the last sheet and census revisions the hand-built match looked at
         private string m_Notice;
-        private int m_NoticeFrame;
-        private const int NoticeFrames = 420;
+        private float m_NoticeAt;   // UnityEngine.Time.unscaledTime of m_Notice
 
         /// <summary>The plan sheet. Read API for the hub: Rows, Revision, PlanSerial (EngineNotes/StationPlaceToolSystem.md).</summary>
         internal ResortPlanSheet Sheet => m_Sheet;
@@ -200,13 +199,13 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- the hub's calls
 
-        /// <summary>The hub's notice about the lift calls (a locale key, null when none). It ends after NoticeFrames frames.</summary>
-        internal string Notice => m_Notice != null && m_Frame - m_NoticeFrame < NoticeFrames ? m_Notice : null;
+        /// <summary>The hub's notice about the lift calls (a locale key, null when none). It ends after NoticeTime.LongS.</summary>
+        internal string Notice => m_Notice != null && NoticeTime.Shows(UnityEngine.Time.unscaledTime, m_NoticeAt, NoticeTime.LongS) ? m_Notice : null;
 
         private void SayNotice(string name)
         {
             m_Notice = "SkiResort.Tooltip.QUICK_LIFTS_NOTICE[" + name + "]";
-            m_NoticeFrame = m_Frame;
+            m_NoticeAt = UnityEngine.Time.unscaledTime;
             m_QueueRev++;
         }
 

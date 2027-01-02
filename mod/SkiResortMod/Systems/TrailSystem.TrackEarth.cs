@@ -15,8 +15,6 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class TrailSystem
     {
-        private const int GradeNoticeFrames = 240;
-
         /// <summary>One pending piece of a Create in Cat track mode: the built trail's shape (one width) and its solved grade.</summary>
         internal sealed class TrackPiece
         {
@@ -32,10 +30,11 @@ namespace SkiResortMod.Systems
         private TrackBed m_TrackBed;
         private TrackBed Bed => m_TrackBed ?? (m_TrackBed = new TrackBed(World, m_Terrain));
 
-        /// <summary>The last grade refusal or result for the tool's notice line (a LocaleEN key SkiResort.CatTrack.*), and its frame.</summary>
+        /// <summary>The last grade refusal or result for the tool's notice line (a LocaleEN key SkiResort.CatTrack.*), its frame and its time.</summary>
         internal GradeMsg GradeNotice { get; private set; }
         internal int GradeNoticeFrame { get; private set; } = -100000;
-        internal GradeMsg FreshGradeNotice => UnityEngine.Time.frameCount - GradeNoticeFrame <= GradeNoticeFrames ? GradeNotice : GradeMsg.Empty;
+        private float m_GradeNoticeAt = float.NegativeInfinity;
+        internal GradeMsg FreshGradeNotice => NoticeTime.Shows(UnityEngine.Time.unscaledTime, m_GradeNoticeAt, NoticeTime.ShortS) ? GradeNotice : GradeMsg.Empty;
 
         /// <summary>Cat tracks graded this load and the last apply's line (dev / bridge).</summary>
         internal int TracksGraded;
@@ -48,12 +47,14 @@ namespace SkiResortMod.Systems
             m_TrackBed?.ResetGate();
             GradeNotice = GradeMsg.Empty;
             GradeNoticeFrame = -100000;
+            m_GradeNoticeAt = float.NegativeInfinity;
         }
 
         internal void SayGrade(GradeMsg msg)
         {
             GradeNotice = msg;
             GradeNoticeFrame = UnityEngine.Time.frameCount;
+            m_GradeNoticeAt = UnityEngine.Time.unscaledTime;
         }
 
         // ---- climbs on foot of the built trails and tracks (the hub's trail row)

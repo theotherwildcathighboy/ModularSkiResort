@@ -47,6 +47,7 @@ The guard runs every frame, before the phases. PostTool sees the bulldozer's `De
 - A bulldozer delete (`TempFlags.Delete`) of a converted area is refused. The `Deleted` tag comes off the original, so no search tree,
   glade cleanup or prop cascade ever sees it. Undo can therefore always restore every converted area. The click gives no sign by itself.
   So the hub shows a short notice (`RefusalNotice`) and opens itself, at most once per `TrailConvertRules.RefusalOpenGapS`.
+  A click that deleted a trail on the old run (`TrailBulldozeSystem.JustDeleted`) gives no notice. The run stays all the same.
 - A converted area deleted any other way (Delete all, an area-tool replace) releases its trails (`m_Source` cleared). They are the
   player's from then on, like Keep trails for that run.
 

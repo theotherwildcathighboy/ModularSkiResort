@@ -41,6 +41,7 @@
     <Compile Include="Press.cs" />
     <Compile Include="UndoSteps.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPressRules.cs" Link="TrailPressRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\NoticeTime.cs" Link="NoticeTime.cs" />
     <Compile Include="SummerMelt.cs" />
     <Compile Include="TrailNumbers.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailNumberRule.cs" Link="TrailNumberRule.cs" />

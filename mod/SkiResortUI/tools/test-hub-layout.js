@@ -1023,7 +1023,7 @@ const R23HUB = [];
 // `--list=r25dock` picks this list.
 const R25DOCK = [];
 {
-  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["picked", "trail picked"], ["park-on", "park on a trail"],
+  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["bowl-edited", "bowl edited"], ["picked", "trail picked"], ["park-on", "park on a trail"],
     ["cat-track", "cat track"], ["cat-skiway", "cat track, ski way"], ["cat-pending", "cat track, pending"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
     ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"],
@@ -1945,6 +1945,8 @@ const R160 = [];
     ["r160-02-convert-receipt-1080", 1080, { scenario: WAIT, view: 8, fold: 0 }],
     ["r160-03-no-trail-receipt-1080", 1080, { scenario: NOTRAIL, view: 8, fold: 0 }],
     ["r160-04-convert-lessons-1080", 1080, { scenario: WAIT, view: 5, fold: 0 }],
+    // an old run's card: the button to the conversion and what deletes the run
+    ["r160-07-convert-run-card-1080", 1080, { scenario: WAIT, view: 1, clickRun: "Trail 4" }],
     ["r160-05-summer-tram-riders-1080", 1080, { scenario: "Ash Flat, closed for the summer, a tram open", view: 2, clickLift: "Summit Tram" }],
     ["r160-06-tram-closed-walkers-1080", 1080, { scenario: "Ash Flat, closed for the summer, the tram closed with walkers", view: 2, clickLift: "Summit Tram" }],
   );

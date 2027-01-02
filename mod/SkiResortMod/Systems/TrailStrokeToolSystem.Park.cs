@@ -157,7 +157,7 @@ namespace SkiResortMod.Systems
                     m_Trails.ToolNotice("REFUSE_PARK_" + TerrainParkRules.RefusalKey(live.Refusal));
                 }
                 else if (!live.CanPay)
-                    m_Trails.ToolNotice("REFUSE_MONEY");
+                    m_Trails.ToolNotice("REFUSE_MONEY", live.Price);
                 else
                 {
                     m_Trails.RequestParkPlace(ParkTarget, live.Cand.Kind, live.Cand.Size, live.Cand.AtM, live.Cand.LateralM, alt, "park click");

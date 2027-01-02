@@ -370,7 +370,8 @@ namespace SkiResortMod.Systems
                         gone++;
                     }
                 }
-                if (refused > 0)
+                // The same click deleted a trail on the old run: that was the player's aim, and the run stays as it is
+                if (refused > 0 && !World.GetOrCreateSystemManaged<TrailBulldozeSystem>().JustDeleted)
                 {
                     float now = UnityEngine.Time.realtimeSinceStartup;
                     bool open = TrailConvertRules.RefusalOpensHub(now, m_LastRefusalOpen);

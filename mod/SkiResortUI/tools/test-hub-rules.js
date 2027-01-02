@@ -1403,7 +1403,7 @@ function run(srcDir) {
   const propRowsSrc = read(path.join("hub", "RunPropControls.tsx"));
   // A trail is refunded (deleteTrail); an old cat track keeps deleteCatTrack.
   eq("T31.1 Delete is the picked cat track's or trail's only (RunPropRows), no list row draws one",
-    [/\{catTrack && <CardButtons del=\{[^]*?onDelete: \(\) => hubTriggers\.deleteCatTrack\(row\.entity\) \}\} \/>/.test(propRowsSrc),
+    [/<CardButtons del=\{catTrack \? \{[^]*?onDelete: \(\) => hubTriggers\.deleteCatTrack\(row\.entity\) \} : undefined\}>/.test(propRowsSrc),
       propRowsSrc.includes("onDelete: () => hubTriggers.deleteTrail(row.entity) }}>"), runList.includes("<DeleteButton")], [true, true, false]);
   // r99: DeleteButton lives in parts.tsx (the shared widgets)
   const partsTsx = read(path.join("hub", "parts.tsx"));
@@ -1416,7 +1416,14 @@ function run(srcDir) {
   eq("T31.2b Delete is a word in a visible button; only the list rows' pen has .rowPen", [trashSrc.includes("styles.rowPen"), /\{armed \? labels\[1\] : labels\[0\]\}/.test(trashSrc),
     fs.readdirSync(srcHub).filter((f) => f.endsWith(".tsx") && fs.readFileSync(path.join(srcHub, f), "utf8").includes("styles.rowPen"))], [false, true, ["parts.tsx"]]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} convert={convert} />")], [true, true]);
+  eq("T31.4 an old run that waits has the way to the conversion on its card, and every old run but a cat track says what deletes it; a deleted trail says how it comes back",
+    [/\{convert && <Act label=\{t\(HUB_LOC\.convertLineOffer\)\} onSelect=\{\(\) => hubTriggers\.convertCard\(true\)\} \/>\}/.test(propRowsSrc),
+      propRowsSrc.includes("{!catTrack && <div className={styles.noteArea}><div className={styles.note1}>{t(HUB_LOC.runOldDelete)}</div></div>}"),
+      read(path.join("hub", "RunsView.tsx")).includes("const convert = convertWaiting(useValue(convert$));"),
+      propRowsSrc.includes("lines: [back, catTrack && t(HUB_LOC.trailDeleteGround), t(HUB_LOC.trailDeleteUndo)]")], [true, true, true, true]);
+  eq("T31.5 a dock chip that is off is no button, so its tooltip (why it is off) shows: Create, Lights, Park",
+    [(dockSrc.match(/isabled \? <div className=\{cx\(styles\.dockChip, styles\.dockChipOff/g) ?? []).length, /styles\.dockChip[^\n]*\n?[^\n]* disabled=/.test(dockSrc)], [2, false]);
   // T32 one trail tile: a graded road (the cat track kind) and one that only digs are chips of the Shape row (setDrawRun("ground")), read from
   // drawRun; the old cat track tool's Delete mode, its value and both triggers are gone (the Runs row's trash still deletes a cat track).
   eq("T32.1 no cat track tool values or triggers left; drawRun carries catTrack and skiWay (off)",
@@ -1850,7 +1857,7 @@ function run(srcDir) {
   const runsView = read(path.join("hub", "RunsView.tsx"));
   eq("T35.2 the rows send the two triggers, read C#'s value and are the card of the picked row, with the planner open too",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
-      /const detail = focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} gain=\{starGain\(starsOf\(stars, selected\), STAR_PART\.Trail\)\} \/>/.test(runsView), /\}>\{id === focusedId && detail\}<\/CardRow>/.test(runsView)],
+      /const detail = focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} gain=\{starGain\(starsOf\(stars, selected\), STAR_PART\.Trail\)\} convert=\{convert\} \/>/.test(runsView), /\}>\{id === focusedId && detail\}<\/CardRow>/.test(runsView)],
     [true, true, true, true, true, true]);
   eq("T35.3 a picked trail folds like a picked lift: a second click on its row",
     [/if \(pickFolds\(f\.kind === "run" \? entityId\(f\.entity\) : "", runId\(row\)\)\) \{\s*focused\$\.update\(NO_FOCUS\);/.test(runsView)], [true]);
@@ -2773,8 +2780,13 @@ function run(srcDir) {
         words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), words(R.toolKeyHints("vanilla", K)), R.toolKeyHints(null, K)],
       [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
         ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], ["Esc back"], []]);
-    eq("T246.17a key hints: a picked trail shows the Delete key in place of the width", [words(R.toolKeyHints("trail", K, { picked: true })), words(R.toolKeyHints("park", K, { picked: true }))],
-      [["LMB draw", "Del delete", "RMB stepBack", "Ctrl+Z undo"], ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"]]);
+    eq("T246.17a key hints: a picked trail shows the Delete key in place of the width", [words(R.toolKeyHints("trail", K, { picked: true })), words(R.toolKeyHints("park", K, { picked: true })), words(R.toolKeyHints("bowl", K, { picked: true }))],
+      [["LMB draw", "Del delete", "RMB stepBack", "Ctrl+Z undo"], ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"],
+        ["LMB paint", "Shift LMB cut", "Del delete", "Ctrl+Z undo"]]);
+    eq("T246.17c the bowl dock of an edited bowl: its name with Delete over the Shape row",
+      /function bowlCells\([^]*?if \(!sameEntity\(draw\.picked, NULL_ENTITY\)\) return \[pickedNameCell\(draw, t\), shapeCell\(draw, t\)\];/.test(fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8")), true);
+    eq("T246.17d no Del hint for a picked trail while a drawn one waits for Create: the key cancels that one",
+      fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8").includes("picked: !isNullEntity(d.draw.picked) && !(d.draw.pending && !d.draw.direct) })"), true);
     eq("T246.17b key hints: signs place / rotate / back", words(R.toolKeyHints("signs", K)), ["LMB place", "RMB rotate", "Esc back"]);
     const UNBOUND = { build: "", gladeDensity: "", gladeTarget: "" };
     eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("planner", UNBOUND)),

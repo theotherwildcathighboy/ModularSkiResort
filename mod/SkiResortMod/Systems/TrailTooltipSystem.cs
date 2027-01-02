@@ -21,7 +21,6 @@ namespace SkiResortMod.Systems
     public sealed partial class TrailTooltipSystem : TooltipSystemBase
     {
         internal const string Prefix = "SkiResort.Trail.";
-        private const int NoticeFrames = 240;   // about 4 s at 60 fps
         private static readonly string[] FormKeys = { "SkiResort.Hub.RUN_NAME_FORM[Upper]", "SkiResort.Hub.RUN_NAME_FORM[Lower]" };
 
         private TrailStrokeToolSystem m_Tool;
@@ -356,14 +355,14 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_HoverName);
         }
 
-        /// <summary>TrailSystem.NoticeKey while it shows (NoticeFrames), else null.</summary>
+        /// <summary>TrailSystem.NoticeKey while it shows (NoticeTime.ShortS), else null.</summary>
         private string FreshNotice()
         {
             string notice = m_Trails.NoticeKey;
-            return notice != null && UnityEngine.Time.frameCount - m_Trails.NoticeFrame <= NoticeFrames ? notice : null;
+            return notice != null && NoticeTime.Shows(UnityEngine.Time.unscaledTime, m_Trails.NoticeAt, NoticeTime.ShortS) ? notice : null;
         }
 
-        /// <summary>The last result (TrailSystem.NoticeKey) for NoticeFrames.</summary>
+        /// <summary>The last result (TrailSystem.NoticeKey) while it shows.</summary>
         private void NoticeLine()
         {
             string notice = FreshNotice();
