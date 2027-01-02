@@ -54,6 +54,11 @@ namespace SkiResortMod.Systems
         internal bool Active { get; private set; }
         /// <summary>The trail a click deletes now, else Null.</summary>
         internal Entity Hover { get; private set; } = Entity.Null;
+        /// <summary>A click deleted a trail in this frame or the one before. The bulldozer's own click on a converted old run under that trail is then
+        /// no refusal to tell the player about (TrailConvertSystem.Guard).</summary>
+        internal bool JustDeleted => UnityEngine.Time.frameCount - m_DeletedFrame <= 1;
+        private int m_DeletedFrame = -100;
+
         /// <summary>The bulldozer deleted a trail since the player picked it up, and Ctrl+Z brings it back.</summary>
         internal bool CanUndo => Active && m_Trails.UndoTop > m_Floor;
 
@@ -147,11 +152,13 @@ namespace SkiResortMod.Systems
             m_Lines.Clear();
         }
 
-        /// <summary>The trail at the cursor. Anything the bulldozer itself would take (a tree, a building, a lift) wins over the trail under it.</summary>
+        /// <summary>The trail at the cursor. Anything the bulldozer itself would take (a tree, a building, a lift) wins over the trail under it. A
+        /// converted old run is no such thing: its trails lie on it, and TrailConvertSystem.Guard takes the bulldozer's delete of it back.</summary>
         private Entity HoveredTrail()
         {
             bool has = TerrainPoint(out float2 at);
-            if (!has || !InputManager.instance.controlOverWorld || m_ToolRaycast.GetRaycastResult(out RaycastResult _))
+            if (!has || !InputManager.instance.controlOverWorld ||
+                (m_ToolRaycast.GetRaycastResult(out RaycastResult hit) && !EntityManager.HasComponent<SkiConverted>(hit.m_Owner)))
                 return Entity.Null;
             Entity best = Entity.Null, bowl = Entity.Null;
             float bestD = float.MaxValue;
@@ -222,6 +229,7 @@ namespace SkiResortMod.Systems
                 if (m_Click.Step(((long)hover.Version << 32) | (uint)hover.Index, pressed, mouse.leftButton.isPressed, (mouse.position.ReadValue() - m_PressAt).magnitude) && m_Trails.IsLiveTrail(hover))
                 {
                     m_Trails.RequestDelete(hover, "bulldozer");
+                    m_DeletedFrame = UnityEngine.Time.frameCount;
                     Hover = Entity.Null;
                 }
             }
