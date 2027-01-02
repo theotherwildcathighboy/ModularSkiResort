@@ -459,7 +459,7 @@ const MERGE2 = [
 // is open (fold 0), so its rows can be hovered. `--list=tips` picks this list.
 const TIPS616 = [
   ["tips-01-attraction-tile-1080", 1080, { scenario: ASH, view: 0, hover: "Overview" }],
-  ["tips-02-lodge-base-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Lodge base" }],
+  ["tips-02-lodge-base-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Lodges", hoverIn: '[class*="sr-infoLabel"]' }],
   ["tips-03-terrain-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Runs, lifts and school" }],
   ["tips-04-school-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Ski school" }],
   ["tips-05-variety-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Variety" }],
@@ -484,7 +484,7 @@ for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
     [`icons-07-lifts-half-dot-1080${tag}`, 1080, { scenario: ASH, view: 2, fs: scale }],
     [`icons-08-tip-school-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Ski school", fs: scale }],
     [`icons-09-tip-lifts-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Lifts", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
-    [`icons-10-tip-lodge-base-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Lodge base", fs: scale }],
+    [`icons-10-tip-lodge-base-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Lodges", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
     [`icons-11-tip-efficiency-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Efficiency", fs: scale }],
   );
 }
@@ -662,7 +662,7 @@ for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
     [`tiers-02-card-four-tiers-1080${tag}`, 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1, fs: scale }],
     [`tiers-03-merged-fold-1080${tag}`, 1080, { scenario: ASH, view: 8, fold: 2, fs: scale }],
     // Text scale 1 only: at 1.25 the harness puts the merge card over the Lodge base label, so the hover cannot reach it.
-    ...(scale === 1 ? [[`tiers-04-tip-best-tier-1080`, 1080, { scenario: ASH, view: 8, fold: 0, hover: "Lodge base", fs: 1 }]] : []),
+    ...(scale === 1 ? [[`tiers-04-tip-best-tier-1080`, 1080, { scenario: ASH, view: 8, fold: 0, hover: "Lodges", hoverIn: '[class*="sr-infoLabel"]', fs: 1 }]] : []),
     [`tiers-05-tab-buildings-1080${tag}`, 1080, { scenario: ASH, view: 8, tab: "buildings", fs: scale }],
     [`tiers-06-guests-car-spaces-1080${tag}`, 1080, { scenario: ASH, view: 3, allFolds: 1, fs: scale }],
   );
@@ -928,7 +928,7 @@ const SEATS = [
 ];
 const HUBLIFE = [];
 {
-  const SK = "Residents who ski";
+  const SK = "Residents who ski, whole city";
   const S = (tag) => `${ASH}, ${tag}`;
   HUBLIFE.push(
     ["h01-guests-skiers-1080", 1080, { scenario: ASH, view: 4, tab: "trails", foldText: SK }],
@@ -1846,7 +1846,7 @@ const R214 = [];
       [`r214-01-trails-loose-marks-1080-${t}`, 1080, { scenario: TEN, view: 1, fs }],
       [`r214-07-overview-loose-ends-1080-${t}`, 1080, { scenario: TEN, view: 0, hover: "10 trail ends not connected", fs }],
       [`r214-02-trail-row-tip-1080-${t}`, 1080, { scenario: TEN, view: 1, hover: "Trail 2", fs }],
-      [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Limited", fs }],
+      [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Partly open", fs }],
       [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],
       [`r214-05-today-board-1080-${t}`, 1080, { scenario: STAKE, view: 8, tab: "trails", today: 1, page: 3, fs }],
       [`r214-06-trail-detail-long-lift-1080-${t}`, 1080, { scenario: LONG, view: 1, clickRun: "1 Ash Flat Meadow", thenFold: ["^All figures"], fs }],
