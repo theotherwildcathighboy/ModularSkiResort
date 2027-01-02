@@ -82,7 +82,7 @@ Rules:
 | `scale 0.5` → cap height | **0.476 m** (computed. The old "~0.55 m" guess was wrong) | cap height = 0.952 m x scale.y for Source Sans Pro Regular (Font.cs:36-59, FontSystem.cs:285, FontServer.cs:81, and `build/writable-signs-we.md` section 2.5). "Ski area 1" is 5.7 m wide at scale 1 |
 | standoff 0.004 m free of z-fighting | GUESS | WE adds 1 mm itself to children of a node (WEPreCullingSystem.cs:504, 661) |
 | `alignment="Center"` vs "Left" on a single line | no effect (verified) | `alignment` only spaces the instances of an array / placeholder (WETemplateManager.cs:667-690). The exports use Left |
-| `emissiveIntensity 0` (unlit name at night) | GUESS / taste | NA_BusStop02 uses 0.78 |
+| `emissiveIntensity 0.78` on the gate name (0 was unreadable at night, 2027-01-02); 0 on the blank boards | the value NA_BusStop02 uses | night photo of the gate: cream at 0 read as dark green on black |
 | Text LOD cut ~150 m camera distance | verified (changelog) | beyond it the plain plank shows |
 
 Optional color variant (not the default): `<color formulae="&amp;BelzontWE.Builtin.WEUtitlitiesFn;GetMainMeshColor1">F2E8CFFF</color>`

@@ -27,7 +27,7 @@
         <emissiveColor>F2E8CFFF</emissiveColor>
         <metallic>0</metallic>
         <smoothness>0.2</smoothness>
-        <emissiveIntensity>0</emissiveIntensity>
+        <emissiveIntensity>0.78</emissiveIntensity>
         <emissiveExposureWeight>0</emissiveExposureWeight>
         <coatStrength>0</coatStrength>
         <colorMask1>FFFFFF</colorMask1>
