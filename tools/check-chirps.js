@@ -121,7 +121,7 @@ function selfTest(rulesText, localeText) {
     ["an extra variant", localeText.replace(/(\{\s*"SkiResort\.Chirp\[NewLifts\]:1"[^\n]*\n)/, `$1{ "SkiResort.Chirp[NewLifts]:2", "{LINK_1} has more lifts." },\n`), /NewLifts\]: variants 0,1,2/],
     ["an unknown kind", localeText.replace(/"SkiResort\.Chirp\[LocalUp\]:0"/, `"SkiResort.Chirp[LocalUpp]:0"`), /no such SkiChirpKind/],
     ["a missing account name", localeText.replace(/\{\s*"SkiResort\.ChirpAccount\[Patrol\]"[^\n]*\n/, ""), /Patrol\]: the account has no name/],
-    ["a twin variant", swapValue("SkiResort.Chirp[RecordDay]:1", "This is the busiest day ever at {LINK_1}. Thank you, skiers!"), /same text/],
+    ["a twin variant", swapValue("SkiResort.Chirp[RecordDay]:1", "Busiest day ever at {LINK_1}. Thanks for coming, everyone!"), /same text/],
   ];
   const missed = [];
   for (const [name, text, expect] of plants) {

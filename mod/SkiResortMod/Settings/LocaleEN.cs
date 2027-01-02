@@ -53,7 +53,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowHubButton)),
-                    "Shows a Ski Resort button at the top left. The hub is also always in the Universal Mod Panel. Default on."
+                    "The hub also always opens from the Universal Mod Panel. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.HubAnimations)),
@@ -69,8 +69,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OpenHubOnSignSelect)),
-                    "Selecting a Ski Area Welcome Sign opens the hub beside the sign's panel. Selecting a sign never closes the " +
-                    "hub. Default on."
+                    "The hub opens beside the sign's panel. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiAreaChirps)),
@@ -78,8 +77,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiAreaChirps)),
-                    "Mountain Report, Ski Patrol and locals post in Chirper about opening days, powder days, records, new lifts, " +
-                    "lifts without power and avalanches. At most three posts a day. Default on."
+                    "Posts in Chirper about opening days, powder days, new lifts, avalanches and other news from your ski areas. " +
+                    "At most three posts a day. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.RunGradeScheme)),
@@ -134,9 +133,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
-                    "How strongly ski areas attract residents for a ski day. This is not a share of the population: attraction, " +
-                    "fresh snow, ticket price and distance also change the result. A high value changes little at a ski area with " +
-                    "a high attraction. 0 turns ski days off for residents. Default 25%."
+                    "How strongly ski areas attract residents for a ski day. It is not the share of residents who go, because " +
+                    "attraction, fresh snow, ticket price and distance also count. 0 turns ski days off for residents. Default 25%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayTouristsPct)),
@@ -190,7 +188,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.PowderRush)),
-                    "More skiers come in the early morning of a powder day for the fresh snow, so lift lines get longer."
+                    "More skiers come early on a powder day to get the fresh snow, and lift lines get longer. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.MorningTilt)),
@@ -198,8 +196,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.MorningTilt)),
-                    "Most residents decide on a ski day in the early morning, as at a real ski area, and few decide after late " +
-                    "morning. The number of skiers per day stays about the same."
+                    "Residents who go skiing mostly leave in the early morning, and few leave after late morning. The number of " +
+                    "skiers per day stays about the same. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SightseeingSki)),
@@ -207,19 +205,18 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SightseeingSki)),
-                    "Tourists on a sightseeing trip to a lodge go skiing when they arrive during lift hours. They ride the lifts for a few hours, " +
-                    "then return to the lodge and continue their trip. Off: they only visit the lodge."
+                    "Tourists on a sightseeing trip to a lodge go skiing when they arrive during lift hours. They ride the lifts " +
+                    "for a few hours, then return to the lodge and continue their trip. Off: they only visit the lodge. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
-                    "Cold tourism threshold (°C)"
+                    "Cold limit for tourists (°C)"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
                     "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30% fewer at 10 °C " +
-                    "colder. While at least one ski area has an open trail, this cut starts only below the temperature set here. A " +
-                    "setting of -10 °C keeps the game's own rule. Hot weather still keeps tourists away as before. Default -30 °C " +
-                    "(-22 °F)."
+                    "colder. While at least one ski area has an open trail, the drop starts only below the temperature set here. " +
+                    "Set -10 °C to keep the game's own rule. Default -30 °C (-22 °F)."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTicketAutomatic)),
@@ -378,11 +375,11 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Avalanches)),
-                    "An avalanche can start on a dangerous trail that ski patrol does not cover. It runs down the slope and closes " +
-                    "the trails it reaches. Most are small and cleared within hours. A larger one also closes the lifts it crosses " +
-                    "and slows traffic on a road until a road crew clears it. A large one is rare. It can destroy up to 5 of the " +
-                    "resort's buildings, and people inside can die. It leaves houses and other city buildings standing. The option " +
-                    "works only while the city's Natural disasters setting is on. Default on."
+                    "Avalanches can start on dangerous trails that ski patrol does not cover, and they close the trails they " +
+                    "reach. Most are small and cleared within hours. Larger ones also close the lifts they cross and slow traffic " +
+                    "on roads until a road crew clears them. A rare large one can destroy up to 5 of the resort's buildings and " +
+                    "kill people inside. It leaves houses and other city buildings standing. Works only while the city's Natural " +
+                    "disasters setting is on. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AvalancheInjuries)),
@@ -434,7 +431,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowTrailSigns)),
                     "Shows signposts, boards, difficulty markers and edge poles along the trails, sign gantries at trail junctions " +
-                    "and a status board at each lift. Off removes all of these signs. Default on."
+                    "and a status board at each lift. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowRunNamesOnTheHill)),
@@ -469,8 +466,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Groomers)),
-                    "Snow groomers stand at the grooming shed by day and drive the trails at night. Off hides them all. Trails are " +
-                    "groomed either way. Default on."
+                    "Snow groomers stand at the grooming shed by day and drive the trails at night. Trails are groomed even when " +
+                    "the groomers are hidden. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SnowGunPlumes)),
@@ -478,11 +475,11 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SnowGunPlumes)),
-                    "Snow guns show a plume while they run. Default on."
+                    "Snow guns blow a visible cloud of snow while they run. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AnimatedLiftCarriers)),
-                    "Animated lift carriers"
+                    "Swinging chairs and cabins"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AnimatedLiftCarriers)),
@@ -591,9 +588,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CopyDiagnostics)),
-                    "Copies a short report for a bug report to the clipboard. It has the mod and game versions, your computer, the " +
-                    "options you changed and the code mods loaded. It also has the latest error lines of the mod log. Your Windows " +
-                    "user name is left out."
+                    "Copies details for a bug report to the clipboard. They include the mod and game versions, your computer, the " +
+                    "options you changed, the code mods loaded and the latest errors in the mod log. Your Windows user name is " +
+                    "left out."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTestAvalanche)),
@@ -625,13 +622,12 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
-                    "Deletes everything Modular Ski Resort placed in this city. This includes lifts, stations, lodges, ski " +
-                    "schools, patrol huts, grooming sheds, pump houses, Ski Bus Stops and Welcome Signs. Trails, cat tracks, snow " +
-                    "guns, lights, safety fences and season passes go too. It also deletes trees planted by the tree tool or the " +
-                    "Resort Planner. Use this button before you unsubscribe from the mod, then save the city. Otherwise the mod's " +
-                    "buildings turn into checkered blocks and the trails are lost. Your own roads, power lines and buildings stay. " +
-                    "Changed terrain and felled trees stay as they are. If one of your power lines ends at a base station, " +
-                    "bulldoze that last span first. The deletion cannot be undone, so save a copy of your city first."
+                    "Deletes everything Modular Ski Resort placed in this city: lifts, buildings, signs, trails, cat tracks, snow " +
+                    "guns, lights, fences and season passes. It also deletes trees planted by the tree tool or the Resort Planner. " +
+                    "Use this button before you unsubscribe from the mod, then save the city. Otherwise the mod's buildings turn " +
+                    "into checkered blocks and the trails are lost. Your own roads, power lines and buildings stay. Changed " +
+                    "terrain and felled trees are not restored. If one of your power lines ends at a base station, bulldoze that " +
+                    "last span first. This cannot be undone, so save a copy of your city first."
                 },
                 {
                     m_Setting.GetOptionWarningLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),

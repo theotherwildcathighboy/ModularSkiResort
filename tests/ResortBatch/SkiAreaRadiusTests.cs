@@ -134,8 +134,8 @@ namespace ResortBatch
               code.Contains("readout == SnowLineRules.LineReadout.GunsFloor") && code.Contains("!SnowLineRules.HereNamesSnowLine(readout)"), W,
               "the overlay or the tooltip no longer goes through SnowLineRules.Readout");
             C(text.Contains("{ \"SkiResort.Tooltip.SNOW_LINE_FLOOR\", \"Winter snow reaches the valley floor\" }") &&
-              text.Contains("{ \"SkiResort.Tooltip.SNOW_LINE_GUNS_FLOOR\", \"Winter snow line ≈ {SNOW_LINE} · snow guns work down to the valley floor\" }") &&
-              text.Contains("{ \"SkiResort.Tooltip.HERE\", \"Here {HERE}\" }"), W, "the floor strings changed: keep them free of any elevation");
+              text.Contains("{ \"SkiResort.Tooltip.SNOW_LINE_GUNS_FLOOR\", \"The winter snow line is at about {SNOW_LINE}. Snow guns work down to the valley floor.\" }") &&
+              text.Contains("{ \"SkiResort.Tooltip.HERE\", \"This spot is at {HERE}\" }"), W, "the floor strings changed: keep them free of any elevation");
             // AR-5 r47 (r45 check: "Here 2,169 ft" stayed imperial after Options went metric until the cursor moved): the snow-line
             // tooltip keys its cached lines on DisplayState.Packed, and a units change re-sets the hidden cursor and survey lines too
             const string W5 = "radius AR-5 units";
