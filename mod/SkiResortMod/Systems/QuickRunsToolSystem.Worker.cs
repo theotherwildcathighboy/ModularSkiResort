@@ -252,7 +252,7 @@ namespace SkiResortMod.Systems
                     m_Phase = ToolPhase.Region;
                     m_StatusKey = NoticeKey("STATUS[ScanFailed]");
                     m_Notice = m_StatusKey;
-                    m_NoticeFrame = m_Frame;
+                    m_NoticeAt = UnityEngine.Time.unscaledTime;
                     m_DrawDirty = true;
                     Bump();
                 }

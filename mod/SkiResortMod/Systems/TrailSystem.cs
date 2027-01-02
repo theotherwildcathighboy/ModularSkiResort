@@ -166,14 +166,14 @@ namespace SkiResortMod.Systems
         /// <summary>Changes whenever a trail is created, deleted, re-linked or renamed (the tool's cache and the run consumers watch it).</summary>
         public int Version { get; private set; }
 
-        /// <summary>The last result for the tool's notice line: a LocaleEN key SkiResort.Trail.* and its money value, and the frame.</summary>
+        /// <summary>The last result for the tool's notice line: a LocaleEN key SkiResort.Trail.* and its money value, and when (UnityEngine.Time.unscaledTime).</summary>
         public string NoticeKey { get; private set; }
         public int NoticeMoney { get; private set; }
         /// <summary>The ring band of a built or edited trail, Flat when the notice has none.</summary>
         public SlopeBand NoticeBand { get; private set; }
         /// <summary>The crux grade (a fraction) behind NoticeBand, NaN when unknown (the European class name needs it).</summary>
         public float NoticeGrade { get; private set; } = float.NaN;
-        public int NoticeFrame { get; private set; } = -100000;
+        public float NoticeAt { get; private set; } = float.NegativeInfinity;
 
         /// <summary>Created / deleted / undone this load (the dev report).</summary>
         public int Created, DeletedCount, Undone;
@@ -1205,7 +1205,7 @@ namespace SkiResortMod.Systems
             NoticeMoney = money;
             NoticeBand = band;
             NoticeGrade = grade;
-            NoticeFrame = UnityEngine.Time.frameCount;
+            NoticeAt = UnityEngine.Time.unscaledTime;
         }
 
     }

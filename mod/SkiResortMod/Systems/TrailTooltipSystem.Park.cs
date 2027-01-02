@@ -89,8 +89,8 @@ namespace SkiResortMod.Systems
         /// <summary>NoticeLine for the park mode: the same notice with the picked feature's limits as arguments.</summary>
         private void ParkNoticeLine()
         {
-            string notice = m_Trails.NoticeKey;
-            if (notice == null || UnityEngine.Time.frameCount - m_Trails.NoticeFrame > NoticeFrames)
+            string notice = FreshNotice();
+            if (notice == null)
                 return;
             bool bad = notice.StartsWith("REFUSE", StringComparison.Ordinal) || notice == "UNDO_NONE" || notice == "NOTHING";
             m_Notice.color = bad ? TooltipColor.Warning : TooltipColor.Success;
