@@ -10,6 +10,7 @@
 // - GR115-LINE    the corral beside each shipped base terminal (its manifest's bounds, lanes and bullwheel): 300 slots on flat and
 //                 tilted terrain, every rider facing the lift; riders (gear, poles, body) 5 cm apart, 5 cm outside the station building
 //                 and clear of the carriers' sweep around the bullwheel; both pole tips on the snow.
+// - GR115-DECK    the load gate on the shipped base terminals: every place lies on the load deck, at the deck's height in the manifest.
 // - GR115-POLE    a skier's poles on slopes 0-35 deg, stack rolls -32..32 deg, cross slopes -15..15 deg: the counter-rotation keeps
 //                 both tips and baskets TipMarginM over the snow plane (the ribbon allowance from TrailRibbonRules' numbers), is the
 //                 largest such angle, and turns the "barbell" (shafts 56-77 deg back) into shafts pointing down and back.
@@ -44,6 +45,7 @@ namespace LiftBatch
             Seats();
             Hangs();
             Line();
+            Deck();
             BarBoard();
             Poles();
             Ledger();
@@ -691,6 +693,53 @@ namespace LiftBatch
             float foot = PlaneY(body, grade, cross);
             shapes.Add(Cap("slot " + slot + " body", body + new float3(0f, foot + BodyLowM, 0f), body + new float3(0f, foot + BodyHighM, 0f), BodyR));
             return shapes;
+        }
+
+        /// <summary>GR115-DECK. The load frame on the terminal: the load point abreast of the station's origin, the travel toward prefab -z,
+        /// the loading side toward prefab -x.</summary>
+        private static void Deck()
+        {
+            const string W = "gear/GR115-DECK";
+            const float LoadSlackM = 0.25f;   // the load point's own tolerance along the lane (SkiLiftDayRules.AnchorMoves)
+            foreach (Terminal t in Terminals(W))
+            {
+                float deck = StationDeckRules.LoadDeckM(t.Lift), half = StationDeckRules.LoadHalfM(t.Lift);
+                string text = Read(t.Manifest, W);
+                if (text == null)
+                    continue;
+                using (var doc = System.Text.Json.JsonDocument.Parse(text))
+                {
+                    if (t.Lift == "fixedGrip")
+                    {
+                        // [height, [z from, to], [x from, to]]
+                        System.Text.Json.JsonElement all = doc.RootElement.GetProperty("contracts").GetProperty("M7").GetProperty("surfaces");
+                        System.Text.Json.JsonElement d = all.GetProperty("loaddeck");
+                        CheckNear(s_Check, all.GetProperty("carpet_ld")[0].GetDouble(), deck, 1e-3, W, t.Mesh + " load carpet height");
+                        CheckNear(s_Check, math.min(-t.LaneX - d[2][0].GetDouble(), d[2][1].GetDouble() + t.LaneX), half, 1e-3, W, t.Mesh + " load deck half width");
+                        for (int p = 0; p < SkiLiftDayRules.GatePlaces(3); p++)
+                        {
+                            float2 at = SkiLiftDayRules.GateSpot(p, 3);
+                            s_Check(-at.y - LoadSlackM >= d[1][0].GetDouble() && -at.y + LoadSlackM <= d[1][1].GetDouble(), W, t.Mesh + ": gate place " + p + " is off the deck along the lane");
+                        }
+                    }
+                    else if (t.Lift == "detachable")
+                        CheckNear(s_Check, doc.RootElement.GetProperty("contract").GetProperty("deck_top_y").GetDouble(), deck, 1e-3, W, t.Mesh + " deck height");
+                }
+                if (!(deck > 0f))
+                    continue;
+                int seats = SkiCatalog.LiftById(t.Lift).SeatsPerCarrier;
+                for (int p = 0; p < SkiLiftDayRules.GatePlaces(seats); p++)
+                {
+                    float2 at = SkiLiftDayRules.GateSpot(p, seats);
+                    s_Check(StationDeckRules.Climb(at.x, half) == 1f, W, t.Lift + ": gate place " + p + " is beside the deck");
+                }
+                CheckNear(s_Check, StationDeckRules.GateY(t.Lift, 500f, 499.9f), 500f + deck, 1e-3, W, t.Lift + " gate rider on the deck, not in it");
+                CheckNear(s_Check, StationDeckRules.GateY(t.Lift, 500f, 502f), 502f, 1e-3, W, t.Lift + " gate rider on terrain over the deck");
+                s_Check(StationDeckRules.Climb(SkiLiftDayRules.LineSideM(t.Lift), half) == 0f, W, t.Lift + ": the corral's head floats");
+                s_Check(RiderGearRules.StandsOnDeck(500f + deck, 500f), W, t.Lift + ": the skis of a gate rider lie on the terrain under the deck");
+            }
+            s_Check(StationDeckRules.GateY(null, 500f, 503f) == 503f && StationDeckRules.GateY("tbar", 500f, 499f) == 499f, W, "no deck known: the terrain");
+            s_Check(!RiderGearRules.StandsOnDeck(500.01f, 500f), W, "a rider on the snow is not on a deck");
         }
 
         private static void Line()

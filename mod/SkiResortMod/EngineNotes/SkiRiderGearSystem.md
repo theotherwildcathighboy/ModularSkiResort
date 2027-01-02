@@ -3,7 +3,8 @@
 ## What the riders wear
 
 - A visible rider on a fixed-grip or detachable chair wears its skis or board on the feet and holds its poles.
-- A visible rider standing in a lift line stands on them.
+- A visible rider standing in a lift line stands on them. At the load gate they lie level on the station's load deck
+  (`RiderGearRules.StandsOnDeck`: the body is more than `OnDeckM` over the terrain).
 - A visible rider in a gondola cabin has no poles. Its skis (the carry pair, SkiSkierSkisCarry) are in the door holders outside. A board
   stands upright in the aisle.
 

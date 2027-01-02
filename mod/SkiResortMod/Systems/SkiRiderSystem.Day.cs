@@ -928,13 +928,9 @@ namespace SkiResortMod.Systems
             long p0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Transform pose = em.GetComponentData<Transform>(a.Entity);
             SkiWaitProbe.DayPoseMs += SkiFrameCost.Ms(p0);
-            float sideM = SkiLiftDayRules.LineSideM(null);
-            if (LoopOfLine(baseStation, out int l))
-            {
-                int ti = m_Loops[l].TypeIndex;
-                if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
-                    sideM = SkiLiftDayRules.LineSideM(SkiCatalog.Lifts[ti].Id);
-            }
+            string liftId = LoopOfLine(baseStation, out int l) ? LiftIdOf(m_Loops[l]) : null;
+            float sideM = SkiLiftDayRules.LineSideM(liftId);
+            float stationY = em.TryGetComponent(baseStation, out Transform station) ? station.m_Position.y : pose.m_Position.y;
             TerrainHeightData heights = m_Terrain.GetHeightData();
             // the load gate (SkiRiderSystem.Gate.cs): the riders at it keep their places (their skate writes their pose); the head of
             // the rest moves up once it stood LineStandFrames, as many as the gate has free places; the others take the corral slots
@@ -959,7 +955,7 @@ namespace SkiResortMod.Systems
                 if (up < 0 || (gateTaken & (1UL << up)) != 0UL || !RiderLive(r))
                     continue;
                 gateTaken = (gateTaken & ~(1UL << r.GatePlace)) | (1UL << up);
-                StartShuffle(r, a, pose, up, gateSeats, now, ref heights);
+                StartShuffle(r, a, pose, up, gateSeats, liftId, stationY, now, ref heights);
             }
             int gateFree = gatePlaces - math.countbits(gateTaken), rank = 0, slot = 0;
             uint relayAt = 0u;
@@ -980,7 +976,7 @@ namespace SkiResortMod.Systems
                     {
                         gateTaken = SkiCustodyRules.Take(gateTaken, place);
                         gateFree--;
-                        StartShuffle(r, a, pose, place, gateSeats, now, ref heights);
+                        StartShuffle(r, a, pose, place, gateSeats, liftId, stationY, now, ref heights);
                         if (em.HasComponent<RidePassengerAnimation>(r.Body))
                             em.SetComponentData(r.Body, new RidePassengerAnimation { m_Activity = (byte)ActivityType.Standing });
                         Show(r);

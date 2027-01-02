@@ -299,6 +299,12 @@ namespace SkiResortMod.Systems
             return quaternion.LookRotationSafe(fwd, up);
         }
 
+        /// <summary>A line rider this far over the terrain stands on a station's deck (StationDeckRules), m.</summary>
+        public const float OnDeckM = 0.05f;
+
+        /// <summary>Whether a line rider at <paramref name="bodyY"/> stands on a deck: its skis lie on that, not on the terrain.</summary>
+        public static bool StandsOnDeck(float bodyY, float terrainY) => bodyY - terrainY > OnDeckM;
+
         /// <summary>The skis' or the board's pose in a line: on the snow under the boots (<paramref name="boot"/> on the terrain),
         /// <paramref name="ground"/> the GroundRotation. The board's other binding is ahead of the front foot.</summary>
         public static void LineGear(byte board, bool boardFlip, float3 boot, quaternion ground, out float3 pos, out quaternion rot)
