@@ -34,7 +34,6 @@
 // - BW-15 r22 stagger: StartDelayFrames per door and lane (wrap-safe, queued starts), a party of seven on five lanes, StartS poses at
 //        the door, the lane grows over LaneTaperInM.
 // - BW-160: a rider still inside its lodge turns back when its lift closed (TurnsBackInLodge)
-// - BW-490: a rider taken into the line drops the walk blend (WalkLeft), so nobody stands in line in mid-stride.
 // - BW-16: a surface parking lot is walked across (a garage, a lodge with a parking extension and a lot with no mesh stay
 //        obstacles); a walk plan with no route (the build still under way) asks again WalkPlanRetries times while the hidden walk lasts.
 

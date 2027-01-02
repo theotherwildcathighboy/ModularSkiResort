@@ -35,8 +35,6 @@
 // - LD-16 the way home after closing (T339 item 2; slot 1: day riders in custody until 23:29 and 01:38 after the 21:00 closing): the
 //        hidden run down and walk end at most AfterCloseHomeFrames past the later of the deadline and the start home, never later than
 //        the uncapped walk; with the last rides off by closing + grace, custody is empty by closing + grace + AfterCloseHomeFrames.
-// - LD-18 off at the top: a fixed-grip chair keeps its riders to the crest at the unload line at every sim speed, a late pass still gets
-//        them off behind the bullwheel, and the skier comes down from the crest to the snow without a step.
 
 using System;
 using SkiResortMod.Systems;
@@ -173,7 +171,8 @@ namespace LiftBatch
         /// <summary>SkiRiderSystem.StationRadiusM (the system is not linked into the host): the station radius the model unloads within.</summary>
         private const float SkiRiderSystemRadius = 14f;
 
-        /// <summary>LD-18. The top of a fixed grip in plan, prefab-local: the up lane at x 1.8 from z -inf, the bullwheel (1.8 m, its center
+        /// <summary>LD-18. A fixed-grip chair keeps its riders to the crest at every sim speed, a late pass still gets them off behind the
+        /// bullwheel, and the skier comes down to the snow without a step. The top of a fixed grip in plan, prefab-local: the up lane at x 1.8 from z -inf, the bullwheel (1.8 m, its center
         /// 0.2 m behind the origin), the down lane back. The base lies 1 km down the line.</summary>
         private static void Ld18OffAtTheTop()
         {

@@ -10,8 +10,6 @@
 // - GR115-LINE    the corral beside each shipped base terminal (its manifest's bounds, lanes and bullwheel): 300 slots on flat and
 //                 tilted terrain, every rider facing the lift; riders (gear, poles, body) 5 cm apart, 5 cm outside the station building
 //                 and clear of the carriers' sweep around the bullwheel; both pole tips on the snow.
-// - GR115-DECK    the load gate on the shipped base terminals: every place lies on the load deck, at the deck's height in the manifest.
-//                 The fixed grip's top: the crest the riders get off on.
 // - GR115-POLE    a skier's poles on slopes 0-35 deg, stack rolls -32..32 deg, cross slopes -15..15 deg: the counter-rotation keeps
 //                 both tips and baskets TipMarginM over the snow plane (the ribbon allowance from TrailRibbonRules' numbers), is the
 //                 largest such angle, and turns the "barbell" (shafts 56-77 deg back) into shafts pointing down and back.
@@ -718,7 +716,7 @@ namespace LiftBatch
             }
         }
 
-        /// <summary>GR115-DECK. The load frame on the terminal: the load point abreast of the station's origin, the travel toward prefab -z,
+        /// <summary>GR115-DECK. Every gate place lies on the load deck, at the height in the manifest. The load frame on the terminal: the load point abreast of the station's origin, the travel toward prefab -z,
         /// the loading side toward prefab -x.</summary>
         private static void Deck()
         {
