@@ -640,6 +640,7 @@ P2_NAME = (0.85, 1.66, 4.60, 1.40)   # +Y wall board: u (x -0.85), z, w, h (M4 f
 #                                      2.25, x -3.15..1.45, clear of the knee brackets). Its top is
 #                                      0.9 m under the eave: a camera up to 45 degrees over the
 #                                      horizon reads both lines (at 2.20 the eave hid SKI PATROL)
+P2_NAME_LEGACY = (0.7, 2.20, 4.60, 1.40)     # the approved board of `--no-fine`
 P2_CROSS = (2.20, (-0.70, 2.97))     # +Y slope roof cross: side, plan center (y 2.00..3.94)
 P2_MAST = (-4.40, 1.30, 3.6, 8.6)    # back gable: 0.14 m outside the rake board (x -4.22)
 P2_MAST_BR = (4.2, 5.0)
@@ -874,7 +875,7 @@ def p2_detail(K, spec, fine=False):
     f1 = P2_FLOOR[1]
     P = []
     # P2-1 "SKI PATROL" / "FIRST AID" board on the +Y wall (M4 fix b)
-    u, z, w, h = P2_NAME
+    u, z, w, h = P2_NAME if fine else P2_NAME_LEGACY
     P += K.sign_board("hqname", WallRef("+Y", y1), u, z, w, h, mat="timber_heavy")
     # P2-2 roof cross on the +Y slope (lod2_keep, M7: the disc leaves lod2_keep)
     side, centre = P2_CROSS
