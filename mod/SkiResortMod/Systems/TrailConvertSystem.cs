@@ -59,6 +59,7 @@ namespace SkiResortMod.Systems
         private Phase m_Phase;
         private readonly List<Entity> m_Pending = new List<Entity>();
         private readonly Dictionary<Entity, ConvertPlan> m_Plans = new Dictionary<Entity, ConvertPlan>();
+        private readonly List<Entity> m_GonePlans = new List<Entity>();   // scratch of DropGonePlans
         private readonly Dictionary<Entity, OldRun> m_Old = new Dictionary<Entity, OldRun>();
         private readonly Dictionary<Entity, string> m_Names = new Dictionary<Entity, string>();
         private readonly Dictionary<Entity, byte> m_ShapeBand = new Dictionary<Entity, byte>();
@@ -1059,10 +1060,22 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ reads for the card
 
+        /// <summary>An old run that the bulldozer deleted after the preview has no plan any more: the card counts the runs that exist.</summary>
+        private void DropGonePlans()
+        {
+            m_GonePlans.Clear();
+            foreach (Entity area in m_Plans.Keys)
+                if (!EntityManager.Exists(area) || EntityManager.HasComponent<Deleted>(area))
+                    m_GonePlans.Add(area);
+            foreach (Entity area in m_GonePlans)
+                m_Plans.Remove(area);
+        }
+
         /// <summary>The totals of the current plans (Offer) or of the converted areas (Review).</summary>
         internal void Totals(out int corridors, out int networks, out int bowls, out int lost, out int trails, out int refund, out int bandsKept,
             out int featuresDropped)
         {
+            DropGonePlans();
             TrailConvertRules.Totals(m_Plans.Values, out corridors, out networks, out bowls, out lost, out trails, out refund, out bandsKept,
                 out featuresDropped);
             if (m_Phase != Phase.Review || m_Plans.Count > 0)

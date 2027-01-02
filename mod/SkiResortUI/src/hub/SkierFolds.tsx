@@ -18,7 +18,7 @@ import { HUB_FMT, HUB_LOC, SKIER_LEVEL } from "./hubText";
 import { IconText, MissingLine } from "./iconText";
 import { IconLine, Meter, MeterFill, Problem } from "./cardParts";
 import { PIC_GLYPH } from "./hubIcons";
-import { BandMarker, InfoLine, LocText, PagePart, TipLines, numArg } from "./parts";
+import { BandMarker, InfoLine, LocText, PagePart, StableWidth, TipLines, numArg } from "./parts";
 import { Fold } from "./fit";
 
 /** The missing line's part for a level: the trail of that level's rating mark (band = level + 1). One <IconText> per entry (rule R-icon). */
@@ -42,13 +42,14 @@ export function SkiersNow({ sign, l, t }: { sign: Entity; l: ResortLive | null; 
   const parts = levelParts(a ? a.levels : null), most = Math.max(1, ...parts), names = SKIER_LEVEL.map((e) => t(e));
   const sinceLoad = !!a && a.sinceLoad && t(HUB_LOC.skiersNoteSinceLoad);
   const missing = skierMissingLevel(a, false);
+  const widest = parts.map(count);   // the four bars start and end at the same place
   return (
     <>
       <PagePart name={t(HUB_LOC.pageGuestsSkiers)} />
       <IconLine glyph={[PIC_GLYPH.skier]} label={t(HUB_LOC.guestsGroupSkiers)} value={<>{a && a.skiersCapped && <div>≈</div>}<div>{count(a ? a.skiers : -1)}</div></>}
         tip={<TipLines lines={[t(HUB_LOC.skiersTipHeader), t(HUB_LOC.skiersTipGuests), sinceLoad]} />} />
       {parts.map((n, i) => n > 0 && (
-        <Meter key={i} glyph={<BandMarker band={i + 1} />} value={count(n)} tip={<TipLines lines={[{ label: names[i], value: count(n) }, sinceLoad]} />}>
+        <Meter key={i} glyph={<BandMarker band={i + 1} />} value={<StableWidth samples={widest} align="end">{count(n)}</StableWidth>} tip={<TipLines lines={[{ label: names[i], value: count(n) }, sinceLoad]} />}>
           <MeterFill share={n / most} />
         </Meter>
       ))}
