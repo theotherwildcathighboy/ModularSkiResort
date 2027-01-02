@@ -94,6 +94,7 @@ import cs2_bldg as K       # noqa: E402
 import cs2_compose         # noqa: E402
 import cs2_uv              # noqa: E402
 import lodge               # noqa: E402
+from recipes import patrol as P   # noqa: E402
 
 CHECKS = []
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -728,6 +729,10 @@ def d12_signset(key, rec, res, man, tmp):
             B = np.column_stack([W[:, 1], -W[:, 0], W[:, 2]])   # orient_for_net: (x, y) -> (y, -x)
             return np.column_stack([-B[:, 0], B[:, 2], -B[:, 1]])   # gx negated (x-sign gate N), as SS.game_coords
         host_q = {f: game(objs[f]) for f in names}
+        if key == "P2":                  # the fine build hangs the name board lower than the legacy host (u on +Y = -x = -gz)
+            new, old = P.P2_NAME, P.P2_NAME_LEGACY
+            assert new[2:] == old[2:], "P2 D12: the name board changed its size"
+            host_q["sign_hqname_face"] = host_q["sign_hqname_face"] + np.array((0.0, new[1] - old[1], old[0] - new[0]))
     finally:
         _remove_new_objects(keep)
     me = sobj.data
