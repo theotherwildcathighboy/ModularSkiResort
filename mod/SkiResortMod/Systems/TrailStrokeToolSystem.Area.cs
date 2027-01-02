@@ -116,6 +116,8 @@ namespace SkiResortMod.Systems
 
         private void UpdateArea(bool shift, bool held, bool pressed, UnityEngine.InputSystem.Mouse mouse, bool overWorld)
         {
+            if (Picked != Entity.Null && !m_Trails.IsLiveTrail(Picked))
+                PickTrail(Entity.Null, "gone");   // the bowl of the hub's Edit
             switch (m_Mode)
             {
                 case Mode.Idle:
@@ -164,6 +166,8 @@ namespace SkiResortMod.Systems
             TrailSystem.BowlInfo info = target != Entity.Null ? m_Trails.InfoOf(target) : null;
             m_Paint = info != null ? info.Mask.Clone() : new CoverageMask(CoverageRules.DefaultStepCm);
             PaintTarget = info != null ? target : Entity.Null;
+            if (Picked != Entity.Null && Picked != PaintTarget)
+                PickTrail(Entity.Null, "the brush works on another bowl");   // the dock's Delete must not mean a bowl the player has left
             PaintErase = erase;
             m_Mode = Mode.Drawing;
             ClearHover();

@@ -207,6 +207,7 @@ export const HUB_LOC = {
   renameTip: ["SkiResort.Hub.RENAME_TIP", "An empty name restores the default."],
   runDelete: ["SkiResort.Hub.RUN_DELETE", "Delete cat track"],
   runDeleteTip: ["SkiResort.Hub.RUN_DELETE_TIP", "The ground stays graded and you get no refund."],
+  runOldDelete: ["SkiResort.Hub.CONVERT_LINE[Bulldozer]", "The bulldozer deletes this old run."],   // a 1.0 run's card: the hub has no Delete for it
 
   startTitle: ["SkiResort.Hub.START_TITLE", "Start a ski area"],
   placeSign: ["SkiResort.Hub.PLACE_SIGN", "Place Welcome Sign"],
@@ -1374,6 +1375,8 @@ export const HUB_LOC = {
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change the number of snow guns and lights, set Snow guns and lights along trails in Options."],
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailUndo: ["SkiResort.Hub.TRAIL_UNDO", "Undo"],
+  trailDeleteUndo: ["SkiResort.Hub.TRAIL_DELETE_UNDO", "Ctrl+Z in the trail tool undoes the deletion."],
+  trailDeleteGround: ["SkiResort.Hub.TRAIL_DELETE_GROUND", "The ground stays graded."],   // a cat track's Delete
   trailGround: ["SkiResort.Hub.TRAIL_GROUND", "Ground"],
   trailGroundAsIs: ["SkiResort.Hub.TRAIL_GROUND[AsIs]", "As it is"],
   trailGroundAsIsTip: ["SkiResort.Hub.TRAIL_GROUND[AsIsTip]", "The ground stays graded. Snow guns and lights you have not paid for turn off."],

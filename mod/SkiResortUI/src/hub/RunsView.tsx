@@ -4,7 +4,7 @@
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
  * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
  * The joins (runLive by entityId, lift names by LiftRow.entity) are memoized, so a live push re-renders only the rows that moved.
- * Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, resortStars$, lifts$, liftRiders$, pisteMap$, city$, quickRuns$ and drawRun$,
+ * Panel file: subscribes selectedResort$, runs$, runLive$, resortLive$, resortStars$, lifts$, liftRiders$, pisteMap$, city$, quickRuns$, convert$ and drawRun$,
  * and the locals focused$ and reshapeRun$.
  * Engine notes: EngineNotes/RunsView.tsx.md
  */
@@ -13,12 +13,12 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BAND, NULL_ENTITY, OPEN_STATE, RUN_HAZARD, STAR_PART, city$, drawRun$, entityId, gradeScheme$, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, resortStars$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { BAND, NULL_ENTITY, OPEN_STATE, RUN_HAZARD, STAR_PART, city$, convert$, drawRun$, entityId, gradeScheme$, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, resortStars$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry } from "../l10n";
-import { TRAILS_FOLDED_FROM, areaTrailsNight, liveOf, parkUncounted, closedTrailsStay, pickFolds, runLiveMap, todaySummer, trailGroups, trailHazardShown, trailListOrder, trailNightMin, trailStateShown } from "./hubRules";
+import { TRAILS_FOLDED_FROM, areaTrailsNight, convertWaiting, liveOf, parkUncounted, closedTrailsStay, pickFolds, runLiveMap, todaySummer, trailGroups, trailHazardShown, trailListOrder, trailNightMin, trailStateShown } from "./hubRules";
 import type { TrailGroup } from "./hubRules";
 import { Fold } from "./fit";
 import { NO_FOCUS, focused$, reshapeRun$, sendHoverRun, showFold } from "./hubState";
@@ -59,6 +59,7 @@ export function RunsView({ listRef, shown }: { listRef: RefObject<HTMLDivElement
   const draw = useValue(drawRun$);
   const stars = useValue(resortStars$);
   const reshape = useValue(reshapeRun$);
+  const convert = convertWaiting(useValue(convert$));
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(runId);
 
   const liveMap = useMemo(() => runLiveMap(runLive), [runLive]);
@@ -128,7 +129,7 @@ export function RunsView({ listRef, shown }: { listRef: RefObject<HTMLDivElement
     top: joinName(focusedRow.joinTop), bottom: joinName(focusedRow.joinBottom),
     refused: refused.why !== "" && sameEntity(refused.trail, focusedRow.entity) ? refused : null,   // why the last Connect did nothing
   } : NO_JOINS;
-  const detail = focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} /> : null;
+  const detail = focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} gain={starGain(starsOf(stars, selected), STAR_PART.Trail)} convert={convert} /> : null;
   useOpenCard(listRef, focusedRow ? focusedId : "", focused, focusedGroup, shown);
   // Above the list: the planner. The lifts of its plan sheet stay while it is closed (the open planner draws them itself).
   const planner = quick?.active ? <QuickRunsRows /> : sheetShows(quick) ? <LiftSheetRows /> : null;

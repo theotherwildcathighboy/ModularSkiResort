@@ -195,7 +195,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
             hubTriggers.editTrail(row.entity);
           },
         }}
-        del={{ label: t(catTrack ? HUB_LOC.runDelete : HUB_LOC.trailDelete), lines: [back], onDelete: () => hubTriggers.deleteTrail(row.entity) }}>
+        del={{ label: t(catTrack ? HUB_LOC.runDelete : HUB_LOC.trailDelete), lines: [back, catTrack && t(HUB_LOC.trailDeleteGround), t(HUB_LOC.trailDeleteUndo)], onDelete: () => hubTriggers.deleteTrail(row.entity) }}>
         {/* only while an end stops short of another trail; the tooltip names it */}
         {(joins.top !== null || joins.bottom !== null) && (
           <Act label={t(HUB_LOC.trailJoinEnd)} next onSelect={() => hubTriggers.joinLooseEnd(row.entity)}
@@ -212,8 +212,9 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
   );
 }
 
-/* A picked 1.0.x run area's rows: its stats and the spacing sliders (Groomed is the row's toggle). An old cat track has its Delete. No Reshape. */
-function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.Element {
+/* A picked 1.0.x run area's rows: its stats and the spacing sliders (Groomed is the row's toggle). An old cat track has its Delete, any other
+ * run says what deletes it. `convert`: the old runs wait for the conversion, and the button opens its card. No Reshape. */
+function AreaPropRows({ row, stats, convert }: { row: RunRow; stats: StatsProps; convert: boolean }): JSX.Element {
   const t = useT();
   const guns = row.gunSpacingM;
   const lights = row.lightSpacingM;
@@ -233,18 +234,23 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
         value={lights}
         onSet={(m) => hubTriggers.setRunLightSpacing(row.entity, m)}
       />
-      {catTrack && <CardButtons del={{ label: t(HUB_LOC.runDelete), lines: [t(HUB_LOC.runDeleteTip)], onDelete: () => hubTriggers.deleteCatTrack(row.entity) }} />}
+      {!catTrack && <div className={styles.noteArea}><div className={styles.note1}>{t(HUB_LOC.runOldDelete)}</div></div>}
+      {(convert || catTrack) && (
+        <CardButtons del={catTrack ? { label: t(HUB_LOC.runDelete), lines: [t(HUB_LOC.runDeleteTip)], onDelete: () => hubTriggers.deleteCatTrack(row.entity) } : undefined}>
+          {convert && <Act label={t(HUB_LOC.convertLineOffer)} onSelect={() => hubTriggers.convertCard(true)} />}
+        </CardButtons>
+      )}
     </>
   );
 }
 
 /** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
-export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, closedSeason = false, joins, gain }: {
+export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, closedSeason = false, joins, gain, convert }: {
   row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: number; closedSeason?: boolean;
-  joins: JoinNames; gain: TrailCardProps["gain"];
+  joins: JoinNames; gain: TrailCardProps["gain"]; convert: boolean;
 }): JSX.Element {
   const stats = { live, liftName, gating, night, closedSeason, gain };
   return row.trailKind > 0
     ? <TrailPropRows row={row} editing={editing} draw={draw} parkWhy={parkWhy} stats={stats} joins={joins} />
-    : <AreaPropRows row={row} stats={stats} />;
+    : <AreaPropRows row={row} stats={stats} convert={convert} />;
 }
