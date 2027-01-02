@@ -23,7 +23,9 @@ FoldShare x the local bend radius, so no row folds over its neighbor.
 
 ## Look
 
-The apron takes the look of the trail's end segment and is always groomed. A base area is groomed whatever the trail is. The apron has a
+The apron takes the look of the trail's end segment and is always groomed. A base area is groomed whatever the trail is. The apron is
+never icy. The aprons of one station overlap at one lift, and the sag raise lifts each on its own grid. So they cut through each other.
+One color hides that. Ice has half the albedo of groomed snow, so an icy apron showed as dark flakes in its neighbors (TB-BA12). The apron has a
 flat top at FlatLiftM, under every trail's interior lift. So a trail draws over its apron, and its frayed end dissolves into it. The
 apron's start is square, as at a joined end with no fray, because it lies under the trail.
 

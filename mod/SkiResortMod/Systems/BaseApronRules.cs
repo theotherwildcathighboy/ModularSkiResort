@@ -316,11 +316,14 @@ namespace SkiResortMod.Systems
             return Runout(trail, end, station, ringM, out underM, stop);
         }
 
-        /// <summary>The segment the runout draws: the trail's end segment, groomed.</summary>
+        /// <summary>The segment the runout draws: the trail's end segment, groomed and never icy. The runouts of one station overlap at one
+        /// lift, each raised over the ground's bulges on its own grid, so they cut through each other. In one color that does not show; an icy
+        /// one (half the albedo) lay in its neighbors as dark flakes. The trail itself keeps its ice.</summary>
         public static RibbonSegment SegmentOf(RibbonSegment trailEnd)
         {
             RibbonSegment s = trailEnd;
             s.Groomed = true;
+            s.Icy = false;
             return s;
         }
 

@@ -11,6 +11,7 @@
 //           an obstacle at the trail's end drops the runout; the station's own lot is no obstacle
 //   TB-BA10 the top: the uphill end of a trail runs out to an unload station the same way
 //   TB-BA11 the look: the runout draws the trail's end segment, groomed, and dissolves with the trail (the shown share)
+//   TB-BA12 an icy trail beside a dry one: their runouts cut through each other on rough ground, so the runout never draws ice
 //   TB-GP1  a gun makes snow only for the trail it stands beside (TrailSnowRules.GunSegment: half width + GunReachM)
 //   TB-SN1  slow, merge and caution signs stand only while the area is in season; trailheads, park gates and plain signs all year
 // With TB_PREVIEW_DIR set, it writes the base area before and after (plan view: trails gray-white, runouts white, the station red).
@@ -38,6 +39,7 @@ namespace TrailBatch
             BaClip();
             BaTop();
             BaLook();
+            BaIce();
             BaPreviews();
             GunReach();
             SeasonalSigns();
@@ -314,10 +316,92 @@ namespace TrailBatch
             BaScene(out TrailShape a, out _, out float2 st);
             RibbonPlan shown = BaLayApron(a, 1, st, 3u, null, 1f), gone = BaLayApron(a, 1, st, 3u, null, 0f), half = BaLayApron(a, 1, st, 3u, null, 0.5f);
             float tShown = BaArea(shown), tGone = BaArea(gone), tHalf = BaArea(half);
-            Check(s.Groomed && s.DepthM == 0.8f && s.Wear == 0.3f && s.Icy, "TB-BA11a",
-                "the runout draws the trail's end segment (depth, wear, ice), groomed");
+            Check(s.Groomed && s.DepthM == 0.8f && s.Wear == 0.3f && !s.Icy, "TB-BA11a",
+                "the runout draws the trail's end segment (depth, wear), groomed and without its ice");
             Check(tGone == 0 && tHalf > 0 && tHalf < tShown, "TB-BA11b",
                 $"it dissolves with its trail: {tShown:F0} m2 drawn shown, {tHalf:F0} m2 at half, {tGone:F0} m2 hidden");
+        }
+
+        /// <summary>The surface and the height of a draped plan at <paramref name="q"/> (its top triangles); false outside it.</summary>
+        private static bool BaAt(RibbonPlan p, float[] y, float2 q, out int surface, out float height)
+        {
+            for (surface = 0; surface < p.Tri.Length; surface++)
+            {
+                int[] t = p.Tri[surface];
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    if (!IsTop(p, t, i))
+                        continue;
+                    float2 a = p.Xz[t[i]], b = p.Xz[t[i + 1]], c = p.Xz[t[i + 2]];
+                    float area = Cross2(b - a, c - a);
+                    if (math.abs(area) < 1e-9f)
+                        continue;
+                    float w0 = Cross2(c - b, q - b) / area, w1 = Cross2(a - c, q - c) / area, w2 = 1f - w0 - w1;
+                    if (w0 < 0f || w1 < 0f || w2 < 0f)
+                        continue;
+                    height = w0 * y[t[i]] + w1 * y[t[i + 1]] + w2 * y[t[i + 2]];
+                    return true;
+                }
+            }
+            height = 0f;
+            return false;
+        }
+
+        /// <summary>The heights of a plan draped as in the game: the ground, the lift and the sag raise.</summary>
+        private static float[] BaDrape(RibbonPlan p, HostTerrain ground)
+        {
+            var y = new float[p.Xz.Length];
+            for (int i = 0; i < y.Length; i++)
+                y[i] = ground.Sample(p.Xz[i]) + p.Lift[i];
+            var h = new HostHeight { T = ground };
+            float[] raise = TrailRibbonRules.SagRaise(p, TrailRibbonRules.TopTriangles(p), y, ref h);
+            for (int i = 0; i < y.Length; i++)
+                y[i] += raise[i];
+            return y;
+        }
+
+        // TB-BA12
+        private static void BaIce()
+        {
+            // the base scene on a rough mountainside (the host terrain starts at 0, 0)
+            BaScene(out TrailShape a, out TrailShape b, out float2 st);
+            var shift = new float2(280f, 280f);
+            for (int i = 0; i < a.Count; i++) a.Pos[i] += shift;
+            for (int i = 0; i < b.Count; i++) b.Pos[i] += shift;
+            st += shift;
+            HostTerrain ground = HostTerrain.Rough(160, new float2(0f, 0.12f), 0.5f, 7u);
+            RibbonSegment icy = BaSeg(2.2f), dry = BaSeg(2.2f);
+            icy.Icy = true;
+            var keep = new[] { new float3(st, BaRing) };
+            RibbonPlan Lay(TrailShape trail, uint seed, RibbonSegment s) => TrailRibbonRules.Lay(
+                BaseApronRules.Plan(trail, 1, st, BaRing, null, out _, out bool cut), _ => s, keep, seed, true, default(SlideLook), BaseApronRules.StartEnd(),
+                BaseApronRules.FarEnd(cut), 1f, 0f, BaseApronRules.FlatLiftM);
+            // what the eye sees from above where both runouts lie: ice, and how often each sheet is the upper one
+            void Look(RibbonSegment ofA, out int both, out int aOver, out int ice)
+            {
+                RibbonPlan ra = Lay(a, BaseApronRules.SeedOf(11, 1), ofA), rb = Lay(b, BaseApronRules.SeedOf(23, 1), BaseApronRules.SegmentOf(dry));
+                float[] ya = BaDrape(ra, ground), yb = BaDrape(rb, ground);
+                both = aOver = ice = 0;
+                for (float x = -45f; x <= 45f; x += 1f)
+                    for (float z = -45f; z <= 45f; z += 1f)
+                    {
+                        float2 q = st + new float2(x, z);
+                        if (!BaAt(ra, ya, q, out int sa, out float ha) || !BaAt(rb, yb, q, out int sb, out float hb))
+                            continue;
+                        both++;
+                        if (ha > hb)
+                            aOver++;
+                        if ((ha > hb ? sa : sb) == TrailRibbonRules.SurfaceIcy)
+                            ice++;
+                    }
+            }
+            Look(icy, out int both0, out int over0, out int ice0);
+            Look(BaseApronRules.SegmentOf(icy), out int both1, out int over1, out int ice1);
+            Check(both0 > 300 && over0 > both0 / 10 && over0 < both0 - both0 / 10 && ice0 > both0 / 10, "TB-BA12a",
+                $"two runouts of one station on rough ground cut through each other: one is the upper at {over0} of {both0} points, the other at the rest; " +
+                $"with the trail's ice {ice0} points show ice (the dark flakes)");
+            Check(both1 > 300 && over1 > both1 / 10 && over1 < both1 - both1 / 10 && ice1 == 0, "TB-BA12b",
+                $"the runout of an icy trail draws no ice: {ice1} of {both1} points (the sheets still cut, {over1} to {both1 - over1}, in one color)");
         }
 
         // TB-GP1
