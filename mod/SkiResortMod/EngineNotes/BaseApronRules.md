@@ -40,7 +40,7 @@ snow runs up to a lodge's lot or a road, and the clip draws the edge. A runout s
 
 Grainy, teal flakes with straight edges can show in the aprons, in the smoothing band (8 m) around a station's cut. They are the game's
 ground. Measured on one city: over the base heightmap the sheets clear the ground everywhere, so the base ground is not the cause.
-With a modeled station cut (level, then a straight 8 m bank) the modeled ground stands up to 0.04 m over the aprons at the bank's top edge.
+The model has a station cut: level ground, then a straight 8 m bank. At the top edge of the bank, its ground stands up to 0.04 m over the aprons.
 The sheets are draped on 3.5 m texels, and the camera's height cascades draw the cut finer. An apron's flat top is only FlatLiftM over the
 read ground. StationBank holes only banks steeper than BankGrade as read, so a low bank keeps its sheet. Not proven: the drawn
 heights themselves were not read.
