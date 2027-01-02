@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="dc" viewBox="0 0 640 360" width="640" height="360" role="img" aria-labelledby="dc-tourist-party-t dc-tourist-party-d" style="width:100%;height:auto;max-width:640px">
-<title id="dc-tourist-party-t">Game-sent tourist parties that pay, against ski-day guests, by lift ticket price (attraction 100 or less)</title><desc id="dc-tourist-party-d">The ski-day curve at tolerance 0 falls from a ticket of 40. The tourist party curve stays at 100 percent up to the default ticket 100 and falls at the same slope, to 50 % at 200. A lodge tolerance shifts it right.</desc>
+<title id="dc-tourist-party-t">Game-sent tourist parties that pay, against ski-day guests, by lift ticket price (attraction 100 or less)</title><desc id="dc-tourist-party-d">The ski-day curve at lodge bonus 0 falls from a ticket of 40. The tourist party curve stays at 100 percent up to the default ticket 100 and falls at the same slope, to 50 % at 200. A lodge bonus shifts it right.</desc>
 <style>.dc{--bg:none;--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
 @media (prefers-color-scheme:dark){.dc{--tx:#f0fbff;--mu:#b9c9d8;--gr:#2a3753;--s1:#6fcf74;--s2:#6aa8ff;--s3:#d5dde6;--s4:#ffa42d;--ref:#56698a}}
 :root[data-theme='light'] .dc{--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
@@ -32,7 +32,7 @@
 <path class="ln s3 d3" d="M58 58L65.8 58L73.6 58L81.4 58L89.2 58L97 58L104.8 58L112.6 58L120.4 58L128.3 58L136.1 58L143.9 58L151.7 58L159.5 58L167.3 58L175.1 58L182.9 58L190.7 58L198.5 58L206.3 58L214.1 58L221.9 58L229.7 58L237.5 58L245.3 58L253.1 58L260.9 58L268.8 58L276.6 58L284.4 64.2L292.2 70.4L300 76.6L307.8 82.8L315.6 89L323.4 95.2L331.2 101.4L339 107.6L346.8 113.8L354.6 120L362.4 126.2L370.2 132.4L378 138.6L385.8 144.8L393.6 151L401.4 157.2L409.3 163.4L417.1 169.6L424.9 175.8L432.7 182L440.5 188.2L448.3 194.4L456.1 200.6L463.9 206.8L471.7 213L479.5 219.2L487.3 225.4L495.1 231.6L502.9 237.8L510.7 244L518.5 250.2L526.3 256.4L534.1 262.6L541.9 268.8L549.8 275L557.6 281.2L565.4 287.4L573.2 293.6L581 299.8L588.8 306L596.6 306L604.4 306L612.2 306L620 306"/>
 <text class="mu" x="339" y="350" text-anchor="middle">Lift ticket price</text>
 <text class="mu" transform="translate(14 182) rotate(-90)" text-anchor="middle">Share who pay</text>
-<path class="ln s1 d2" d="M58 10h34"/><text x="100" y="14">Ski-day guests (tolerance 0)</text>
-<path class="ln s2" d="M58 26h34"/><text x="100" y="30">Game-sent tourist parties (tolerance 0)</text>
-<path class="ln s3 d3" d="M58 42h34"/><text x="100" y="46">Game-sent tourist parties (tolerance 40)</text>
+<path class="ln s1 d2" d="M58 10h34"/><text x="100" y="14">Ski-day guests (lodge bonus 0)</text>
+<path class="ln s2" d="M58 26h34"/><text x="100" y="30">Game-sent tourist parties (lodge bonus 0)</text>
+<path class="ln s3 d3" d="M58 42h34"/><text x="100" y="46">Game-sent tourist parties (lodge bonus 40)</text>
 </svg>

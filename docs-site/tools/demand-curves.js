@@ -217,10 +217,10 @@ function buildCharts(c, f) {
   charts['ticket-demand'] = {
     name: 'ticket-demand',
     title: `Ski-day guests who still come, by lift ticket price (attraction ${c.parAttraction} or less)`,
-    desc: `Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of ${c.priceFullAt - c.priceSpan} plus the tier's tolerance, then falls by ${f1(100 / c.priceSpan)} percentage points per ticket point. At a ticket of 200 the shares are ${T.map((t) => pctFmt(f.priceFactor(200, t))).join(', ')}.`,
+    desc: `Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of ${c.priceFullAt - c.priceSpan} plus the tier's lodge bonus, then falls by ${f1(100 / c.priceSpan)} percentage points per ticket point. At a ticket of 200 the shares are ${T.map((t) => pctFmt(f.priceFactor(200, t))).join(', ')}.`,
     xlabel: 'Lift ticket price', ylabel: 'Ski-day guests who come',
     xmax: noneAt, ymax: 1, xticks: range(0, noneAt, 40), yticks: range(0, 1, 0.25), xfmt: (v) => String(v), yfmt: pctFmt,
-    series: T.map((t, i) => ({ label: `${TIER_NAMES[t] ?? 'Lodge tier'} (tolerance ${t})`, cls: CLASSES[i], dash: ['', 'd2', 'd3'][i], pts: range(0, noneAt, 5).map((p) => [p, f.priceFactor(p, t)]) })),
+    series: T.map((t, i) => ({ label: `${TIER_NAMES[t] ?? 'Lodge tier'} (lodge bonus ${t})`, cls: CLASSES[i], dash: ['', 'd2', 'd3'][i], pts: range(0, noneAt, 5).map((p) => [p, f.priceFactor(p, t)]) })),
     refs: [{ x: c.ticketDefault, label: `default ${c.ticketDefault}` }],
   };
 
@@ -250,12 +250,12 @@ function buildCharts(c, f) {
   charts['destination-pass'] = {
     name: 'destination-pass',
     title: `Tourist parties on a destination pass, by pass price (ticket ${c.ticketDefault}, pass share ${c.passShareDefault} %)`,
-    desc: `Two lines for the lowest and highest lodge tolerance. The share is flat while the pass price is low, then falls as the daily fee of a quarter of the pass price passes the ticket-demand threshold and as the pass price passes ${c.passFullAt} times the ticket. It reaches 0 at ${(c.passFullAt + c.passSpan) * c.ticketDefault}.`,
+    desc: `Two lines for the lowest and highest lodge bonus. The share is flat while the pass price is low, then falls as the daily fee of a quarter of the pass price passes the ticket-demand threshold and as the pass price passes ${c.passFullAt} times the ticket. It reaches 0 at ${(c.passFullAt + c.passSpan) * c.ticketDefault}.`,
     xlabel: `Pass price (lift ticket ${c.ticketDefault})`, ylabel: 'Tourist parties on a pass',
     xmax: 1400, ymax: c.passShareDefault / 100, xticks: range(0, 1400, 200),
     yticks: range(0, c.passShareDefault / 100, c.passShareDefault / 100 / 5), xfmt: (v) => String(v), yfmt: pctFmt,
     series: [T[0], tolHi].map((t, i) => ({
-      label: `${TIER_NAMES[t] ?? 'Lodge tier'} (tolerance ${t})`, cls: CLASSES[i === 0 ? 0 : 2], dash: i === 0 ? '' : 'd3',
+      label: `${TIER_NAMES[t] ?? 'Lodge tier'} (lodge bonus ${t})`, cls: CLASSES[i === 0 ? 0 : 2], dash: i === 0 ? '' : 'd3',
       pts: range(0, 1400, 20).map((p) => [p, p === 0 ? c.passShareDefault / 100 : destShare(c, f, c.passShareDefault, p, c.ticketDefault, t)]),
     })),
     refs: [{ x: c.passPriceDefault, label: `default ${c.passPriceDefault}` }],
@@ -264,13 +264,13 @@ function buildCharts(c, f) {
   charts['tourist-party'] = {
     name: 'tourist-party',
     title: `Game-sent tourist parties that pay, against ski-day guests, by lift ticket price (attraction ${c.parAttraction} or less)`,
-    desc: `The ski-day curve at tolerance ${T[0]} falls from a ticket of ${c.priceFullAt - c.priceSpan}. The tourist party curve stays at 100 percent up to the default ticket ${c.ticketDefault} and falls at the same slope, to ${pctFmt(f.partyFactor(200, T[0]))} at 200. A lodge tolerance shifts it right.`,
+    desc: `The ski-day curve at lodge bonus ${T[0]} falls from a ticket of ${c.priceFullAt - c.priceSpan}. The tourist party curve stays at 100 percent up to the default ticket ${c.ticketDefault} and falls at the same slope, to ${pctFmt(f.partyFactor(200, T[0]))} at 200. A lodge bonus shifts it right.`,
     xlabel: 'Lift ticket price', ylabel: 'Share who pay',
     xmax: partyMax, ymax: 1, xticks: range(0, partyMax, 40), yticks: range(0, 1, 0.25), xfmt: (v) => String(v), yfmt: pctFmt,
     series: [
-      { label: `Ski-day guests (tolerance ${T[0]})`, cls: 's1', dash: 'd2', pts: range(0, partyMax, 5).map((p) => [p, f.priceFactor(p, T[0])]) },
-      { label: `Game-sent tourist parties (tolerance ${T[0]})`, cls: 's2', dash: '', pts: range(0, partyMax, 5).map((p) => [p, f.partyFactor(p, T[0])]) },
-      { label: `Game-sent tourist parties (tolerance ${tolHi})`, cls: 's3', dash: 'd3', pts: range(0, partyMax, 5).map((p) => [p, f.partyFactor(p, tolHi)]) },
+      { label: `Ski-day guests (lodge bonus ${T[0]})`, cls: 's1', dash: 'd2', pts: range(0, partyMax, 5).map((p) => [p, f.priceFactor(p, T[0])]) },
+      { label: `Game-sent tourist parties (lodge bonus ${T[0]})`, cls: 's2', dash: '', pts: range(0, partyMax, 5).map((p) => [p, f.partyFactor(p, T[0])]) },
+      { label: `Game-sent tourist parties (lodge bonus ${tolHi})`, cls: 's3', dash: 'd3', pts: range(0, partyMax, 5).map((p) => [p, f.partyFactor(p, tolHi)]) },
     ],
     refs: [{ x: c.ticketDefault, label: `default ${c.ticketDefault}` }],
   };
@@ -315,10 +315,10 @@ function buildBlocks(c, f) {
   const full0 = c.priceFullAt - c.priceSpan;
 
   B['ticket-demand'] = [
-    `**Equation:** the share of ski-day guests who still come is (${c.priceFullAt} + tolerance - ticket price) / ${c.priceSpan}, held between 0 and 1. It holds at an attraction of ${c.parAttraction} or less.`,
-    `The tolerance comes from the best lodge in the ski area. It is ${T.map((t) => `**${t}** for ${TIER_NAMES[t] ?? 'a lodge tier'}`).join(', ')}.`,
+    `**Equation:** the share of ski-day guests who still come is (${c.priceFullAt} + lodge bonus - ticket price) / ${c.priceSpan}, held between 0 and 1. It holds at an attraction of ${c.parAttraction} or less.`,
+    `The lodge bonus comes from the best lodge in the ski area. It is ${T.map((t) => `**${t}** for ${TIER_NAMES[t] ?? 'a lodge tier'}`).join(', ')}.`,
     '',
-    `Up to a ticket of **${full0}** plus the tolerance, everyone comes. Above that, each ticket point costs **${f1(100 / c.priceSpan)} %** of the guests. Nobody pays **${c.priceFullAt}** plus the tolerance.`,
+    `Up to a ticket of **${full0}** plus the lodge bonus, everyone comes. That price is the [ticket tolerance](/guides/lodges-school-patrol/#ticket-tolerance): **${full0 + T[0]}**, **${full0 + T[1]}** or **${full0 + T[2]}**. Above that, each ticket point costs **${f1(100 / c.priceSpan)} %** of the guests. Nobody pays **${c.priceFullAt}** plus the lodge bonus.`,
     '',
     tableMd(['Ticket price', ...T.map(tn)], [40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240].filter((p) => p <= c.priceMax).map((p) => [String(p), ...T.map((t) => pctFmt(f.priceFactor(p, t)))])),
   ].join('\n');
@@ -326,7 +326,7 @@ function buildBlocks(c, f) {
   const at = [c.parAttraction, 150, 200, 250, c.maxAttraction], top = T[T.length - 1];
   const best = (a) => range(0, c.priceMax, 5).reduce((m, p) => (p * f.priceFactor(p, top, f.worth(a)) > m * f.priceFactor(m, top, f.worth(a)) ? p : m), 0);
   B['resort-worth'] = [
-    `**Equation:** the worth of a day is the attraction / ${c.parAttraction}, held between 1 and ${c.maxAttraction / c.parAttraction}. The share of ski-day guests who still come is (${c.priceFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1.`,
+    `**Equation:** the worth of a day is the attraction / ${c.parAttraction}, held between 1 and ${c.maxAttraction / c.parAttraction}. The share of ski-day guests who still come is (${c.priceFullAt} × worth + lodge bonus - ticket price) / (${c.priceSpan} × worth), held between 0 and 1.`,
     '',
     `The table is for a ski area with a **${TIER_NAMES[top]}**.`,
     '',
@@ -368,9 +368,9 @@ function buildBlocks(c, f) {
   ].join('\n');
 
   B['tourist-party'] = [
-    `**Equation:** the share of parties that pay is (${c.partyFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1. The numbers below are for an attraction of ${c.parAttraction} or less, where the worth is 1. There it is the ski-day curve moved **${c.partyFullAt - c.priceFullAt}** to the right, with the same slope.`,
+    `**Equation:** the share of parties that pay is (${c.partyFullAt} × worth + lodge bonus - ticket price) / (${c.priceSpan} × worth), held between 0 and 1. The numbers below are for an attraction of ${c.parAttraction} or less, where the worth is 1. There it is the ski-day curve moved **${c.partyFullAt - c.priceFullAt}** to the right, with the same slope.`,
     '',
-    `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the tolerance, every party pays (the default ticket is **${c.ticketDefault}**). At **200** it is **${pctFmt(f.partyFactor(200, T[0]))}**, or **${pctFmt(f.partyFactor(200, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. At an attraction of **200**, a party puts up with twice as much: everyone pays up to **${(c.partyFullAt - c.priceSpan) * f.worth(200)}** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
+    `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the lodge bonus, every party pays (the default ticket is **${c.ticketDefault}**). At **200** it is **${pctFmt(f.partyFactor(200, T[0]))}**, or **${pctFmt(f.partyFactor(200, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. At an attraction of **200**, a party puts up with twice as much: everyone pays up to **${(c.partyFullAt - c.priceSpan) * f.worth(200)}** plus the lodge bonus. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
     '',
     tableMd(['Ticket price', `Ski-day guests, ${tn(T[0])}`, ...T.map((t) => `Tourist parties, ${tn(t)}`)], [100, 120, 140, 160, 180, 200].filter((p) => p <= c.priceMax).map((p) => [String(p), pctFmt(f.priceFactor(p, T[0])), ...T.map((t) => pctFmt(f.partyFactor(p, t)))])),
   ].join('\n');

@@ -9,39 +9,47 @@ import HubSymbols from '../../../components/HubSymbols.astro'
 
 The **Ski Resort hub** is the mod's single panel.
 
-**Open:** **Ski Resort** button (top left), Universal Mod Panel, **Ctrl+Shift+J**, or selecting a Welcome Sign (option *Open the hub when a Welcome Sign is selected*).
+Open it with the **Ski Resort** button (top left), from the Universal Mod Panel or with **Ctrl+Shift+J**. Selecting a Welcome Sign opens it too (option *Open the hub when a Welcome Sign is selected*).
 
 <Shot src="hub.jpg" label="The whole hub on a busy resort. Below the header: the status line, the problem line and the six tiles. The Lifts view shows one lift unfolded to its riders. The build strip has the Lifts family open." />
 
 ## Frame
 
-- **Header:** one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. A row has the state or the worst problem of the area, its guests and its net of the month. The ski area on show has two buttons. **Rename**: an empty name restores the default. **Show**: flies to its Welcome Sign. The last row, **New ski area**, places another Welcome Sign. **Trail map** opens the [trail map](/guides/trail-map/). Trails and lifts outside every sign's radius (**5 km** by default, option **Ski area radius**) are listed as *Not linked to a ski area* and score **0**.
-- **Status line:** *Open* (every trail is open), *Patchy* or *Closed*, with snow depth and cover, *Powder day* or a season word. Off-season, when it is too warm for snow guns, it reads *Closed for the summer*. Outside season months that you set it reads *Closed for the season*. In the open season with no open trail it reads *Closed: waiting for snow*. It then gives the day's average temperature at the top of the highest trail. *≈* marks estimated snow. Tooltip: trail counts by state and whether the snow is measured or estimated. The rule: [Snow Conditions](/guides/runs-and-snow/#snow-conditions).
-- **Problem line:** the worst problem (*Not connected: Chalet*), with a button for the rest. Hover: why it matters, and for a missing lodge, stopped lodges or low efficiency, the attraction score once it is fixed. Click: fly to the cause. See [Troubleshooting](/guides/troubleshooting/).
-- **Tiles:** Overview, Trails, Lifts, Buildings, Guests, Finances. Each opens its view. Trails, Lifts and Buildings show how many are open, of all. While the ski area is closed for the season they show the total. A lift that still runs then keeps the open count. [History](#history) opens from the status line and from the season page.
-- **Start card:** while the city has no Welcome Sign. A city without a skier so far shows the [opening guide](#opening-guide) here.
-- **Snow report:** a card beside the game's panel of a selected Welcome Sign, and a part of the History view's Today page. Summit and base columns, with a snow stake. What each row measures: [Snow Report](/guides/runs-and-snow/#snow-report).
+The header shows one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. A row has the state or the worst problem of the area, its guests and its net of the month. The ski area on show has two buttons. With **Rename**, an empty name restores the default. **Show** flies to its Welcome Sign. The last row, **New ski area**, places another Welcome Sign. **Trail map** opens the [trail map](/guides/trail-map/). The radius of a sign is **5 km** by default (option **Ski area radius**). Trails and lifts outside every radius are listed as *Not linked to a ski area* and score **0**.
+
+The status line reads *Open* (every trail is open), *Patchy* or *Closed*, with snow depth and cover, *Powder day* or a season word. Off-season, when it is too warm for snow guns, it reads *Closed for the summer*. Outside season months that you set it reads *Closed for the season*. In the open season with no open trail it reads *Closed: waiting for snow*. It then gives the day's average temperature at the top of the highest trail. *≈* marks estimated snow. The tooltip has trail counts by state and whether the snow is measured or estimated. The rule: [Snow Conditions](/guides/runs-and-snow/#snow-conditions).
+
+The problem line shows the worst problem (*Not connected: Chalet*), with a button for the rest. Hover it for why it matters, and for a missing lodge, stopped lodges or low efficiency, the attraction score once it is fixed. Click it to fly to the cause. See [Troubleshooting](/guides/troubleshooting/).
+
+The six tiles are Overview, Trails, Lifts, Buildings, Guests and Finances, and each opens its view. Trails, Lifts and Buildings show how many are open, of all. While the ski area is closed for the season they show the total. A lift that still runs then keeps the open count. [History](#history) opens from the status line and from the season page.
+
+While the city has no Welcome Sign, a start card shows. A city without a skier so far shows the [opening guide](#opening-guide) here. The snow report is a card beside the game's panel of a selected Welcome Sign, and a part of the History view's Today page. It has Summit and Base columns, with a snow stake. What each row measures: [Snow Report](/guides/runs-and-snow/#snow-report).
 
 ## Overview
 
-The first page. It answers what is wrong, how the month goes and how the season goes. A row with an arrow down opens in place, a row with an arrow to the side opens a page.
+The first page shows problems, this month and the season. A row with an arrow down opens in place, a row with an arrow to the side opens a page.
 
-- **Reason line:** one sentence under the status. It names the worst problem, or that no trail is open, or the temperature at the top and the last ride.
-- **Resort stars:** one to five, with the three nearest things the next star still needs. *Also needed* has the rest. The good months are small marks, and their tooltip says what each month missed. See [Resort Stars](/reference/attraction/#resort-stars).
-- **Season goals:** three goals for this season on one line. One is to build, one is about guests and one is about running the hill. A click opens a bar for each. The same subject does not come twice in a row while another one fits. Only a ski area with a working ski bus gets a goal for guests by ski bus. The goal for trails groomed overnight needs groomed trails, and a grooming shed or trails left ungroomed the season before. The goal for few avalanche closures comes after a season in which avalanches closed trails. A ski season of one or two months never gets these last two. Each goal you reach brings **3 %** more skiers next season. With all three, its first morning brings a crowd. A missed goal costs nothing. The goal to build is often what the next star still needs. The first goals of a ski area that starts after the winter are for the next season, and what you build in summer counts already.
-- **Notices:** problems first, then hints by what they cost. Three rows show, *More notices* has the rest. The **x** hides a hint until the next ski season, or until it counts more trails, lodges or ski schools. Trails closed for avalanches are hidden for one day only. *Undo* shows a hint again, and later *Show* on the *News* page does. A problem cannot be hidden.
-- **News:** the link beside *Notices* says how many entries are new. While another page is open, the Overview tile shows that number. The page has the hints you hid, and under them what happened, with one section per ski season. An entry is the result of a season, a star, a season goal, the first skier, a broken [record](#history) or an avalanche that did damage. Days with trails closed for avalanche danger count in one entry per season. Months with a lift without power count in one entry per season too, with the worst lift. A click opens the page or flies to the place. The city keeps 30 entries. Stars, season results and the first skier stay longest. They stop being new when you close the hub after a look at the page. The **x** closes the entry of a record.
-- **The month so far:** guests, net and attraction beside last month. In the off-season: income, costs and attraction. A number that changed since you last looked counts up to its new value, with the difference beside it for a moment.
-- **Ski season:** the net of each month, with last season in gray behind. A click opens the [season page](#season-page).
-- **New ski area:** what is missing to open, and what an example of each costs.
+Under the status, one sentence gives the reason for it. It names the worst problem, or that no trail is open, or the temperature at the top and the last ride.
+
+**Resort stars** run from one to five, with the three nearest things the next star still needs. *Also needed* has the rest. The good months are small marks, and their tooltip says what each month missed. See [Resort Stars](/reference/attraction/#resort-stars).
+
+**Season goals** are three goals for this season on one line. One is to build, one is about guests and one is about running the hill. A click opens a bar for each. The same subject does not come twice in a row while another one fits. Only a ski area with a working ski bus gets a goal for guests by ski bus. The goal for trails groomed overnight needs groomed trails, and a grooming shed or trails left ungroomed the season before. The goal for few avalanche closures comes after a season in which avalanches closed trails. A ski season of one or two months never gets these last two. Each goal you reach brings **3 %** more skiers next season. With all three, its first morning brings a crowd. A missed goal costs nothing. The goal to build is often what the next star still needs. The first goals of a ski area that starts after the winter are for the next season, and what you build in summer counts already.
+
+**Notices** list problems first, then hints by what they cost. Three rows show, *More notices* has the rest. The **x** hides a hint until the next ski season, or until it counts more trails, lodges or ski schools. Trails closed for avalanches are hidden for one day only. *Undo* shows a hint again, and later *Show* on the *News* page does. A problem cannot be hidden.
+
+The **News** link beside *Notices* says how many entries are new. While another page is open, the Overview tile shows that number. The page has the hints you hid, and under them what happened, with one section per ski season. An entry is the result of a season, a star, a season goal, the first skier, a broken [record](#history) or an avalanche that did damage. Days with trails closed for avalanche danger count in one entry per season. Months with a lift without power count in one entry per season too, with the worst lift. A click opens the page or flies to the place. The city keeps 30 entries. Stars, season results and the first skier stay longest. They stop being new when you close the hub after a look at the page. The **x** closes the entry of a record.
+
+The month so far shows guests, net and attraction beside last month. In the off-season it shows income, costs and attraction. A number that changed since you last looked counts up to its new value, with the difference beside it for a moment.
+
+The ski season row shows the net of each month, with last season in gray behind. A click opens the [season page](#season-page). **New ski area** shows what is missing to open, and what an example of each costs.
 
 ### Opening guide
 
 A new city shows the way to its first ski day: Welcome Sign, lift with power, trail, lodge, first skier. The total under the status is about what the missing steps cost, for a 500 m lift, a 2 ha trail and the cheapest lodge.
 
-- **Next step:** the top row. It has the button. Steps that are done go to the bottom. For a lift without power it says what the base station lacks, and **Show** flies there.
-- **First skier:** when all is built, it says how long until the season starts, or that a pump house makes snow in cold air.
-- **End:** when the first skier rides a lift. For one day the Overview names the lift, and **Follow a skier** follows a rider of it. A city that already had skiers never shows the guide.
+The top row is the next step, and it has the button. Steps that are done go to the bottom. For a lift without power it says what the base station lacks, and **Show** flies there. When all is built, the guide says how long until the season starts, or that a pump house makes snow in cold air.
+
+The guide ends when the first skier rides a lift. For one day the Overview names the lift, and **Follow a skier** follows a rider of it. A city that already had skiers never shows the guide.
 
 ## Attraction
 
@@ -49,15 +57,19 @@ The row **Attraction** on the Overview opens in place and shows the same bar. Th
 
 Ski area score on the game's attraction scale, **0** to **300** (a landmark is **120**). The marks on the bar are the scores that the stars 2 to 5 need. Derivation: [Attraction Formula](/reference/attraction/).
 
-- **Bar:** the points of each part: the lodges, the trails, the lifts, the school and the terrain parks. It ends at the points that the next star needs. Below it stands what would bring more points, with the best first.
-- **All figures:** the receipt. **Lodge base**, the fold *Trails, lifts and school* (**Trails**, **Lifts**, **Ski school**, **Variety**, **Vertical**), **Efficiency** and the result, **Attraction**. A [terrain park](/guides/terrain-parks/) adds the row **Terrain parks** to the fold. The fold's number is the attraction scale × the square root of its terms combined. The section header tooltip has the full equation.
-- **Missing lines:** a row tooltip ends with what the row misses, in yellow (*Missing: blue trail*, *Trails that score less: 2 closed · 1 no lift*).
-- **Mountain fold:** the mountain's fact sheet. The **vertical** (lowest trail bottom to highest trail top), the trail difficulty mix and the **skiable area**. Snow depth and trail coverage. **Trails** by rating, with the cat tracks. **Longest trail**, measured flat on the map. **Lifts** by type and **Uphill capacity**. **Snowmaking**: the share of the trail area with snow guns on. **Lit trails**.
-- **Share of city tourism:** sets how many tourists come to the city, not where they go. See [Tourist Draw](/reference/attraction/#tourist-draw).
-- **Tourist spending ≈:** this ski area's share of what tourists spend in the city in a month, at hotels, shops and leisure places. It is an estimate. Businesses earn it, so it is not part of the resort's net.
-- **Tourism bonus:** a fold with the bonus that the ski areas add to the city's Tourist Appeal, as an airport does. The limit is an option, default **10 %**. The tooltip shows this ski area's part. Rows: **Tourists in the city** (the average over the last game day) and, with a hotel of the ski area, **Staying at nearby hotels**. See [Resort Tourism Bonus](/reference/attraction/#resort-tourism-bonus).
-- **Off-season:** *Lodges closed for the off-season: N* while the resort keeps its lodges closed. Not a problem.
-- **Sync resort:** an update can change how resort objects should look. Then a *Sync resort (N)* button lists the objects of this ski area that are out of date. Rings mark them on the map while the card is open. Uncheck an object to leave it for now, or click **Keep as is** to keep it for good. Sync is free and has no undo.
+The bar shows the points of each part: the lodges, the trails, the lifts, the school and the terrain parks. It ends at the points that the next star needs. Below it stands what would bring more points, with the best first.
+
+**All figures** is the receipt: **Lodge base**, the fold *Trails, lifts and school* (**Trails**, **Lifts**, **Ski school**, **Variety**, **Vertical**), **Efficiency** and the result, **Attraction**. A [terrain park](/guides/terrain-parks/) adds the row **Terrain parks** to the fold. The fold's number is the attraction scale × the square root of its terms combined. The section header tooltip has the full equation. A row tooltip ends with what the row misses, in yellow (*Missing: blue trail*, *Trails that score less: 2 closed · 1 no lift*).
+
+The **Mountain** fold is the mountain's fact sheet. It has the **vertical** (lowest trail bottom to highest trail top), the trail difficulty mix and the **skiable area**. It also has snow depth and trail coverage. **Trails** are listed by rating, with the cat tracks. **Longest trail** is measured flat on the map. **Lifts** are listed by type. The rest is **Uphill capacity**, **Snowmaking** (the share of the trail area with snow guns on) and **Lit trails**.
+
+**Share of city tourism** sets how many tourists come to the city, not where they go. See [Tourist Draw](/reference/attraction/#tourist-draw). **Tourist spending ≈** is this ski area's share of what tourists spend in the city in a month, at hotels, shops and leisure places. It is an estimate. Businesses earn it, so it is not part of the resort's net.
+
+**Tourism bonus** is a fold with the bonus that the ski areas add to the city's Tourist Appeal, as an airport does. The limit is an option, default **10 %**. The tooltip shows this ski area's part. The row **Tourists in the city** is the average over the last game day. With a hotel of the ski area there is also **Staying at nearby hotels**. See [Resort Tourism Bonus](/reference/attraction/#resort-tourism-bonus).
+
+While the resort keeps its lodges closed, the page shows *Lodges closed for the off-season: N*. This is not a problem.
+
+An update can change how resort objects should look. Then a **Sync resort (N)** button lists the objects of this ski area that are out of date. Rings mark them on the map while the card is open. Uncheck an object to leave it for now, or click **Keep as is** to keep it for good. Sync is free and has no undo.
 
 ## Trails
 
@@ -67,69 +79,85 @@ The list has one group per rating, the easiest first, and the cat tracks last. A
 
 Per trail: a state dot, the difficulty (in the grading of option **Trail grading**), the name, lift service (**↑** column), length and drop.
 
-- **Row click:** fly to the trail and open its card under the row. A second click closes it. **Delete trail** at the end of the card asks for a second click, and its tooltip shows what comes back.
-- **Card of a trail:** a drawing of a slope with the drop, the length and the steepest pitch of this trail. One bar shows how much of the trail has enough snow, and the line on it marks where the trail opens. Another shows how much of it the groomers reach. Below stands what is wrong, in yellow. *All figures* has the rest. *Settings* has the ground, the signs and the terrain park. At the end stand **Close trail**, **Edit** and **Delete trail**.
-- **Cat tracks:** a group of their own at the end of the list. No number of trails in the hub counts them.
-- **Edit:** the button at the end of the trail's card opens the trail tool at it. A larger trail pays the difference. A smaller one gets nothing back until it is deleted.
-- **Close trail:** a check box at the end of the trail's card. Skiers do not enter a closed trail, and a lift top that serves only closed trails stops boarding. Trails above a closed upper lift count as closed for the lifts below it. The trail map and the list show it closed. Saved with the city.
-- **Also here:** the **Ground colors** switch, the tree rows while the Tree tool is on, and the Resort Planner's rows and lift list ([Resort Planner](/guides/runs-and-snow/#resort-planner)).
+A click on a row flies to the trail and opens its card under the row, and a second click closes it. The card has a drawing of a slope with the drop, the length and the steepest pitch of this trail. One bar shows how much of the trail has enough snow, and the line on it marks where the trail opens. Another shows how much of it the groomers reach. Below stands what is wrong, in yellow. *All figures* has the rest. *Settings* has the ground, the signs and the terrain park. At the end stand **Close trail**, **Edit** and **Delete trail**.
+
+- **Close trail** is a check box. Skiers do not enter a closed trail, and a lift top that serves only closed trails stops boarding. Trails above a closed upper lift count as closed for the lifts below it. The trail map and the list show it closed. It is saved with the city.
+- **Edit** opens the trail tool at the trail. A larger trail pays the difference. A smaller one gets nothing back until it is deleted.
+- **Delete trail** asks for a second click, and its tooltip shows what comes back.
+
+Cat tracks form a group of their own at the end of the list. No number of trails in the hub counts them. The view also holds the **Ground colors** switch and the tree rows while the Tree tool is on. The Resort Planner's rows and lift list are here too ([Resort Planner](/guides/runs-and-snow/#resort-planner)).
 
 ## Lifts
 
 Per lift: a status mark, the name and a status word, then capacity (skiers per hour) and the number of trails it serves. The lift type shows while the ski area mixes types. Tooltip: length, rise, ride time and upkeep.
 
-- **Row click:** fly to the lift. An unfinished lift with stations and no line yet flies to its stations.
-- **Edit:** on the selected lift, opens the lift tool on that lift and flies the camera there. A click on a section redraws it ([Section Redo](/guides/lifts/#section-redo)).
-- **Status words:** *Open*, *No power*, *Chairs stopped*, *Section missing*, *Unfinished*, *Closing*, *Closed*, *Storm*, *Debris*.
-- **Closed lift:** the second line says why, for example *Avalanche control until 13:00*, *No open trail at the top* or *Closed by you*. At night it reads *Opens 09:00*, or *Last ride* after a day with rides.
-- **Unfolded lift:** a picture with the people on the lift, on the trails, in line and on the way. Two bars compare the wait in line with the ride. The wait bar has yellow stripes when it is longer than the ride. *All figures* has every number in words. Below it: the rider list, **Follow a skier**, **Close lift** and the *Last ride* time. **Close lift** stops boarding and is saved with the city. Once the last rider is off, the lift costs a tenth of its upkeep and needs no staff. The tooltip has both costs. After a full day closed it adds no attraction ([Lift reference](/reference/lifts/#running-cost)).
-- **Click a skier:** a click on a skier on the slope, in line or on a lift opens the game's own panel for that person. Close beside also counts. Its follow button moves the camera along. A building, a vehicle or a tree under the cursor comes first. In photo mode a click on a skier or a trail selects nothing.
-- **Skier card:** beside that panel stands a card for a person on a ski day. It shows the level, what the person does now, and the lift rides of the day with their vertical. It also shows the ticket or pass and the favorite trail, once known. A click on a trail or lift name opens the hub there. The card goes away when the ski day is over. After you load a save, it counts the rides since loading.
-- **Total row:** *Capacity, running lifts*, the sum of the lifts that take riders now. It shows a dash while no lift runs. Its tooltip has the capacity of all complete lifts and the total length.
+A click on a row flies to the lift. An unfinished lift with stations and no line yet flies to its stations. **Edit** on the selected lift opens the lift tool on that lift and flies the camera there. A click on a section redraws it ([Section Redo](/guides/lifts/#section-redo)).
+
+The status word is one of *Open*, *No power*, *Chairs stopped*, *Section missing*, *Unfinished*, *Closing*, *Closed*, *Storm* or *Debris*. For a closed lift the second line says why, for example *Avalanche control until 13:00*, *No open trail at the top* or *Closed by you*. At night it reads *Opens 09:00*, or *Last ride* after a day with rides.
+
+An unfolded lift shows a picture with the people on the lift, on the trails, in line and on the way. Two bars compare the wait in line with the ride. The wait bar has yellow stripes when it is longer than the ride. *All figures* has every number in words. Below it are the rider list, **Follow a skier**, **Close lift** and the *Last ride* time. **Close lift** stops boarding and is saved with the city. Once the last rider is off, the lift costs a tenth of its upkeep and needs no staff. The tooltip has both costs. After a full day closed it adds no attraction ([Lift reference](/reference/lifts/#running-cost)).
+
+A click on a skier on the slope, in line or on a lift opens the game's own panel for that person. Close beside also counts. Its follow button moves the camera along. A building, a vehicle or a tree under the cursor comes first. In photo mode a click on a skier or a trail selects nothing. Beside that panel stands a **skier card** for a person on a ski day. It shows the level, what the person does now, and the lift rides of the day with their vertical. It also shows the ticket or pass and the favorite trail, once known. A click on a trail or lift name opens the hub there. The card goes away when the ski day is over. After you load a save, it counts the rides since loading.
+
+The total row, *Capacity, running lifts*, is the sum of the lifts that take riders now. It shows a dash while no lift runs. Its tooltip has the capacity of all complete lifts and the total length.
 
 ## Buildings
 
 Every building of the ski area: its lodges, the city buildings used as lodges, the Ski School and the patrol buildings. Also the grooming sheds, the pump houses, the Ski Bus Stops and the Ski Bus Stations. Per building: its icon, its name and one state word. The tile shows the buildings that are open now, of all. Out of season it shows the total.
 
-- **State words:** *Open*, *Full*, *Closed*, *Deactivated*, *Destroyed* and *Not counted*. *Full* is a lodge with every seat taken. *Closed* is closed by the resort for the off-season. *Not counted* is a city building used as a lodge that does not count now, for example one too far from the trails.
-- **Row click:** fly to the building. A lodge row also opens a bar of its seats: the skiers at lunch, the other people and the free seats. The mark on the bar is the fullest time of today. Below it stand the free parking spaces within **600 m**. The row of a city building used as a lodge opens its size, its status and its monthly cost ([City Buildings as Lodges](/guides/lodges-school-patrol/#city-buildings-as-lodges)). The row of a Ski Bus Stop or a Ski Bus Station opens its buses ([Ski Bus](/guides/ski-bus/)).
-- **Building card:** select a building, and a card stands beside the game's panel. It has up to four parts: *Does*, *Now*, *Costs* and *Tip*, the one thing that would help. A lodge, a Ski Bus Stop and a Ski Bus Station show the same picture as their row in the hub. A patrol building, a grooming shed and a pump house show the area in use, of the area they can do. A hotel of the ski area has the card too.
-- **Hotels:** one line for the hotels whose guests can walk to a road lodge, with the taken rooms of all. It opens the list ([Hotels on Foot](/guides/lodges-school-patrol/#hotels-on-foot)).
-- **Grooming shed:** its row opens **Groomers** (**1** to **4**). A framed row says how much one more groomer does in a night, and its price. Click it twice to buy. *Sell one* stands at the end of the card. Then come **Area groomed tonight**, **Trails groomed tonight** and **Trails missed tonight** ([Grooming](/guides/runs-and-snow/#grooming)).
-- **Pump house:** its row opens **Pumps** (**1** to **4**), which you buy and sell in the same way, and **Making snow now**. It also shows the area one pump feeds at today's temperature ([Snowmaking](/guides/runs-and-snow/#snowmaking)). With several sheds or pump houses, the work rows are for all of them together. While open groomed trails have no snow guns, the button *Add snow guns* stands under the row.
-- **Groups:** with nine or more buildings the list has the groups **Lodges**, **Services** and **Safety**. Each heading shows how many of its buildings are open. From 13 buildings on, the groups start closed.
-- **Snowmaking order:** a fold below the buildings, or in the **Services** group. One row per trail with snow guns: its rating and its state (*Making snow*, *Waiting*, *Deep enough*, *Too warm*, *Off*). The buttons *First*, *Earlier* and *Later* move the trail.
-- **Names:** buildings of one type are numbered (*Chalet 1*, *Chalet 2*, *Patrol hut 1*) unless renamed. Lodges keep their numbers. The other buildings get their numbers from the list order.
-- **Guests lost to missed grooming:** a trail with *Groomed* on draws up to 25 % fewer guests when no groomer reaches it ([Grooming and Guests](/guides/how-demand-works/#grooming)). The line shows what this costs the ski area now, and its tooltip names the trails. Natural and closed trails do not count.
-- **Not linked:** the list of buildings outside every Welcome Sign's radius. They count for no ski area.
+The state word is *Open*, *Full*, *Closed*, *Deactivated*, *Destroyed* or *Not counted*. *Full* is a lodge with every seat taken. *Closed* is closed by the resort for the off-season. *Not counted* is a city building used as a lodge that does not count now, for example one too far from the trails.
+
+A click on a row flies to the building. A lodge row also opens a bar of its seats: the skiers at lunch, the other people and the free seats. The mark on the bar is the fullest time of today. Below it stand the free parking spaces within **600 m**. The row of a city building used as a lodge opens its size, its status and its monthly cost ([City Buildings as Lodges](/guides/lodges-school-patrol/#city-buildings-as-lodges)). The row of a Ski Bus Stop or a Ski Bus Station opens its buses ([Ski Bus](/guides/ski-bus/)).
+
+Select a building, and a **building card** stands beside the game's panel. It has up to four parts: *Does*, *Now*, *Costs* and *Tip*, the one thing that would help. A lodge, a Ski Bus Stop and a Ski Bus Station show the same picture as their row in the hub. A patrol building, a grooming shed and a pump house show the area in use, of the area they can do. A hotel of the ski area has the card too.
+
+One line covers the hotels whose guests can walk to a road lodge, with the taken rooms of all. It opens the list ([Hotels on Foot](/guides/lodges-school-patrol/#hotels-on-foot)).
+
+A grooming shed's row opens **Groomers** (**1** to **4**). A framed row says how much one more groomer does in a night, and its price. Click it twice to buy. *Sell one* stands at the end of the card. Then come **Area groomed tonight**, **Trails groomed tonight** and **Trails missed tonight** ([Grooming](/guides/runs-and-snow/#grooming)). A pump house's row opens **Pumps** (**1** to **4**), which you buy and sell in the same way, and **Making snow now**. It also shows the area one pump feeds at today's temperature ([Snowmaking](/guides/runs-and-snow/#snowmaking)). With several sheds or pump houses, the work rows are for all of them together. While open groomed trails have no snow guns, the button *Add snow guns* stands under the row.
+
+With nine or more buildings the list has the groups **Lodges**, **Services** and **Safety**. Each heading shows how many of its buildings are open. From 13 buildings on, the groups start closed.
+
+**Snowmaking order** is a fold below the buildings, or in the **Services** group. It has one row per trail with snow guns: its rating and its state (*Making snow*, *Waiting*, *Deep enough*, *Too warm*, *Off*). The buttons *First*, *Earlier* and *Later* move the trail.
+
+Buildings of one type are numbered (*Chalet 1*, *Chalet 2*, *Patrol hut 1*) unless renamed. Lodges keep their numbers. The other buildings get their numbers from the list order.
+
+A trail with *Groomed* on draws up to 25 % fewer guests when no groomer reaches it ([Grooming and Guests](/guides/how-demand-works/#grooming)). The line for guests lost to missed grooming shows what this costs the ski area now, and its tooltip names the trails. Natural and closed trails do not count.
+
+The **Not linked** list has the buildings outside every Welcome Sign's radius. They count for no ski area.
 
 ## Guests
 
 Counts tourists arriving at the ski area's lodge or Welcome Sign, and residents arriving at a lodge for leisure.
 
-- **Months:** a bar for each of the last months, with tourists and residents in the colors of [History](#history). The month now is lighter. The gold line is the number of guests in one month that the next star needs.
-- **Skiers today:** a bar for each level, beside the trail mark that these skiers look for. When a trail for one of the levels is missing, a yellow line says so.
-- **Folds:** *Tourists and residents*, *Residents who ski*, *Lift tickets* (**Paid**, **Season pass**, **Lessons**) and *Seats and parking*. Each heading shows its number. The ticket money is in Finances.
-- **Tourists drawn ≈:** the tourists the ski area adds to the city at one time, from the game's tourist formula. Not guests a month: each tourist skis at most once a game day.
-- **Seats and parking:** the totals of the ski area's lodges. The numbers of each lodge are in its row in [Buildings](#buildings).
-- **State line:** how many more skiers fit today. When nobody can come, or the ski area is full, the line says why.
-- **Tourism mod replacing the game formula** (such as Tourism Overhaul): notice shown, no tourist estimate.
+Bars show each of the last months, with tourists and residents in the colors of [History](#history). The month now is lighter. The gold line is the number of guests in one month that the next star needs.
+
+**Skiers today** has a bar for each level, beside the trail mark that these skiers look for. When a trail for one of the levels is missing, a yellow line says so.
+
+Four folds follow: *Tourists and residents*, *Residents who ski*, *Lift tickets* (**Paid**, **Season pass**, **Lessons**) and *Seats and parking*. Each heading shows its number. The ticket money is in Finances. *Seats and parking* has the totals of the ski area's lodges. The numbers of each lodge are in its row in [Buildings](#buildings).
+
+**Tourists drawn ≈** is the number of tourists the ski area adds to the city at one time, from the game's tourist formula. This is not the number of guests a month, because each tourist skis at most once a game day.
+
+A state line says how many more skiers fit today. When nobody can come, or the ski area is full, the line says why. With a tourism mod that replaces the game formula (such as Tourism Overhaul), a notice shows and there is no tourist estimate.
 
 ## Finances
 
 At the top is what you set. The fold **Prices** has the lift ticket and the ski lesson, and it is open at first. The fold **Season pass** has the pass plan, and below it the passes sold this season with their income. The headings show the ticket price and the passes sold, for example *32 of 173 sold*, also while a fold is closed. Below are three rows, as in the game's budget panel: **Income** (a fold), **Running costs** (a fold) and **Net so far**. The rows in the last two folds sum to the net.
 
-- **Income:** lift tickets, lodge spend, season passes sold, lessons. Tourists on a destination pass pay a day fee of a quarter of the season pass price, at most 80 % of the ticket.
-- **Prices:** each ski area has its own lift ticket price, season pass plan and lesson price. Until you set a ticket price it is automatic and follows the attraction, and the line above the slider says *Automatic ticket*. A slider sets your own price. With a Ski School, one more sets the price of a lesson. The pass plan has the early price, the size of each price rise (at most 3) and a 12-month strip. The strip shows the months on sale and the months a rise starts.
-  - **Words:** each slider says what its price does. Tickets: from *no guests turned away* to *most guests turned away*. Passes and lessons: from *no buyers lost* to *most buyers lost*. A lesson below its default price reads *more buyers than usual*. When the ski area has sold as many passes as it can, a line below says *Sold out*, with the numbers. The tooltip of the sale line shows the valid passes and the limit then.
-  - **Default:** an area with no price of its own uses the default from Options. The round arrow above a slider goes back to it. Its tooltip reads *Use the automatic ticket price*, *Use the default pass plan* or *Use the default lesson price*. It shows only while the area has its own value.
-  - **Passes:** the default early price is automatic, 6 lift tickets of the ski area. The line above the slider says *automatic*, and its tooltip gives the rule. A pass of an area on the default plan is good at every such area that costs at most a quarter more. One bought because a nearer area is sold out is good only where it was sold. After the first pass is sold, this season's price is fixed. The slider then sets the next season's price, and its line says so.
-  - **Rules and tables:** [Passes and Lessons](/guides/passes-and-lessons/).
-- **Running costs:** lifts, trails, building upkeep and staff wages. The row *Ski bus* is there while a bus costs money. Under it stand the number of stops, the guests who came by bus this month, and the bill of all buses.
-- **Excluded from net:** pass holders skiing free, and what the ski area's tourists spend at city businesses. That estimate is the row *Tourist spending* on the [attraction page](#attraction).
-- **Buildings and wages:** today's rate, prorated to the share of the month elapsed.
-- **Ski season:** the first row shows the season's net and opens the [season page](#season-page).
-- **Economy panel mapping:** [Economy](/guides/economy-panel/).
+Income comes from lift tickets, lodge spend, season passes sold and lessons. Tourists on a destination pass pay a day fee of a quarter of the season pass price, at most 80 % of the ticket.
+
+Each ski area has its own lift ticket price, season pass plan and lesson price. Until you set a ticket price it is automatic and follows the attraction, and the line above the slider says *Automatic ticket*. A slider sets your own price. With a Ski School, one more sets the price of a lesson. The pass plan has the early price, the size of each price rise (at most 3) and a 12-month strip. The strip shows the months on sale and the months a rise starts.
+
+- Each slider says what its price does. Tickets go from *no guests turned away* to *most guests turned away*. Passes and lessons go from *no buyers lost* to *most buyers lost*. A lesson below its default price reads *more buyers than usual*. When the ski area has sold as many passes as it can, a line below says *Sold out*, with the numbers. The tooltip of the sale line shows the valid passes and the limit then.
+- An area with no price of its own uses the default from Options. The round arrow above a slider goes back to it. Its tooltip reads *Use the automatic ticket price*, *Use the default pass plan* or *Use the default lesson price*. It shows only while the area has its own value.
+- The default early pass price is automatic, 6 lift tickets of the ski area. The line above the slider says *automatic*, and its tooltip gives the rule. A pass of an area on the default plan is good at every such area that costs at most a quarter more. One bought because a nearer area is sold out is good only where it was sold. After the first pass is sold, this season's price is fixed. The slider then sets the next season's price, and its line says so.
+
+Rules and tables: [Passes and Lessons](/guides/passes-and-lessons/).
+
+Running costs are lifts, trails, building upkeep and staff wages. The row *Ski bus* is there while a bus costs money. Under it stand the number of stops, the guests who came by bus this month, and the bill of all buses. Buildings and wages count at today's rate, prorated to the share of the month elapsed.
+
+Two things are left out of the net: pass holders skiing free, and what the ski area's tourists spend at city businesses. That estimate is the row *Tourist spending* on the [attraction page](#attraction).
+
+The first row, **Ski season**, shows the season's net and opens the [season page](#season-page). How these rows map to the game's Economy panel: [Economy](/guides/economy-panel/).
 
 <Shot src="finances-prices.jpg" label="The Finances view in May, closed because it is too warm for snow. The ticket slider says whether its price turns guests away. Below it: the season pass sliders, the pass calendar and the first income rows." />
 
@@ -137,52 +165,55 @@ At the top is what you set. The fold **Prices** has the lift ticket and the ski 
 
 The first page is **Today**. Then guests, finances and attraction per month.
 
-- **Today:** the ski day on the mountain. A ski day runs from 05:00 to 05:00, so at night the page shows the day that just ended.
-  - **Rows:** the lifts running and when they close, and *Unlit trails close* with today's sunset. *Groomed last night* counts the groomed trails, of all that can be groomed. Once the lifts are closed it reads *Grooming tonight*. Then skiers, lift rides, vertical skied, lessons and lunches. Also the busiest lift and the longest line. A row with too little data shows a dash.
-  - **Also:** the area's highest [avalanche danger](/guides/hazards/#danger) and the [snow report](/guides/runs-and-snow/#snow-report).
-  - **Events:** powder days, the busiest day on record, slides, closures, storm stops, debris on roads and the evening sweep ([Hazards](/guides/hazards/)).
+**Today** is the ski day on the mountain. A ski day runs from 05:00 to 05:00, so at night the page shows the day that just ended.
 
-- **Scope:** *This ski area* or *Whole city* (every ski area that exists now). The months of a deleted ski area go with it.
-- **Ranges:** *12 months*, *This season vs last* (last season's same months in gray behind), or *By season* (one bar per season, the average month, so incomplete seasons compare fairly).
-- **Charts:** guests and finances, always both. With *This ski area*, an Attraction strip under them shows the score, and on hover the snow, when each month closed.
-- **Faded bars:** partial months. **Hatched slots:** nothing recorded.
-- **First month:** closes at the end of the month the ski area starts in.
-- **Ski season:** the row above the charts opens the season page.
-- **Records:** the last row of the view opens them. They show the best days and seasons, the deepest snow and the avalanches, each with its date. A record keeps the name of its lift, its trail or its skier. A click on the name goes there. A click on the skier of *Most vertical by one skier in a day* selects that person, and the camera follows. A person who has left the city has no name there. *Whole city* shows the best of all ski areas. Avalanches outside the ski areas have their own rows. Only avalanches that come down by themselves count, except in *Largest avalanche by a blast*. Bulldoze a Welcome Sign, and the next new Welcome Sign at its lifts takes over its records. The time without injuries stands still while avalanches cannot injure people.
-  - **Largest avalanche:** the one with the most snow, not the longest one or the largest size. The volume is an estimate from the length, the width and the height of its debris.
-  - **Biggest close call:** the largest avalanche from size 3 on that injured nobody and destroyed no building.
-  - **Costliest avalanche:** the build price of the resort buildings that it destroyed. The cost of cleared snow or of closed lifts is not in it.
-  - **News:** a record is in the *News* when it beats the old one by a tenth, at most one a day for the whole city. An avalanche is in it from size 3. The first ski season of an area has no such news.
+- Its rows show the lifts running and when they close, and *Unlit trails close* with today's sunset. *Groomed last night* counts the groomed trails, of all that can be groomed. Once the lifts are closed it reads *Grooming tonight*. Then come skiers, lift rides, vertical skied, lessons and lunches, and also the busiest lift and the longest line. A row with too little data shows a dash.
+- It also has the area's highest [avalanche danger](/guides/hazards/#danger) and the [snow report](/guides/runs-and-snow/#snow-report).
+- Its events are powder days, the busiest day on record, slides, closures, storm stops, debris on roads and the evening sweep ([Hazards](/guides/hazards/)).
+
+The scope is *This ski area* or *Whole city* (every ski area that exists now). The months of a deleted ski area go with it. The ranges are *12 months*, *This season vs last* or *By season*. *This season vs last* shows last season's same months in gray behind. *By season* has one bar per season, the average month, so incomplete seasons compare fairly.
+
+The charts for guests and finances are always both there. With *This ski area*, an Attraction strip under them shows the score, and on hover the snow, when each month closed. Faded bars are partial months, and hatched slots have nothing recorded. The first month closes at the end of the month the ski area starts in. The **Ski season** row above the charts opens the season page.
+
+**Records** is the last row of the view. It shows the best days and seasons, the deepest snow and the avalanches, each with its date. A record keeps the name of its lift, its trail or its skier. A click on the name goes there. A click on the skier of *Most vertical by one skier in a day* selects that person, and the camera follows. A person who has left the city has no name there. *Whole city* shows the best of all ski areas. Avalanches outside the ski areas have their own rows. Only avalanches that come down by themselves count, except in *Largest avalanche by a blast*. Bulldoze a Welcome Sign, and the next new Welcome Sign at its lifts takes over its records. The time without injuries stands still while avalanches cannot injure people.
+
+- *Largest avalanche* is the one with the most snow, not the longest one or the largest size. The volume is an estimate from the length, the width and the height of its debris.
+- *Biggest close call* is the largest avalanche from size 3 on that injured nobody and destroyed no building.
+- *Costliest avalanche* is the one with the highest build price of the resort buildings that it destroyed. The cost of cleared snow or of closed lifts is not in it.
+
+A record is in the *News* when it beats the old one by a tenth, at most one a day for the whole city. An avalanche is in it from size 3. The first ski season of an area has no such news.
 
 ## Season Page
 
 The row **Ski season** opens it, on the Overview, in the Finances view and above the History charts. Its row **History** opens the History view. It shows the last season until the next one opens, then the season that runs. The arrows step to older seasons. The amount beside the season is its net.
 
-- **Chart:** income, costs and net of the twelve months, with the income and costs of the season before in gray behind.
-- **What to improve:** at most three lines, on the page of the last season that is over. Each line names the cost and a change:
-  - Months at the start or the end of the season that cost more than they earned, although trails were open. The line names what other dates save in a year, less the pass income they cost. It needs a whole season on record and one closed month after it.
-  - A lift without an open trail in months it was paid in full, when snow guns can help.
-  - A lift that had no power for half of a month or more.
-- **Season totals:** net, guests and ski-day trips, with the change against the same months of the season before.
-- **Skiing:** the best month and the months with skiing.
-- **Time with lifts open:** the share of the lift hours in which the lifts could operate. The tooltip names the share without an open trail, with a storm hold, and without power or a finished lift. Lifts you closed do not count. Seasons before version 1.2 have no such row.
-- **Income and costs:** what each kind of income and cost was, in percent, and the average ticket.
-- **Whole city:** with two or more ski areas, a switch shows all of them together.
-- **Season card:** the result of a season on one card, with a stamp when no season had more guests, and with the goals you reached. After a season ends, the card stands in front of the page until you close it. The row **Season card** opens it again, also for older seasons.
+The chart shows income, costs and net of the twelve months, with the income and costs of the season before in gray behind.
+
+**What to improve** has at most three lines, on the page of the last season that is over. Each line names the cost and a change:
+
+- Months at the start or the end of the season that cost more than they earned, although trails were open. The line names what other dates save in a year, less the pass income they cost. It needs a whole season on record and one closed month after it.
+- A lift without an open trail in months it was paid in full, when snow guns can help.
+- A lift that had no power for half of a month or more.
+
+The season totals are net, guests and ski-day trips, with the change against the same months of the season before. Under skiing stand the best month and the months with skiing. **Time with lifts open** is the share of the lift hours in which the lifts could operate. The tooltip names the share without an open trail, with a storm hold, and without power or a finished lift. Lifts you closed do not count. Seasons before version 1.2 have no such row. Income and costs show what each kind was, in percent, and the average ticket. With two or more ski areas, a **Whole city** switch shows all of them together.
+
+The **Season card** is the result of a season on one card, with the goals you reached. It has a stamp when no season had more guests. After a season ends, the card stands in front of the page until you close it. The row **Season card** opens it again, also for older seasons.
 
 ## Build Strip
 
 Five family buttons in one row hold every tool: **Lifts**, **Trails**, **Lodges**, **Services** and **Safety**. Under them are a row of tiles and a status line. A family click shows that family's tiles. A click on the open family closes the strip. The strip keeps one height in every family and while a tool is in use, and it never scrolls.
 
-- **Lifts:** tile **Lift** opens the lift tool (**Ctrl+Shift+L**), which builds a whole lift. Tile **Parts** shows Base and Top, the single stations. The **Type** option picks T-bar, Fixed-grip, Detachable, Gondola or Tram. The tiles keep the type last used. While a line is drawn, the type is the line's. Tile icons: <Icon name="lift-tbar" alt="T-bar icon" /> <Icon name="lift-fixed-grip" alt="Fixed-grip lift icon" /> <Icon name="lift-detachable" alt="Detachable lift icon" /> <Icon name="lift-gondola" alt="Gondola icon" /> <Icon name="lift-tram" alt="Aerial tram icon" />
-- **Trails:** tiles Trail (the trail tool, **Ctrl+Shift+T**, also for [cat tracks](/guides/runs-and-snow/#cat-track-tool)), Trees (the tree tool, [Glades](/guides/runs-and-snow/#glades)) and Planner (the [Resort Planner](/guides/runs-and-snow/#resort-planner)). The [Trail map](/guides/trail-map/) button is in the header. Tile icons: <Icon name="run-groomed" alt="Trail icon" /> <Icon name="run-cat-track" alt="Cat track icon" />
-- **Lodges:** the five lodges and **As lodge** ([City Buildings as Lodges](/guides/lodges-school-patrol/#city-buildings-as-lodges)). **Services:** the Ski Bus Stop, the Ski Bus Station, the Ski School, the Grooming shed and the Pump house. **Safety:** the two patrol buildings, the snow shed, the Fence and **Signs** (places a hand-placed sign with the game's object tool). Signs you place stay when a trail's own signs are off. The snow shed is one tile: its **Width** option picks 8, 16 or 24 m. The Fence is one tile too: its **Type** option picks Safety net (orange netting) or Rope line (a rope with pennants on poles). Both are decorative. They are in the hub only, not in the game's toolbar. A family is grayed out while it has nothing to build.
-- **Welcome Sign:** the Start card's button, or **New ski area** in the header's list of ski areas.
-- **Small panel:** while a tool is in use, the hub shrinks to its header, the numbers of the drawing and the build strip. **Full panel** brings the rest back. A trail being drawn shows its difficulty sign, its steepest part, cost, length and drop. Under them is the slope from the side, in the colors of the ground, with the top on the left.
-- **Tool options:** while a tool is in use, its tile and its options take the tiles' place: labeled rows, and **More options** for the rest. The trail tool's options: **Shape** (Trail, Graded road, Dig only or Bowl), **Keep to**, **Groomed**, **Snowmaking**, **Night lights** and **Signs**. Click a built trail and its own buttons take the place of these options: **Split**, **Cut**, **Add point**, **Park**, **Trees** and **Delete**. A trail that can get an easier rating also has **Regrade**. **Park** builds the terrain park features of a groomed trail.
-- **Status line:** the tile under the pointer, or the keys of the tool in use, as set under Options, Key bindings. While As lodge is on, its green, blue and gray counts. At its end: **Slope colors**.
-- **Padlock:** the tile is not available yet. Click it: the status line gives the reason.
-- **Yellow dot:** one at a time. It marks the tile that solves the first problem on the problem line. When that tile is in another family, the dot sits on the family button.
+In **Lifts**, the tile **Lift** opens the lift tool (**Ctrl+Shift+L**), which builds a whole lift. The tile **Parts** shows Base and Top, the single stations. The **Type** option picks T-bar, Fixed-grip, Detachable, Gondola or Tram. The tiles keep the type last used. While a line is drawn, the type is the line's. Tile icons: <Icon name="lift-tbar" alt="T-bar icon" /> <Icon name="lift-fixed-grip" alt="Fixed-grip lift icon" /> <Icon name="lift-detachable" alt="Detachable lift icon" /> <Icon name="lift-gondola" alt="Gondola icon" /> <Icon name="lift-tram" alt="Aerial tram icon" />
+
+The **Trails** tiles are Trail (the trail tool, **Ctrl+Shift+T**, also for [cat tracks](/guides/runs-and-snow/#cat-track-tool)), Trees (the tree tool, [Glades](/guides/runs-and-snow/#glades)) and Planner (the [Resort Planner](/guides/runs-and-snow/#resort-planner)). The [Trail map](/guides/trail-map/) button is in the header. Tile icons: <Icon name="run-groomed" alt="Trail icon" /> <Icon name="run-cat-track" alt="Cat track icon" />
+
+**Lodges** has the five lodges and **As lodge** ([City Buildings as Lodges](/guides/lodges-school-patrol/#city-buildings-as-lodges)). **Services** has the Ski Bus Stop, the Ski Bus Station, the Ski School, the Grooming shed and the Pump house. **Safety** has the two patrol buildings, the avalanche cannon, the snow shed, the Fence and **Signs** (places a hand-placed sign with the game's object tool). Signs you place stay when a trail's own signs are off. The snow shed is one tile: its **Width** option picks 8, 16 or 24 m. The Fence is one tile too: its **Type** option picks Safety net (orange netting) or Rope line (a rope with pennants on poles). Both are decorative. They are in the hub only, not in the game's toolbar. A family is grayed out while it has nothing to build.
+
+To place a Welcome Sign, use the Start card's button, or **New ski area** in the header's list of ski areas.
+
+While a tool is in use, the hub shrinks to its header, the numbers of the drawing and the build strip. **Full panel** brings the rest back. A trail being drawn shows its difficulty sign, its steepest part, cost, length and drop. Under them is the slope from the side, in the colors of the ground, with the top on the left. The tool's tile and its options take the tiles' place: labeled rows, and **More options** for the rest. The trail tool's options are **Shape** (Trail, Graded road, Dig only or Bowl), **Keep to**, **Groomed**, **Snowmaking**, **Night lights** and **Signs**. Click a built trail and its own buttons take the place of these options: **Split**, **Cut**, **Add point**, **Park**, **Trees** and **Delete**. A trail that can get an easier rating also has **Regrade**. **Park** builds the terrain park features of a groomed trail.
+
+The status line shows the tile under the pointer, or the keys of the tool in use, as set under Options, Key bindings. While As lodge is on, it shows its green, blue and gray counts. **Slope colors** is at its end. A tile with a padlock is not available yet. Click it, and the status line gives the reason. A yellow dot shows on one tile at a time. It marks the tile that solves the first problem on the problem line. When that tile is in another family, the dot sits on the family button.
 
 ## Hub Symbols
 

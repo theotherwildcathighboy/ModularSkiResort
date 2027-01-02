@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="dc" viewBox="0 0 640 360" width="640" height="360" role="img" aria-labelledby="dc-destination-pass-t dc-destination-pass-d" style="width:100%;height:auto;max-width:640px">
-<title id="dc-destination-pass-t">Tourist parties on a destination pass, by pass price (ticket 100, pass share 50 %)</title><desc id="dc-destination-pass-d">Two lines for the lowest and highest lodge tolerance. The share is flat while the pass price is low, then falls as the daily fee of a quarter of the pass price passes the ticket-demand threshold and as the pass price passes 4 times the ticket. It reaches 0 at 1200.</desc>
+<title id="dc-destination-pass-t">Tourist parties on a destination pass, by pass price (ticket 100, pass share 50 %)</title><desc id="dc-destination-pass-d">Two lines for the lowest and highest lodge bonus. The share is flat while the pass price is low, then falls as the daily fee of a quarter of the pass price passes the ticket-demand threshold and as the pass price passes 4 times the ticket. It reaches 0 at 1200.</desc>
 <style>.dc{--bg:none;--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
 @media (prefers-color-scheme:dark){.dc{--tx:#f0fbff;--mu:#b9c9d8;--gr:#2a3753;--s1:#6fcf74;--s2:#6aa8ff;--s3:#d5dde6;--s4:#ffa42d;--ref:#56698a}}
 :root[data-theme='light'] .dc{--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
@@ -30,6 +30,6 @@
 <path class="ln s3 d3" d="M58 58L66 58L74.1 58L82.1 58L90.1 58L98.1 58L106.2 58L114.2 58L122.2 58L130.3 58L138.3 58L146.3 58L154.3 58L162.4 58L170.4 58L178.4 58L186.5 58L194.5 58L202.5 58L210.5 58L218.6 58L226.6 64.2L234.6 70.4L242.7 76.6L250.7 82.8L258.7 89L266.7 95.2L274.8 101.4L282.8 107.6L290.8 113.8L298.9 120L306.9 126.2L314.9 132.4L322.9 138.6L331 144.8L339 151L347 157.2L355.1 163.4L363.1 169.6L371.1 175.8L379.1 182L387.2 188.2L395.2 194.4L403.2 200.6L411.3 206.8L419.3 213L427.3 219.2L435.3 225.4L443.4 231.6L451.4 237.8L459.4 244L467.5 250.2L475.5 256.4L483.5 262.6L491.5 268.8L499.6 275L507.6 281.2L515.6 287.4L523.7 293.6L531.7 299.8L539.7 306L547.7 306L555.8 306L563.8 306L571.8 306L579.9 306L587.9 306L595.9 306L603.9 306L612 306L620 306"/>
 <text class="mu" x="339" y="350" text-anchor="middle">Pass price (lift ticket 100)</text>
 <text class="mu" transform="translate(14 182) rotate(-90)" text-anchor="middle">Tourist parties on a pass</text>
-<path class="ln s1" d="M58 10h34"/><text x="100" y="14">Hut or A-frame (tolerance 0)</text>
-<path class="ln s3 d3" d="M58 26h34"/><text x="100" y="30">Swanky Summit or Grand Lodge (tolerance 40)</text>
+<path class="ln s1" d="M58 10h34"/><text x="100" y="14">Hut or A-frame (lodge bonus 0)</text>
+<path class="ln s3 d3" d="M58 26h34"/><text x="100" y="30">Swanky Summit or Grand Lodge (lodge bonus 40)</text>
 </svg>
