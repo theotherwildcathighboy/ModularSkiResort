@@ -17,6 +17,8 @@ namespace SkiResortMod.Systems
         private Entity m_PressTrail = Entity.Null;     // the trail under the press of the stroke being drawn
         private UnityEngine.Vector2 m_PressAt;
         private float m_PressPx, m_PressTime;
+        private UnityEngine.Vector3 m_PressCamera;
+        private bool m_PressPanned;                    // the camera moved during the press: the stroke grows under a still mouse
         private Entity m_PickOnStart = Entity.Null;    // PickTrail on a tool not yet running (OnStartRunning ends with Closed)
         private int m_OpenSerial;                      // TrailSystem.UndoSerial when the tool opened
         private bool m_CancelKeyOn;
@@ -176,13 +178,20 @@ namespace SkiResortMod.Systems
             m_PressAt = mouse.position.ReadValue();
             m_PressPx = 0f;
             m_PressTime = UnityEngine.Time.unscaledTime;
+            m_PressCamera = CameraAt;
+            m_PressPanned = false;
         }
 
-        /// <summary>The farthest the mouse went from the press (a stroke or a drag in progress).</summary>
-        private void TrackPress(UnityEngine.InputSystem.Mouse mouse) =>
-            m_PressPx = math.max(m_PressPx, (mouse.position.ReadValue() - m_PressAt).magnitude);
+        private UnityEngine.Vector3 CameraAt => m_Camera.activeCameraController != null ? m_Camera.activeCameraController.position : default;
 
-        private bool PressWasClick => TrailPressRules.IsClick(m_PressOn, m_PressPx, UnityEngine.Time.unscaledTime - m_PressTime, m_Raw.Count);
+        /// <summary>The farthest the mouse went from the press (a stroke or a drag in progress), and whether the camera moved.</summary>
+        private void TrackPress(UnityEngine.InputSystem.Mouse mouse)
+        {
+            m_PressPx = math.max(m_PressPx, (mouse.position.ReadValue() - m_PressAt).magnitude);
+            m_PressPanned |= (CameraAt - m_PressCamera).sqrMagnitude > 1f;
+        }
+
+        private bool PressWasClick => TrailPressRules.IsClick(m_PressOn, m_PressPx, UnityEngine.Time.unscaledTime - m_PressTime, m_Raw.Count, m_PressPanned);
 
         private void ClickOn()
         {

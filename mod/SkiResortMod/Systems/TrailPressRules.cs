@@ -65,9 +65,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Was the released press a click? It stayed on its spot, and it was short, drew nothing (one raw sample) or began on a trail:
         /// a long still press between two snap targets must not build a trail from one to the other, and a slow press on a trail means that
-        /// trail. From far away 6 pixels are a whole trail.</summary>
-        public static bool IsClick(TrailPressOn on, float movedPx, float heldS, int samples) =>
-            movedPx <= TrailRightClick.ClickPixels && (on != TrailPressOn.Ground || heldS <= TrailRightClick.TapSeconds || samples <= 1);
+        /// trail. From far away 6 pixels are a whole trail. <paramref name="panned"/>: the camera moved, which draws a stroke under a still mouse.</summary>
+        public static bool IsClick(TrailPressOn on, float movedPx, float heldS, int samples, bool panned = false) =>
+            movedPx <= TrailRightClick.ClickPixels && (on != TrailPressOn.Ground && !panned || heldS <= TrailRightClick.TapSeconds || samples <= 1);
 
         /// <summary>The Delete key. It counts wherever the mouse is, since the dock shows it, but never while the player types in a text field or
         /// holds a stroke or a handle (<paramref name="idle"/> false). In park mode the player means a feature. <paramref name="waits"/>: a drawn

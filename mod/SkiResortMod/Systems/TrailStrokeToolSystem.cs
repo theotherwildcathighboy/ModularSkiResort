@@ -481,7 +481,8 @@ namespace SkiResortMod.Systems
                 m_RightDown = false;
                 return;   // a graded create reports at the next PostTool: no pending edit before it (TrailStrokeToolSystem.Grade.cs)
             }
-            bool typing = InputManager.instance.hasInputFieldFocus;   // the only guard of the two keys: they also work with the mouse over the hub
+            // The two keys also work with the mouse over the hub, but not in a text field and not behind the pause menu, a dialog or photo mode
+            bool typing = InputManager.instance.hasInputFieldFocus || !SkiWorldPickSystem.ToolInputOpen();
             if (ctrl && keyboard.zKey.wasPressedThisFrame && !typing && m_Mode == Mode.Idle &&
                 !PendingUndo("Ctrl+Z"))   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
                 m_Trails.RequestUndo("Ctrl+Z");

@@ -70,7 +70,7 @@ namespace TrailBatch
             string tool = CtSrc("TrailStrokeToolSystem.cs");
             int z = tool.IndexOf("keyboard.zKey.wasPressedThisFrame", StringComparison.Ordinal), last = tool.IndexOf("float2 last = m_Cursor;", StringComparison.Ordinal);
             Check(z > 0 && last > z && !tool.Substring(z, last - z).Contains("overWorld"), D, "Ctrl+Z and Delete also work with the mouse over the hub");
-            Check(tool.Contains("bool typing = InputManager.instance.hasInputFieldFocus;"), D, "but not in a text field");
+            Check(tool.Contains("bool typing = InputManager.instance.hasInputFieldFocus || !SkiWorldPickSystem.ToolInputOpen();"), D, "but not in a text field or behind a menu");
 
             const string C = "TB-PR11";
             foreach (TrailPressOn on in (TrailPressOn[])Enum.GetValues(typeof(TrailPressOn)))
@@ -79,7 +79,9 @@ namespace TrailBatch
                 Check(TrailPressRules.IsClick(on, 6f, 2f, 9) == trail, C, $"a slow press on {on} that slips 6 px is {(trail ? "a click" : "a stroke")}");
                 Check(TrailPressRules.IsClick(on, 6f, 0.2f, 9) && TrailPressRules.IsClick(on, 0f, 9f, 1), C, $"a tap and a still press on {on} are clicks");
                 Check(!TrailPressRules.IsClick(on, 7f, 0.1f, 2), C, $"a drag from {on} is a stroke");
+                Check(!TrailPressRules.IsClick(on, 0f, 2f, 9, true) && TrailPressRules.IsClick(on, 0f, 0.2f, 9, true), C, $"a still mouse on {on} while the camera moves draws a stroke");
             }
+            Check(CtSrc("TrailStrokeToolSystem.Direct.cs").Contains("m_Raw.Count, m_PressPanned)"), C, "the tool tells whether the camera moved");
         }
 
         private static void PressTests()

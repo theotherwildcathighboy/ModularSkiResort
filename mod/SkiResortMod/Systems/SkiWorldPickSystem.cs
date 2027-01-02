@@ -162,7 +162,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The game's "Tool" action map is on. Photo mode and every blocking panel close it (EngineNotes), so the default
         /// tool selects nothing there. A selection would also close photo mode.</summary>
-        private static bool ToolInputOpen()
+        internal static bool ToolInputOpen()
         {
             InputManager input = InputManager.instance;
             return input != null && input.TryFindActionMap(InputManager.kToolMap, out ProxyActionMap map) && map.enabled;
