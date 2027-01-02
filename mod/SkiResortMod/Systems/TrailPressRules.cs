@@ -71,11 +71,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>The Delete key. It counts wherever the mouse is, since the dock shows it, but never while the player types in a text field or
         /// holds a stroke or a handle (<paramref name="idle"/> false). In park mode the player means a feature. <paramref name="waits"/>: a drawn
-        /// trail waits for Create.</summary>
+        /// trail waits for Create. It goes first, as the dock shows Create and Cancel then, and a picked trail stays.</summary>
         public static TrailDeleteAct DeleteKey(bool typing, bool idle, bool park, bool picked, bool waits) =>
             typing || !idle || park ? TrailDeleteAct.None
-            : picked ? TrailDeleteAct.DeletePicked
-            : waits ? TrailDeleteAct.CancelPending : TrailDeleteAct.None;
+            : waits ? TrailDeleteAct.CancelPending
+            : picked ? TrailDeleteAct.DeletePicked : TrailDeleteAct.None;
 
         /// <summary>A press that became a stroke came up on one spot. <paramref name="on"/>: what lay under the press.
         /// <paramref name="picked"/>: a trail is picked.</summary>

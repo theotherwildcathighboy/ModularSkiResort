@@ -5,7 +5,7 @@
 // - TB-PR5 a felled tree does not stand up on a trail that lies there now
 // - TB-PR6 the tool's sources: one shape for the price and the build, undo by serial, trees and ground on the undo step; TB-PR7 the Ground option
 // - TB-PR8 the game's bulldozer: only a click that starts and ends on one trail deletes it; TB-PR9 a notice stays for seconds, not for frames
-// - TB-PR10 the Delete key: the picked trail, else the drawn one that waits
+// - TB-PR10 the Delete key: the drawn trail that waits for Create, else the picked one
 
 using System;
 using System.Linq;
@@ -64,7 +64,7 @@ namespace TrailBatch
             foreach (bool typing in bits) foreach (bool idle in bits) foreach (bool park in bits) foreach (bool picked in bits) foreach (bool waits in bits)
             {
                 TrailDeleteAct act = TrailPressRules.DeleteKey(typing, idle, park, picked, waits);
-                TrailDeleteAct want = typing || !idle || park ? TrailDeleteAct.None : picked ? TrailDeleteAct.DeletePicked : waits ? TrailDeleteAct.CancelPending : TrailDeleteAct.None;
+                TrailDeleteAct want = typing || !idle || park ? TrailDeleteAct.None : waits ? TrailDeleteAct.CancelPending : picked ? TrailDeleteAct.DeletePicked : TrailDeleteAct.None;
                 Check(act == want, D, $"typing {typing}, idle {idle}, park {park}, picked {picked}, waits {waits}: {want}");
             }
             string tool = CtSrc("TrailStrokeToolSystem.cs");

@@ -2785,6 +2785,8 @@ function run(srcDir) {
         ["LMB paint", "Shift LMB cut", "Del delete", "Ctrl+Z undo"]]);
     eq("T246.17c the bowl dock of an edited bowl: its name with Delete over the Shape row",
       /function bowlCells\([^]*?if \(!sameEntity\(draw\.picked, NULL_ENTITY\)\) return \[pickedNameCell\(draw, t\), shapeCell\(draw, t\)\];/.test(fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8")), true);
+    eq("T246.17d no Del hint for a picked trail while a drawn one waits for Create: the key cancels that one",
+      fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8").includes("picked: !isNullEntity(d.draw.picked) && !(d.draw.pending && !d.draw.direct) })"), true);
     eq("T246.17b key hints: signs place / rotate / back", words(R.toolKeyHints("signs", K)), ["LMB place", "RMB rotate", "Esc back"]);
     const UNBOUND = { build: "", gladeDensity: "", gladeTarget: "" };
     eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("planner", UNBOUND)),
