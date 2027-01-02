@@ -278,6 +278,9 @@ namespace SkiResortMod.Systems
                         PrepareOne();
                         break;
                     case Phase.Offer:
+                        DropGoneRuns();
+                        if (m_Phase != Phase.Offer)
+                            break;
                         if (m_ConvertAsked)
                         {
                             m_ConvertAsked = false;
@@ -725,6 +728,27 @@ namespace SkiResortMod.Systems
                          $"{TrailEditRules.TouchMarginM:F0} m), shown in the preview; {plans.Count} run(s), {built.Count} built trail(s)");
         }
 
+        /// <summary>Offer: the old runs that were deleted since the preview leave the list, so the card and the map preview follow at once. With
+        /// none left there is nothing to choose: the card closes.</summary>
+        private void DropGoneRuns()
+        {
+            int before = m_Pending.Count;
+            for (int i = before - 1; i >= 0; i--)
+                if (!EntityManager.Exists(m_Pending[i]) || EntityManager.HasComponent<Deleted>(m_Pending[i]))
+                    m_Pending.RemoveAt(i);
+            if (m_Pending.Count == before)
+                return;
+            DropGonePlans();
+            Revision++;
+            Mod.Log.Info($"{Tag} [offer] old run(s) waiting {before} -> {m_Pending.Count} (deleted before the conversion)");
+            if (m_Pending.Count > 0)
+                return;
+            m_ConvertAsked = false;
+            m_FrozenDay = -1;
+            NextPhase("old runs deleted");
+            CardOpen = false;
+        }
+
         private OldRun ReadOld(Entity area, byte band)
         {
             int kind = m_Ownership.KindOf(EntityManager.GetComponentData<PrefabRef>(area).m_Prefab);
@@ -1067,8 +1091,11 @@ namespace SkiResortMod.Systems
             foreach (Entity area in m_Plans.Keys)
                 if (!EntityManager.Exists(area) || EntityManager.HasComponent<Deleted>(area))
                     m_GonePlans.Add(area);
+            if (m_GonePlans.Count == 0)
+                return;
             foreach (Entity area in m_GonePlans)
                 m_Plans.Remove(area);
+            m_PlansRevision++;   // the map preview drops them too
         }
 
         /// <summary>The totals of the current plans (Offer) or of the converted areas (Review).</summary>
