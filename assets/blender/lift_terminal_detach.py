@@ -428,6 +428,7 @@ GANG_HALF_HOSTED = 0.55        # inside the ETDQ deck strips' inner edge 0.695
 GANG_L_TOP, GANG_HALF_TOP = 1.00, 0.90         # top: past the 1.0 m balcony, inside |y| 1.94
 NOSE_LADDER_Y = -0.70          # off the comm bracket (|y| <= 0.15) and the cable (+Y side)
 NOSE_LADDER_OFF = 0.22         # rails 0.22 in front of the nose face (roof rim at 0.15: 0.04 gap)
+DKP_IN, DKP_NOSE_Y = 0.07, 4.60  # top deck rail: posts in from the slab edge (behind the bench, back at y 5.396); where its line-end leg stops (stripe_decknose ends at 4.50)
 LEFT_RAIL_Y = -2.0             # (d): no rail / post / kick vertex below this y
 SIGN_H = 0.875                 # emblem square side = plate height (m)
 SIGN_PAD = 0.0875              # plate margin = one digit cell
@@ -981,7 +982,7 @@ def params_for(kind, gondola, carrier):
             slot_half=SLOT_HALF, notch_top=round(z_rope + 0.60, 4),
             lowest_abs=DECK_H + load_clear,
             env=(("bench", 1.3, 2.7, 0.0, 1.60), ("hanger", 1.0, 0.90, 1.60, hang)),
-            lod0_cap=12000 if base else 10000, lod1_max=5000 if base else 3600, lod2=500,
+            lod0_cap=12000 if base else 10300, lod1_max=5000 if base else 3600, lod2=500,
             hosted_tower=base and not BASE_NOSE_TRAIN,
             # nitpick A (2026-10-13): the top's cabin stands on the deck (no opbase, cab_layout)
             engine_base=("deck", "rampback", "plinth_f", "plinth_r")
@@ -3102,6 +3103,21 @@ def build_access(p):
                 if o.name.endswith("_leaf"):
                     _close_open_ends(o)
         out += hf
+    if p.kind == "top" and not p.gondola:
+        # the deck edge where nobody skis off: along the operator side (+Y, behind the cabinets and the bench) and round its
+        # line-end corner, up to the lane of the empty chairs. On a slope this edge is a drop of several meters. The unload
+        # side (-Y, R1d) and the ramp at the back stay open
+        y = DECK_Y[1] - DKP_IN
+        rail = cs2_kit.handrail("dkp", [(p.x_back - DKP_IN, y, DECK_H), (p.x_nose + DKP_IN, y, DECK_H),
+                                        (p.x_nose + DKP_IN, DKP_NOSE_Y, DECK_H)],
+                                h=1.1, knee=0.55, kick=0.10, post_every=2.5, segs=5, radius=0.028)
+        for o, q in rail:
+            if o.name.startswith("kick_"):        # no kick plate: nothing is stored along this edge
+                me = o.data
+                bpy.data.objects.remove(o, do_unlink=True)
+                bpy.data.meshes.remove(me)
+            else:
+                out += _m([(o, q)], "galv")
     if p.kind == "base":
         # (d) the queue corral on the loading side (+Y), back corner beside the bullwheel
         # turn (chair envelope r <= 4.0 about the wheel), clear of the downspout (x_back - 0.4)

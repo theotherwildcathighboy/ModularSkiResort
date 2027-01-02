@@ -31,7 +31,7 @@ SOFFIT_TINT = (1.55, 1.62, 2.20)          # light wood; a tint that clips the re
 MULLIONS = (-2.90, -1.45, 0.0, 1.45, 2.90)
 RAIL = (0.08, 0.075)        # edge rails under the soffit: width (the rods of the hanging boards are 11 cm inside), depth
 
-LOD0_TARGET = {"base": 11600, "top": 9900}
+LOD0_TARGET = {"base": 11600, "top": 10100}
 LOD1_GONE = ("batten_", "legfin_", "hutcorner_", "skinrib_", "undrail_", "endpost_")
 LOD2_GONE = ("belt_",)
 DENSITY = {"batten_": 0.4, "skinrib_": 0.35, "belt_": 0.5, "endframe_": 0.7, "legfin_": 0.5, "hutcorner_": 0.6, "undrail_": 0.4,

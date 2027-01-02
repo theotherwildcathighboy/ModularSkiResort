@@ -3266,6 +3266,66 @@ def sign_board(name, wall, u, z, w, h, t=0.08, mat="timber_lap", painter=None, f
     return parts
 
 
+LETTER_PROUD = 0.010        # m in front of the board face: a printed face never fights with its letters
+LETTER_FACE = "franklin_demi_cond"
+LETTER_RES = 2              # curve steps of a letter's outline: round enough at 1 m, a fifth of the sheet's triangles
+
+
+def board_letters(name, wall, u, z, body, cap, t=0.08, mat="trim_white", track=1.15):
+    """`sign_<name>_text`: `body` as flat letters in front of a sign_board of thickness `t`. u = middle of the word, z =
+    middle of its capitals, cap = their height. Geometry and not paint: the board's texels are shared by every building that
+    draws the sheet, and a board keeps its blank face for a layout of its own. The letters leave with the board at LOD2."""
+    import cs2_signset as S
+    keep, S.TTF_RES = S.TTF_RES, LETTER_RES
+    cached = dict(S._TTF)
+    try:
+        S._TTF.clear()
+        tris, _w, _stem, _thin = S.ttf_line(body, cap, S.typeface(LETTER_FACE), track)
+    finally:
+        S.TTF_RES = keep
+        S._TTF.clear()
+        S._TTF.update(cached)
+    n, _t = _SIDES[wall.side]
+
+    def draw(g):
+        seen = {}
+
+        def v(p):
+            k = (round(p[0], 5), round(p[1], 5))
+            if k not in seen:
+                seen[k] = g.v(wall_point(wall, u + p[0], z + p[1], t + LETTER_PROUD))
+            return seen[k]
+        for tri in tris:
+            c = [v(p) for p in tri]
+            if len(set(c)) == 3:
+                g.face(c, n)
+    return _single(f"sign_{name}_text", draw, mat)
+
+
+def board_snowflake(name, wall, u, z, d, t=0.08, mat="trim_white", arm=0.085):
+    """`sign_<name>_flake`: a six-armed snowflake of diameter `d` in front of a sign_board. arm = width of a stroke over d."""
+    n, _t = _SIDES[wall.side]
+    r, w = d / 2, d * arm / 2
+
+    def draw(g):
+        # one sheet: every stroke lies 0.4 mm over the one before, so no two faces share a plane
+        k = 0
+        for i in range(6):
+            a = math.radians(90 + 60 * i)
+            strokes = [((0.0, 0.0), (r * math.cos(a), r * math.sin(a)))]
+            f = (0.58 * r * math.cos(a), 0.58 * r * math.sin(a))
+            for s in (-1, 1):
+                b = a + s * math.radians(55)
+                strokes.append((f, (f[0] + 0.36 * r * math.cos(b), f[1] + 0.36 * r * math.sin(b))))
+            for (x0, y0), (x1, y1) in strokes:
+                L = math.hypot(x1 - x0, y1 - y0)
+                px, py = -(y1 - y0) / L * w, (x1 - x0) / L * w
+                g.poly([wall_point(wall, u + x, z + y, t + LETTER_PROUD + 0.0004 * k) for x, y in
+                        ((x0 + px, y0 + py), (x0 - px, y0 - py), (x1 - px, y1 - py), (x1 + px, y1 + py))], n)
+                k += 1
+    return _single(f"sign_{name}_flake", draw, mat)
+
+
 def emblem_disc(name, wall, u, z, d, t=0.04, segs=16, painter=None):
     """`emblem_<name>_face` 16-gon center fan (stamp target) + `emblem_<name>_rim` band.
     z = disc center height."""

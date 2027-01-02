@@ -570,6 +570,7 @@ def build_hut(recipe, opts):
         P += _window(K, f"E{k}", wE, y, win, "fl1E", shutters=True)
         P += _window(K, f"aE{k}", wE, -1.2 if k == 0 else 1.2, att, "attE")
     P += K.sign_board("hut", wE, 0.0, 3.85, 2.4, 0.6, mat="timber_heavy")
+    P += K.board_letters("hut", wE, 0.0, 4.15, "LODGE", 0.30)      # its face is in the sign set, the letters stay in the host
     # -X view (downhill): 2 glazed doors y +-1.2, windows y +-3.8, attic pair, basement
     for k, y in enumerate((-1.2, 1.2)):
         P += _window(K, f"Wd{k}", wW, -y, gdoor, "fl1W", sill_board=False)

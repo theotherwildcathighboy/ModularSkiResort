@@ -18,6 +18,7 @@ import cs2_bldg as K
 
 PLANK = "timber_lap"                # underside of the small roof
 PENT_OUT, PENT_TOP, PENT_EDGE, PENT_SOFFIT = 0.95, 11.38, 10.76, 10.54
+KNEE_OUT, KNEE_DROP, KNEE_T = 0.74, 0.80, 0.16       # knee brackets under the small roof
 STACK_Y = 31.4                     # balcony stack on the road face
 STACK_X = -25.0                    # balcony stack on the outer wing faces
 PIPE = 0.8                         # the floor board stops this far before a corner with a drainpipe
@@ -48,8 +49,9 @@ def _stack(L, name, side, plane, s, near, far):
     return P + L.balcony_posts(name, wall, u0, u1, L.UPPER)
 
 
-def _pent(L, name, side, plane, a, b):
-    """The small roof over the third floor: a slate slab on a boarded wedge with a flat soffit."""
+def _pent(L, name, side, plane, a, b, knees):
+    """The small roof over the third floor: a slate slab on a boarded wedge with a flat soffit, on glulam knee brackets at the
+    places `knees` along the wall (between the windows)."""
     wall = WallRef(side, plane)
     u0, u1 = L._u(side, a, b)
     n, t = K._SIDES[side]
@@ -76,8 +78,12 @@ def _pent(L, name, side, plane, a, b):
 
     def board(g):
         g.poly([pt(u0, d, z0), pt(u1, d, z0), pt(u1, d, z1), pt(u0, d, z1)], n)
-    return (K._single(f"roof_pent{name}", slab, "lux_slate") + K._single(f"soffit_pent{name}", wedge, PLANK)
-            + K._single(f"fascia_pent{name}", board, "lux_trim"))
+    P = (K._single(f"roof_pent{name}", slab, "lux_slate") + K._single(f"soffit_pent{name}", wedge, PLANK)
+         + K._single(f"fascia_pent{name}", board, "lux_trim"))
+    for k, s in enumerate(knees):
+        u, _u1 = L._u(side, s, s)
+        P += K.bracket(f"pent{name}{k}", pt(u, 0.0, z0 - KNEE_T / 2), side, span=KNEE_OUT, drop=KNEE_DROP, t=KNEE_T, mat="lux_glulam")
+    return P
 
 
 def road_face(L):
@@ -89,7 +95,7 @@ def road_face(L):
             P += _at(L, f"mr{tag}s{fl}", "+X", x, sg * 13.6, SUITE, zf)
             P += _at(L, f"mr{tag}b{fl}", "+X", x, sg * 18.6, BATH, zf)
         P += _stack(L, f"mrb{tag}", "+X", x, sg * STACK_Y, (-sg * 3.05, BATH), (sg * 2.95, PAIR))
-        P += _pent(L, f"m{tag}", "+X", x, *sorted((sg * 10.6, sg * 20.95)))
+        P += _pent(L, f"m{tag}", "+X", x, *sorted((sg * 10.6, sg * 20.95)), knees=[sg * s for s in (11.1, 16.5, 20.45)])
     return P
 
 
@@ -112,7 +118,7 @@ def wing_faces(L, tag, cside, cplane, oside, oplane):
     P += _stack(L, f"wob{tag}", oside, oplane, STACK_X, (-3.1, BATH), (3.0, PAIR))
     for j, x in enumerate((-28.1, STACK_X, -14.6, -10.6)):
         P += L.window_column(f"wo{tag}{j}", oside, oplane, x, (), gf=True)
-    return P + _pent(L, f"w{tag}", oside, oplane, -17.1, -8.1)
+    return P + _pent(L, f"w{tag}", oside, oplane, -17.1, -8.1, knees=(-16.6, -11.6, -8.6))
 
 
 def dormers(L, mspec, wspecs):

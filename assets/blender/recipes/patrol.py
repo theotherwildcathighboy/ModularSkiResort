@@ -636,8 +636,10 @@ P2_DOOR = (-2.57, 0.92, 2.03)
 P2_DISC = (1.30, 5.30, 0.90, 0.13)    # y, z, D, proud (in front of the split collar)
 P2_COLLAR_Z = 5.04
 # ---- detail pass 1 (design 3.4 / 5.2, skeptic M4 / M6 / M7 / M8 / M9 / S6, kit report 5) ----
-P2_NAME = (0.7, 2.20, 4.60, 1.40)    # +Y wall board: u (x -0.7), z, w, h (M4 fix b: T1 at w
-#                                      2.25, x -3.00..1.60, clear of the knee brackets)
+P2_NAME = (0.85, 1.66, 4.60, 1.40)   # +Y wall board: u (x -0.85), z, w, h (M4 fix b: T1 at w
+#                                      2.25, x -3.15..1.45, clear of the knee brackets). Its top is
+#                                      0.9 m under the eave: a camera up to 45 degrees over the
+#                                      horizon reads both lines (at 2.20 the eave hid SKI PATROL)
 P2_CROSS = (2.20, (-0.70, 2.97))     # +Y slope roof cross: side, plan center (y 2.00..3.94)
 P2_MAST = (-4.40, 1.30, 3.6, 8.6)    # back gable: 0.14 m outside the rake board (x -4.22)
 P2_MAST_BR = (4.2, 5.0)
@@ -670,8 +672,8 @@ P2_BENCH = (3.30, 3.50)               # deck (x, y): T94 moved +Y (to the right 
 # 1.9 m / 82 deg akja). The kit akja's top 3.239 stays 0.05 under the lean-to slab (>= 3.29)
 P2_RACK_BAR_FINE = round(P2_FLOOR[1] + contact_z("SkiDressAkja"), 4)                   # 3.1753
 P2_RACK_FACE = P2_X[1] + P2_RACK_DEPTH + P2_RACK_BAR / 2      # authoring x of the bar's front (2.44)
-# the kit hose reel's plate (0.70 m square, pivot = plate bottom on the wall) under the name board's frame
-# (bottom z 2.14): the kit rule "old centre height - 0.35" (1.40) leaves 0.04 m. 1.35 leaves 0.09 (D10 0.05)
+# the kit hose reel's plate (0.70 m square, x 1.60..2.30, pivot = plate bottom on the wall) beside the name board:
+# the frame ends at x 1.51, 0.09 m before the plate (D10 0.05)
 P2_REEL_FINE_Y0 = 1.35
 P2_LEANING_FINE = ()                 # every P2 leaning part is a kit row
 P2_SIGN_SET = SignSetSpec(prop="SkiSignSetPatrolHQ", letter="B", host="p2", owner=False,
@@ -699,7 +701,7 @@ def _p2_rows():
                  replaces="gear_hqboard"),
         # the fire-hose reel on the +Y wall (authoring +Y = game +X), x 1.95 as the modeled reel
         wall_row("SkiDressHoseReel", (P2_Y[1], P2_REEL_FINE_Y0, -P2_REEL[0]), "+X",
-                 note="replaces hosereel_hq (+Y wall; plate bottom 1.35, under the name board frame)"),
+                 note="replaces hosereel_hq (+Y wall; plate bottom 1.35, beside the name board frame)"),
     )
     return legacy, fine
 

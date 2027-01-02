@@ -73,18 +73,18 @@ const GROUPS = {
         fixed("drive", "SkiLiftBaseStationU", "U", words("--thin-rope --no-hosted-tower --rig --comm-arm"), [9936, 3182, 500]),
         fixed("return", "SkiLiftTopStationV", "V", ["--rig", "--rig-hosted", into("towers", "Q", "SkiLiftTowerET62Q"), "--runout", "r147"], [3578, 1344, 153]),
         detach("base", "--no-hosted-tower", "I", "detachable", "SkiDQBaseStationI", [10906, 2085, 437]),
-        detach("top", "", "I", "detachable", "SkiDQTopStationI", [9812, 2141, 420]),
+        detach("top", "", "I", "detachable", "SkiDQTopStationI", [10032, 2141, 420]),
         ...(on.includes("gondola") ? [
             detach("base", "--gondola --hall-frame light --seam --through --rope-knuckle --no-hosted-tower --back r130", "J", "gondola", "SkiGondolaBaseStationJ", [10308, 2453, 489]),
             detach("top", "--gondola --hall-frame light --seam --through --rope-knuckle --wx-mast flange", "J", "gondola", "SkiGondolaTopStationJ", [10334, 2315, 488]),
         ] : []),
         lodge("sheet", "SkiSchoolCommercialHighL", "L", [7362, 1106, 408], "--recipe school --glass win --interior-keyword CommercialHigh", { minutes: 45 }),
         lodge("aframe", "SkiLodgeAFrameCommercialHighL", "L", [14489, 1828, 500], `--recipe L1 --glass win --interior-keyword CommercialHigh ${OWNER}`, { dir: "lodges" }),
-        lodge("mid", "SkiLodgeChaletCommercialHighL", "L", [12488, 2536, 499], `--recipe L3 --glass win --interior-keyword CommercialHigh ${OWNER}`, { dir: "buildings" }),
-        lodge("summit", "SkiLodgeSwankyTopCommercialHighL", "L", [13836, 2538, 445], `--recipe L4 --glass win --interior-keyword CommercialHigh ${OWNER}`, { dir: "buildings" }),
+        lodge("mid", "SkiLodgeChaletCommercialHighL", "L", [12773, 2613, 499], `--recipe L3 --glass win --interior-keyword CommercialHigh ${OWNER}`, { dir: "buildings" }),
+        lodge("summit", "SkiLodgeSwankyTopCommercialHighL", "L", [13977, 2557, 445], `--recipe L4 --glass win --interior-keyword CommercialHigh ${OWNER}`, { dir: "buildings" }),
         lodge("school", "SkiSchoolL", "L", [7658, 1148, 376], "--recipe school --glass gls", { sub: "school", dir: "buildings", hash: "515d416f2c7da8a5", minutes: 45 }),
         ...(on.includes("pump") ? [foreign(lodge("pump", "SkiPumpHouseIndustrialB", "B", [3000, 775, 372], "--recipe pumphouse --glass win --far-win lod12", { dir: "buildings" }))] : []),
-        foreign(lodge("grand", "SkiLodgeSwankyBottomResidentialLowQ", "Q", [34508, 8171, 796], "--recipe L5 --interior-keyword ResidentialLow --tower-boards walnut --tower-trim truss " +
+        foreign(lodge("grand", "SkiLodgeSwankyBottomResidentialLowQ", "Q", [34728, 8177, 796], "--recipe L5 --interior-keyword ResidentialLow --tower-boards walnut --tower-trim truss " +
             "--clock-hands bones --room-seed SkiLodgeSwankyBottomCommercialHighL --hall-rooms bays", { dir: "buildings", minutes: 20 })),
         ...(on.includes("tram") ? [{ id: "tram", script: "tram_station.py", asset: "SkiTramTopStationG", scratch: path.join(X, "tram"), dir: into("stations", "tram", "G"),
             tris: [13758, 5000, 455], hash: "110eccd531764bad", before: tramMaps, minutes: 20,

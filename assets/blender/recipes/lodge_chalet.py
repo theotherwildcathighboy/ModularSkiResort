@@ -555,6 +555,7 @@ def build_chalet(recipe, opts):
     for k, y in enumerate((-16.0, -12.5, -2.5, 0.5, 3.5)):
         P += _win(K, f"bE{k}f", wBE, y, *WIN, 4.40, "bF1E")
     P += K.sign_board("boardB", wBE, -12.0, 3.50, 4.0, 0.6, mat="timber_heavy")
+    P += K.board_letters("boardB", wBE, -12.0, 3.80, "LODGE", 0.30)
     # B -Y gable: G 2, F1 2, attic 1
     for k, x in enumerate((5.0, 10.0)):
         P += _win(K, f"bS{k}", wBS, x, *WIN, gs, "bGS")
@@ -614,6 +615,7 @@ def build_chalet(recipe, opts):
         P += _win(K, f"pN{k}", wPN, -x, *WIN, gs, "podN")
     P += K.entry("podN", wPN, 3.0, w=1.0, h=2.1, sidelights=0, lamps=0 if fine else 1, room="podN")
     P += K.sign_board("boardP", wPN, 3.0, 2.60, 4.0, 0.6, mat="timber_heavy")
+    P += K.board_letters("boardP", wPN, 3.0, 2.90, "RESTAURANT", 0.30)
     # ---- corner boards on the timber stories ------------------------------------------------------
     cb = [(x, y, G_TOP, L1_TOP) for x, y in ((B_X1, B_Y0), (B_X1, B_Y1), (B_X0, B_Y1))] + \
          [(x, y, L1_TOP, L2_TOP) for x, y in ((A2_X0, A2_Y0), (A2_X0, A2_Y1), (A_X1, A2_Y0),

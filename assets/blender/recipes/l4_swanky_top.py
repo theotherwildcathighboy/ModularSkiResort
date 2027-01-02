@@ -505,6 +505,8 @@ def build_l4(recipe, opts):
     # forecourt sign: stone block + a board facing the road (no words, nitpick C: blank, NC_LABELS)
     P += SW.pier_box("fcsign", (18.5, -13.6, Z_ARRIVAL), (19.1, -11.4, 1.5), STN)
     P += K.sign_board("fc", WallRef("+X", 19.1), -12.5, 0.45, 1.6, 0.85, t=0.06, mat=GLU)
+    P += K.board_snowflake("fc", WallRef("+X", 19.1), -12.5, 1.035, 0.32, t=0.06, mat="trim")
+    P += K.board_letters("fc", WallRef("+X", 19.1), -12.5, 0.69, "LODGE", 0.19, t=0.06, mat="trim")
 
     # ---------------- D glass dining room -------------------------------------------------
     # Revision 1 (b): the slab keeps no underside (it was culled anyway: plinth-mode cull_hidden deletes every down-facing

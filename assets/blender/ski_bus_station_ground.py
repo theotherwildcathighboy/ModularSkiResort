@@ -330,6 +330,10 @@ def white_paint():
     return out
 
 
+#: the landing under the gate to the lifts: flush concrete with a rim of curb stones, out to the edges of the slab at its back and side
+LANDING = [(7.5 if y < 8.0 else y, 39.99 if d > 39.0 else d) for y, d in S.LIFT_PAD]
+
+
 def red_walk():
     """The walk from the plaza's front edge to the back edge of the lot."""
     q, r, s = S.PLAZA[11:14]
@@ -401,9 +405,11 @@ def make_hook(A):
         # concrete between plaza and sidewalk. Its ends run inward from the plaza's corners: straight ones show a white tip beside the sidewalk
         (y0, d0), y1 = S.PLAZA[0], S.PLAZA[-1][0]
         land = np.maximum(land, cover(Y, Dm, loop([(y0, d0 + 0.02), (y1, d0 + 0.02), (y1 - 0.7, d0 - 0.6), (y0 + 0.7, d0 - 0.6)]), soft))
-        for _name, ring, walk, _r in islands():
+        # the landing at the back is flush: no drop, its rim runs along the three sides that meet the asphalt
+        pads = [(ring, walk, [p[:2] for p in ring if p[2] > S.FLUSH + 1e-6], True) for _name, ring, walk, _r in islands()]
+        for ring, walk, edge, closed in pads + [(LANDING, LANDING, LANDING, False)]:
             land = np.maximum(land, cover(Y, Dm, loop([p[:2] for p in ring]), soft))
-            e = loop([p[:2] for p in ring if p[2] > S.FLUSH + 1e-6])
+            e = loop(edge) if closed else list(zip(edge, edge[1:]))
             near = np.full((nr, n), 1e9, np.float32)
             for (ay, ad), (by, bd) in e:
                 ey, ed = by - ay, bd - ad

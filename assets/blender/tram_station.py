@@ -170,8 +170,8 @@ closed (C6p closed: every open edge of a below-grade part lies on another part's
 
 The concrete pier (plinth), both ramp pads, the eight ramp columns, both stair posts and the two rear-portal caps stand on a
 FOUNDATION BLOCK (x +-11.70, z -2.85..11.50, top -0.05: the pier's housing widened under the anchor-drum bays and the ramps
-to the lot's sides). The block stands on a 0.60 m FOOTING SLAB to -12.00. The face-portal and deck-leg caps became closed
-pile caps (-0.05..0.80) on two cross-braced steel LATTICE BENTS (photo 01, x +-10.10, columns at z -9.60 / -7.00 / -4.40,
+to the lot's sides). The block stands on a 0.60 m FOOTING SLAB to -12.00. The face portal and the deck legs stand on
+two steel CAP BEAMS (0.25..0.80) on two cross-braced steel LATTICE BENTS (photo 01, x +-10.10, columns at z -9.60 / -7.00 / -4.40,
 girts at -1.00 / -6.00, X braces in each panel, ties into the block's line face) down to concrete pad footings at -12.00.
 
 Above y 0 every vertex is the shipped top's (test T9). Lot, bound 20.70, stubs, docks, lanes, rows, C17 and the no-level
@@ -676,14 +676,13 @@ TOP_RAMP = {"x": (7.80, 11.70), "z0": 0.50, "pad": (10.10, 11.60), "head_grate":
 #
 # Everything that met the grade continues down. The concrete pier (plinth) and the pads stand on a FOUNDATION BLOCK whose top
 # is `seat` below grade (it also carries the ramp columns, the stair posts and the rear-portal caps: the pier's housing under
-# the anchor-drum bays, out to the lot's sides) on a footing slab. The line-side pile caps (face portal + deck legs) sit on
+# the anchor-drum bays, out to the lot's sides) on a footing slab. The line-side legs (face portal + deck legs) stand on a steel cap beam over
 # cross-braced steel LATTICE BENTS (photo 01) down to concrete pad footings at the same depth. Above y 0 every vertex is the
 # shipped (nitpick B2) top's. False = the shipped top byte for byte (engine base, everything on the grade).
 PLINTH_TOP = True
 PLINTH = {"depth": 12.00,              # min y of the top: L4's plinth depth (bounds min y, the prefab delta)
           "band": 0.01,                # no vertex within this of y 0 anywhere, on any LOD (the engine-base band)
-          # the foundation block's top (what the pier, pads, ramp columns, posts, rear caps stand on) and the line-side pile
-          # caps' underside (on the lattice columns). L4's rule: a part either reaches >= 0.02 or stops <= -0.05 below grade.
+          # the foundation block's top (what the pier, pads, ramp columns, posts, rear caps stand on). L4's rule: a part either reaches >= 0.02 or stops <= -0.05 below grade.
           # 0.05 keeps the above-grade parts' texels out of the buried band. The first scratch export seated them at -0.30 /
           # -0.60. Their buried strips, grimed by the plinth ground mode inside cs2_weather's visible band (z >= -0.5),
           # pushed the weathering budget's VL2 over at 0.55 -> 0.50 shipped. At -0.05 the sweep keeps 0.55.
@@ -697,10 +696,13 @@ PLINTH = {"depth": 12.00,              # min y of the top: L4's plinth depth (bo
 FOUND_BLOCK = {"x": 11.70, "z0": -2.85, "z1": 11.50}
 FOUND_SLAB = {"x": 11.80, "z0": -3.15, "z1": 11.60}
 # the lattice bents (steel, photo 01: cross-braced legs on concrete footings). There is one per side in the plane x = +-LAT
-# x. Each has columns under the face-portal cap (z -9.60) and the two deck-leg caps (z -7.00 / -4.40), girts at `girt_y`, an
+# x. Each has columns under the face portal (z -9.60) and the two deck legs (z -7.00 / -4.40), girts at `girt_y`, an
 # X brace in each panel (two bays x two tiers), and two tie girts from the last column into the block's line face
 LAT = {"x": 10.10, "z": (-9.60, -7.00, -4.40), "col": 0.30, "girt": 0.20, "brace": 0.15, "pad": 0.70,
-       "girt_y": (-1.00, -6.00), "into_cap": 0.03, "into": 0.20}     # a column runs 0.03 into its cap, 0.20 into its pad
+       "girt_y": (-1.00, -6.00), "into_cap": 0.03, "into": 0.20,     # a column runs 0.03 into its cap, 0.20 into its pad
+       # the cap beam of a bent: one steel beam over its three columns, under the face-portal leg and the two deck legs. Three
+       # concrete caps stood here. On a cliff they hung in the air on thin columns. x (inner, outer), y and z of the beam
+       "beam": {"x": (9.80, 11.06), "y": (0.25, 0.80), "z": (-10.15, -3.95)}}
 # Revision 2 (see-through, design S1 / S2 / B3, contracts C18 + C18b). Every cs2_kit.sheave rim was an OPEN ring (its 7-point
 # profile has no bore face). In game (back-face culling) the open bore shows what is behind the rim: 3,798 back-face first
 # hits per walk-around on the 1e top, 1,958 on the 10.4 m bullwheel rim. close_rim bridges the two bore loops (+2 tris a
@@ -816,9 +818,9 @@ def top_plinth_plan():
     p = {"depth": D, "seat": seat, "cap": cap, "slab_top": ys, "block": {"x": [-bx, bx], "z": [bz0, bz1], "y": [ys, seat]},
          "slab": {"x": [-fx, fx], "z": [fz0, fz1], "y": [-D, ys]},
          "lattice": {"x": LAT["x"], "z": list(LAT["z"]), "girt_y": list(LAT["girt_y"]),
-                     "col_y": [round(cap + LAT["into_cap"], 6), round(ys - LAT["into"], 6)]}}
+                     "col_y": [round(LAT["beam"]["y"][0] + LAT["into_cap"], 6), round(ys - LAT["into"], 6)]}}
     assert RAMPS, "PLINTH_TOP needs the ramps (the end stairs' foot pads stand on the grade)"
-    assert seat <= -0.05 and cap <= -0.05 and cap + LAT["into_cap"] < -band and -D < ys < cap, p
+    assert seat <= -0.05 and cap <= -0.05 and LAT["beam"]["y"][0] >= 0.02 and -D < ys < cap, p
     rear = [(xc, zc, h) for nm, xc, zc, h in top_footings() if nm.startswith("footing_r")]
     assert all(abs(xc) + h <= bx and bz0 + 0.05 <= zc - h and zc + h <= bz1 for xc, zc, h in rear), (rear, p)
     x0, x1 = TOP_RAMP["x"]
@@ -2776,9 +2778,11 @@ def build_top(k, opts):
         elif nm.startswith("footing_r"):
             # revision 3: the rear-portal caps stand on the foundation block (0.10 in from its line face)
             k.box(nm, xc - h, xc + h, PLINTH["seat"], 0.80, zc - h, zc + h, "concrete", drop=("-Y",))
-        else:
-            # revision 3: the face-portal and deck-leg caps are pile caps on the lattice bents' columns, closed underneath
-            k.box(nm, xc - h, xc + h, PLINTH["cap"], 0.80, zc - h, zc + h, "concrete")
+        elif not nm.startswith("footing_l"):
+            # revision 3: the face portal and the deck legs stand on the cap beam of their lattice bent (LAT["beam"])
+            (bx0, bx1), (by0, by1), (bz0, bz1) = LAT["beam"]["x"], LAT["beam"]["y"], LAT["beam"]["z"]
+            s = 1.0 if xc > 0 else -1.0
+            k.box(nm, min(s * bx0, s * bx1), max(s * bx0, s * bx1), by0, by1, bz0, bz1, "steel")
 
     # -- open steel frame, no roof: face + rear portals, head beams / girders, braces ------
     yh = (HEAD_Y0 + HEAD_Y1) / 2.0
@@ -2947,8 +2951,8 @@ def build_top_foundation(k):
       sits on the slab).
     - the FOOTING SLAB (`found_slab`) under it, PLINTH slab_t thick to min y -PLINTH depth. It steps out to the frozen bound
       (x +-11.80, the back z 11.60) and 0.30 in front of the block's line face. It is closed.
-    - two LATTICE BENTS (photo 01), one per side in the plane x = +-LAT x under the face-portal cap (z -9.60) and the two
-      deck-leg caps (z -7.00 / -4.40): square steel columns (`latcol_`) from inside the pile caps down into concrete pad
+    - two LATTICE BENTS (photo 01), one per side in the plane x = +-LAT x under the face portal (z -9.60) and the two
+      deck legs (z -7.00 / -4.40): square steel columns (`latcol_`) from inside the cap beam (LAT beam) down into concrete pad
       footings (`latpad_`, closed), girts (`latgirt_`) at LAT girt_y between the columns and as ties into the block's line
       face, and an X brace (`latbrace_`) in each panel (two bays x two tiers). The second member of every X is XCROSS_SHALLOW
       shallower, as the deck legs' braces."""
@@ -2965,7 +2969,7 @@ def build_top_foundation(k):
         x = sx * L["x"]
         for i, z in enumerate(zs):
             k.box(f"latpad_{tag}{i}", x - L["pad"], x + L["pad"], -D, ys, z - L["pad"], z + L["pad"], "concrete")
-            k.member(f"latcol_{tag}{i}", (x, PLINTH["cap"] + L["into_cap"], z), (x, ys - L["into"], z), L["col"],
+            k.member(f"latcol_{tag}{i}", (x, L["beam"]["y"][0] + L["into_cap"], z), (x, ys - L["into"], z), L["col"],
                      L["col"], "steel", up=(0, 0, 1))
         g_in = L["col"] / 2.0 - 0.05                      # a girt runs 0.05 into each column (no shared end rings)
         for j, y in enumerate((yt, ym)):
@@ -5254,7 +5258,7 @@ CONTACTS = {
         "tread:tread annexcap:post",
     # revision 3 (PLINTH_TOP, below grade): the pier, both pads, the ramp columns, the stair posts and the rear caps seated
     # on the foundation block, the block on its footing slab, the bents' tie girts into the block's line face. Also the
-    # lattice kit (columns into the pile caps and into their pad footings, girts and X braces into the columns, the X pairs
+    # lattice kit (columns into the cap beam and into their pad footings, girts and X braces into the columns, the X pairs
     # crossing, the bottom braces onto the pad footings)
     "revision 3 plinth: foundation block, footing slab, lattice bents":
         "found:plinth found:found found:pad found:rampcol found:stairpost footing:found found:latgirt "
