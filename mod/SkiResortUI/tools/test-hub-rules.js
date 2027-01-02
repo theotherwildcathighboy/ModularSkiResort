@@ -4721,7 +4721,7 @@ function run(srcDir) {
       [/VARIETY: numArg\(multiplierPct\(/.test(ov126), /VERTICAL: numArg\(multiplierPct\(/.test(ov126), ov126.includes("HUB_LOC.receiptRowSum"),
         ov126.includes("HUB_LOC.receiptRowDiminishing"), tuples.has("SkiResort.Hub.RECEIPT_FMT[Diminishing]"), tuples.has("SkiResort.Hub.RECEIPT_TIMES"),
         tuples.get("SkiResort.Hub.RECEIPT[LodgeBaseHalf]")],
-      [true, true, true, true, false, false, "Lodge base in summer"]);
+      [true, true, true, true, false, false, "Lodges in summer"]);
   }
 
   // T126 (r126) a percent sign follows its number with no space: "60%", the US form of vanilla's own prose. (a) percentTight drops the
@@ -5020,7 +5020,7 @@ function run(srcDir) {
     eq("T-r191.9 texts: the reasons row, Limited, the neutral empty line, the easing storm, the evacuation, the sweep start, Open until",
       [txt("todayLiftsRunningTwo"), txt("statusLimited"), txt("todayNoEventsYet"), txt("todayEventStormEasing"), txt("todayEventRidersReleased"),
         txt("todayEventSweepStart"), txt("liftRunsUntil"), txt("todayReasonStorm")],
-      ["{RUN} of {ALL} open · {A} · {B}", "Limited", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
+      ["{RUN} of {ALL} open · {A} · {B}", "Partly open", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
         "Evening sweep started: {N} trails", "Open until {TIME}", "{N} closed by a storm"]);
     const read = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const today = read("TodayCard.tsx"), skier = read("SkierFolds.tsx"), lt = read("LiftTable.tsx"), sb = read("StatusBlock.tsx"), hv = read("HistoryView.tsx");

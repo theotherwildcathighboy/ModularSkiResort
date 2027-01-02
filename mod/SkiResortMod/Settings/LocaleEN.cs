@@ -40,7 +40,7 @@ namespace SkiResortMod.Settings
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupArea), "Ski area" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupSnow), "Snow" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupHazards), "Mountain hazards" },
-                { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupLook), "Look only" },
+                { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupLook), "Visuals" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupTools), "Tools and guides" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupKeybindings), "Key bindings" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupDiagnostics), "Diagnostics" },
@@ -177,7 +177,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayPowderPct)),
-                    "Powder pull"
+                    "Fresh snow boost"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayPowderPct)),
@@ -247,7 +247,7 @@ namespace SkiResortMod.Settings
                 // Multipliers: SkiCatalog.LodgeDef.SpendMultiplier
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
-                    "Lodge spend per guest"
+                    "Lodge spending per guest"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
@@ -329,7 +329,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
-                    "Backcountry trail value"
+                    "Value of trails without a lift"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
@@ -712,8 +712,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
-                    "Opens and closes the trail tool. Ctrl + mouse wheel sets the width or brush size. Default " +
-                    "Ctrl+Shift+T."
+                    "Opens or closes the trail tool. Ctrl + mouse wheel sets the width or brush size. Default Ctrl+Shift+T."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleTrailTool), "Toggle trail tool" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleTrailTool), "Trail tool" },
