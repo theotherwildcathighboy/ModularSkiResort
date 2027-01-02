@@ -34,6 +34,7 @@
 // - BW-15 r22 stagger: StartDelayFrames per door and lane (wrap-safe, queued starts), a party of seven on five lanes, StartS poses at
 //        the door, the lane grows over LaneTaperInM.
 // - BW-160: a rider still inside its lodge turns back when its lift closed (TurnsBackInLodge)
+// - BW-490: a rider taken into the line drops the walk blend (WalkLeft), so nobody stands in line in mid-stride.
 // - BW-16: a surface parking lot is walked across (a garage, a lodge with a parking extension and a lot with no mesh stay
 //        obstacles); a walk plan with no route (the build still under way) asks again WalkPlanRetries times while the hidden walk lasts.
 
@@ -54,6 +55,10 @@ namespace LiftBatch
             check(BootWalkRules.TurnsBackInLodge(true, false, true) && !BootWalkRules.TurnsBackInLodge(true, false, false) &&
                   !BootWalkRules.TurnsBackInLodge(false, false, true) && !BootWalkRules.TurnsBackInLodge(true, true, true), "bootwalk/BW-160",
                   "planned + not out yet + lift closed: turns back in the lodge; an open lift, no plan (already walking) or a walk over: no");
+            // BW-490: a rider who walked to the line stands there with the walk clip still blended in: that blend ends. Not while the game
+            // changes the clip, not a board or cheer look, not a style without a walk clip
+            check(BootWalkRules.WalkLeft(12, -1, 40, 40) && !BootWalkRules.WalkLeft(12, 15, 40, 40) && !BootWalkRules.WalkLeft(12, -1, 33, 40) &&
+                  !BootWalkRules.WalkLeft(12, -1, -1, -1) && !BootWalkRules.WalkLeft(40, -1, 40, 40), "bootwalk/BW-490", "the walk blend of a walk that is over");
             Straight(check);
             Building(check);
             Towers(check);

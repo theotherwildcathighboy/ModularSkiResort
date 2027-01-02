@@ -218,6 +218,51 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The riders in custody who came on foot: the walk blend of their boot walk ends, and they stand idle
+        /// (BootWalkRules.WalkLeft). Without this they hold the last step of the walk for the whole line.</summary>
+        [BurstCompile]
+        private struct StandJob : IJob
+        {
+            [ReadOnly] public NativeArray<Entity> Bodies;
+            public int Count;
+            public byte Standing;
+            [ReadOnly] public NativeParallelHashMap<Entity, WalkClip> Clips;
+            [ReadOnly] public ComponentLookup<CullingInfo> Culling;
+            [ReadOnly] public ComponentLookup<RidePassengerAnimation> Rides;
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
+            [ReadOnly] public BufferLookup<CharacterElement> Characters;
+            [ReadOnly] public BufferLookup<MeshGroup> MeshGroups;
+            public BufferLookup<Animated> Animateds;
+
+            public void Execute()
+            {
+                for (int i = 0; i < Count; i++)
+                {
+                    Entity b = Bodies[i];
+                    if (!Culling.TryGetComponent(b, out CullingInfo ci) || ci.m_CullingIndex == 0)
+                        continue;
+                    if (!Rides.TryGetComponent(b, out RidePassengerAnimation ride) || ride.m_Activity != Standing)
+                        continue;
+                    if (!Animateds.TryGetBuffer(b, out DynamicBuffer<Animated> anims) || !Prefabs.TryGetComponent(b, out PrefabRef pr) ||
+                        !Characters.TryGetBuffer(pr.m_Prefab, out DynamicBuffer<CharacterElement> chars))
+                        continue;
+                    MeshGroups.TryGetBuffer(b, out DynamicBuffer<MeshGroup> groups);
+                    for (int k = 0; k < anims.Length; k++)
+                    {
+                        Animated a = anims[k];
+                        int sub = groups.IsCreated && k < groups.Length ? groups[k].m_SubMeshGroup : 0;
+                        if (sub >= chars.Length || !Clips.TryGetValue(chars[sub].m_Style, out WalkClip w) ||
+                            !BootWalkRules.WalkLeft(a.m_ClipIndexBody0, a.m_ClipIndexBody1, a.m_ClipIndexBody0I, w.Clip))
+                            continue;
+                        a.m_ClipIndexBody0I = -1;
+                        a.m_Interpolation = 0f;
+                        a.m_MovementSpeed.x = 0f;   // an idle clip: its time runs by itself again
+                        anims[k] = a;
+                    }
+                }
+            }
+        }
+
         [BurstCompile]
         private struct ComposeJob : IJob
         {
@@ -410,6 +455,23 @@ namespace SkiResortMod.Systems
                     Diag = m_PoseDiag,
                 };
                 m_Last = walk.Schedule(m_Last);
+            }
+            if (barStart > 0 && !m_WalkClips.IsEmpty)   // no walk clips yet: nobody walked this session
+            {
+                var stand = new StandJob
+                {
+                    Bodies = m_Bodies.AsArray(),
+                    Count = barStart,
+                    Standing = (byte)ActivityType.Standing,
+                    Clips = m_WalkClips,
+                    Culling = GetComponentLookup<CullingInfo>(true),
+                    Rides = GetComponentLookup<RidePassengerAnimation>(true),
+                    Prefabs = GetComponentLookup<PrefabRef>(true),
+                    Characters = GetBufferLookup<CharacterElement>(true),
+                    MeshGroups = GetBufferLookup<MeshGroup>(true),
+                    Animateds = GetBufferLookup<Animated>(false),
+                };
+                m_Last = stand.Schedule(m_Last);
             }
             Dependency = m_Last;
         }

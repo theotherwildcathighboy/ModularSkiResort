@@ -44,6 +44,11 @@ A restore of the whole element, as saved at the first relabel, would write `m_In
 clip loaded and marked loaded. So after the next load the clip would stay "loaded" with index -1. `SetAnimationFrame` then draws the rest
 pose for a Body0 clip with no info (:345-380). Every boarder would stand in a bind pose (T-pose).
 
+## The boot walk blend
+
+A boot walker shows the walk clip in `Body0I` over the idle clip of its activity (`SkiRiderComposeSystem`, WalkJob). In the lift line it keeps
+that activity, so the game never resets the slot. StandJob clears it (`BootWalkRules.WalkLeft`). Else the rider stands in line in mid-stride.
+
 ## The blend target
 
 The look is `Vehicle_Scooter01Stopped` at weight 1. The feet are about +-0.25 m apart on the +-0.265 bindings, with the knees bent. That
